@@ -12,21 +12,7 @@ const CRITICAL_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 // Use the retry-enabled axios instance
 const apiClient = apiClientWithRetry;
 
-// Request interceptor - Add auth token and CSRF token to requests
-apiClient.interceptors.request.use(
-  async (config) => {
-    // Add Bearer token if available
-    const token = localStorage.getItem('authToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+// Auth token header is attached by apiClientWithRetry request interceptor
 
 // Response interceptor - Handle errors globally
 apiClient.interceptors.response.use(
@@ -52,8 +38,9 @@ apiClient.interceptors.response.use(
                 const expiryDate = new Date();
                 expiryDate.setDate(expiryDate.getDate() + 7);
 
-                localStorage.setItem('authToken', token);
-                localStorage.setItem('tokenExpiry', expiryDate.toISOString());
+                const targetStorage = sessionStorage.getItem('authToken') ? sessionStorage : localStorage;
+                targetStorage.setItem('authToken', token);
+                targetStorage.setItem('tokenExpiry', expiryDate.toISOString());
 
                 // Retry the original request with new token
                 originalRequest.headers.Authorization = `Bearer ${token}`;
@@ -294,8 +281,10 @@ const apiService = {
     }
   },
 
-  // PUT request with optional progress tracking
-  put: async (url, data = {}, onProgress) => {
+  // PUT request with optional Axios config or progress callback
+  put: async (url, data = {}, optionsOrOnProgress) => {
+    const onProgress = typeof optionsOrOnProgress === 'function' ? optionsOrOnProgress : null;
+    const requestConfig = optionsOrOnProgress && typeof optionsOrOnProgress === 'object' ? optionsOrOnProgress : {};
     // If offline and this is a critical request, queue it but still throw error
     if (!isOnline() && shouldQueueRequest('PUT')) {
       offlineQueue.enqueue({
@@ -351,7 +340,7 @@ const apiService = {
         };
       }
 
-      const response = await apiClient.put(url, data);
+      const response = await apiClient.put(url, data, requestConfig);
 
       // Final progress update
       if (onProgress) {
@@ -375,8 +364,10 @@ const apiService = {
     }
   },
 
-  // PATCH request with optional progress tracking
-  patch: async (url, data = {}, onProgress) => {
+  // PATCH request with optional Axios config or progress callback
+  patch: async (url, data = {}, optionsOrOnProgress) => {
+    const onProgress = typeof optionsOrOnProgress === 'function' ? optionsOrOnProgress : null;
+    const requestConfig = optionsOrOnProgress && typeof optionsOrOnProgress === 'object' ? optionsOrOnProgress : {};
     // If offline and this is a critical request, queue it but still throw error
     if (!isOnline() && shouldQueueRequest('PATCH')) {
       offlineQueue.enqueue({
@@ -432,7 +423,7 @@ const apiService = {
         };
       }
 
-      const response = await apiClient.patch(url, data);
+      const response = await apiClient.patch(url, data, requestConfig);
 
       // Final progress update
       if (onProgress) {
@@ -456,8 +447,16 @@ const apiService = {
     }
   },
 
-  // DELETE request with optional progress tracking
-  delete: async (url, onProgress) => {
+  // DELETE request with optional Axios config, data body, or progress callback
+  delete: async (url, optionsOrOnProgress) => {
+    const onProgress = typeof optionsOrOnProgress === 'function' ? optionsOrOnProgress : null;
+    let requestConfig = {};
+    if (optionsOrOnProgress && typeof optionsOrOnProgress === 'object') {
+      const hasAxiosKeys = ['headers', 'params', 'data', 'timeout', 'responseType', 'withCredentials'].some(
+        (k) => Object.prototype.hasOwnProperty.call(optionsOrOnProgress, k)
+      );
+      requestConfig = hasAxiosKeys ? { ...optionsOrOnProgress } : { data: optionsOrOnProgress };
+    }
     // If offline and this is a critical request, queue it but still throw error
     if (!isOnline() && shouldQueueRequest('DELETE')) {
       offlineQueue.enqueue({
@@ -508,9 +507,11 @@ const apiService = {
       }
 
       const response = await apiClient.delete(url, {
+        ...requestConfig,
         headers: {
           'Cache-Control': 'no-cache',
-          'Pragma': 'no-cache'
+          'Pragma': 'no-cache',
+          ...(requestConfig.headers || {}),
         }
       });
 

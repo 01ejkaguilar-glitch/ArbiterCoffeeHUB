@@ -16,7 +16,7 @@ import ResponsiveBadge from '@/components/responsive/Badge';
 import './AdminUsers.css';
 
 const PER_PAGE_OPTIONS = [10, 15, 25, 50];
-const ROLES = ['customer', 'barista', 'manager', 'admin', 'super-admin'];
+const ROLES = ['customer', 'barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'];
 
 function getAvatarClass(name) {
   const char = (name || '?')[0].toLowerCase();
@@ -176,7 +176,7 @@ const AdminUsers = () => {
 
   const validateForm = () => {
     const errors = {};
-    const fields = ['name', 'email', 'password', 'role', 'address_line_1', 'city', 'state', 'postal_code', 'country'];
+    const fields = ['name', 'email', 'password', 'role'];
     fields.forEach(field => {
       const error = validateField(field, editForm[field]);
       if (error) errors[field] = error;
@@ -370,6 +370,8 @@ const AdminUsers = () => {
   /* ── create / edit ── */
   const handleOpenCreate = () => {
     setEditMode('create');
+    setCurrentStep(1);
+    setFormErrors({});
     setEditForm({ name:'', email:'', password:'', role:'customer' });
     setShowEdit(true);
   };
@@ -377,6 +379,8 @@ const AdminUsers = () => {
   const handleOpenEdit = (user) => {
     const roles = Array.isArray(user.roles) ? user.roles.map(r => typeof r === 'string' ? r : r.name) : [];
     setEditMode('edit');
+    setCurrentStep(1);
+    setFormErrors({});
     setEditForm({ id: user.id, name: user.name || '', email: user.email || '', password:'', role: roles[0] || 'customer' });
     setShowEdit(true);
   };

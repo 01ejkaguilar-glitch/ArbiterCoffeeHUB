@@ -97,7 +97,7 @@ const NotificationPreferences = () => {
 
   const handlePush = async () => {
     const r = await requestPushPermission();
-    setPushStatus(r ? 'granted' : 'denied');
+    setPushStatus(r || 'denied');
     flash();
   };
 

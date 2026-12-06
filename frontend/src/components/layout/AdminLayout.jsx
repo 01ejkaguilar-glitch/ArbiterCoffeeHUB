@@ -20,7 +20,9 @@ function AdminLayout({ children }) {
     ? user.roles
     : user?.roles ? Object.values(user.roles) : [];
 
-  if (!userRoles.includes('admin')) return <Navigate to="/" replace />;
+  if (!userRoles.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r))) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="d-flex">

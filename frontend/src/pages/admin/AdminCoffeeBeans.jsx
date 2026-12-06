@@ -12,8 +12,7 @@ import ResponsiveRow from '../../components/responsive/Row';
 import ResponsiveCol from '../../components/responsive/Col';
 import ResponsiveForm from '../../components/responsive/Form';
 import { FaEdit, FaTrash, FaSearch, FaStar, FaPlus } from 'react-icons/fa';
-import { API_ENDPOINTS } from '../../config/api';
-import { BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import apiService from '../../services/api.service';
 
 const AdminCoffeeBeans = () => {
@@ -72,7 +71,7 @@ const AdminCoffeeBeans = () => {
         stock_quantity: bean.stock_quantity,
         is_featured: bean.is_featured || false
       });
-      setImagePreview(bean.image_url ? `${BACKEND_BASE_URL}${bean.image_url}` : null);
+      setImagePreview(bean.image_url ? resolveMediaUrl(bean.image_url) : null);
     } else {
       setEditingBean(null);
       setFormData({
@@ -140,7 +139,7 @@ const AdminCoffeeBeans = () => {
       if (editingBean) {
         // For updates, Laravel requires _method field for FormData PUT requests
         data.append('_method', 'PUT');
-        response = await apiService.post(API_ENDPOINTS.ADMIN.COFFEE_BEANS.UPDATE(editingBean.id), data);
+        response = await apiService.upload(API_ENDPOINTS.ADMIN.COFFEE_BEANS.UPDATE(editingBean.id), data);
       } else {
         response = await apiService.upload(API_ENDPOINTS.ADMIN.COFFEE_BEANS.CREATE, data);
       }
@@ -299,7 +298,7 @@ const AdminCoffeeBeans = () => {
                   <tr key={bean.id}>
                     <td>
                       <img
-                        src={bean.image_url ? `${BACKEND_BASE_URL}${bean.image_url}` : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjZGRkIi8+Cjx0ZXh0IHg9IjI1IiB5PSIyNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zNWVtIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjEwIj5ObyBJbWFnZTwvdGV4dD4KPHN2Zz4='}
+                        src={bean.image_url ? resolveMediaUrl(bean.image_url) : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjZGRkIi8+Cjx0ZXh0IHg9IjI1IiB5PSIyNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zNWVtIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjEwIj5ObyBJbWFnZTwvdGV4dD4KPHN2Zz4='}
                         alt={bean.name}
                         width="50"
                         height="50"
@@ -473,7 +472,7 @@ const AdminCoffeeBeans = () => {
                 <ResponsiveForm.Group className="mb-3">
                   <ResponsiveForm.Label>Tasting Notes</ResponsiveForm.Label>
                   <ResponsiveForm.Control
-                    as="textarea"
+                    type="textarea"
                     rows={3}
                     name="tasting_notes"
                     value={formData.tasting_notes}

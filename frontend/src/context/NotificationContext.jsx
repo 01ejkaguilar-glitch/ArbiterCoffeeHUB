@@ -12,6 +12,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef, useMemo } from 'react';
 import apiService from '../services/api.service';
 import { API_ENDPOINTS } from '../config/api';
+import { useAuth } from './AuthContext';
 
 // ─── Storage Keys ──────────────────────────────────────────────
 const NOTIFICATIONS_KEY = 'arbiter_notifications';
@@ -215,14 +216,29 @@ export function NotificationCenterProvider({ children }) {
     }
   }, []);
 
-  // Poll every 60s while authenticated
+  const { isAuthenticated } = useAuth();
+
+  // Poll every 120s while authenticated; clear local notifications on logout
   useEffect(() => {
-    const token = localStorage.getItem('authToken');
-    if (!token) return;
+    if (!isAuthenticated) {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+      dispatch({ type: ACTIONS.CLEAR_ALL });
+      localStorage.removeItem(NOTIFICATIONS_KEY);
+      return;
+    }
+
     fetchNotifications();
     pollingRef.current = setInterval(fetchNotifications, 120000);
-    return () => clearInterval(pollingRef.current);
-  }, [fetchNotifications]);
+    return () => {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    };
+  }, [isAuthenticated, fetchNotifications]);
 
   // Add notification (local)
   const addNotification = useCallback((notification) => {

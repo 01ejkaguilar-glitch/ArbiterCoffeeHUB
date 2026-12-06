@@ -6,7 +6,7 @@ import {
   FaTimes, FaSpinner, FaLeaf,
   FaClock, FaSync,
 } from 'react-icons/fa';
-import { API_ENDPOINTS } from '@/config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/config/api';
 import apiService from '@/services/api.service';
 import { useNotificationSystem } from '@/components/common/NotificationSystem';
 import '@/pages/barista/CoffeeBeanControl.css';
@@ -288,7 +288,7 @@ const CoffeeBeanControl = () => {
                 {/* Image */}
                 <div className="cbc-bean-img-wrap">
                   {bean.image_url ? (
-                    <img className="cbc-bean-img" src={bean.image_url} alt={bean.name} loading="lazy" />
+                    <img className="cbc-bean-img" src={resolveMediaUrl(bean.image_url)} alt={bean.name} loading="lazy" />
                   ) : (
                     <div className="cbc-bean-img-placeholder"><FaCoffee /></div>
                   )}
@@ -386,15 +386,15 @@ const CoffeeBeanControl = () => {
         {todaysFeatured ? (
           <div className="cbc-hero-body">
             <div className="cbc-hero-info">
-              <p className="cbc-hero-bean-name">{todaysFeatured.coffeeBean?.name}</p>
+              <p className="cbc-hero-bean-name">{(todaysFeatured.coffee_bean || todaysFeatured.coffeeBean)?.name}</p>
               <p className="cbc-hero-meta">
                 <FaMapMarkerAlt style={{ marginRight: '.3rem', color: '#9B6B00' }} />
-                {[todaysFeatured.coffeeBean?.origin_country, todaysFeatured.coffeeBean?.region]
+                {[(todaysFeatured.coffee_bean || todaysFeatured.coffeeBean)?.origin_country, (todaysFeatured.coffee_bean || todaysFeatured.coffeeBean)?.region]
                   .filter(Boolean).join(' • ')}
               </p>
-              {todaysFeatured.coffeeBean?.tasting_notes && (
+              {(todaysFeatured.coffee_bean || todaysFeatured.coffeeBean)?.tasting_notes && (
                 <p style={{ fontSize: '.82rem', color: '#6b7280', marginBottom: '.65rem' }}>
-                  <em>{todaysFeatured.coffeeBean.tasting_notes}</em>
+                  <em>{(todaysFeatured.coffee_bean || todaysFeatured.coffeeBean).tasting_notes}</em>
                 </p>
               )}
               {todaysFeatured.promotion_text && (
@@ -408,7 +408,7 @@ const CoffeeBeanControl = () => {
               {todaysFeatured._isScheduled && (
                 <p style={{ fontSize: '.78rem', color: '#9B6B00', marginTop: '.5rem' }}>
                   <FaClock style={{ marginRight: '.3rem' }} />
-                  Scheduled "” activates at {todaysFeatured.start_time}
+                  Scheduled — activates at {todaysFeatured.start_time}
                 </p>
               )}
             </div>
@@ -419,7 +419,7 @@ const CoffeeBeanControl = () => {
               {(todaysFeatured.start_time || todaysFeatured.end_time) && (
                 <span className="cbc-time-chip">
                   <FaClock size={11} />
-                  {todaysFeatured.start_time} "“ {todaysFeatured.end_time}
+                  {todaysFeatured.start_time} – {todaysFeatured.end_time}
                 </span>
               )}
             </div>
@@ -456,10 +456,10 @@ const CoffeeBeanControl = () => {
             <div className="cbc-featured-card" key={f.id}>
               <div className="cbc-featured-card-head">
                 <div>
-                  <p className="cbc-featured-card-name">{f.coffeeBean?.name}</p>
+                  <p className="cbc-featured-card-name">{(f.coffee_bean || f.coffeeBean)?.name}</p>
                   <span className="cbc-featured-card-date">
                     <FaCalendarAlt size={10} />
-                    {f.feature_date ? new Date(f.feature_date).toLocaleDateString() : '"”'}
+                    {f.feature_date ? new Date(f.feature_date).toLocaleDateString() : '—'}
                   </span>
                 </div>
                 <span className={`cbc-status-chip ${f.is_active ? 'active' : 'inactive'}`}>
@@ -469,12 +469,12 @@ const CoffeeBeanControl = () => {
               <div className="cbc-featured-card-body">
                 <p>
                   <FaMapMarkerAlt style={{ color: '#9B6B00', marginRight: '.3rem' }} />
-                  {[f.coffeeBean?.origin_country, f.coffeeBean?.region].filter(Boolean).join(' • ')}
+                  {[(f.coffee_bean || f.coffeeBean)?.origin_country, (f.coffee_bean || f.coffeeBean)?.region].filter(Boolean).join(' • ')}
                 </p>
                 {f.start_time && f.end_time && (
                   <p>
                     <FaClock style={{ marginRight: '.3rem', color: '#6b7280' }} />
-                    {f.start_time} "“ {f.end_time}
+                    {f.start_time} – {f.end_time}
                   </p>
                 )}
                 {f.promotion_text && (
@@ -556,7 +556,7 @@ const CoffeeBeanControl = () => {
             {newStock !== '' && (
               <div className={`cbc-stock-indicator ${getStockStatus(parseFloat(newStock)).cls}`}>
                 <FaExclamationTriangle size={14} />
-                Will set to {parseFloat(newStock || 0).toFixed(1)} kg "” {getStockStatus(parseFloat(newStock)).label}
+                Will set to {parseFloat(newStock || 0).toFixed(1)} kg — {getStockStatus(parseFloat(newStock)).label}
               </div>
             )}
           </div>
@@ -636,7 +636,7 @@ const CoffeeBeanControl = () => {
                 <div className="cbc-file-drop" onClick={() => fileInputRef.current?.click()}>
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} />
                   <FaCoffee size={22} style={{ color: '#9ca3af', display: 'block', margin: '0 auto .4rem' }} />
-                  <p>Click to upload image (JPG, PNG "” max 2MB)</p>
+                  <p>Click to upload image (JPG, PNG — max 2MB)</p>
                 </div>
                 {imagePreview && <img className="cbc-img-preview" src={imagePreview} alt="Preview" loading="lazy" />}
               </div>

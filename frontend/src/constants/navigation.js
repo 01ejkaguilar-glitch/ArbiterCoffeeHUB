@@ -32,21 +32,21 @@ export const ADMIN_NAV_ITEMS = [...ADMIN_BUSINESS_ITEMS, ...ADMIN_WORKFORCE_ITEM
 // Barista navigation - Operations
 export const BARISTA_OPERATIONS_ITEMS = [
   { path: '/barista/pos', label: 'POS Terminal', icon: FaCashRegister, iconColor: 'text-success', description: 'Point of Sale' },
-  { path: '/barista/orders', label: 'Order Queue', icon: FaUtensils, iconColor: 'text-primary', description: 'View order queue' },
-  { path: '/barista/beans', label: 'Coffee Beans', icon: FaCoffee, iconColor: 'text-warning', description: 'Manage coffee beans' },
-  { path: '/barista/completed', label: 'Completed Orders', icon: FaCheckCircle, iconColor: 'text-success', description: 'View completed orders' },
-  { path: '/barista/featured-origins', label: 'Featured Origins', icon: FaCoffee, iconColor: 'text-info', description: "Today's featured origins" },
-  { path: '/barista/inventory', label: 'Inventory', icon: FaBoxes, iconColor: 'text-secondary', description: 'Inventory checklist' },
-  { path: '/barista/training', label: 'Training', icon: FaChartLine, iconColor: 'text-warning', description: 'Training insights' },
+  { path: '/barista/order-queue', label: 'Order Queue', icon: FaUtensils, iconColor: 'text-primary', description: 'View order queue' },
+  { path: '/barista/coffee-bean-control', label: 'Coffee Beans', icon: FaCoffee, iconColor: 'text-warning', description: 'Manage coffee beans' },
+  { path: '/barista/completed-orders', label: 'Completed Orders', icon: FaCheckCircle, iconColor: 'text-success', description: 'View completed orders' },
+  { path: '/barista/today-origin', label: 'Featured Origins', icon: FaCoffee, iconColor: 'text-info', description: "Today's featured origins" },
+  { path: '/barista/inventory-checklist', label: 'Inventory', icon: FaBoxes, iconColor: 'text-secondary', description: 'Inventory checklist' },
+  { path: '/barista/training-insights', label: 'Training', icon: FaChartLine, iconColor: 'text-warning', description: 'Training insights' },
 ];
 
 // Barista navigation - Workforce
 export const BARISTA_WORKFORCE_ITEMS = [
-  { path: '/barista/tasks', label: 'My Tasks', icon: FaTasks, iconColor: 'text-info', description: 'View assigned tasks' },
-  { path: '/barista/shifts', label: 'My Shifts', icon: FaCalendarAlt, iconColor: 'text-success', description: 'View shift schedule' },
+  { path: '/barista/my-tasks', label: 'My Tasks', icon: FaTasks, iconColor: 'text-info', description: 'View assigned tasks' },
+  { path: '/barista/my-shifts', label: 'My Shifts', icon: FaCalendarAlt, iconColor: 'text-success', description: 'View shift schedule' },
   { path: '/barista/attendance', label: 'Attendance', icon: FaUserCheck, iconColor: 'text-primary', description: 'Check in/out' },
   { path: '/barista/leave-request', label: 'Leave Request', icon: FaCalendarAlt, iconColor: 'text-danger', description: 'Request time off' },
-  { path: '/barista/performance', label: 'Performance', icon: FaChartLine, iconColor: 'text-warning', description: 'View your performance' },
+  { path: '/barista/my-performance', label: 'Performance', icon: FaChartLine, iconColor: 'text-warning', description: 'View your performance' },
 ];
 
 // All barista items combined (for sidebar)
@@ -54,18 +54,18 @@ export const BARISTA_NAV_ITEMS = [...BARISTA_OPERATIONS_ITEMS, ...BARISTA_WORKFO
 
 // Kitchen Staff navigation - Operations
 export const KITCHEN_OPERATIONS_ITEMS = [
-  { path: '/kitchen/orders', label: 'Food Orders', icon: FaUtensils, iconColor: 'text-primary', description: 'View food order queue' },
-  { path: '/kitchen/completed', label: 'Completed Orders', icon: FaCheckCircle, iconColor: 'text-success', description: 'View completed food orders' },
+  { path: '/kitchen/food-order-queue', label: 'Food Orders', icon: FaUtensils, iconColor: 'text-primary', description: 'View food order queue' },
+  { path: '/kitchen/completed-food-orders', label: 'Completed Orders', icon: FaCheckCircle, iconColor: 'text-success', description: 'View completed food orders' },
   { path: '/kitchen/inventory', label: 'Inventory', icon: FaBoxes, iconColor: 'text-secondary', description: 'Kitchen inventory checklist' },
 ];
 
 // Kitchen Staff navigation - Workforce
 export const KITCHEN_WORKFORCE_ITEMS = [
-  { path: '/kitchen/tasks', label: 'My Tasks', icon: FaTasks, iconColor: 'text-info', description: 'View assigned tasks' },
-  { path: '/kitchen/shifts', label: 'My Shifts', icon: FaCalendarAlt, iconColor: 'text-success', description: 'View shift schedule' },
+  { path: '/kitchen/my-tasks', label: 'My Tasks', icon: FaTasks, iconColor: 'text-info', description: 'View assigned tasks' },
+  { path: '/kitchen/my-shifts', label: 'My Shifts', icon: FaCalendarAlt, iconColor: 'text-success', description: 'View shift schedule' },
   { path: '/kitchen/attendance', label: 'Attendance', icon: FaUserCheck, iconColor: 'text-primary', description: 'Check in/out' },
   { path: '/kitchen/leave-request', label: 'Leave Request', icon: FaCalendarAlt, iconColor: 'text-danger', description: 'Request time off' },
-  { path: '/kitchen/performance', label: 'Performance', icon: FaChartLine, iconColor: 'text-warning', description: 'View your performance' },
+  { path: '/kitchen/my-performance', label: 'Performance', icon: FaChartLine, iconColor: 'text-warning', description: 'View your performance' },
 ];
 
 // All kitchen staff items combined (for sidebar)

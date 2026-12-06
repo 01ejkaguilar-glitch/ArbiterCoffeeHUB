@@ -14,12 +14,13 @@ import ResponsiveTable from '../../components/responsive/Table';
 import ResponsiveCard from '../../components/responsive/Card';
 
 const blankForm = () => ({
-  employee_id: '', review_period: '', overall_score: '', punctuality_score: '',
-  quality_score: '', teamwork_score: '', comments: '', reviewed_by: '',
+  employee_id: '', review_period_start: '', review_period_end: '',
+  speed_score: '', quality_score: '', attendance_score: '',
+  teamwork_score: '', customer_service_score: '', comments: '',
 });
 
 const ScoreBar = ({ score }) => {
-  const pct = Math.min(100, Math.max(0, parseFloat(score) || 0)) * 10;
+  const pct = Math.min(100, Math.max(0, (parseFloat(score) || 0) * 20));
   const color = pct >= 80 ? 'var(--color-dark-green)' : pct >= 60 ? 'var(--color-warning)' : 'var(--color-danger)';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
@@ -36,7 +37,7 @@ const StarRating = ({ score }) => {
   return (
     <span style={{ color: '#f59e0b', letterSpacing: 1 }}>
       {[1, 2, 3, 4, 5].map(i => (
-        <FaStar key={i} style={{ opacity: i <= Math.round(val / 2) ? 1 : .25 }} />
+        <FaStar key={i} style={{ opacity: i <= Math.round(val) ? 1 : .25 }} />
       ))}
     </span>
   );
@@ -67,8 +68,14 @@ const AdminPerformance = () => {
   const fetchReviews = useCallback(async () => {
     setLoading(true);
     try {
-      const params = periodFilter ? `?period=${encodeURIComponent(periodFilter)}` : '';
-      const res = await apiService.get(`${API_ENDPOINTS.WORKFORCE.PERFORMANCE_REVIEWS}${params}`);
+      let query = '';
+      if (periodFilter) {
+        const [yr, mo] = periodFilter.split('-').map(Number);
+        const startDate = `${periodFilter}-01`;
+        const endDate = new Date(yr, mo, 0).toISOString().slice(0, 10);
+        query = `?start_date=${startDate}&end_date=${endDate}`;
+      }
+      const res = await apiService.get(`${API_ENDPOINTS.WORKFORCE.PERFORMANCE_REVIEWS}${query}`);
       if (res.success) {
         const d = Array.isArray(res.data) ? res.data : (res.data?.data || []);
         setReviews(d);
@@ -77,8 +84,8 @@ const AdminPerformance = () => {
         setStats({
           total:             d.length,
           avgScore:          avg.toFixed(1),
-          excellent:         d.filter(r => parseFloat(r.overall_score) >= 8).length,
-          needsImprovement:  d.filter(r => parseFloat(r.overall_score) < 6 && r.overall_score).length,
+          excellent:         d.filter(r => parseFloat(r.overall_score) >= 4).length,
+          needsImprovement:  d.filter(r => parseFloat(r.overall_score) < 3 && r.overall_score).length,
         });
       }
     } catch { setError('Failed to load performance reviews.'); }
@@ -91,14 +98,15 @@ const AdminPerformance = () => {
   const openEdit = (review) => {
     setSelected(review);
     setFormData({
-      employee_id:       review.employee_id || '',
-      review_period:     review.review_period || '',
-      overall_score:     review.overall_score || '',
-      punctuality_score: review.punctuality_score || '',
-      quality_score:     review.quality_score || '',
-      teamwork_score:    review.teamwork_score || '',
-      comments:          review.comments || '',
-      reviewed_by:       review.reviewed_by || '',
+      employee_id:            review.employee_id || '',
+      review_period_start:    review.review_period_start ? String(review.review_period_start).slice(0, 10) : '',
+      review_period_end:      review.review_period_end ? String(review.review_period_end).slice(0, 10) : '',
+      speed_score:            review.speed_score ?? '',
+      quality_score:          review.quality_score ?? '',
+      attendance_score:       review.attendance_score ?? '',
+      teamwork_score:         review.teamwork_score ?? '',
+      customer_service_score: review.customer_service_score ?? '',
+      comments:               review.comments || '',
     });
     setShowModal(true);
   };
@@ -108,18 +116,22 @@ const AdminPerformance = () => {
     setSaving(true);
     try {
       const payload = {
-        ...formData,
-        overall_score:     parseFloat(formData.overall_score)     || null,
-        punctuality_score: parseFloat(formData.punctuality_score) || null,
-        quality_score:     parseFloat(formData.quality_score)     || null,
-        teamwork_score:    parseFloat(formData.teamwork_score)    || null,
+        employee_id:            formData.employee_id,
+        review_period_start:    formData.review_period_start,
+        review_period_end:      formData.review_period_end,
+        speed_score:            parseFloat(formData.speed_score) || 0,
+        quality_score:          parseFloat(formData.quality_score) || 0,
+        attendance_score:       parseFloat(formData.attendance_score) || 0,
+        teamwork_score:         parseFloat(formData.teamwork_score) || 0,
+        customer_service_score: parseFloat(formData.customer_service_score) || 0,
+        comments:               formData.comments || null,
       };
       const res = selected
         ? await apiService.put(API_ENDPOINTS.WORKFORCE.PERFORMANCE_REVIEW_DETAIL(selected.id), payload)
         : await apiService.post(API_ENDPOINTS.WORKFORCE.PERFORMANCE_REVIEWS, payload);
       if (res.success) { setShowModal(false); fetchReviews(); }
       else setError(res.message || 'Save failed.');
-    } catch { setError('Failed to save review.'); }
+    } catch (err) { setError(err?.response?.data?.message || 'Failed to save review.'); }
     finally { setSaving(false); }
   };
 
@@ -138,12 +150,13 @@ const AdminPerformance = () => {
 
   const empName = id => {
     const e = employees.find(e => String(e.id) === String(id));
-    return e ? e.name : id ? `#${id}` : '—';
+    return e ? (e.user?.name || e.name || `#${id}`) : id ? `#${id}` : '—';
   };
 
   const filtered = reviews.filter(r => {
     const q = search.toLowerCase();
-    return empName(r.employee_id).toLowerCase().includes(q) || (r.review_period || '').toLowerCase().includes(q);
+    const periodText = `${r.review_period_start || ''} ${r.review_period_end || ''}`.toLowerCase();
+    return empName(r.employee_id).toLowerCase().includes(q) || periodText.includes(q);
   });
 
   return (
@@ -154,8 +167,8 @@ const AdminPerformance = () => {
         <div className="wf-stat-grid">
           {[
             { label: 'Total Reviews',     val: stats.total,            icon: <FaChartLine />,  color: 'blue'  },
-            { label: 'Avg. Score',         val: `${stats.avgScore}/10`, icon: <FaStar />,       color: 'amber' },
-            { label: 'Excellent (≥8)',     val: stats.excellent,        icon: <FaMedal />,      color: 'green' },
+            { label: 'Avg. Score',         val: `${stats.avgScore}/5`,  icon: <FaStar />,       color: 'amber' },
+            { label: 'Excellent (≥4)',     val: stats.excellent,        icon: <FaMedal />,      color: 'green' },
             { label: 'Needs Improvement', val: stats.needsImprovement,  icon: <FaUserCheck />,  color: 'red'   },
           ].map(({ label, val, icon, color }) => (
             <ResponsiveCard className={`wf-stat-card ${color}-soft`} key={label}>
@@ -197,7 +210,7 @@ const AdminPerformance = () => {
           <thead className="table-light">
             <tr>
               <th>Employee</th><th>Period</th><th>Overall</th>
-              <th>Punctuality</th><th>Quality</th><th>Teamwork</th>
+              <th>Attendance</th><th>Quality</th><th>Teamwork</th>
               <th>Rating</th><th>Actions</th>
             </tr>
           </thead>
@@ -209,9 +222,13 @@ const AdminPerformance = () => {
             ) : filtered.map(review => (
               <tr key={review.id}>
                 <td className="fw-bold">{empName(review.employee_id)}</td>
-                <td className="text-muted">{review.review_period || '—'}</td>
+                <td className="text-muted">
+                  {review.review_period_start && review.review_period_end
+                    ? `${String(review.review_period_start).slice(0, 10)} – ${String(review.review_period_end).slice(0, 10)}`
+                    : (review.review_period || '—')}
+                </td>
                 <td style={{ minWidth: 130 }}><ScoreBar score={review.overall_score} /></td>
-                <td style={{ minWidth: 110 }}><ScoreBar score={review.punctuality_score} /></td>
+                <td style={{ minWidth: 110 }}><ScoreBar score={review.attendance_score ?? review.punctuality_score} /></td>
                 <td style={{ minWidth: 100 }}><ScoreBar score={review.quality_score} /></td>
                 <td style={{ minWidth: 100 }}><ScoreBar score={review.teamwork_score} /></td>
                 <td><StarRating score={review.overall_score} /></td>
@@ -249,76 +266,43 @@ const AdminPerformance = () => {
                       {...field('employee_id')}
                     >
                       <option value="">Select employee…</option>
-                      {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                      {employees.map(e => <option key={e.id} value={e.id}>{e.user?.name || e.name}</option>)}
                     </ResponsiveForm.Control>
                   </div>
-                  <div>
-                    <ResponsiveForm.Label className="wf-form-label">Review Period</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="month"
-                      {...field('review_period')}
-                    />
+                  <div className="wf-form-row wf-2col" style={{ marginBottom: 0 }}>
+                    <div>
+                      <ResponsiveForm.Label className="wf-form-label">Period Start *</ResponsiveForm.Label>
+                      <ResponsiveForm.Control type="date" required {...field('review_period_start')} />
+                    </div>
+                    <div>
+                      <ResponsiveForm.Label className="wf-form-label">Period End *</ResponsiveForm.Label>
+                      <ResponsiveForm.Control type="date" required {...field('review_period_end')} />
+                    </div>
                   </div>
                 </div>
                 <div className="wf-form-row wf-2col">
                   <div>
-                    <ResponsiveForm.Label className="wf-form-label">Overall Score (0-10)</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="number"
-                      min="0"
-                      max="10"
-                      step="0.1"
-                      className="wf-field-input"
-                      placeholder="e.g. 8.5"
-                      {...field('overall_score')}
-                    />
+                    <ResponsiveForm.Label className="wf-form-label">Speed Score (0-5) *</ResponsiveForm.Label>
+                    <ResponsiveForm.Control type="number" min="0" max="5" step="0.1" required className="wf-field-input" placeholder="e.g. 4.5" {...field('speed_score')} />
                   </div>
                   <div>
-                    <ResponsiveForm.Label className="wf-form-label">Punctuality Score (0-10)</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="number"
-                      min="0"
-                      max="10"
-                      step="0.1"
-                      className="wf-field-input"
-                      placeholder="e.g. 9.0"
-                      {...field('punctuality_score')}
-                    />
+                    <ResponsiveForm.Label className="wf-form-label">Attendance Score (0-5) *</ResponsiveForm.Label>
+                    <ResponsiveForm.Control type="number" min="0" max="5" step="0.1" required className="wf-field-input" placeholder="e.g. 4.5" {...field('attendance_score')} />
                   </div>
                 </div>
                 <div className="wf-form-row wf-2col">
                   <div>
-                    <ResponsiveForm.Label className="wf-form-label">Quality Score (0-10)</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="number"
-                      min="0"
-                      max="10"
-                      step="0.1"
-                      className="wf-field-input"
-                      placeholder="e.g. 8.0"
-                      {...field('quality_score')}
-                    />
+                    <ResponsiveForm.Label className="wf-form-label">Quality Score (0-5) *</ResponsiveForm.Label>
+                    <ResponsiveForm.Control type="number" min="0" max="5" step="0.1" required className="wf-field-input" placeholder="e.g. 4.0" {...field('quality_score')} />
                   </div>
                   <div>
-                    <ResponsiveForm.Label className="wf-form-label">Teamwork Score (0-10)</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="number"
-                      min="0"
-                      max="10"
-                      step="0.1"
-                      className="wf-field-input"
-                      placeholder="e.g. 7.5"
-                      {...field('teamwork_score')}
-                    />
+                    <ResponsiveForm.Label className="wf-form-label">Teamwork Score (0-5) *</ResponsiveForm.Label>
+                    <ResponsiveForm.Control type="number" min="0" max="5" step="0.1" required className="wf-field-input" placeholder="e.g. 4.5" {...field('teamwork_score')} />
                   </div>
                 </div>
                 <div className="wf-form-row">
-                  <ResponsiveForm.Label className="wf-form-label">Reviewed By</ResponsiveForm.Label>
-                  <ResponsiveForm.Control
-                    type="text"
-                    placeholder="Reviewer name"
-                    {...field('reviewed_by')}
-                  />
+                  <ResponsiveForm.Label className="wf-form-label">Customer Service Score (0-5) *</ResponsiveForm.Label>
+                  <ResponsiveForm.Control type="number" min="0" max="5" step="0.1" required className="wf-field-input" placeholder="e.g. 4.5" {...field('customer_service_score')} />
                 </div>
                 <div className="wf-form-row">
                   <ResponsiveForm.Label className="wf-form-label">Comments</ResponsiveForm.Label>

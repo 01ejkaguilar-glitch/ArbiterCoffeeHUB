@@ -13,10 +13,20 @@ import { useNotificationSystem } from '../../components/common/NotificationSyste
 import './AdminWorkforce.css';
 
 const DAYS   = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const fmtTime = t => t ? t.slice(0, 5) : '—';
+const extractHHmm = (t) => {
+  if (!t) return '';
+  const s = String(t);
+  if (/^\d{2}:\d{2}/.test(s)) return s.slice(0, 5);
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  return '';
+};
+const fmtTime = t => extractHHmm(t) || '—';
 const normalizeShift = (shift, fallbackDate = '') => ({
   ...shift,
-  shift_date: shift.shift_date || shift.date || fallbackDate || '',
+  shift_date: String(shift.shift_date || shift.date || fallbackDate || '').slice(0, 10),
 });
 const getWeekStart = (d = new Date()) => {
   const day = new Date(d);
@@ -50,7 +60,6 @@ const AdminShifts = () => {
   // Break timer state
   const [breakTimer, setBreakTimer]   = useState(null);
   const [isOnBreak, setIsOnBreak]     = useState(false);
-  const [breakStartTime, setBreakStartTime] = useState(null);
   const [elapsedBreakTime, setElapsedBreakTime] = useState(0);
   // Notification system
   const { showSuccessNotification, showErrorNotification } = useNotificationSystem();
@@ -153,8 +162,8 @@ const AdminShifts = () => {
   const openAdd = () => { setSelected(null); setFormData(blankForm()); setFormErrors({}); setShowModal(true); };
   const openEdit = (sh) => {
     setSelected(sh);
-    setFormData({ employee_id: sh.employee_id || '', shift_date: sh.shift_date || sh.date || '',
-      start_time: sh.start_time?.slice(0, 5) || '08:00', end_time: sh.end_time?.slice(0, 5) || '16:00',
+    setFormData({ employee_id: sh.employee_id || '', shift_date: String(sh.shift_date || sh.date || '').slice(0, 10),
+      start_time: extractHHmm(sh.start_time) || '08:00', end_time: extractHHmm(sh.end_time) || '16:00',
       notes: sh.notes || '' });
     setFormErrors({});
     setShowModal(true);
@@ -201,7 +210,7 @@ const AdminShifts = () => {
 
   const empName = useCallback((id) => {
     const e = employees.find(e => String(e.id) === String(id));
-    return e ? e.name : `#${id}`;
+    return e ? (e.user?.name || e.name || `#${id}`) : `#${id}`;
   }, [employees]);
 
   // Shift swap request
@@ -217,11 +226,11 @@ const AdminShifts = () => {
 
   // Break timer functionality
   const startBreak = async () => {
+    const startedAt = new Date();
     setIsOnBreak(true);
-    setBreakStartTime(new Date());
     // Start break timer
     const interval = setInterval(() => {
-      setElapsedBreakTime(Date.now() - breakStartTime.getTime());
+      setElapsedBreakTime(Date.now() - startedAt.getTime());
     }, 1000);
     // Store interval ID to clear later
     setBreakTimer(interval);
@@ -364,8 +373,10 @@ const AdminShifts = () => {
                 ) : filtered.length === 0 ? (
                   <tr><td colSpan={7} className="wf-empty"><FaCalendarAlt size={26} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No shifts found.</td></tr>
                 ) : filtered.map(sh => {
-                  const hrs = sh.start_time && sh.end_time
-                    ? (new Date(`2000-01-01T${sh.end_time}`) - new Date(`2000-01-01T${sh.start_time}`)) / 3600000
+                  const st = extractHHmm(sh.start_time);
+                  const et = extractHHmm(sh.end_time);
+                  const hrs = st && et
+                    ? ((new Date(`2000-01-01T${et}`) - new Date(`2000-01-01T${st}`)) / 3600000).toFixed(1)
                     : null;
                   return (
                     <tr key={sh.id}>
@@ -450,7 +461,7 @@ const AdminShifts = () => {
                     <label className="wf-form-label">Employee *</label>
                     <select className="wf-field-select" required {...field('employee_id')}>
                       <option value="">Select employee…</option>
-                      {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                      {employees.map(e => <option key={e.id} value={e.id}>{e.user?.name || e.name}</option>)}
                     </select>
                   </div>
                   <div className="wf-form-row">

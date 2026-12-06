@@ -39,7 +39,7 @@ class FeedbackService {
     try {
       const response = await apiService.get(
         API_ENDPOINTS.FEEDBACK.STATS,
-        { params: filters }
+        filters
       );
 
       return {

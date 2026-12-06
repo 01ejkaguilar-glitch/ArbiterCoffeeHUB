@@ -17,7 +17,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import { useToast } from '../../components/animations/Toast';
 import AddressSelector from '../../components/checkout/AddressSelector';
 import SEO from '../../components/SEO';
@@ -381,7 +381,7 @@ const CheckoutPage = () => {
                         className="co-summary-img"
                         src={
                           item.product?.image_url
-                            ? `${BACKEND_BASE_URL}${item.product.image_url}`
+                            ? resolveMediaUrl(item.product.image_url)
                             : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIGZpbGw9IiNmMGYwZjAiLz48dGV4dCB4PSIzMCIgeT0iMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuMzVlbSIgZmlsbD0iI2FhYSIgZm9udC1zaXplPSIxMCI+Q29mZmVlPC90ZXh0Pjwvc3ZnPg=='
                         }
                         alt={item.product?.name}

@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import PropTypes from 'prop-types';
 import './Modal.css';
+
+const ModalContext = createContext({ onHide: () => {} });
 
 const ResponsiveModal = ({
   show = false,
@@ -8,6 +10,9 @@ const ResponsiveModal = ({
   children,
   backdrop = true,
   keyboard = true,
+  size,
+  centered = false,
+  className = '',
   ...props
 }) => {
   if (!show) {
@@ -20,67 +25,107 @@ const ResponsiveModal = ({
     }
   };
 
+  const handleBackdropClick = (e) => {
+    if (backdrop && backdrop !== 'static' && e.target === e.currentTarget && onHide) {
+      onHide();
+    }
+  };
+
+  const dialogClasses = [
+    'modal-dialog',
+    size ? `modal-${size}` : '',
+    centered ? 'modal-dialog-centered' : '',
+  ].filter(Boolean).join(' ');
+
   return (
-    <div
-      className={`modal ${backdrop ? 'show' : ''} d-block`}
-      tabIndex="-1"
-      role="dialog"
-      style={{ display: 'block' }}
-      onKeyDown={handleKeyDown}
-      {...props}
-    >
-      <div className="modal-dialog" role="document">
-        <div className="modal-content">
-          {children}
+    <ModalContext.Provider value={{ onHide: onHide || (() => {}) }}>
+      {backdrop && <div className="modal-backdrop fade show" />}
+      <div
+        className={`modal fade show d-block${className ? ` ${className}` : ''}`}
+        tabIndex="-1"
+        role="dialog"
+        style={{ display: 'block' }}
+        onKeyDown={handleKeyDown}
+        onClick={handleBackdropClick}
+        {...props}
+      >
+        <div className={dialogClasses} role="document">
+          <div className="modal-content">
+            {children}
+          </div>
         </div>
       </div>
-
-      {/* Backdrop */}
-      {backdrop && (
-        <div
-          className="modal-backdrop fade show"
-          onClick={onHide}
-        />
-      )}
-    </div>
+    </ModalContext.Provider>
   );
 };
 
 ResponsiveModal.propTypes = {
   show: PropTypes.bool,
-  onHide: PropTypes.func.isRequired,
+  onHide: PropTypes.func,
   children: PropTypes.node.isRequired,
-  backdrop: PropTypes.bool,
-  keyboard: PropTypes.bool
+  backdrop: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
+  keyboard: PropTypes.bool,
+  size: PropTypes.string,
+  centered: PropTypes.bool,
+  className: PropTypes.string,
 };
 
-// Sub-components for semantic structure
-ResponsiveModal.Header = ({
+const ModalHeader = ({
   children,
   className = '',
-  closeButton = true,
+  closeButton = false,
+  onHide: propOnHide,
   ...props
 }) => {
+  const ctx = useContext(ModalContext);
+  const handleClose = propOnHide || ctx.onHide;
   return (
-    <div
-      className={`modal-header ${className}`}
-      {...props}
-    >
+    <div className={`modal-header ${className}`} {...props}>
+      {children}
       {closeButton && (
         <button
           type="button"
-          className="close"
-          data-dismiss="modal"
+          className="btn-close"
           aria-label="Close"
-          onClick={props.onHide || (() => {})}
-        >
-          <span aria-hidden="true">&times;</span>
-        </button>
+          onClick={handleClose}
+        />
       )}
-      {children}
     </div>
   );
 };
+ResponsiveModal.Header = ModalHeader;
+
+const ModalTitle = ({
+  children,
+  className = '',
+  ...props
+}) => (
+  <h5 className={`modal-title ${className}`} {...props}>
+    {children}
+  </h5>
+);
+ResponsiveModal.Title = ModalTitle;
+
+const ModalCloseButton = ({
+  children,
+  className = '',
+  onClick,
+  ...props
+}) => {
+  const ctx = useContext(ModalContext);
+  return (
+    <button
+      type="button"
+      className={`btn-close ${className}`}
+      aria-label="Close"
+      onClick={onClick || ctx.onHide}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+};
+ResponsiveModal.CloseButton = ModalCloseButton;
 
 ResponsiveModal.Body = ({
   children,

@@ -3,7 +3,7 @@ import { Row, Col, Card } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaHistory, FaTimes } from 'react-icons/fa';
-import { BACKEND_BASE_URL } from '../../config/api';
+import { resolveMediaUrl } from '../../config/api';
 import './RecentlyViewed.css';
 
 const STORAGE_KEY = 'arbiter_recently_viewed';
@@ -214,7 +214,7 @@ const RecentlyViewed = ({
                       <div className="card-image-container">
                         {item.image_url ? (
                           <img
-                            src={`${BACKEND_BASE_URL}${item.image_url}`}
+                            src={resolveMediaUrl(item.image_url)}
                             alt={item.name}
                             className="card-image"
                             width="300"

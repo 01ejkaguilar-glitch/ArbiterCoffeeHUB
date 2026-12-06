@@ -26,9 +26,10 @@ export const AuthProvider = ({ children }) => {
     try {
       await apiService.post(API_ENDPOINTS.AUTH.LOGOUT);
     } finally {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('tokenExpiry');
+      ['authToken', 'user', 'tokenExpiry', 'sessionOnly'].forEach((k) => {
+        localStorage.removeItem(k);
+        sessionStorage.removeItem(k);
+      });
       setUser(null);
       setIsAuthenticated(false);
     }
@@ -44,8 +45,9 @@ export const AuthProvider = ({ children }) => {
         const expiryDate = new Date();
         expiryDate.setDate(expiryDate.getDate() + 7); // Add 7 days
 
-        localStorage.setItem('authToken', token);
-        localStorage.setItem('tokenExpiry', expiryDate.toISOString());
+        const targetStorage = sessionStorage.getItem('authToken') ? sessionStorage : localStorage;
+        targetStorage.setItem('authToken', token);
+        targetStorage.setItem('tokenExpiry', expiryDate.toISOString());
 
         return true;
       }
@@ -57,9 +59,10 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuth = useCallback(async () => {
     try {
-      const token = localStorage.getItem('authToken');
-      const storedUser = localStorage.getItem('user');
-      const tokenExpiry = localStorage.getItem('tokenExpiry');
+      const activeStorage = sessionStorage.getItem('authToken') ? sessionStorage : localStorage;
+      const token = activeStorage.getItem('authToken');
+      const storedUser = activeStorage.getItem('user');
+      const tokenExpiry = activeStorage.getItem('tokenExpiry');
 
       if (!token) {
         setLoading(false);
@@ -100,8 +103,9 @@ export const AuthProvider = ({ children }) => {
         };
         setUser(normalizedUser);
         setIsAuthenticated(true);
-        // Update stored user data
-        localStorage.setItem('user', JSON.stringify(normalizedUser));
+        // Update stored user data in the active storage
+        const targetStorage = sessionStorage.getItem('authToken') ? sessionStorage : localStorage;
+        targetStorage.setItem('user', JSON.stringify(normalizedUser));
       } else {
         throw new Error('Invalid response');
       }
@@ -109,7 +113,7 @@ export const AuthProvider = ({ children }) => {
       // Handle different error types
       if (error.message === 'No internet connection') {
         // Offline - use cached data
-        const storedUser = localStorage.getItem('user');
+        const storedUser = sessionStorage.getItem('user') || localStorage.getItem('user');
         if (storedUser) {
           try {
             const userData = JSON.parse(storedUser);
@@ -126,7 +130,7 @@ export const AuthProvider = ({ children }) => {
         logout();
       } else {
         // Other errors - try to use cached data
-        const storedUser = localStorage.getItem('user');
+        const storedUser = sessionStorage.getItem('user') || localStorage.getItem('user');
         if (storedUser) {
           try {
             const userData = JSON.parse(storedUser);
@@ -174,17 +178,26 @@ export const AuthProvider = ({ children }) => {
       });
 
       if (response.success) {
+        if (response.data?.requires_2fa) {
+          return {
+            success: false,
+            requires_2fa: true,
+            temp_token: response.data.temp_token,
+            message: response.message || 'Two-factor authentication required',
+          };
+        }
+
         const { token, user } = response.data;
 
         // Normalize roles to an array (same as register/checkAuth)
         const normalizedUser = {
           ...user,
-          roles: Array.isArray(user.roles) ? user.roles : (user.roles ? Object.values(user.roles) : [])
+          roles: Array.isArray(user?.roles) ? user.roles : (user?.roles ? Object.values(user.roles) : [])
         };
 
-        // Calculate token expiry based on rememberMe
+        // Match backend 7-day token expiration
         const expiryDate = new Date();
-        expiryDate.setDate(expiryDate.getDate() + (rememberMe ? 30 : 7));
+        expiryDate.setDate(expiryDate.getDate() + 7);
 
         const storage = rememberMe ? localStorage : sessionStorage;
         // Clear both storages first
@@ -192,16 +205,11 @@ export const AuthProvider = ({ children }) => {
           localStorage.removeItem(k);
           sessionStorage.removeItem(k);
         });
-        // Store in chosen storage (localStorage or sessionStorage)
+        // Store in chosen storage only (sessionStorage when rememberMe is false)
         storage.setItem('authToken', token);
         storage.setItem('user', JSON.stringify(normalizedUser));
         storage.setItem('tokenExpiry', expiryDate.toISOString());
         storage.setItem('sessionOnly', (!rememberMe).toString());
-        // Also store in localStorage for checkAuth compatibility
-        localStorage.setItem('authToken', token);
-        localStorage.setItem('user', JSON.stringify(normalizedUser));
-        localStorage.setItem('tokenExpiry', expiryDate.toISOString());
-        localStorage.setItem('sessionOnly', (!rememberMe).toString());
 
         setUser(normalizedUser);
         setIsAuthenticated(true);

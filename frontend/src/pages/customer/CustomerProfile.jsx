@@ -13,7 +13,7 @@ import {
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import { useEscapeKey, useFocusTrap } from '../../hooks/useKeyboardNavigation';
 import useApiError from '../../hooks/useApiError';
 import './CustomerProfile.css';
@@ -226,8 +226,12 @@ const CustomerProfile = () => {
       getErrorInfo({ message: 'New password and confirmation do not match' });
       return;
     }
-    if (newPwd.length < 8) {
-      getErrorInfo({ message: 'New password must be at least 8 characters' });
+    if (newPwd.length < 12) {
+      getErrorInfo({ message: 'New password must be at least 12 characters' });
+      return;
+    }
+    if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/.test(newPwd)) {
+      getErrorInfo({ message: 'New password must include uppercase, lowercase, number, and special character' });
       return;
     }
 
@@ -357,7 +361,7 @@ const CustomerProfile = () => {
       <section className="cpf-header">
         <div className="cpf-avatar-wrap">
           <img
-            src={profile?.profile_picture ? `${BACKEND_BASE_URL}${profile.profile_picture}` : DEFAULT_AVATAR}
+            src={profile?.profile_picture ? resolveMediaUrl(profile.profile_picture) : DEFAULT_AVATAR}
             alt={profile?.name || 'Profile'}
             className="cpf-avatar"
           />
@@ -432,7 +436,7 @@ const CustomerProfile = () => {
                   </div>
                   <div className="cpf-form-group">
                     <label className="cpf-form-label" htmlFor="cpf-birthday">Birthday</label>
-                    <input id="cpf-birthday" type="date" name="birthday" className="cpf-form-input" defaultValue={profile?.birthday} />
+                    <input id="cpf-birthday" type="date" name="birthday" className="cpf-form-input" defaultValue={profile?.birthday ? String(profile.birthday).slice(0, 10) : ''} />
                   </div>
                   <div className="cpf-form-group full-width">
                     <label className="cpf-form-label" htmlFor="cpf-address">Address</label>
@@ -572,11 +576,11 @@ const CustomerProfile = () => {
                   </div>
                   <div className="cpf-form-group">
                     <label className="cpf-form-label" htmlFor="cpf-new-pw">New Password</label>
-                    <input id="cpf-new-pw" type="password" name="new_password" className="cpf-form-input" required minLength={8} />
+                    <input id="cpf-new-pw" type="password" name="new_password" className="cpf-form-input" required minLength={12} />
                   </div>
                   <div className="cpf-form-group">
                     <label className="cpf-form-label" htmlFor="cpf-con-pw">Confirm Password</label>
-                    <input id="cpf-con-pw" type="password" name="confirm_password" className="cpf-form-input" required minLength={8} />
+                    <input id="cpf-con-pw" type="password" name="confirm_password" className="cpf-form-input" required minLength={12} />
                   </div>
                 </div>
                 <button type="submit" className="cpf-btn cpf-btn-outline" disabled={saving}>
@@ -676,7 +680,7 @@ const CustomerProfile = () => {
           </ResponsiveModal.Body>
           <ResponsiveModal.Footer>
             <button type="button" className="cpf-btn cpf-btn-outline" onClick={() => setShowDeactivateModal(false)}>
-              )}</button>
+              Cancel</button>
             <button
               type="button"
               className="cpf-btn cpf-btn-danger"

@@ -86,13 +86,18 @@ const ContactPage = () => {
     setSuccess(false);
 
     try {
-      const response = await apiService.post(API_ENDPOINTS.CONTACT.SUBMIT, formData);
+      const payload = {
+        ...formData,
+        phone: formData.phone ? formData.phone.replace(/\s+/g, '') : '',
+      };
+      const response = await apiService.post(API_ENDPOINTS.CONTACT.SUBMIT, payload);
       if (response.success) {
         setSuccess(true);
         setFormData({
           name: '',
           email: '',
           phone: '',
+          inquiry_type: 'general',
           subject: '',
           message: '',
         });
@@ -200,7 +205,7 @@ const ContactPage = () => {
                           name="phone"
                           value={formData.phone}
                           onChange={handleChange}
-                          placeholder="+63 912 345 6789"
+                          placeholder="+639123456789"
                         />
                       </ResponsiveForm.Group>
                     </ResponsiveCol>

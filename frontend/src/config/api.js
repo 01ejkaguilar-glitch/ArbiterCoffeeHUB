@@ -209,6 +209,12 @@ export const API_ENDPOINTS = {
     SUBMIT: `${API_BASE_URL}/contact`,
   },
 
+  // Feedback
+  FEEDBACK: {
+    SUBMIT: `${API_BASE_URL}/feedback`,
+    STATS: `${API_BASE_URL}/feedback/stats`,
+  },
+
   // Public
   PUBLIC: {
     OPERATING_HOURS: `${API_BASE_URL}/settings/operating-hours`,

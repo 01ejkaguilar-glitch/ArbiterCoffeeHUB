@@ -3,8 +3,11 @@ import PropTypes from 'prop-types';
 import './Button.css';
 
 const ResponsiveButton = ({
+  as: Component = 'button',
+  type = 'button',
   variant = 'primary',
   size = 'md',
+  className = '',
   children,
   onClick,
   disabled = false,
@@ -12,42 +15,37 @@ const ResponsiveButton = ({
   ...props
 }) => {
   const handleClick = (e) => {
-    // Prevent form submission when button is not explicitly type="submit"
-    if (!disabled) {
+    if (disabled) {
       e.preventDefault();
+      return;
     }
     if (onClick) {
       onClick(e);
     }
   };
 
-  const handleKeyDown = (e) => {
-    // Handle Enter and Space keys to trigger click
-    if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      if (onClick) {
-        onClick(e);
-      }
-    }
+  const classes = `btn btn-${variant} btn-${size}${disabled ? ' disabled' : ''}${block ? ' btn-block' : ''}${className ? ` ${className}` : ''}`;
+
+  const componentProps = {
+    className: classes,
+    onClick: handleClick,
+    ...(Component === 'button' ? { type, disabled } : { 'aria-disabled': disabled || undefined }),
+    ...props,
   };
 
   return (
-    <button
-      type="button"
-      className={`btn btn-${variant} btn-${size}${disabled ? ' disabled' : ''}${block ? ' btn-block' : ''}`}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      disabled={disabled}
-      {...props}
-    >
+    <Component {...componentProps}>
       {children}
-    </button>
+    </Component>
   );
 };
 
 ResponsiveButton.propTypes = {
-  variant: PropTypes.oneOf(['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark', 'link']),
+  as: PropTypes.elementType,
+  type: PropTypes.string,
+  variant: PropTypes.string,
   size: PropTypes.oneOf(['xs', 'sm', 'md', 'lg']),
+  className: PropTypes.string,
   children: PropTypes.node.isRequired,
   onClick: PropTypes.func,
   disabled: PropTypes.bool,

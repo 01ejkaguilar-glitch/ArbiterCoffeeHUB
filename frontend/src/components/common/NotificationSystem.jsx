@@ -104,21 +104,34 @@ export const NotificationProvider = ({ children }) => {
 
   // ─── Helper functions for different notification types ────
   const showOrderNotification = useCallback((order, action) => {
+    if (typeof order === 'string') {
+      addNotification({
+        type: action === 'error' || action === 'danger' ? 'warning' : (action || 'info'),
+        title: 'Order Update',
+        message: order,
+        icon: FaShoppingCart,
+      });
+      return;
+    }
+
+    if (!order) return;
+
+    const orderLabel = order.order_number || order.id || '';
     const messages = {
-      created: `Your order #${order.order_number} has been placed successfully!`,
-      confirmed: `Your order #${order.order_number} has been confirmed.`,
-      preparing: `Your order #${order.order_number} is being prepared.`,
-      ready: `Your order #${order.order_number} is ready for pickup!`,
-      completed: `Your order #${order.order_number} has been completed.`,
-      cancelled: `Your order #${order.order_number} has been cancelled.`,
+      created: `Your order #${orderLabel} has been placed successfully!`,
+      confirmed: `Your order #${orderLabel} has been confirmed.`,
+      preparing: `Your order #${orderLabel} is being prepared.`,
+      ready: `Your order #${orderLabel} is ready for pickup!`,
+      completed: `Your order #${orderLabel} has been completed.`,
+      cancelled: `Your order #${orderLabel} has been cancelled.`,
     };
     addNotification({
       type: action === 'cancelled' ? 'warning' : 'success',
       title: 'Order Update',
-      message: messages[action] || `Order #${order.order_number} status updated.`,
+      message: messages[action] || `Order #${orderLabel} status updated.`,
       icon: FaShoppingCart,
       data: { orderId: order.id, status: action },
-      action: { label: 'View Order', url: `/orders/${order.id}` },
+      action: order.id ? { label: 'View Order', url: `/orders/${order.id}` } : undefined,
     });
   }, [addNotification]);
 

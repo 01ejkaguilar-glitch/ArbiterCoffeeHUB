@@ -16,7 +16,7 @@ export const useProducts = (filters = {}) => {
   return useQuery({
     queryKey: productKeys.list(filters),
     queryFn: async () => {
-      const response = await apiService.get(API_ENDPOINTS.PRODUCTS.LIST);
+      const response = await apiService.get(API_ENDPOINTS.PRODUCTS.LIST, { per_page: 100 });
       
       if (response && response.success) {
         // Handle paginated response - extract the data array

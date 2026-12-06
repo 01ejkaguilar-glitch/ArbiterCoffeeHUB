@@ -71,11 +71,14 @@ const AdminTasks = () => {
 
   const openAdd  = () => { setSelected(null); setFormData(blankForm()); setShowModal(true); };
   const openEdit = (task) => {
+    const assigneeId = typeof task.assigned_to === 'object' && task.assigned_to !== null
+      ? task.assigned_to.id
+      : (task.assigned_to || task.employee_id || '');
     setSelected(task);
     setFormData({ title: task.title || '', description: task.description || '',
-      assigned_to: task.assigned_to || task.employee_id || '',
+      assigned_to: assigneeId,
       priority: task.priority || 'medium', status: task.status || 'pending',
-      due_date: task.due_date || '' });
+      due_date: task.due_date ? String(task.due_date).slice(0, 10) : '' });
     setShowModal(true);
   };
 
@@ -105,14 +108,17 @@ const AdminTasks = () => {
     onChange: e => setFormData(p => ({ ...p, [k]: e.target.value })),
   });
 
-  const empName = id => {
-    const e = employees.find(e => String(e.id) === String(id));
-    return e ? e.name : id ? `#${id}` : '—';
+  const empName = (val) => {
+    if (val && typeof val === 'object') {
+      return val.user?.name || val.name || `#${val.id}`;
+    }
+    const e = employees.find(e => String(e.id) === String(val));
+    return e ? (e.user?.name || e.name || `#${val}`) : val ? `#${val}` : '—';
   };
 
   const filtered = tasks.filter(t => {
     const q = search.toLowerCase();
-    const nameMatch   = (t.title || '').toLowerCase().includes(q) || empName(t.assigned_to).toLowerCase().includes(q);
+    const nameMatch   = (t.title || '').toLowerCase().includes(q) || empName(t.assigned_to || t.employee_id).toLowerCase().includes(q);
     const statusMatch = statusFilter   === 'all' || t.status   === statusFilter;
     const prioMatch   = priorityFilter === 'all' || t.priority === priorityFilter;
     return nameMatch && statusMatch && prioMatch;
@@ -154,6 +160,7 @@ const AdminTasks = () => {
           </select>
           <select className="wf-select" value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}>
             <option value="all">All Priorities</option>
+            <option value="urgent">Urgent</option>
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
@@ -165,74 +172,77 @@ const AdminTasks = () => {
         {/* Table */}
         <ResponsiveTable
           columns={[
-            { Header: 'Task', accessor: 'title' },
-            { Header: 'Assigned To', accessor: 'assigned_to' },
-            { Header: 'Priority', accessor: 'priority' },
-            { Header: 'Due Date', accessor: 'due_date' },
-            { Header: 'Status', accessor: 'status' },
-            { Header: 'Actions', accessor: 'actions' }
-          ]}
-          data={filtered.map(task => ({
-            id: task.id,
-            title: task.title,
-            description: task.description,
-            assigned_to: task.assigned_to || task.employee_id,
-            priority: task.priority,
-            status: task.status,
-            due_date: task.due_date,
-            overdue: overdue(task)
-          }))}
-          loading={loading}
-          emptyMessage={<><FaTasks size={28} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No tasks found.</>}
-        >
-          {(columnProps) => {
-            if (columnProps.column.accessor === 'title') {
-              return (
+            {
+              Header: 'Task',
+              accessor: 'title',
+              Cell: ({ row }) => (
                 <>
-                  <div className="wf-td-bold">{columnProps.value}</div>
-                  {columnProps.row.description && <div className="wf-td-muted" style={{ fontSize: '.75rem', marginTop: 2, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{columnProps.row.description}</div>}
-                  {columnProps.row.overdue && <span style={{ fontSize: '.7rem', color: '#ef4444', fontWeight: 600 }}>OVERDUE</span>}
+                  <div className="wf-td-bold">{row.original.title}</div>
+                  {row.original.description && (
+                    <div className="wf-td-muted" style={{ fontSize: '.75rem', marginTop: 2, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {row.original.description}
+                    </div>
+                  )}
+                  {overdue(row.original) && <span style={{ fontSize: '.7rem', color: '#ef4444', fontWeight: 600 }}>OVERDUE</span>}
                 </>
-              );
-            }
-
-            if (columnProps.column.accessor === 'assigned_to') {
-              return (
+              ),
+            },
+            {
+              Header: 'Assigned To',
+              accessor: 'assigned_to',
+              Cell: ({ row }) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
                   <FaUser size={10} style={{ color: '#9ca3af' }} />
-                  <span>{empName(columnProps.row.assigned_to)}</span>
+                  <span>{empName(row.original.assigned_to || row.original.employee_id)}</span>
                 </div>
-              );
-            }
-
-            if (columnProps.column.accessor === 'priority') {
-              return <PriorityBadge priority={columnProps.value} />;
-            }
-
-            if (columnProps.column.accessor === 'due_date') {
-              return <td className="wf-td-muted">{columnProps.value ? new Date(columnProps.value + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</td>;
-            }
-
-            if (columnProps.column.accessor === 'status') {
-              return <StatusBadge status={columnProps.value} />;
-            }
-
-            if (columnProps.column.accessor === 'actions') {
-              return (
+              ),
+            },
+            {
+              Header: 'Priority',
+              accessor: 'priority',
+              Cell: ({ value }) => <PriorityBadge priority={value} />,
+            },
+            {
+              Header: 'Due Date',
+              accessor: 'due_date',
+              Cell: ({ value }) => (
+                <span className="wf-td-muted">
+                  {value ? new Date(String(value).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                </span>
+              ),
+            },
+            {
+              Header: 'Status',
+              accessor: 'status',
+              Cell: ({ value }) => <StatusBadge status={value} />,
+            },
+            {
+              Header: 'Actions',
+              accessor: 'actions',
+              Cell: ({ row }) => (
                 <div className="wf-action-group">
-                  <ResponsiveButton variant="outline-secondary" size="sm" className="wf-action-btn edit" title="Edit" onClick={() => openEdit(columnProps.row)}>
+                  <ResponsiveButton variant="outline-secondary" size="sm" className="wf-action-btn edit" title="Edit" onClick={() => openEdit(row.original)}>
                     <FaEdit />
                   </ResponsiveButton>
-                  <ResponsiveButton variant="outline-danger" size="sm" className="wf-action-btn delete" title="Delete" onClick={() => { setToDelete(columnProps.row); setShowDelete(true); }}>
+                  <ResponsiveButton variant="outline-danger" size="sm" className="wf-action-btn delete" title="Delete" onClick={() => { setToDelete(row.original); setShowDelete(true); }}>
                     <FaTrash />
                   </ResponsiveButton>
                 </div>
-              );
+              ),
             }
-
-            return <td>{columnProps.cell}</td>;
-          }}
-        </ResponsiveTable>
+          ]}
+          data={filtered.map(task => ({
+            id: task.id,
+            original: task,
+            title: task.title,
+            assigned_to: task.assigned_to || task.employee_id,
+            priority: task.priority,
+            due_date: task.due_date,
+            status: task.status,
+          }))}
+          loading={loading}
+          emptyMessage={<><FaTasks size={28} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No tasks found.</>}
+        />
 
         {/* Add/Edit Modal */}
         {showModal && (
@@ -269,7 +279,7 @@ const AdminTasks = () => {
                       {...field('assigned_to')}
                     >
                       <option value="">Unassigned</option>
-                      {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                      {employees.map(e => <option key={e.id} value={e.id}>{e.user?.name || e.name}</option>)}
                     </ResponsiveForm.Control>
                   </ResponsiveForm.Group>
                   <ResponsiveForm.Group className="wf-form-row wf-2col">
@@ -282,6 +292,7 @@ const AdminTasks = () => {
                         <option value="low">Low</option>
                         <option value="medium">Medium</option>
                         <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
                       </ResponsiveForm.Control>
                     </div>
                     <div>

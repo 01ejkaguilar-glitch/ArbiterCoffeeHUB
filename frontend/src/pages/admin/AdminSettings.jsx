@@ -5,14 +5,14 @@ import {
   FaChevronUp, FaChevronDown, FaSave, FaUserCircle, FaSync,
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
 import useApiError from '../../hooks/useApiError';
 import './AdminSettings.css';
 
 // ─── Blank helpers ────────────────────────────────────────────────────────────
 const blankTimeline = () => ({ year: new Date().getFullYear(), title: '', description: '' });
-const blankMember   = () => ({ name: '', role: '', bio: '', photo_url: '', display_order: 0 });
+const blankMember   = () => ({ name: '', position: '', bio: '', photo_url: '', order: 0 });
 
 // ── Validation Functions ─────────────────────────────────────────────────────
 const validateTimelineField = (field, value) => {
@@ -33,6 +33,11 @@ const validateTimelineField = (field, value) => {
         error = 'Title is required';
       }
       break;
+    case 'description':
+      if (!value || value.trim() === '') {
+        error = 'Description is required';
+      }
+      break;
     default:
       break;
   }
@@ -47,8 +52,18 @@ const validateTeamMemberField = (field, value) => {
         error = 'Full name is required';
       }
       break;
+    case 'position':
+      if (!value || value.trim() === '') {
+        error = 'Position is required';
+      }
+      break;
+    case 'bio':
+      if (!value || value.trim() === '') {
+        error = 'Bio is required';
+      }
+      break;
     case 'photo_url':
-      if (value && value.trim() !== '') {
+      if (value && value.trim() !== '' && !value.startsWith('/')) {
         try {
           new URL(value);
         } catch (_) {
@@ -56,7 +71,7 @@ const validateTeamMemberField = (field, value) => {
         }
       }
       break;
-    case 'display_order':
+    case 'order':
       const orderNum = parseInt(value);
       if (value && !isNaN(orderNum) && orderNum < 0) {
         error = 'Display order must be 0 or greater';
@@ -99,6 +114,10 @@ const AdminSettings = () => {
     const titleError = validateTimelineField('title', tlForm.title);
     if (titleError) errors.title = titleError;
 
+    // Validate description
+    const descError = validateTimelineField('description', tlForm.description);
+    if (descError) errors.description = descError;
+
     setTlErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -110,13 +129,19 @@ const AdminSettings = () => {
     const nameError = validateTeamMemberField('name', tmForm.name);
     if (nameError) errors.name = nameError;
 
+    const posError = validateTeamMemberField('position', tmForm.position);
+    if (posError) errors.position = posError;
+
+    const bioError = validateTeamMemberField('bio', tmForm.bio);
+    if (bioError) errors.bio = bioError;
+
     // Validate photo_url
     const photoError = validateTeamMemberField('photo_url', tmForm.photo_url);
     if (photoError) errors.photo_url = photoError;
 
-    // Validate display_order
-    const orderError = validateTeamMemberField('display_order', tmForm.display_order);
-    if (orderError) errors.display_order = orderError;
+    // Validate order
+    const orderError = validateTeamMemberField('order', tmForm.order);
+    if (orderError) errors.order = orderError;
 
     setTmErrors(errors);
     return Object.keys(errors).length === 0;
@@ -204,8 +229,8 @@ const AdminSettings = () => {
   };
 
   // ── Team CRUD ───────────────────────────────────────────────────────────────
-  const openTmAdd  = () => { setSelected(null); setTmForm(blankMember()); setTmModal(true); };
-  const openTmEdit = (m) => { setSelected(m); setTmForm({ name: m.name || '', role: m.role || '', bio: m.bio || '', photo_url: m.photo_url || '', display_order: m.display_order || 0 }); setTmModal(true); };
+  const openTmAdd  = () => { setSelected(null); setTmForm(blankMember()); setTmErrors({}); setTmModal(true); };
+  const openTmEdit = (m) => { setSelected(m); setTmForm({ name: m.name || '', position: m.position || m.role || '', bio: m.bio || '', photo_url: m.photo_url || '', order: m.order ?? m.display_order ?? 0 }); setTmErrors({}); setTmModal(true); };
 
   const saveTm = async (e) => {
     e.preventDefault();
@@ -305,7 +330,7 @@ const AdminSettings = () => {
                                 <button className="as-icon-btn" title="Move up"   disabled={idx === 0}                   onClick={() => moveTl(idx, -1)}><FaChevronUp /></button>
                                 <button className="as-icon-btn" title="Move down" disabled={idx === timeline.length - 1} onClick={() => moveTl(idx, +1)}><FaChevronDown /></button>
                                 <button className="as-icon-btn" title="Edit" onClick={() => openTlEdit(item)}><FaEdit /></button>
-                                <button className="as-icon-btn" danger title="Delete" onClick={() => deleteTl(item)}><FaTrash /></button>
+                                <button className="as-icon-btn danger" title="Delete" onClick={() => deleteTl(item)}><FaTrash /></button>
                               </div>
                             </div>
                             {item.description && (
@@ -314,7 +339,6 @@ const AdminSettings = () => {
                               </div> )}
                           </>
                         </div>
-                    ))}
                     ))}
                   </div>
                 )}
@@ -356,11 +380,11 @@ const AdminSettings = () => {
                         <div className="as-entry-head">
                           <div className="as-entry-num">{idx + 1}</div>
                           {m.photo_url
-                            ? <img className="as-avatar-preview" src={m.photo_url} alt={m.name} loading="lazy" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />
+                            ? <img className="as-avatar-preview" src={resolveMediaUrl(m.photo_url)} alt={m.name} loading="lazy" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />
                             : <div className="as-avatar-placeholder" style={{ width: 32, height: 32, fontSize: '.9rem' }}><FaUserCircle /></div>}
                           <span className={`as-entry-title ${m.name ? '' : 'muted'}`}>
                             {m.name || 'Unnamed'}
-                            {m.role && <span style={{ fontWeight: 400, color: '#9ca3af', marginLeft: '.4rem', fontSize: '.8rem' }}>— {m.role}</span>}
+                            {(m.position || m.role) && <span style={{ fontWeight: 400, color: '#9ca3af', marginLeft: '.4rem', fontSize: '.8rem' }}>— {m.position || m.role}</span>}
                           </span>
                           <div className="as-entry-actions">
                             <button className="as-icon-btn" title="Edit" onClick={() => openTmEdit(m)}><FaEdit /></button>
@@ -401,8 +425,8 @@ const AdminSettings = () => {
               </div>
             </div>
             <div className="as-form-row">
-              <label className="as-label">Description</label>
-              <textarea className={`as-textarea ${tlErrors.description ? 'error' : ''}`} rows={3} placeholder="Describe this milestone…" {...tlField('description')} />
+              <label className="as-label">Description *</label>
+              <textarea className={`as-textarea ${tlErrors.description ? 'error' : ''}`} rows={3} required placeholder="Describe this milestone…" {...tlField('description')} />
               {tlErrors.description && <span className="as-error-message">{tlErrors.description}</span>}
             </div>
           </div>
@@ -410,7 +434,7 @@ const AdminSettings = () => {
             <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setTlModal(false)}>
               Cancel
             </ResponsiveButton>
-            <ResponsiveButton variant="primary" size="sm" disabled={saving.timeline}>
+            <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving.timeline}>
               <FaSave style={{ marginRight: '.3rem' }} />{saving.timeline ? 'Saving…' : selected ? 'Update' : 'Add Entry'}
             </ResponsiveButton>
           </div>
@@ -432,13 +456,13 @@ const AdminSettings = () => {
                 {tmErrors.name && <span className="as-error-message">{tmErrors.name}</span>}
               </div>
               <div>
-                <label className="as-label">Role / Position</label>
-                <input className={`as-input ${tmErrors.role ? 'error' : ''}`} placeholder="e.g. Head Barista" {...tmField('role')} />
-                {tmErrors.role && <span className="as-error-message">{tmErrors.role}</span>}
+                <label className="as-label">Role / Position *</label>
+                <input className={`as-input ${tmErrors.position ? 'error' : ''}`} placeholder="e.g. Head Barista" required {...tmField('position')} />
+                {tmErrors.position && <span className="as-error-message">{tmErrors.position}</span>}
               </div>
               <div>
-                <label className="as-label">Bio</label>
-                <textarea className={`as-textarea ${tmErrors.bio ? 'error' : ''}`} rows={3} placeholder="Short bio or description…" {...tmField('bio')} />
+                <label className="as-label">Bio *</label>
+                <textarea className={`as-textarea ${tmErrors.bio ? 'error' : ''}`} rows={3} required placeholder="Short bio or description…" {...tmField('bio')} />
                 {tmErrors.bio && <span className="as-error-message">{tmErrors.bio}</span>}
               </div>
               <div className="as-form-row as-2col">
@@ -449,14 +473,14 @@ const AdminSettings = () => {
                 </div>
                 <div>
                   <label className="as-label">Display Order</label>
-                  <input type="number" min="0" className={`as-input ${tmErrors.display_order ? 'error' : ''}`} {...tmField('display_order')} />
-                  {tmErrors.display_order && <span className="as-error-message">{tmErrors.display_order}</span>}
+                  <input type="number" min="0" className={`as-input ${tmErrors.order ? 'error' : ''}`} {...tmField('order')} />
+                  {tmErrors.order && <span className="as-error-message">{tmErrors.order}</span>}
                 </div>
               </div>
             </div>
             {tmForm.photo_url && (
               <div className="as-avatar-row" style={{ marginTop: '.5rem' }}>
-                <img className="as-avatar-preview" src={tmForm.photo_url} alt="Preview" loading="lazy" onError={e => { e.target.style.display = 'none'; }} />
+                <img className="as-avatar-preview" src={resolveMediaUrl(tmForm.photo_url)} alt="Preview" loading="lazy" onError={e => { e.target.style.display = 'none'; }} />
                 <span style={{ fontSize: '.78rem', color: '#9ca3af' }}>Photo preview</span>
               </div>
             )}
@@ -465,7 +489,7 @@ const AdminSettings = () => {
             <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setTmModal(false)}>
               Cancel
             </ResponsiveButton>
-            <ResponsiveButton variant="primary" size="sm" disabled={saving.team}>
+            <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving.team}>
               <FaSave style={{ marginRight: '.3rem' }} />{saving.team ? 'Saving…' : selected ? 'Update' : 'Add Member'}
             </ResponsiveButton>
           </div>

@@ -45,6 +45,7 @@ const OrderHistory = () => {
 
   // Real-time order updates
   const { isConnected, lastUpdate } = useOrderUpdates(user?.id, (action, order) => {
+    if (!order?.id) return;
     if (action === 'status_updated') {
       // Update the order in the list
       setOrders(prevOrders =>
@@ -71,7 +72,7 @@ const OrderHistory = () => {
       }
       setError(null);
 
-      const response = await apiService.get(API_ENDPOINTS.ORDERS.LIST);
+      const response = await apiService.get(API_ENDPOINTS.ORDERS.LIST, { per_page: 100 });
       if (response.success) {
         const ordersData = response.data.data || response.data;
         setOrders(Array.isArray(ordersData) ? ordersData : []);

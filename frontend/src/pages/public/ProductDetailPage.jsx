@@ -147,7 +147,7 @@ const ProductDetailPage = () => {
 
   const productImage = resolveMediaUrl(product.image_url) || '/assets/images/product-placeholder.png';
 
-  const isInStock = product.stock_quantity > 0;
+  const isInStock = product.is_available !== false && product.stock_quantity > 0;
 
   return (
     <main role="main">
@@ -194,7 +194,7 @@ const ProductDetailPage = () => {
                 loading="lazy"
                 decoding="async"
                 sizes="(max-width: 768px) 100vw, 50vw"
-                srcset={`${productImage} 400w, ${productImage} 800w, ${productImage} 1200w, ${productImage} 1600w`}
+                srcSet={`${productImage} 400w, ${productImage} 800w, ${productImage} 1200w, ${productImage} 1600w`}
                 onError={(e) => { e.target.src = '/assets/images/product-placeholder.png'; }}
               />
             </div>

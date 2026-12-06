@@ -19,7 +19,9 @@ function BaristaLayout({ children }) {
     ? user.roles
     : user?.roles ? Object.values(user.roles) : [];
 
-  if (!userRoles.includes('barista')) return <Navigate to="/" replace />;
+  if (!userRoles.some((r) => ['barista', 'admin', 'super-admin'].includes(r))) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="d-flex">

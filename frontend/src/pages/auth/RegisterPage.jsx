@@ -17,12 +17,13 @@ import {
 const getPasswordStrength = (pw) => {
   if (!pw) return { score: 0, label: '' };
   let score = 0;
-  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
   if (/[a-z]/.test(pw)) score++;
   if (/[A-Z]/.test(pw)) score++;
   if (/\d/.test(pw)) score++;
-  const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
-  return { score, label: labels[score] };
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const labels = ['', 'Weak', 'Fair', 'Fair', 'Good', 'Strong'];
+  return { score: Math.min(4, score), label: labels[score] };
 };
 
 const RegisterPage = () => {
@@ -48,10 +49,11 @@ const RegisterPage = () => {
 
   /* Password requirement flags */
   const pwReqs = useMemo(() => ({
-    length: formData.password.length >= 8,
+    length: formData.password.length >= 12,
     lower: /[a-z]/.test(formData.password),
     upper: /[A-Z]/.test(formData.password),
     digit: /\d/.test(formData.password),
+    special: /[^A-Za-z0-9]/.test(formData.password),
   }), [formData.password]);
 
   const handleChange = useCallback((e) => {
@@ -80,7 +82,11 @@ const RegisterPage = () => {
     }
 
     try {
-      const result = await register(formData);
+      const payload = {
+        ...formData,
+        phone: formData.phone ? formData.phone.replace(/\s+/g, '') : '',
+      };
+      const result = await register(payload);
       if (result.success) {
         toast.success('Account created successfully! Welcome to Arbiter Coffee.');
         navigate('/dashboard');
@@ -221,7 +227,7 @@ const RegisterPage = () => {
                     className={`auth-input${errors.phone ? ' is-invalid' : ''}`}
                     value={formData.phone}
                     onChange={handleChange}
-                    placeholder="+63 912 345 6789"
+                    placeholder="+639123456789"
                     autoComplete="tel"
                     aria-invalid={errors.phone ? 'true' : 'false'}
                     aria-describedby={errors.phone ? 'phone-error' : undefined}
@@ -284,10 +290,11 @@ const RegisterPage = () => {
 
                   {/* Requirement checklist */}
                   <div className="auth-password-reqs" id="pw-reqs">
-                    <ReqItem met={pwReqs.length}>8+ characters</ReqItem>
+                    <ReqItem met={pwReqs.length}>12+ characters</ReqItem>
                     <ReqItem met={pwReqs.lower}>Lowercase letter</ReqItem>
                     <ReqItem met={pwReqs.upper}>Uppercase letter</ReqItem>
                     <ReqItem met={pwReqs.digit}>Number</ReqItem>
+                    <ReqItem met={pwReqs.special}>Special character</ReqItem>
                   </div>
                 </div>
 

@@ -49,20 +49,25 @@ const ProductsPage = () => {
   const loading = productsLoading || categoriesLoading;
 
   useEffect(() => {
-    const searchQuery = searchParams.get('search');
-    if (searchQuery && searchQuery !== searchTerm) {
+    const searchQuery = searchParams.get('search') || '';
+    if (searchQuery) {
       setSearchTerm(searchQuery);
     }
-  }, [searchParams, searchTerm, setSearchTerm]);
+    // Sync from URL only when query param changes externally
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
+    const currentParam = searchParams.get('search') || '';
+    if (searchTerm === currentParam) return;
     const timer = setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
       if (searchTerm) {
-        setSearchParams({ search: searchTerm }, { replace: true });
+        next.set('search', searchTerm);
       } else {
-        searchParams.delete('search');
-        setSearchParams(searchParams, { replace: true });
+        next.delete('search');
       }
+      setSearchParams(next, { replace: true });
     }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm, searchParams, setSearchParams]);
@@ -148,8 +153,8 @@ const ProductsPage = () => {
       const price = parseFloat(product.price) || 0;
       const matchesPrice = (!priceRange.min || price >= parseFloat(priceRange.min)) && (!priceRange.max || price <= parseFloat(priceRange.max));
       const matchesAvailability = availabilityFilter === 'all' ||
-        (availabilityFilter === 'in_stock' && product.stock_quantity > 0) ||
-        (availabilityFilter === 'out_of_stock' && product.stock_quantity === 0);
+        (availabilityFilter === 'in_stock' && product.is_available !== false && product.stock_quantity > 0) ||
+        (availabilityFilter === 'out_of_stock' && (product.is_available === false || product.stock_quantity === 0));
       return matchesSearch && matchesCategory && matchesPrice && matchesAvailability;
     }).sort((a, b) => {
       let aValue, bValue;

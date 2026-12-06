@@ -18,12 +18,13 @@ import {
 const getPasswordStrength = (pw) => {
   if (!pw) return { score: 0, label: '' };
   let score = 0;
-  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
   if (/[a-z]/.test(pw)) score++;
   if (/[A-Z]/.test(pw)) score++;
   if (/\d/.test(pw)) score++;
-  const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
-  return { score, label: labels[score] };
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const labels = ['', 'Weak', 'Fair', 'Fair', 'Good', 'Strong'];
+  return { score: Math.min(4, score), label: labels[score] };
 };
 
 const ResetPasswordPage = () => {
@@ -45,10 +46,11 @@ const ResetPasswordPage = () => {
   const strength = useMemo(() => getPasswordStrength(password), [password]);
 
   const pwReqs = useMemo(() => ({
-    length: password.length >= 8,
+    length: password.length >= 12,
     lower: /[a-z]/.test(password),
     upper: /[A-Z]/.test(password),
     digit: /\d/.test(password),
+    special: /[^A-Za-z0-9]/.test(password),
   }), [password]);
 
   const handleSubmit = useCallback(async (e) => {
@@ -254,10 +256,11 @@ const ResetPasswordPage = () => {
 
                   {/* Requirements checklist */}
                   <div className="auth-password-reqs" id="reset-pw-reqs">
-                    <ReqItem met={pwReqs.length}>8+ characters</ReqItem>
+                    <ReqItem met={pwReqs.length}>12+ characters</ReqItem>
                     <ReqItem met={pwReqs.lower}>Lowercase letter</ReqItem>
                     <ReqItem met={pwReqs.upper}>Uppercase letter</ReqItem>
                     <ReqItem met={pwReqs.digit}>Number</ReqItem>
+                    <ReqItem met={pwReqs.special}>Special character</ReqItem>
                   </div>
                 </div>
 

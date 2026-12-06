@@ -237,6 +237,7 @@ const AdminProducts = () => {
         });
 
         if (editingProduct) {
+          formDataToSend.append('_method', 'PUT');
           response = await apiService.upload(
             API_ENDPOINTS.PRODUCTS.UPDATE(editingProduct.id),
             formDataToSend

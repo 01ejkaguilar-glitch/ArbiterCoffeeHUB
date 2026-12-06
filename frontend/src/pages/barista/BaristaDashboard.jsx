@@ -75,7 +75,7 @@ const ConnChip = ({ isConnected, isConnecting, lastUpdated }) => {
       ) : 'Offline'}
       {lastUpdated && (
         <span className="bd-last-updated ml-2">
-          Last updated: {lastUpdated}
+          Last updated: {lastUpdated instanceof Date ? lastUpdated.toLocaleTimeString() : lastUpdated}
         </span>
       )}
     </span>
@@ -452,7 +452,7 @@ const BaristaDashboard = () => {
                                 <div>
                                   <h6 className="mb-1">#{order.order_number}</h6>
                                   <p className="text-muted small">
-                                    {order.customer?.name || 'Guest Customer'}
+                                    {order.user?.name || order.customer?.name || 'Guest Customer'}
                                   </p>
                                 </div>
                                 <span className={`bd-status-badge bd-status-${order.status}`}>
@@ -462,7 +462,7 @@ const BaristaDashboard = () => {
                               <div className="bd-order-details mt-2">
                                 <div className="d-flex gap-3">
                                   <div className="bd-order-item-info">
-                                    <strong>Items:</strong> {order.total_items || 0}
+                                    <strong>Items:</strong> {order.order_items?.length ?? order.total_items ?? 0}
                                   </div>
                                   <div className="bd-order-item-info">
                                     <strong>Total:</strong> {fmt(order.total_amount || 0)}

@@ -63,13 +63,6 @@ const FeedbackModal = () => {
         setRating(0);
         setDescription('');
         setFeedbackType(FEEDBACK_TYPES.GENERAL_FEEDBACK);
-
-        // Report successful feedback submission to Sentry
-        reportError(new Error('Feedback submitted successfully'), {
-          type: 'feedback_submission',
-          feedbackType: feedbackType,
-          success: true
-        });
       } else {
         setSubmitError(result.error || t('feedback.submit_failed'));
         reportError(new Error('Feedback submission failed'), {
@@ -144,7 +137,7 @@ const FeedbackModal = () => {
               >
                 {feedbackTypes.map((type) => (
                   <option key={type.id} value={type.id}>
-                    {type.icon} {type.label}
+                    {type.label}
                   </option>
                 ))}
               </select>

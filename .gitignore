@@ -3,52 +3,46 @@
 .env.production
 .env.local
 .env.*.local
+backend/.env
+backend/.env.production
+backend/.env.local
+frontend/.env
+frontend/.env.production
+frontend/.env.local
 
-# IDE
+# IDE & OS
 .idea/
 .vscode/
-vendor
 *.swp
 *.swo
 *~
-
-# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Claude temp files
-tmpclaude-*
-
-# SSH keys (never commit!)
+# Security (never commit keys)
+*.pem
+*_deploy_key
+*_deploy_key.pub
 deploy_key
 deploy_key.pub
-*.pem
-
-# Debug/logs
-GITOutput.txt
-GITWebhooks.txt
-
-# Docs binaries (optional — remove if you want to track them)
-# docs/*.pdf
-# docs/*.docx
-
-sync_config.jsonc
 
 # Frontend
-frontend/node_modules
-node_modules
-build
+node_modules/
+frontend/node_modules/
+frontend/build/
+frontend/coverage/
 
-# Laravel
-storage/*.key
-storage/logs/*
-!storage/logs/.gitignore
-storage/framework/cache/*
-!storage/framework/cache/.gitignore
-storage/framework/sessions/*
-!storage/framework/sessions/.gitignore
-storage/framework/views/*
-!storage/framework/views/.gitignore
-bootstrap/cache/*
-!bootstrap/cache/.gitignore
+# Backend (Laravel)
+backend/vendor/
+backend/storage/*.key
+backend/storage/logs/*
+!backend/storage/logs/.gitignore
+backend/storage/framework/cache/*
+!backend/storage/framework/cache/.gitignore
+backend/storage/framework/sessions/*
+!backend/storage/framework/sessions/.gitignore
+backend/storage/framework/views/*
+!backend/storage/framework/views/.gitignore
+backend/bootstrap/cache/*
+!backend/bootstrap/cache/.gitignore

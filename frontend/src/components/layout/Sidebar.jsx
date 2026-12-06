@@ -51,6 +51,7 @@ function Sidebar({ items, title, groups }) {
     <nav className="sidebar-nav">
       <NavLink
         to={`/${title.toLowerCase()}`}
+        end
         className={({ isActive }) => `sidebar-link sidebar-dashboard-link${isActive ? ' active' : ''}`}
         title={!inDrawer && collapsed ? 'Dashboard' : undefined}
         onClick={inDrawer ? closeDrawer : undefined}

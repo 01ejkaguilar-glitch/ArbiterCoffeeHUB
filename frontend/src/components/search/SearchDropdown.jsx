@@ -21,6 +21,7 @@ import {
 } from 'react-icons/fa';
 import classNames from 'classnames';
 import useSearch from '../../hooks/useSearch';
+import { resolveMediaUrl } from '../../config/api';
 import './SearchDropdown.css';
 
 /**
@@ -87,7 +88,7 @@ const SearchDropdown = ({
     isEmpty
   } = useSearch({
     data: products,
-    keys: ['name', 'description', 'category'],
+    keys: ['name', 'description', 'category.name'],
     threshold: 0.4,
     enableHistory: true,
     minChars: 2
@@ -275,9 +276,9 @@ const SearchDropdown = ({
                       role="option"
                       aria-selected={index === selectedIndex}
                     >
-                      {product.image && (
+                      {(product.image_url || product.image) && (
                         <img
-                          src={product.image}
+                          src={resolveMediaUrl(product.image_url || product.image)}
                           alt=""
                           className="search-result-image"
                           width="48"

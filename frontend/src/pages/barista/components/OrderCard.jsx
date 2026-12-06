@@ -248,7 +248,7 @@ const OrderCard = ({
             <div key={`${item?.id || index}`} className="d-flex justify-content-between">
               <span>{item?.quantity ?? 1}×</span>
               <span>{item?.product?.name || item?.product_name || item?.name || 'Item'}</span>
-              {item?.price != null && <span className="ms-auto">${Number(item.price).toFixed(2)}</span>}
+              {(item?.unit_price ?? item?.price) != null && <span className="ms-auto">₱{Number(item.unit_price ?? item.price).toFixed(2)}</span>}
             </div>
           ))}
         </div>
@@ -286,7 +286,7 @@ const OrderCard = ({
         {total != null && (
           <div className="d-flex justify-content-between">
             <span>Total:</span>
-            <span className="fw-medium">${Number(total).toFixed(2)}</span>
+            <span className="fw-medium">₱{Number(total).toFixed(2)}</span>
           </div>
         )}
 
@@ -309,16 +309,18 @@ const OrderCard = ({
               </button>
             ))}
 
-            <button
-              type="button"
-              className="btn btn-outline-danger btn-sm"
-              onClick={() => onUpdateStatus?.(order?.id, 'cancelled')}
-              aria-label="Cancel order"
-              disabled={updatingOrder === order?.id}
-            >
-              {updatingOrder === order?.id ? <span className="me-2"><FaSync className="fa-spin" /> </span> : <FaTimes />}
-              Cancel
-            </button>
+            {!['ready', 'completed', 'cancelled'].includes(order?.status) && (
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                onClick={() => onUpdateStatus?.(order?.id, 'cancelled')}
+                aria-label="Cancel order"
+                disabled={updatingOrder === order?.id}
+              >
+                {updatingOrder === order?.id ? <span className="me-2"><FaSync className="fa-spin" /> </span> : <FaTimes />}
+                Cancel
+              </button>
+            )}
           </div>
         </div>
         </ResponsiveCard.Footer>

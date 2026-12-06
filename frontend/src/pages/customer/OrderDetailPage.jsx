@@ -14,7 +14,7 @@ import {
   FaHourglassHalf, FaFire, FaBan, FaCoffee, FaRedo
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import SEO from '../../components/SEO';
 import { useToast } from '../../components/animations/Toast';
 
@@ -212,7 +212,7 @@ const OrderDetailPage = () => {
                         className="od-item-img"
                         src={
                           item.product?.image_url
-                            ? `${BACKEND_BASE_URL}${item.product.image_url}`
+                            ? resolveMediaUrl(item.product.image_url)
                             : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIGZpbGw9IiNmMGYwZjAiLz48dGV4dCB4PSIzMCIgeT0iMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuMzVlbSIgZmlsbD0iI2FhYSIgZm9udC1zaXplPSIxMCI+Q29mZmVlPC90ZXh0Pjwvc3ZnPg=='
                         }
                         alt={item.product?.name || ''}
@@ -274,7 +274,9 @@ const OrderDetailPage = () => {
               <div className="od-pay-status">
                 <span className="od-pay-label">Payment Status</span>
                 <span className={`od-pay-badge ${order?.payment_status === 'paid' ? 'od-pay--paid' : 'od-pay--pending'}`}>
-                  {order?.payment_status === 'paid' ? 'Paid' : 'Pending'}
+                  {order?.payment_status
+                    ? order.payment_status.charAt(0).toUpperCase() + order.payment_status.slice(1)
+                    : 'Pending'}
                 </span>
               </div>
 

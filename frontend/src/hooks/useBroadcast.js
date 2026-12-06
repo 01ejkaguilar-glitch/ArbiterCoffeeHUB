@@ -140,18 +140,20 @@ export const useOrderUpdates = (userId, onOrderUpdate) => {
   const [lastUpdate, setLastUpdate] = useState(null);
 
   const eventHandlers = useMemo(() => ({
-    'order.created': (event) => {
+    '.order.created': (event) => {
       // console.log('New order created:', event);
       setLastUpdate(new Date());
       if (onOrderUpdate) {
-        onOrderUpdate('created', event.order);
+        const order = event?.order ?? (event?.order_id ? { ...event, id: event.order_id, status: event.new_status || event.status } : event);
+        onOrderUpdate('created', order);
       }
     },
-    'order.status.updated': (event) => {
+    '.order.status.updated': (event) => {
       // console.log('Order status updated:', event);
       setLastUpdate(new Date());
       if (onOrderUpdate) {
-        onOrderUpdate('status_updated', event.order);
+        const order = event?.order ?? (event?.order_id ? { ...event, id: event.order_id, status: event.new_status || event.status } : event);
+        onOrderUpdate('status_updated', order);
       }
     }
   }), [onOrderUpdate]);
@@ -172,11 +174,12 @@ export const useBaristaOrders = (onNewOrder) => {
   const [pendingOrders, setPendingOrders] = useState([]);
 
   const eventHandlers = useMemo(() => ({
-    'order.created': (event) => {
+    '.order.created': (event) => {
       // console.log('New order for barista:', event);
-      setPendingOrders(prev => [...prev, event.order].slice(-50));
+      const order = event?.order ?? (event?.order_id ? { ...event, id: event.order_id, status: event.new_status || event.status } : event);
+      setPendingOrders(prev => [...prev, order].slice(-50));
       if (onNewOrder) {
-        onNewOrder(event.order);
+        onNewOrder(order);
       }
     }
   }), [onNewOrder]);
@@ -195,10 +198,11 @@ export const useBaristaOrders = (onNewOrder) => {
  */
 export const useInventoryAlerts = (onLowStock) => {
   const eventHandlers = useMemo(() => ({
-    'inventory.low-stock': (event) => {
+    '.inventory.low-stock': (event) => {
       // console.log('Low stock alert:', event);
       if (onLowStock) {
-        onLowStock(event.item);
+        const item = event?.item ?? (event?.item_name ? { ...event, name: event.item_name } : event);
+        onLowStock(item);
       }
     }
   }), [onLowStock]);
@@ -215,11 +219,12 @@ export const useKitchenOrders = (onNewOrder) => {
   const [pendingOrders, setPendingOrders] = useState([]);
 
   const eventHandlers = useMemo(() => ({
-    'order.created': (event) => {
+    '.order.created': (event) => {
       // console.log('New food order for kitchen:', event);
-      setPendingOrders(prev => [...prev, event.order].slice(-50));
+      const order = event?.order ?? (event?.order_id ? { ...event, id: event.order_id, status: event.new_status || event.status } : event);
+      setPendingOrders(prev => [...prev, order].slice(-50));
       if (onNewOrder) {
-        onNewOrder(event.order);
+        onNewOrder(order);
       }
     }
   }), [onNewOrder]);
@@ -238,7 +243,7 @@ export const useKitchenOrders = (onNewOrder) => {
  */
 export const useTaskAssignments = (onTaskAssigned) => {
   const eventHandlers = useMemo(() => ({
-    'task.assigned': (event) => {
+    '.task.assigned': (event) => {
       // console.log('Task assigned:', event);
       if (onTaskAssigned) {
         onTaskAssigned(event);
@@ -256,7 +261,7 @@ export const useTaskAssignments = (onTaskAssigned) => {
  */
 export const useShiftNotifications = (onShiftStarted) => {
   const eventHandlers = useMemo(() => ({
-    'shift.started': (event) => {
+    '.shift.started': (event) => {
       // console.log('Shift started:', event);
       if (onShiftStarted) {
         onShiftStarted(event);
@@ -274,10 +279,10 @@ export const useShiftNotifications = (onShiftStarted) => {
  */
 export const useNotifications = (userId, onNotification) => {
   const eventHandlers = useMemo(() => ({
-    'notification.received': (event) => {
+    '.notification.received': (event) => {
       // console.log('New notification:', event);
       if (onNotification) {
-        onNotification(event.notification);
+        onNotification(event?.notification ?? event);
       }
     }
   }), [onNotification]);

@@ -63,7 +63,7 @@ const DetailModal = ({ order, onClose }) => {
             {(order.order_items || order.orderItems || []).map((item, idx) => (
               <div key={idx} className="cfo-modal-item-row">
                 <span>{item.quantity}× {item.product?.name || item.product_name || 'Item'}</span>
-                <span>{fmtCurrency(item.subtotal || (item.quantity * item.price))}</span>
+                <span>{fmtCurrency(item.subtotal || (item.quantity * parseFloat(item.unit_price ?? item.price ?? 0)))}</span>
               </div>
             ))}
           </div>
@@ -92,8 +92,8 @@ const CompletedFoodOrders = () => {
       if (selectedDate) params.append('date', selectedDate);
       params.append('page', page);
       const response = await apiService.get(`${API_ENDPOINTS.KITCHEN.COMPLETED_ORDERS}?${params}`);
-      const raw = response.data?.data ?? response.data;
-      setOrders(raw?.data || raw || []);
+      const raw = response.data;
+      setOrders(Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw) ? raw : []));
       setLastPage(raw?.last_page || 1);
     } catch {
       showErrorNotification('Failed to load completed orders');

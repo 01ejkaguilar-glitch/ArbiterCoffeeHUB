@@ -8,7 +8,7 @@ import {
 import { FaCoffee, FaAward, FaUsers, FaLeaf } from 'react-icons/fa';
 import { Badge } from 'react-bootstrap';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 // Loading removed — static content renders immediately
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
@@ -161,7 +161,7 @@ const AboutPage = () => {
                     {member.photo_url && (
                       <img
                         className="team-photo"
-                        src={member.photo_url.startsWith('http') ? member.photo_url : `${BACKEND_BASE_URL}${member.photo_url}`}
+                        src={resolveMediaUrl(member.photo_url)}
                         alt={`${member.name}, ${member.position}`}
                         width="520"
                         height="260"

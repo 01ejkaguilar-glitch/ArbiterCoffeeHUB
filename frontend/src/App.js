@@ -14,6 +14,12 @@ import FeedbackModal from './components/common/FeedbackModal';
 import DashboardRedirect from './components/common/DashboardRedirect';
 import { FeedbackModalProvider } from './context/FeedbackModalContext';
 import EmployeeInventory, { KITCHEN_INVENTORY_TYPES } from './components/workforce/EmployeeInventory';
+import EmployeeMyPerformance from './components/workforce/EmployeeMyPerformance';
+import { KITCHEN_THEME } from './constants/workforceThemes';
+import { API_ENDPOINTS } from './config/api';
+import apiService from './services/api.service';
+import NotificationCenter from './pages/notifications/NotificationCenter';
+import NotificationPreferences from './pages/notifications/NotificationPreferences';
 
 // Styles loaded in index.js (bootstrap -> variables -> overrides -> utilities)
 
@@ -69,13 +75,11 @@ import CoffeeBeanControl from './pages/barista/CoffeeBeanControl';
 import TrainingInsights from './pages/barista/TrainingInsights';
 import CompletedOrders from './pages/barista/CompletedOrders';
 import TodaysOriginManagement from './pages/barista/TodaysOriginManagement';
-import InventoryChecklist from './pages/barista/InventoryChecklist';
 import PosPage from './pages/barista/PosPage';
 import BaristaAttendance from './pages/barista/BaristaAttendance';
 import MyTasks from './pages/barista/MyTasks';
 import MyShifts from './pages/barista/MyShifts';
 import LeaveRequest from './pages/barista/LeaveRequest';
-import MyPerformance from './pages/barista/MyPerformance';
 
 import KitchenLayout from './components/layout/KitchenLayout';
 import KitchenDashboard from './pages/kitchen/KitchenDashboard';
@@ -85,7 +89,6 @@ import KitchenAttendance from './pages/kitchen/KitchenAttendance';
 import KitchenMyTasks from './pages/kitchen/KitchenMyTasks';
 import KitchenMyShifts from './pages/kitchen/KitchenMyShifts';
 import KitchenLeaveRequest from './pages/kitchen/KitchenLeaveRequest';
-import KitchenMyPerformance from './pages/kitchen/KitchenMyPerformance';
 
 import NotFound from './pages/NotFound';
 
@@ -104,10 +107,14 @@ const queryClient = new QueryClient({
   },
 });
 
+const kitchenInventoryEndpoints = {
+  inventory: () => apiService.get(API_ENDPOINTS.KITCHEN.INVENTORY, { per_page: 200 }),
+  adjust: (itemId, payload) => apiService.post(API_ENDPOINTS.KITCHEN.INVENTORY_ADJUST(itemId), payload),
+};
+
 const routeRedirects = [
   { path: '/customer', to: '/customer/dashboard' },
   { path: '/orders', to: '/customer/orders' },
-  { path: '/cart', to: '/customer/cart' },
   { path: '/profile', to: '/customer/profile' },
   { path: '/checkout', to: '/customer/checkout' },
   { path: '/barista/dashboard', to: '/barista' },
@@ -476,8 +483,49 @@ function AnimatedRoutes() {
           }
         />
         <Route
-          path="/customer"
-          element={<Navigate to="/customer/dashboard" replace />}
+          path="/cart"
+          element={
+            <motion.div
+              variants={getRouteVariants('/cart')}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <PublicLayout>
+                <CartPage />
+              </PublicLayout>
+            </motion.div>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <motion.div
+              variants={getRouteVariants('/notifications')}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <CustomerLayout>
+                <NotificationCenter />
+              </CustomerLayout>
+            </motion.div>
+          }
+        />
+        <Route
+          path="/notifications/settings"
+          element={
+            <motion.div
+              variants={getRouteVariants('/notifications/settings')}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <CustomerLayout>
+                <NotificationPreferences />
+              </CustomerLayout>
+            </motion.div>
+          }
         />
         <Route
           path="/customer/profile"
@@ -915,7 +963,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <InventoryChecklist />
+                <EmployeeInventory title="Barista Inventory Checklist" />
               </BaristaLayout>
             </motion.div>
           }
@@ -929,7 +977,9 @@ function AnimatedRoutes() {
               animate="animate"
               exit="exit"
             >
-              <PosPage />
+              <BaristaLayout>
+                <PosPage />
+              </BaristaLayout>
             </motion.div>
           }
         />
@@ -1005,7 +1055,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <MyPerformance />
+                <EmployeeMyPerformance />
               </BaristaLayout>
             </motion.div>
           }
@@ -1069,7 +1119,9 @@ function AnimatedRoutes() {
               <KitchenLayout>
                 <EmployeeInventory
                   title="Kitchen Inventory Checklist"
+                  theme={KITCHEN_THEME}
                   inventoryTypes={KITCHEN_INVENTORY_TYPES}
+                  endpoints={kitchenInventoryEndpoints}
                 />
               </KitchenLayout>
             </motion.div>
@@ -1147,7 +1199,10 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <KitchenLayout>
-                <KitchenMyPerformance />
+                <EmployeeMyPerformance
+                  theme={KITCHEN_THEME}
+                  liveEndpoint={API_ENDPOINTS.KITCHEN.PERFORMANCE}
+                />
               </KitchenLayout>
             </motion.div>
           }

@@ -66,16 +66,18 @@ export const CartProvider = ({ children }) => {
         if (localCartRaw) {
           const guestCart = JSON.parse(localCartRaw);
           if (guestCart.items && guestCart.items.length > 0) {
-            // Add each guest item to the server cart in parallel
-            await Promise.allSettled(
-              guestCart.items.map(item =>
-                apiService.post(API_ENDPOINTS.CART.ADD_ITEM, {
+            // Merge guest items sequentially to avoid cart creation races
+            for (const item of guestCart.items) {
+              try {
+                await apiService.post(API_ENDPOINTS.CART.ADD_ITEM, {
                   product_id: item.product_id,
                   quantity: item.quantity,
                   customizations: item.special_instructions ? { special_instructions: item.special_instructions } : undefined,
-                })
-              )
-            );
+                });
+              } catch {
+                // Skip items that are no longer available
+              }
+            }
           }
           localStorage.removeItem('guestCart');
         }
@@ -125,11 +127,16 @@ export const CartProvider = ({ children }) => {
         }
       } else {
         // Add to local cart (deep copy to avoid state mutation)
-        const localCart = { ...cart, items: cart.items ? cart.items.map(i => ({ ...i })) : [] };
+        const baseCart = cart || { items: [], subtotal: 0 };
+        const localCart = { ...baseCart, items: baseCart.items ? baseCart.items.map(i => ({ ...i })) : [] };
         const existingItem = localCart.items.find((item) => item.product_id === product.id);
 
         if (existingItem) {
           existingItem.quantity += quantity;
+          if (specialInstructions) {
+            existingItem.special_instructions = specialInstructions;
+            existingItem.customizations = { ...(existingItem.customizations || {}), special_instructions: specialInstructions };
+          }
         } else {
           localCart.items.push({
             id: Date.now(),
@@ -180,7 +187,8 @@ export const CartProvider = ({ children }) => {
         }
       } else {
         // Deep copy to avoid state mutation
-        const localCart = { ...cart, items: cart.items ? cart.items.map(i => ({ ...i })) : [] };
+        const baseCart = cart || { items: [], subtotal: 0 };
+        const localCart = { ...baseCart, items: baseCart.items ? baseCart.items.map(i => ({ ...i })) : [] };
         const item = localCart.items.find((item) => item.id === itemId);
 
         if (item) {
@@ -219,9 +227,10 @@ export const CartProvider = ({ children }) => {
           return { success: true };
         }
       } else {
+        const baseCart = cart || { items: [], subtotal: 0 };
         const localCart = {
-          ...cart,
-          items: cart.items ? cart.items.filter((item) => item.id !== itemId) : [],
+          ...baseCart,
+          items: baseCart.items ? baseCart.items.filter((item) => item.id !== itemId) : [],
         };
 
         // Recalculate subtotal

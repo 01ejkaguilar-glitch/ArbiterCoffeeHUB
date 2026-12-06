@@ -112,7 +112,7 @@ const FoodOrderCard = ({ order, timer, updatingOrder, onUpdateStatus, formatElap
                 {updatingOrder === order.id ? <><FaSync className="fa-spin" /> </> : act.label}
               </ResponsiveButton>
             ))}
-            {order.status !== 'completed' && order.status !== 'cancelled' && (
+            {!['ready', 'completed', 'cancelled'].includes(order.status) && (
               <ResponsiveButton variant="danger" size="sm" onClick={() => onUpdateStatus(order.id, 'cancelled')} disabled={updatingOrder === order.id}>
                 {updatingOrder === order.id ? <><FaSync className="fa-spin" /> </> : 'Cancel'}
               </ResponsiveButton>

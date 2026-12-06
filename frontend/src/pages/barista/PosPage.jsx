@@ -11,7 +11,7 @@ import {
   ResponsiveModal
 } from '../../components/responsive';
 import apiService from '@/services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '@/config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/config/api';
 import './PosPage.css';
 
 /* ─── helpers ─── */
@@ -430,7 +430,7 @@ export default function PosPage() {
                   >
                     <div className="pos-product-img-wrap">
                       <img
-                        src={p.image_url ? `${BACKEND_BASE_URL}${p.image_url}` : FALLBACK_IMG}
+                        src={p.image_url ? resolveMediaUrl(p.image_url) : FALLBACK_IMG}
                         alt={p.name}
                         className="pos-product-img"
                       />
@@ -505,7 +505,7 @@ export default function PosPage() {
                   <div key={item.product_id} className="pos-cart-row">
                     <div className="pos-cart-row-thumb">
                       <img
-                        src={item.image_url ? `${BACKEND_BASE_URL}${item.image_url}` : FALLBACK_IMG}
+                        src={item.image_url ? resolveMediaUrl(item.image_url) : FALLBACK_IMG}
                         alt={item.name}
                         loading="lazy"
                       />

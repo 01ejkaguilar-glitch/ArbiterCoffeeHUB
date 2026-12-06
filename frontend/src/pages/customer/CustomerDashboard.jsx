@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer,
   ResponsiveSpinner,
@@ -39,7 +39,7 @@ const getUsualOrder = (recentOrders) => {
 
   recentOrders.forEach(order => {
     order.order_items?.forEach(item => {
-      const productName = item.product_name || item.name || 'Unknown';
+      const productName = item.product?.name || item.product_name || item.name || 'Unknown';
       productCounts[productName] = (productCounts[productName] || 0) + 1;
     });
   });
@@ -150,7 +150,7 @@ const getRecommendationTitle = (user, stats, analyticsData, recentOrders) => {
   const isAfternoon = hour >= 11 && hour < 17;
 
   // Get top product from analytics if available
-  const topProduct = analyticsData?.top_products?.[0];
+  const topProduct = analyticsData?.favorite_items?.[0] || analyticsData?.top_products?.[0];
   const topProductName = topProduct?.product_name || topProduct?.name || "Our Featured Brew";
 
   // Get user's most frequent order from history
@@ -346,6 +346,13 @@ const CustomerDashboard = () => {
       setRewardsLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchDashboard();
+    fetchAnalytics();
+    fetchRewards();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openRewardPreview = (reward) => {
     setPreviewReward(reward);

@@ -3,7 +3,7 @@ import { Modal } from 'react-bootstrap';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaShoppingCart, FaMinus, FaPlus, FaTimes, FaHeart, FaRegHeart, FaExternalLinkAlt, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
-import { BACKEND_BASE_URL } from '../../config/api';
+import { resolveMediaUrl } from '../../config/api';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../animations/Toast';
 import './QuickViewModal.css';
@@ -35,7 +35,7 @@ const QuickViewModal = ({
   if (!product) return null;
 
   const productImage = product.image_url 
-    ? `${BACKEND_BASE_URL}${product.image_url}` 
+    ? resolveMediaUrl(product.image_url) 
     : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAwIiBoZWlnaHQ9IjUwMCIgdmlld0JveD0iMCAwIDUwMCA1MDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSI1MDAiIGhlaWdodD0iNTAwIiBmaWxsPSIjZjBmMGYwIi8+Cjx0ZXh0IHg9IjI1MCIgeT0iMjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjM1ZW0iIGZpbGw9IiM5OTkiIGZvbnQtc2l6ZT0iMjQiPk5vIEltYWdlPC90ZXh0Pgo8L3N2Zz4=';
 
   const isInStock = product.stock_quantity > 0;

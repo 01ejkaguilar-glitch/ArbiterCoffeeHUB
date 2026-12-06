@@ -14,7 +14,7 @@ import '@/pages/barista/CompletedOrders.css';
 // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const todayStr = () => new Date().toISOString().split('T')[0];
 
-const fmtCurrency = (n) => `â‚±${parseFloat(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+const fmtCurrency = (n) => `₱${parseFloat(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
 
 const calcAvgPrepTime = (orders) => {
   const valid = orders.filter(o => o.created_at && o.completed_at);
@@ -83,7 +83,7 @@ const DetailModal = ({ order, onClose }) => {
           </div>
 
           <p className="co-items-section-title">Items</p>
-          {(order.orderItems || []).map(item => (
+          {(order.order_items || order.orderItems || []).map(item => (
             <div className="co-detail-item-row" key={item.id}>
               <span className="co-detail-item-qty">{item.quantity}×</span>
               <div style={{ flex: 1 }}>
@@ -93,7 +93,7 @@ const DetailModal = ({ order, onClose }) => {
                 )}
               </div>
               <span className="co-detail-item-price">
-                {fmtCurrency(item.subtotal || (parseFloat(item.price) * item.quantity))}
+                {fmtCurrency(item.subtotal || (parseFloat(item.unit_price ?? item.price ?? 0) * item.quantity))}
               </span>
             </div>
           ))}
@@ -136,9 +136,9 @@ const CompletedOrders = () => {
       const res = await apiService.get(
         `${API_ENDPOINTS.BARISTA.COMPLETED_ORDERS}?date=${selectedDate}&page=${currentPage}`
       );
-      // sendResponse wraps paginator: response.data = {success, data: paginator, message}
-      const paginator = res.data?.data ?? res.data;
-      const list = Array.isArray(paginator?.data) ? paginator.data : [];
+      // apiService.get already unwraps response.data -> res.data is the paginator
+      const paginator = res.data;
+      const list = Array.isArray(paginator?.data) ? paginator.data : (Array.isArray(paginator) ? paginator : []);
 
       setOrders(list);
       setTotalPages(paginator?.last_page ?? 1);
@@ -174,7 +174,7 @@ const CompletedOrders = () => {
       o.order_number,
       o.user?.name || 'Guest',
       o.order_type,
-      (o.orderItems || []).map(i => `${i.quantity}x ${i.product?.name}`).join('; '),
+      (o.order_items || o.orderItems || []).map(i => `${i.quantity}x ${i.product?.name}`).join('; '),
       parseFloat(o.total_amount || 0).toFixed(2),
       o.completed_at ? new Date(o.completed_at).toLocaleString() : '',
     ]);
@@ -190,7 +190,7 @@ const CompletedOrders = () => {
   const filtered = orders.filter(o =>
     String(o.order_number).includes(searchTerm) ||
     o.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (o.orderItems || []).some(i => i.product?.name?.toLowerCase().includes(searchTerm.toLowerCase()))
+    (o.order_items || o.orderItems || []).some(i => i.product?.name?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

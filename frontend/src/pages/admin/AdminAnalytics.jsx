@@ -344,9 +344,9 @@ const AdminAnalytics = () => {
               rank: `#${i + 1}`,
               name: c.name || c.user?.name || 'N/A',
               email: c.email || c.user?.email || '—',
-              total_orders: c.total_orders || c.orders_count || 0,
+              total_orders: c.order_count ?? c.total_orders ?? c.orders_count ?? 0,
               total_spent: php(c.total_spent || c.revenue),
-              average_order_value: php(c.average_order_value || c.avg_order)
+              average_order_value: php(c.average_order_value ?? c.avg_order ?? ((c.order_count || c.total_orders) ? (c.total_spent / (c.order_count || c.total_orders)) : 0))
             })) : []}
             emptyMessage="No top customers data available"
           />
@@ -394,15 +394,34 @@ const AdminAnalytics = () => {
   const renderSegments = () => {
     if (loadingSegments) return <div className="aa-loading"><span className="aa-spinner" />Loading customer segments…</div>;
     if (!segmentsData)   return <Empty />;
-    const segments = segmentsData.segments || segmentsData.customer_segments || segmentsData.data || [];
+    const rawSegments = segmentsData.segments || segmentsData.customer_segments || segmentsData.data || [];
     const summary  = segmentsData.summary || {};
+    const totalCustomers = summary.total_customers || 0;
+    const segmentRows = Array.isArray(rawSegments)
+      ? rawSegments
+      : Object.entries(rawSegments).map(([key, members]) => {
+          const arr = Array.isArray(members) ? members : [];
+          const count = arr.length;
+          const totalSpend = arr.reduce((sum, m) => sum + (parseFloat(m.total_spent) || 0), 0);
+          const totalOrders = arr.reduce((sum, m) => sum + (parseFloat(m.total_orders) || 0), 0);
+          return {
+            segment: key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+            customer_count: count,
+            avg_spend: count > 0 ? totalSpend / count : 0,
+            avg_orders: count > 0 ? totalOrders / count : 0,
+            percentage: totalCustomers > 0 ? (count / totalCustomers) * 100 : (summary.segment_percentages?.[key] || 0),
+          };
+        });
+    const activeSegmentsCount = segmentRows.filter((s) => (s.customer_count || s.count || 0) > 0).length;
+    const vipCount = summary.vip_count ?? summary.segment_counts?.loyal ?? 0;
+    const atRiskCount = summary.at_risk_count ?? summary.segment_counts?.at_risk ?? 0;
     return (
       <>
         <div className="aa-kpi-grid">
-          <KpiCard icon={<FaUsers />}       iconClass="blue"   label="Total Customers"    value={summary.total_customers   || 0} sub="All segments" />
-          <KpiCard icon={<FaLayerGroup />}  iconClass="green"  label="Active Segments"    value={Array.isArray(segments) ? segments.length : 0} sub="Distinct groups" />
-          <KpiCard icon={<FaUserFriends />} iconClass="purple" label="VIP / High-Value"   value={summary.vip_count         || 0} sub="Top spenders" />
-          <KpiCard icon={<FaRedoAlt />}     iconClass="amber"  label="At-Risk Customers"  value={summary.at_risk_count     || 0} sub="Low recent activity" />
+          <KpiCard icon={<FaUsers />}       iconClass="blue"   label="Total Customers"    value={totalCustomers} sub="All segments" />
+          <KpiCard icon={<FaLayerGroup />}  iconClass="green"  label="Active Segments"    value={activeSegmentsCount} sub="Distinct groups" />
+          <KpiCard icon={<FaUserFriends />} iconClass="purple" label="VIP / High-Value"   value={vipCount} sub="Top spenders" />
+          <KpiCard icon={<FaRedoAlt />}     iconClass="amber"  label="At-Risk Customers"  value={atRiskCount} sub="Low recent activity" />
         </div>
 
         <div className="aa-section">
@@ -415,7 +434,7 @@ const AdminAnalytics = () => {
               { Header: 'Avg Orders', accessor: 'avg_orders' },
               { Header: 'Share', accessor: 'percentage' }
             ]}
-            data={Array.isArray(segments) && segments.length > 0 ? segments.map((seg, i) => ({
+            data={segmentRows.length > 0 ? segmentRows.map((seg) => ({
               segment: seg.segment || seg.name || seg.label || 'Unknown',
               customer_count: seg.customer_count || seg.count || 0,
               avg_spend: php(seg.avg_spend || seg.average_spend || 0),
@@ -432,15 +451,16 @@ const AdminAnalytics = () => {
   const renderBarista = () => {
     if (loadingBarista) return <div className="aa-loading"><span className="aa-spinner" />Loading barista data…</div>;
     if (!baristaData)   return <Empty />;
-    const baristas = baristaData.barista_performance || baristaData.performance || baristaData.data || [];
+    const baristas = baristaData.performance_data || baristaData.barista_performance || baristaData.performance || baristaData.data || [];
     const summary  = baristaData.summary || {};
+    const totalOrders = summary.total_orders ?? baristas.reduce((sum, b) => sum + (b.orders_completed || b.total_orders || 0), 0);
     return (
       <>
         <div className="aa-kpi-grid">
           <KpiCard icon={<FaCoffee />}        iconClass="green"  label="Active Baristas"   value={summary.total_baristas   || 0}                                       sub="In period" />
-          <KpiCard icon={<FaShoppingCart />}  iconClass="blue"   label="Orders Completed"  value={summary.total_orders     || 0}                                       sub="By all baristas" />
-          <KpiCard icon={<FaClock />}         iconClass="amber"  label="Avg Prep Time"     value={`${parseFloat(summary.avg_prep_time || 0).toFixed(0)} min`}           sub="Per order" />
-          <KpiCard icon={<FaCalendarCheck />} iconClass="purple" label="Attendance Rate"   value={pct(summary.attendance_rate)}                                        sub="Period average" />
+          <KpiCard icon={<FaShoppingCart />}  iconClass="blue"   label="Orders Completed"  value={totalOrders}                                                         sub="By all baristas" />
+          <KpiCard icon={<FaClock />}         iconClass="amber"  label="Avg Overall Score" value={`${parseFloat(summary.avg_overall_score || 0).toFixed(1)} / 5`}      sub="Review average" />
+          <KpiCard icon={<FaCalendarCheck />} iconClass="purple" label="Attendance Rate"   value={pct(summary.avg_attendance_rate ?? summary.attendance_rate)}          sub="Period average" />
         </div>
 
         <div className="aa-section">
@@ -450,17 +470,17 @@ const AdminAnalytics = () => {
               { Header: '#', accessor: 'rank' },
               { Header: 'Barista', accessor: 'name' },
               { Header: 'Orders', accessor: 'orders_completed' },
-              { Header: 'Avg Prep', accessor: 'avg_prep_time' },
+              { Header: 'Shifts', accessor: 'shifts_completed' },
               { Header: 'Attendance', accessor: 'attendance_rate' },
               { Header: 'Rating', accessor: 'performance_score' }
             ]}
             data={Array.isArray(baristas) && baristas.length > 0 ? baristas.map((b, i) => ({
               rank: `#${i + 1}`,
-              name: b.user?.name || b.name || b.barista_name || 'N/A',
+              name: b.employee_name || b.user?.name || b.name || b.barista_name || 'N/A',
               orders_completed: b.orders_completed || b.total_orders || 0,
-              avg_prep_time: `${parseFloat(b.avg_prep_time || 0).toFixed(0)} min`,
-              attendance_rate: pct(b.attendance_rate),
-              performance_score: parseFloat(b.performance_score || b.rating || 0).toFixed(1)
+              shifts_completed: b.shift_metrics?.completed_shifts ?? 0,
+              attendance_rate: pct(b.attendance_metrics?.attendance_rate ?? b.attendance_rate),
+              performance_score: parseFloat(b.average_scores?.overall_score ?? b.performance_score ?? b.rating ?? 0).toFixed(1)
             })) : []}
             emptyMessage="No barista performance data available"
           />

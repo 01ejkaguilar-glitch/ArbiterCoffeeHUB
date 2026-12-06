@@ -1,6 +1,7 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import PropTypes from 'prop-types';
+import { resolveMediaUrl } from '../config/api';
 
 /**
  * StructuredData Component for Schema.org JSON-LD markup
@@ -99,7 +100,7 @@ export const ProductSchema = ({ product }) => {
   const productData = {
     name: product.name,
     description: product.description,
-    image: product.image_url ? `${baseUrl}${product.image_url}` : `${baseUrl}/assets/images/product-placeholder.png`,
+    image: product.image_url ? resolveMediaUrl(product.image_url) : `${baseUrl}/assets/images/product-placeholder.png`,
     sku: product.id?.toString(),
     brand: {
       '@type': 'Brand',

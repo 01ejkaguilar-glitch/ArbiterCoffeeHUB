@@ -94,8 +94,10 @@ const AdminOrders = () => {
   const { showSuccessNotification } = useNotificationSystem();
 
 // Real-time barista order notifications
-  const { isConnected, pendingOrders } = useBaristaOrders(({ order }) => {
-    setOrders(prevOrders => [order, ...prevOrders]);
+  const { isConnected, pendingOrders } = useBaristaOrders((incoming) => {
+    const order = incoming?.order ?? incoming;
+    if (!order?.id) return;
+    setOrders(prevOrders => (prevOrders.some(o => o.id === order.id) ? prevOrders : [order, ...prevOrders]));
     showSuccessNotification(
       'New Order Received',
       `Order #${order.order_number} has been placed and needs attention.`

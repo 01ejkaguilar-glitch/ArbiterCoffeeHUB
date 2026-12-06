@@ -4,7 +4,7 @@ import { FaCoffee, FaShoppingCart, FaArrowRight } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 
 const isTransportError = (error) => {
   if (!error) return false;
@@ -137,7 +137,7 @@ const HomepageRecommendations = () => {
               <div className="card-image-container" style={{ height: '120px', overflow: 'hidden' }}>
                 {rec.imageUrl ? (
                   <img
-                    src={`${BACKEND_BASE_URL}${rec.imageUrl}`}
+                    src={resolveMediaUrl(rec.imageUrl)}
                     alt={rec.title}
                     className="card-image"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}

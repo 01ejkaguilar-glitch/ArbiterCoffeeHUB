@@ -121,7 +121,7 @@ const useNotifications = () => {
         message: `${assignedBy} assigned you: ${taskTitle}`,
         type: NOTIFICATION_TYPES.TASK_ASSIGNED,
         data: { taskTitle, assignedBy },
-        action: { label: 'View Tasks', url: '/barista/tasks' },
+        action: { label: 'View Tasks', url: '/barista/my-tasks' },
         ...options
       });
     },
@@ -139,7 +139,7 @@ const useNotifications = () => {
         message: messages[status] || `Leave request: ${status}`,
         type: status === 'approved' ? NOTIFICATION_TYPES.LEAVE_APPROVED : NOTIFICATION_TYPES.LEAVE_REJECTED,
         data: { status, dates },
-        action: { label: 'View Details', url: '/barista/leave' },
+        action: { label: 'View Details', url: '/barista/leave-request' },
         ...options
       });
     }

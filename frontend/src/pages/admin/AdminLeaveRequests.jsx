@@ -18,7 +18,7 @@ const diffDays = (s, e) => {
   return Math.max(1, Math.round(ms / 86400000) + 1);
 };
 
-const LEAVE_TYPES = ['annual', 'sick', 'emergency', 'maternity', 'paternity', 'unpaid'];
+const LEAVE_TYPES = ['sick', 'vacation', 'personal', 'emergency', 'bereavement'];
 
 const AdminLeaveRequests = () => {
   const [requests, setRequests]       = useState([]);
@@ -68,7 +68,7 @@ const AdminLeaveRequests = () => {
     try {
       const res = await apiService.put(
         API_ENDPOINTS.WORKFORCE.LEAVE_REQUEST_DETAIL(selected.id),
-        { status: action, remarks }
+        { status: action, review_notes: remarks }
       );
       if (res.success) { setShowModal(false); fetchRequests(); }
       else setError(res.message || 'Action failed.');
@@ -79,9 +79,9 @@ const AdminLeaveRequests = () => {
   const filtered = useMemo(() => {
     return requests.filter(r => {
       const q = search.toLowerCase();
-      const nameMatch = (r.employee_name || r.employee?.name || '').toLowerCase().includes(q);
+      const nameMatch = (r.employee_name || r.employee?.user?.name || r.employee?.name || '').toLowerCase().includes(q);
       const statusMatch = statusFilter === 'all' || r.status === statusFilter;
-      const typeMatch   = typeFilter   === 'all' || r.leave_type === typeFilter;
+      const typeMatch   = typeFilter   === 'all' || (r.type || r.leave_type) === typeFilter;
       return nameMatch && statusMatch && typeMatch;
     });
   }, [requests, search, statusFilter, typeFilter]);
@@ -137,8 +137,8 @@ const AdminLeaveRequests = () => {
               <tr><td colSpan={8} className="text-center fw-light py-4"><FaFilter size={26} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No requests match your filters.</td></tr>
             ) : filtered.map(req => (
               <tr key={req.id}>
-                <td className="fw-bold">{req.employee_name || req.employee?.name || `#${req.employee_id}`}</td>
-                <td><span className="badge bg-teal">{req.leave_type || 'annual'}</span></td>
+                <td className="fw-bold">{req.employee_name || req.employee?.user?.name || req.employee?.name || `#${req.employee_id}`}</td>
+                <td><span className="badge bg-teal">{req.type || req.leave_type || 'vacation'}</span></td>
                 <td className="text-muted">{fmtDate(req.start_date)}</td>
                 <td className="text-muted">{fmtDate(req.end_date)}</td>
                 <td style={{ textAlign: 'center', fontWeight: 600 }}>{diffDays(req.start_date, req.end_date)}</td>
@@ -184,8 +184,8 @@ const AdminLeaveRequests = () => {
               <form onSubmit={handleAction}>
                 <div className="wf-modal-body">
                   <div style={{ background: '#f9fafb', borderRadius: 8, padding: '1rem', marginBottom: '1rem', fontSize: '.875rem' }}>
-                    <p><strong>Employee:</strong> {selected.employee_name || selected.employee?.name}</p>
-                    <p><strong>Type:</strong> {selected.leave_type}</p>
+                    <p><strong>Employee:</strong> {selected.employee_name || selected.employee?.user?.name || selected.employee?.name}</p>
+                    <p><strong>Type:</strong> {selected.type || selected.leave_type}</p>
                     <p><strong>Period:</strong> {fmtDate(selected.start_date)} — {fmtDate(selected.end_date)} ({diffDays(selected.start_date, selected.end_date)} day/s)</p>
                     {selected.reason && <p><strong>Reason:</strong> {selected.reason}</p>}
                   </div>

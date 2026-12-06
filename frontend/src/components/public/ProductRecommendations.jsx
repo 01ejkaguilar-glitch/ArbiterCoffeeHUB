@@ -4,7 +4,7 @@ import { FaLightbulb, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import apiService from '../../services/api.service';
-import { API_ENDPOINTS, BACKEND_BASE_URL } from '../../config/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 
 const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
   const { user } = useAuth();
@@ -35,7 +35,7 @@ const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
   const fetchRelatedProducts = async () => {
     try {
       setLoading(true);
-      const response = await apiService.get(API_ENDPOINTS.PRODUCTS.LIST, { limit: 10 });
+      const response = await apiService.get(API_ENDPOINTS.PRODUCTS.LIST, { per_page: 10 });
       if (response.success && response.data) {
         const productsData = response.data.data || response.data;
         const productsArray = Array.isArray(productsData) ? productsData : [];
@@ -68,7 +68,7 @@ const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
       fetchRelatedProducts();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, currentProductId]);
 
   if (loading) {
     return (
@@ -98,7 +98,7 @@ const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
               <div style={{ height: '140px', overflow: 'hidden' }}>
                 {rec.product.image_url ? (
                   <img
-                    src={`${BACKEND_BASE_URL}${rec.product.image_url}`}
+                    src={resolveMediaUrl(rec.product.image_url)}
                     alt={rec.product.name}
                     className="w-100 h-100"
                     style={{ objectFit: 'cover' }}
@@ -112,7 +112,9 @@ const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
               </div>
             </Link>
             <Card.Body className="p-3">
-              <small className="text-muted">{rec.reason}</small>
+              <small className="text-muted">
+                {Array.isArray(rec.reasons) ? rec.reasons[0] : rec.reason}
+              </small>
               <h6 className="mb-2">{rec.product.name}</h6>
               <div className="d-flex justify-content-between align-items-center">
                 <div>

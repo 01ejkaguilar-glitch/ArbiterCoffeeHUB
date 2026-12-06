@@ -106,7 +106,7 @@ const AdminInventory = () => {
   const fetchInventoryItems = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiService.get(API_ENDPOINTS.ADMIN.INVENTORY.LIST);
+      const res = await apiService.get(API_ENDPOINTS.ADMIN.INVENTORY.LIST, { per_page: 200 });
       if (res.success) {
         const items = res.data.data || res.data;
         setInventoryItems(Array.isArray(items) ? items : []);
@@ -214,7 +214,7 @@ const AdminInventory = () => {
     if (isNaN(qty) || qty < 0) return;
     setAdjustSubmitting(true);
     try {
-      const res = await apiService.post(API_ENDPOINTS.ADMIN.INVENTORY.ADJUST(adjustItem.id), { quantity: qty, type: adjustType, reason: adjustReason || `${adjustType} by admin` });
+      const res = await apiService.post(API_ENDPOINTS.ADMIN.INVENTORY.ADJUST(adjustItem.id), { quantity: qty, type: adjustType, notes: adjustReason || `${adjustType} by admin` });
       if (res.success) { showAlertMsg('Stock adjusted!'); setShowAdjust(false); setLogsLoaded(false); fetchInventoryItems(); }
     } catch { showAlertMsg('Failed to adjust stock', 'danger'); }
     finally { setAdjustSubmitting(false); }
@@ -414,23 +414,7 @@ const AdminInventory = () => {
                 <div className="ai-empty-sub">Try adjusting your search or filters</div>
               </div>
             )}
-          >
-            {/* Custom rendering for status column (to show StockBadge) */}
-            {(columnProps) => {
-              if (columnProps.column.accessor === 'status') {
-                return <div>{columnProps.cell}</div>;
-              }
-              return <div>{columnProps.cell}</div>;
-            }}
-          >
-            {/* Custom rendering for actions column */}
-            {(columnProps) => {
-              if (columnProps.column.accessor === 'actions') {
-                return <div>{columnProps.cell}</div>;
-              }
-              return <div>{columnProps.cell}</div>;
-            }}
-          </ResponsiveTable>
+          />
           {totalPages > 1 && (
             <div className="ai-pagination">
               <span className="ai-pagination-info">
@@ -512,7 +496,7 @@ const AdminInventory = () => {
           </ResponsiveModal.CloseButton>
         </ResponsiveModal.Header>
         <ResponsiveModal.Body>
-          <ResponsiveForm onSubmit={handleSubmit}>
+          <ResponsiveForm id="inventory-item-form" onSubmit={handleSubmit}>
             <div className="ai-section-label">Item Details</div>
             <div className="ai-form-group">
               <label className="ai-form-label">Item Name *</label>
@@ -572,7 +556,7 @@ const AdminInventory = () => {
           <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>
             Cancel
           </ResponsiveButton>
-          <ResponsiveButton variant="primary" size="sm" type="submit">
+          <ResponsiveButton variant="primary" size="sm" type="submit" form="inventory-item-form">
             {editingItem ? 'Update Item' : 'Add Item'}
           </ResponsiveButton>
         </ResponsiveModal.Footer>
@@ -593,7 +577,7 @@ const AdminInventory = () => {
           </ResponsiveModal.CloseButton>
         </ResponsiveModal.Header>
         <ResponsiveModal.Body>
-          <ResponsiveForm onSubmit={handleAdjustSubmit}>
+          <ResponsiveForm id="inventory-adjust-form" onSubmit={handleAdjustSubmit}>
             {adjustItem && (
               <div className="ai-current-stock">
                 <div>
@@ -640,7 +624,7 @@ const AdminInventory = () => {
           <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowAdjust(false)}>
             Cancel
           </ResponsiveButton>
-          <ResponsiveButton variant="primary" size="sm" type="submit" disabled={adjustSubmitting}>
+          <ResponsiveButton variant="primary" size="sm" type="submit" form="inventory-adjust-form" disabled={adjustSubmitting}>
             {adjustSubmitting ? <><ResponsiveSpinner animation="border" size="sm" /> Saving...</> : 'Confirm Adjustment'}
           </ResponsiveButton>
         </ResponsiveModal.Footer>
@@ -667,7 +651,9 @@ const AdminInventory = () => {
               ? (
                 <ul className="ai-log-list">
                   {itemLogs.map((log, i) => {
-                    const change = parseFloat(log.change ?? log.adjustment ?? 0);
+                    const rawQty = parseFloat(log.quantity ?? log.change ?? log.adjustment ?? 0);
+                    const isDeduction = ['usage', 'wastage'].includes(log.type);
+                    const change = isDeduction ? -Math.abs(rawQty) : rawQty;
                     return (
                       <li key={log.id || i} className="ai-log-item">
                         <div className={`ai-log-dot ${log.type || 'adjustment'}`}>
@@ -683,7 +669,7 @@ const AdminInventory = () => {
                           {log.quantity_before != null && (
                             <div style={{ fontSize: '.72rem', color: '#9ca3af' }}>{log.quantity_before} → {log.quantity_after}</div>
                           )}
-                          {log.reason && <div className="ai-log-notes">{log.reason}</div>}
+                          {(log.notes || log.reason) && <div className="ai-log-notes">{log.notes || log.reason}</div>}
                           <div className="ai-log-meta">
                             {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
                             {log.user?.name ? ` · ${log.user.name}` : ''}
@@ -745,11 +731,15 @@ const AdminInventory = () => {
                       <th style={{ width: 32 }}>#</th>
                       <th style={{ minWidth: 160 }}>Name *</th>
                       <th style={{ minWidth: 130 }}>Type</th>
-                    <th style={{ width: 90 }}>Reorder</th>
-                    <th style={{ width: 90 }}>Cost/Unit</th>
-                    <th style={{ width: 36 }}></th>
-                  </tr>
-                </thead>
+                      <th style={{ minWidth: 140 }}>Category</th>
+                      <th style={{ minWidth: 120 }}>Source</th>
+                      <th style={{ width: 90 }}>Qty</th>
+                      <th style={{ width: 90 }}>Unit *</th>
+                      <th style={{ width: 90 }}>Reorder</th>
+                      <th style={{ width: 90 }}>Cost/Unit</th>
+                      <th style={{ width: 36 }}></th>
+                    </tr>
+                  </thead>
                 <tbody>
                   {bulkRows.map((row, idx) => (
                     <tr key={idx}>

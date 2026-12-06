@@ -69,6 +69,7 @@ const AdminEmployees = () => {
     if (!formData.email.trim()) errs.email = 'Email is required';
     if (!selected && !formData.password.trim()) errs.password = 'Password is required';
     if (!selected && !formData.position.trim()) errs.position = 'Position is required';
+    if (!selected && !formData.hire_date) errs.hire_date = 'Hire date is required';
     return errs;
   };
 
@@ -208,7 +209,7 @@ const AdminEmployees = () => {
           </div>
           <select className="wf-select" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
             <option value="all">All Roles</option>
-            {['barista', 'manager', 'admin'].map(r => <option key={r} value={r}>{r}</option>)}
+            {['barista', 'kitchen-staff', 'workforce-manager', 'admin'].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
           <ResponsiveButton variant="outline-secondary" size="sm" className="wf-btn-icon" onClick={fetchEmployees} title="Refresh"><FaSync /></ResponsiveButton>
           <ResponsiveButton variant="primary" size="md" onClick={openAdd}><FaPlus style={{ marginRight: '.4rem' }} />Add Employee</ResponsiveButton>
@@ -227,6 +228,8 @@ const AdminEmployees = () => {
               { Header: 'Actions', accessor: 'actions' }
             ]}
             data={loading ? [] : filtered.length === 0 ? [] : filtered.map(emp => ({
+              id: emp.id,
+              original: emp,
               name: emp.name,
               contact: [
                 emp.email ? `Email: ${emp.email}` : null,
@@ -246,18 +249,15 @@ const AdminEmployees = () => {
             ) : null}
           >
             {/* Custom rendering for actions column */}
-            {loading ? [] : filtered.length === 0 ? [] : filtered.map((emp, index) => (
-              <ResponsiveTable.Column
-                key={`actions-${emp.id}`}
-                accessor="actions"
-                Cell={({ row }) => (
-                  <div className="wf-action-group">
-                    <button className="wf-action-btn edit" title="Edit" onClick={() => openEdit(row.original)}><FaEdit /></button>
-                    <button className="wf-action-btn delete" title="Delete" onClick={() => { setToDelete(row.original); setShowDelete(true); }}><FaTrash /></button>
-                  </div>
-                )}
-              />
-            ))}
+            <ResponsiveTable.Column
+              accessor="actions"
+              Cell={({ row }) => (
+                <div className="wf-action-group">
+                  <button className="wf-action-btn edit" title="Edit" onClick={() => openEdit(row.original)}><FaEdit /></button>
+                  <button className="wf-action-btn delete" title="Delete" onClick={() => { setToDelete(row.original); setShowDelete(true); }}><FaTrash /></button>
+                </div>
+              )}
+            />
           </ResponsiveTable>
         </div>
 
@@ -273,7 +273,7 @@ const AdminEmployees = () => {
               </ResponsiveModal.CloseButton>
             </ResponsiveModal.Header>
             <ResponsiveModal.Body>
-              <form onSubmit={handleSubmit}>
+              <form id="employee-form" onSubmit={handleSubmit}>
                 <div className="wf-form-row wf-2col">
                   <div>
                     <label className="wf-form-label">Full Name *</label>
@@ -296,7 +296,7 @@ const AdminEmployees = () => {
                     <div>
                       <label className="wf-form-label">Role</label>
                       <select className="wf-field-select" {...field('role')}>
-                        {['barista', 'manager', 'admin'].map(r => <option key={r} value={r}>{r}</option>)}
+                        {['barista', 'kitchen-staff', 'workforce-manager', 'admin'].map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </div>
                   </div>
@@ -318,8 +318,9 @@ const AdminEmployees = () => {
                     <input className="wf-field-input" placeholder="Department" {...field('department')} />
                   </div>
                   <div>
-                    <label className="wf-form-label">Hire Date</label>
-                    <input type="date" className="wf-field-input" {...field('hire_date')} />
+                    <label className="wf-form-label">Hire Date {!selected && '*'}</label>
+                    <input type="date" className={`wf-field-input${formErrors.hire_date ? ' error' : ''}`} {...field('hire_date')} required={!selected} />
+                    {formErrors.hire_date && <span className="wf-field-error">{formErrors.hire_date}</span>}
                   </div>
                 </div>
                 <div className="wf-form-row wf-2col">
@@ -341,7 +342,7 @@ const AdminEmployees = () => {
             </ResponsiveModal.Body>
             <ResponsiveModal.Footer>
               <button type="button" className="wf-btn secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button type="submit" className="wf-btn primary" disabled={saving}>{saving ? 'Saving…' : selected ? 'Update Employee' : 'Add Employee'}</button>
+              <button type="submit" form="employee-form" className="wf-btn primary" disabled={saving}>{saving ? 'Saving…' : selected ? 'Update Employee' : 'Add Employee'}</button>
             </ResponsiveModal.Footer>
           </ResponsiveModal>
         )}

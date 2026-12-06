@@ -28,8 +28,8 @@ apiClientWithRetry.interceptors.request.use(
     // Initialize retry count
     config.retryCount = config.retryCount || 0;
 
-    // Add Bearer token if available
-    const token = localStorage.getItem('authToken');
+    // Add Bearer token if available (sessionStorage for non-remembered sessions, localStorage for remembered)
+    const token = sessionStorage.getItem('authToken') || localStorage.getItem('authToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

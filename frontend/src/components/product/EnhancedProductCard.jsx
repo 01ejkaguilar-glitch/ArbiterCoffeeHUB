@@ -34,8 +34,8 @@ const EnhancedProductCard = ({
 
   const productImage = resolveMediaUrl(product.image_url);
 
-  const isInStock = product.stock_quantity > 0;
-  const isLowStock = product.stock_quantity > 0 && product.stock_quantity <= 5;
+  const isInStock = product.is_available !== false && product.stock_quantity > 0;
+  const isLowStock = isInStock && product.stock_quantity <= 5;
 
   // Safe price formatter — returns "0.00" when value is null/undefined/NaN
   const formatPrice = (val) => {

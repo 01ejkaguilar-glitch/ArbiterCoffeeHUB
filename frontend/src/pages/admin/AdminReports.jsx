@@ -17,6 +17,7 @@ import ResponsiveTab from '@/components/responsive/Tab';
 // and we don't have responsive equivalents yet
 import { FaFileDownload, FaFilter, FaCoffee, FaTasks, FaUserClock, FaBriefcase } from 'react-icons/fa';
 import apiService from '../../services/api.service';
+import apiClientWithRetry from '../../services/apiClientWithRetry';
 import { API_ENDPOINTS } from '../../config/api';
 
 const AdminReports = () => {
@@ -91,14 +92,16 @@ const AdminReports = () => {
 
       const queryString = new URLSearchParams(params).toString();
       const url = `${API_ENDPOINTS.ADMIN.REPORTS.EXPORT}?${queryString}`;
-      
-      // Create a temporary link and trigger download
+
+      const response = await apiClientWithRetry.get(url, { responseType: 'blob' });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
-      link.href = url;
+      link.href = blobUrl;
       link.download = `${params.report_type}_${new Date().toISOString().split('T')[0]}.${format}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
 
       showAlert('Report exported successfully!', 'success');
     } catch (error) {
@@ -183,8 +186,8 @@ const AdminReports = () => {
                       {record.status}
                     </ResponsiveBadge>
                   </td>
-                  <td>{record.check_in_time || 'N/A'}</td>
-                  <td>{record.check_out_time || 'N/A'}</td>
+                  <td>{record.clock_in || record.check_in_time || 'N/A'}</td>
+                  <td>{record.clock_out || record.check_out_time || 'N/A'}</td>
                   <td>{record.hours_worked || 0}h</td>
                   <td className="text-warning">{record.overtime_hours || 0}h</td>
                 </tr>
@@ -301,8 +304,8 @@ const AdminReports = () => {
                     <td>{ot.employee?.user?.name || 'N/A'}</td>
                     <td>{new Date(ot.date).toLocaleDateString()}</td>
                     <td className="text-warning"><strong>{ot.overtime_hours}h</strong></td>
-                    <td>{ot.check_in_time}</td>
-                    <td>{ot.check_out_time}</td>
+                    <td>{ot.clock_in || ot.check_in_time || 'N/A'}</td>
+                    <td>{ot.clock_out || ot.check_out_time || 'N/A'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -369,7 +372,7 @@ const AdminReports = () => {
               reportData.tasks.map((task) => (
                 <tr key={task.id}>
                   <td><strong>{task.title}</strong></td>
-                  <td>{task.assignedTo?.user?.name || 'N/A'}</td>
+                  <td>{task.assigned_to?.user?.name || task.assignedTo?.user?.name || 'N/A'}</td>
                   <td>
                     <ResponsiveBadge bg={
                       task.status === 'completed' ? 'success' :

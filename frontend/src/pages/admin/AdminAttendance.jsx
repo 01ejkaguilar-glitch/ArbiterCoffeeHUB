@@ -90,7 +90,7 @@ const AdminAttendance = () => {
   };
 
   const filtered = records.filter(r => {
-    const name = r.employee?.name || r.employee_name || '';
+    const name = r.employee?.user?.name || r.employee?.name || r.employee_name || '';
     return name.toLowerCase().includes(search.toLowerCase())
       && (statusFilter === 'all' || r.status === statusFilter);
   });
@@ -154,7 +154,7 @@ const AdminAttendance = () => {
                 <tr><td colSpan={7} className="wf-empty"><FaClock size={28} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No attendance records found.</td></tr>
               ) : filtered.map((r, i) => (
                 <tr key={r.id || i}>
-                  <td className="wf-td-bold">{r.employee?.name || r.employee_name || '—'}</td>
+                  <td className="wf-td-bold">{r.employee?.user?.name || r.employee?.name || r.employee_name || '—'}</td>
                   <td>{fmtDate(r.date || r.created_at)}</td>
                   <td><WfBadge status={r.status} /></td>
                   <td>{fmtTime(r.clock_in || r.check_in)}</td>
@@ -182,7 +182,7 @@ const AdminAttendance = () => {
                     <select className="wf-field-select" required value={formData.employee_id}
                       onChange={e => setFormData(p => ({ ...p, employee_id: e.target.value }))}>
                       <option value="">Select employee…</option>
-                      {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name}</option>)}
+                      {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.user?.name || emp.name}</option>)}
                     </select>
                   </div>
                   <div className="wf-form-row">

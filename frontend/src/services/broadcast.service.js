@@ -14,7 +14,9 @@ const runtimeHost = typeof window !== 'undefined' ? window.location.hostname : '
 const isLocalRuntimeHost = runtimeHost === 'localhost' || runtimeHost === '127.0.0.1';
 const defaultReverbHost = isLocalRuntimeHost ? 'localhost' : 'api.arbitercoffeeshop.com';
 const defaultReverbScheme = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'https' : 'http';
-const defaultReverbPort = defaultReverbScheme === 'https' ? 443 : 80;
+const defaultReverbPort = defaultReverbScheme === 'https'
+  ? 443
+  : (isLocalRuntimeHost ? 8080 : 80);
 
 // Reverb connection config (read from env, falls back to localhost defaults)
 const REVERB_CONFIG = {
@@ -39,9 +41,19 @@ class BroadcastService {
       return null;
     }
 
-    if (this.echo) {
+    const currentToken =
+      sessionStorage.getItem('authToken') || localStorage.getItem('authToken');
+
+    if (this.echo && this.currentAuthToken === currentToken) {
       return this.echo;
     }
+
+    if (this.echo) {
+      this.echo.disconnect();
+      this.echo = null;
+    }
+
+    this.currentAuthToken = currentToken;
 
     try {
       // Reverb uses the Pusher protocol — set window.Pusher so Echo can use it
@@ -59,7 +71,7 @@ class BroadcastService {
         disableStats: true,
         auth: {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('authToken')}`,
+            Authorization: `Bearer ${currentToken || ''}`,
           },
         },
         authEndpoint: `${new URL(API_BASE_URL).origin}/broadcasting/auth`,
@@ -86,7 +98,7 @@ class BroadcastService {
     this.pollingInterval = setInterval(async () => {
       try {
         // Poll for user's orders if logged in
-        const token = localStorage.getItem('authToken');
+        const token = sessionStorage.getItem('authToken') || localStorage.getItem('authToken');
         if (token) {
           const response = await fetch(`${API_BASE_URL}/orders`, {
             headers: {
@@ -147,7 +159,8 @@ class BroadcastService {
 
       // Bind event handlers
       Object.keys(eventHandlers).forEach(event => {
-        channel.listen(event, eventHandlers[event]);
+        const listenEvent = event.startsWith('.') ? event : `.${event}`;
+        channel.listen(listenEvent, eventHandlers[event]);
       });
 
       //'Subscribed to channel:', channelName);
@@ -173,7 +186,8 @@ class BroadcastService {
 
       // Bind event handlers
       Object.keys(eventHandlers).forEach(event => {
-        channel.listen(event, eventHandlers[event]);
+        const listenEvent = event.startsWith('.') ? event : `.${event}`;
+        channel.listen(listenEvent, eventHandlers[event]);
       });
 
       //'Subscribed to private channel:', channelName);

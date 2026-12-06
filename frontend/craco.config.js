@@ -2,13 +2,7 @@ const path = require('path');
 
 module.exports = {
   webpack: {
-    configure: (webpackConfig, { env, paths }) => {
-      // Only override build output directory in production
-      if (env.NODE_ENV === 'production') {
-        paths.appBuild = path.resolve(__dirname, '../build');
-        webpackConfig.output.path = path.resolve(__dirname, '../build');
-      }
-
+    configure: (webpackConfig) => {
       // Add webpack aliases from jsconfig.json
       webpackConfig.resolve = {
         ...webpackConfig.resolve,

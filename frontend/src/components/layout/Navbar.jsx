@@ -57,7 +57,8 @@ const Navbar = () => {
       try {
         const response = await apiService.get(API_ENDPOINTS.PRODUCTS.LIST);
         if (response.success && response.data) {
-          setProducts(response.data);
+          const list = Array.isArray(response.data) ? response.data : (response.data?.data || []);
+          setProducts(list);
           setSearchProductsLoaded(true);
         }
       } catch (error) {
@@ -153,7 +154,7 @@ const Navbar = () => {
                   {user?.name || 'User'}
                 </Dropdown.Toggle>
                 <Dropdown.Menu>
-                  {user?.roles?.includes('admin') && (
+                  {user?.roles?.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r)) && (
                     <Dropdown.Item as={Link} to="/admin"><FaTachometerAlt className="me-2" />Admin Panel</Dropdown.Item>
                   )}
                   {user?.roles?.includes('barista') && (
@@ -265,7 +266,7 @@ const Navbar = () => {
         <div className="app-nav-drawer-user">
           {isAuthenticated ? (
             <>
-              {user?.roles?.includes('admin') && (
+              {user?.roles?.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r)) && (
                 <Link to="/admin" className="app-nav-drawer-link" onClick={closeDrawer}><FaTachometerAlt className="me-2" />Admin Panel</Link>
               )}
               {user?.roles?.includes('barista') && (
