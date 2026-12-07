@@ -42,19 +42,27 @@ export function Header() {
   useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
 
   return (
-    <header
-      className={cn(
-        'pt-safe fixed inset-x-0 top-0 z-40 transition-all duration-300',
-        transparent ? 'bg-transparent' : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
-      )}
-    >
+    <>
+      <header
+        className={cn(
+          'pt-safe fixed inset-x-0 top-0 transition-all duration-300',
+          open ? 'z-50' : 'z-40',
+          transparent ? 'bg-transparent' : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
+        )}
+      >
       <div className="container-page flex h-16 items-center justify-between gap-4 lg:h-20">
         <Logo variant={transparent ? 'white' : 'color'} />
 
@@ -162,6 +170,7 @@ export function Header() {
           </button>
         </div>
       </div>
+      </header>
 
       <AnimatePresence>
         {open && (
@@ -171,7 +180,7 @@ export function Header() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] bottom-0 overflow-y-auto bg-white lg:hidden"
+            className="fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] bottom-0 z-40 overflow-y-auto bg-white pb-24 lg:hidden"
           >
             <nav aria-label="Mobile" className="container-page flex flex-col gap-1 py-6">
               <OpenStatusBadge className="mb-4 self-start" />
@@ -180,6 +189,7 @@ export function Header() {
                   <NavLink
                     to={l.to}
                     end={l.end}
+                    onClick={() => setOpen(false)}
                     className={({ isActive }) =>
                       cn('block rounded-2xl px-4 py-3.5 font-display text-2xl font-bold', isActive ? 'bg-leaf-50 text-brand-green-dark' : 'text-brand-black hover:bg-ink-50')
                     }
@@ -189,7 +199,7 @@ export function Header() {
                 </motion.div>
               ))}
               <div className="mt-6 grid grid-cols-2 gap-3">
-                <ButtonLink to={isAuthenticated ? '/account' : '/login'} size="lg">
+                <ButtonLink to={isAuthenticated ? '/account' : '/login'} size="lg" onClick={() => setOpen(false)}>
                   {isAuthenticated ? 'My Account' : 'Sign In'}
                 </ButtonLink>
                 <a href={toTelHref(contact.phone)} className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-ink-200 font-semibold">
@@ -199,15 +209,16 @@ export function Header() {
               {hasAnyRole(user, MANAGER_ROLES) && (
                 <ButtonLink
                   to={defaultManagePath(user)}
-                  size="sm"
-                  variant={transparent ? 'light' : 'outline'}
-                  className="hidden md:inline-flex"
+                  variant="outline"
+                  size="lg"
+                  className="mt-3 w-full"
+                  onClick={() => setOpen(false)}
                 >
-                  Manage
+                  Open Management Console
                 </ButtonLink>
               )}
               {hasAnyRole(user, STAFF_ROLES) && (
-                <ButtonLink to={defaultStaffPath(user)} variant="secondary" size="lg" className="mt-3 w-full">
+                <ButtonLink to={defaultStaffPath(user)} variant="secondary" size="lg" className="mt-3 w-full" onClick={() => setOpen(false)}>
                   <Briefcase className="size-4" aria-hidden /> Open Staff Operations
                 </ButtonLink>
               )}
@@ -216,6 +227,6 @@ export function Header() {
           </motion.div>
         )}
       </AnimatePresence>
-    </header>
+    </>
   );
 }

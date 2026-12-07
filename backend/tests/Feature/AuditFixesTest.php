@@ -309,4 +309,56 @@ class AuditFixesTest extends TestCase
 
         $this->getJson('/api/v1/categories')->assertOk()->assertJsonCount(1, 'data');
     }
+
+    public function test_product_create_and_availability_toggle_succeed_on_non_taggable_cache(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $category = Category::factory()->create(['is_active' => true]);
+
+        $created = $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/v1/products', [
+                'name' => 'Bongabong Tablea Mocha',
+                'description' => 'Rich local cacao with espresso.',
+                'price' => 165,
+                'category_id' => $category->id,
+                'is_available' => true,
+            ])
+            ->assertStatus(201);
+
+        $productId = $created->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/products/{$productId}", [
+                'is_available' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.is_available', false);
+    }
+
+    public function test_employee_clock_in_get_my_attendance_and_clock_out_succeed_on_sqlite(): void
+    {
+        $staff = User::factory()->create();
+        $staff->assignRole('barista');
+        Employee::factory()->create(['user_id' => $staff->id]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/employee/attendance/clock-in')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'present');
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/employee/attendance')
+            ->assertOk()
+            ->assertJsonPath('data.today.status', 'present');
+
+        // Second clock-in on the same day must return clean 400 (never SQL unique 500)
+        $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/employee/attendance/clock-in')
+            ->assertStatus(400);
+
+        $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/employee/attendance/clock-out')
+            ->assertOk();
+    }
 }

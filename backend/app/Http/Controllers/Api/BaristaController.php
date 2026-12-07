@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\StoreCoffeeBeanByBaristaRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class BaristaController extends BaseController
 {
@@ -104,17 +105,24 @@ class BaristaController extends BaseController
             $order->load(['orderItems.product', 'user']);
 
             // Broadcast real-time event and send notification to customer
-            event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), Auth::user()));
+            try {
+                event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), Auth::user()));
 
-            if ($order->user) {
-                $notifType = match ($request->input('status')) {
-                    'preparing' => 'status_update',
-                    'ready'     => 'order_ready',
-                    'completed' => 'order_completed',
-                    'cancelled' => 'order_cancelled',
-                    default     => 'status_update',
-                };
-                $order->user->notify(new OrderStatusNotification($order, $notifType));
+                if ($order->user) {
+                    $notifType = match ($request->input('status')) {
+                        'preparing' => 'status_update',
+                        'ready'     => 'order_ready',
+                        'completed' => 'order_completed',
+                        'cancelled' => 'order_cancelled',
+                        default     => 'status_update',
+                    };
+                    $order->user->notify(new OrderStatusNotification($order, $notifType));
+                }
+            } catch (\Throwable $notifyError) {
+                Log::warning('Order status notification failed', [
+                    'order_id' => $order->id,
+                    'error' => $notifyError->getMessage(),
+                ]);
             }
 
             return $this->sendResponse($order, 'Order status updated successfully');

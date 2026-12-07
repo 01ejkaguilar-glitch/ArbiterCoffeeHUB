@@ -43,6 +43,7 @@ jobs:
           php -l app/Http/Controllers/Api/PaymentController.php
           php -l app/Http/Middleware/CacheResponse.php
           php -l app/Http/Middleware/ThrottleByUser.php
+          php -l app/Listeners/ClearProductCache.php
       - name: Run feature tests
         env:
           APP_ENV: testing

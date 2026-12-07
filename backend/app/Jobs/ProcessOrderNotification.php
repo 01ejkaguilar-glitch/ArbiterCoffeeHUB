@@ -11,8 +11,6 @@ use Illuminate\Support\Facades\Log;
  */
 class ProcessOrderNotification extends BaseJob
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
     public $order;
     public $notificationType;
 
@@ -33,7 +31,7 @@ class ProcessOrderNotification extends BaseJob
         $order = $this->order->load(['user', 'orderItems.product']);
 
         // Log the notification
-        Log::channel('orders')->info("Order notification sent", [
+        Log::channel('business')->info("Order notification sent", [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'type' => $this->notificationType,

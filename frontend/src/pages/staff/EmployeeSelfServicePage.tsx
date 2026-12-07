@@ -47,7 +47,7 @@ export default function EmployeeSelfServicePage() {
   const [now, setNow] = useState(() => new Date());
   const [attError, setAttError] = useState<string | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = new Date().toLocaleDateString('en-CA');
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [leaveForm, setLeaveForm] = useState({
     type: 'vacation' as LeaveRequestItem['type'],

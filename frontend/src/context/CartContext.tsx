@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AxiosError } from 'axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteData, getData, postData, putData } from '@/lib/api';
+import { deleteData, errorMessage, getData, postData, putData } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import type { CartData, CartItem, Product } from '@/types/api';
 
@@ -42,9 +43,11 @@ interface CartContextValue {
   isLoading: boolean;
   isOpen: boolean;
   lastAddedName: string | null;
+  cartError: string | null;
+  clearCartError: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
-  addItem: (product: Product, quantity?: number, specialInstructions?: string) => Promise<void>;
+  addItem: (product: Product, quantity?: number, specialInstructions?: string) => Promise<boolean>;
   updateQuantity: (itemId: number, quantity: number) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -58,6 +61,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [guestItems, setGuestItems] = useState<CartItem[]>(() => readGuestItems());
   const [isOpen, setIsOpen] = useState(false);
   const [lastAddedName, setLastAddedName] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
   const mergingRef = useRef(false);
 
   const serverCart = useQuery({
@@ -96,6 +100,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })();
   }, [isAuthenticated, queryClient]);
 
+  const clearCartError = useCallback(() => {
+    setCartError(null);
+  }, []);
+
+  const showError = useCallback((message: string) => {
+    setCartError(message);
+    window.setTimeout(() => {
+      setCartError((curr) => (curr === message ? null : curr));
+    }, 3500);
+  }, []);
+
+  const handleCartMutationError = useCallback(
+    (err: unknown) => {
+      showError(errorMessage(err));
+      if (err instanceof AxiosError && (err.response?.status === 400 || err.response?.status === 422)) {
+        void queryClient.invalidateQueries({ queryKey: ['products'] });
+        void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+        void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      }
+    },
+    [queryClient, showError],
+  );
+
   const showToast = useCallback((name: string) => {
     setLastAddedName(name);
     window.setTimeout(() => {
@@ -104,15 +131,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addItem = useCallback(
-    async (product: Product, quantity = 1, specialInstructions?: string) => {
+    async (product: Product, quantity = 1, specialInstructions?: string): Promise<boolean> => {
       const cleanNote = specialInstructions?.trim() || undefined;
+      setCartError(null);
       if (isAuthenticated) {
-        const res = await postData<CartData>('/cart/items', {
-          product_id: product.id,
-          quantity,
-          ...(cleanNote ? { customizations: { special_instructions: cleanNote } } : {}),
-        });
-        queryClient.setQueryData(['cart'], res.data);
+        try {
+          const res = await postData<CartData>('/cart/items', {
+            product_id: product.id,
+            quantity,
+            ...(cleanNote ? { customizations: { special_instructions: cleanNote } } : {}),
+          });
+          queryClient.setQueryData(['cart'], res.data);
+          showToast(product.name);
+          return true;
+        } catch (err) {
+          handleCartMutationError(err);
+          return false;
+        }
       } else {
         setGuestItems((prev) => {
           const existing = prev.find((i) => i.product_id === product.id);
@@ -141,18 +176,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
           writeGuestItems(next);
           return next;
         });
+        showToast(product.name);
+        return true;
       }
-      showToast(product.name);
     },
-    [isAuthenticated, queryClient, showToast],
+    [handleCartMutationError, isAuthenticated, queryClient, showToast],
   );
 
   const updateQuantity = useCallback(
     async (itemId: number, quantity: number) => {
+      setCartError(null);
       if (quantity <= 0) {
         if (isAuthenticated) {
-          const res = await deleteData<CartData>(`/cart/items/${itemId}`);
-          queryClient.setQueryData(['cart'], res.data);
+          try {
+            const res = await deleteData<CartData>(`/cart/items/${itemId}`);
+            queryClient.setQueryData(['cart'], res.data);
+          } catch (err) {
+            handleCartMutationError(err);
+          }
         } else {
           setGuestItems((prev) => {
             const next = prev.filter((i) => i.id !== itemId);
@@ -164,8 +205,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
 
       if (isAuthenticated) {
-        const res = await putData<CartData>(`/cart/items/${itemId}`, { quantity });
-        queryClient.setQueryData(['cart'], res.data);
+        try {
+          const res = await putData<CartData>(`/cart/items/${itemId}`, { quantity });
+          queryClient.setQueryData(['cart'], res.data);
+        } catch (err) {
+          handleCartMutationError(err);
+        }
       } else {
         setGuestItems((prev) => {
           const next = prev.map((i) => (i.id === itemId ? { ...i, quantity } : i));
@@ -174,14 +219,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [isAuthenticated, queryClient],
+    [handleCartMutationError, isAuthenticated, queryClient],
   );
 
   const removeItem = useCallback(
     async (itemId: number) => {
+      setCartError(null);
       if (isAuthenticated) {
-        const res = await deleteData<CartData>(`/cart/items/${itemId}`);
-        queryClient.setQueryData(['cart'], res.data);
+        try {
+          const res = await deleteData<CartData>(`/cart/items/${itemId}`);
+          queryClient.setQueryData(['cart'], res.data);
+        } catch (err) {
+          handleCartMutationError(err);
+        }
       } else {
         setGuestItems((prev) => {
           const next = prev.filter((i) => i.id !== itemId);
@@ -190,18 +240,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [isAuthenticated, queryClient],
+    [handleCartMutationError, isAuthenticated, queryClient],
   );
 
   const clearCart = useCallback(async () => {
+    setCartError(null);
     if (isAuthenticated) {
-      await postData('/cart/clear', {});
-      queryClient.setQueryData(['cart'], computeCart([]));
+      try {
+        await postData('/cart/clear', {});
+        queryClient.setQueryData(['cart'], computeCart([]));
+      } catch (err) {
+        handleCartMutationError(err);
+      }
     } else {
       writeGuestItems([]);
       setGuestItems([]);
     }
-  }, [isAuthenticated, queryClient]);
+  }, [handleCartMutationError, isAuthenticated, queryClient]);
 
   const cart = useMemo<CartData>(() => {
     if (isAuthenticated) {
@@ -217,6 +272,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         isLoading: isAuthenticated ? serverCart.isLoading : false,
         isOpen,
         lastAddedName,
+        cartError,
+        clearCartError,
         openDrawer: () => setIsOpen(true),
         closeDrawer: () => setIsOpen(false),
         addItem,

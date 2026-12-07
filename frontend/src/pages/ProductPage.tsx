@@ -228,10 +228,12 @@ export default function ProductPage() {
                         onClick={async () => {
                           setAdding(true);
                           try {
-                            await addItem(product, qty, instructions);
-                            setAdded(true);
-                            openDrawer();
-                            window.setTimeout(() => setAdded(false), 1800);
+                            const ok = await addItem(product, qty, instructions);
+                            if (ok) {
+                              setAdded(true);
+                              openDrawer();
+                              window.setTimeout(() => setAdded(false), 1800);
+                            }
                           } finally {
                             setAdding(false);
                           }

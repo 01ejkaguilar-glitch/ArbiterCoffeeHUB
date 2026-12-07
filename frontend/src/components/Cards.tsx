@@ -21,9 +21,11 @@ export function ProductCard({ product }: { product: Product }) {
     if (!available || adding) return;
     setAdding(true);
     try {
-      await addItem(product, 1);
-      setJustAdded(true);
-      window.setTimeout(() => setJustAdded(false), 1200);
+      const added = await addItem(product, 1);
+      if (added) {
+        setJustAdded(true);
+        window.setTimeout(() => setJustAdded(false), 1200);
+      }
     } finally {
       setAdding(false);
     }

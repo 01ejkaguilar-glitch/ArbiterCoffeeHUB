@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 
@@ -127,18 +128,27 @@ class OrderController extends BaseController
             // Load relationships
             $order->load(['orderItems.product', 'user']);
 
-            // Dispatch event for real-time notification
-            event(new OrderCreated($order));
+            try {
+                // Dispatch event for real-time notification
+                event(new OrderCreated($order));
 
-            // Queue notification job
-            ProcessOrderNotification::dispatch($order, 'created');
+                // Queue notification job
+                ProcessOrderNotification::dispatch($order, 'created');
 
-            // Clear cache for user's orders when new order is created
-            $this->clearTaggedCache(['orders']);
+                // Clear cache for user's orders when new order is created
+                $this->clearTaggedCache(['orders']);
+            } catch (\Throwable $sideEffectError) {
+                Log::warning('Order post-commit side effect failed', [
+                    'order_id' => $order->id,
+                    'error' => $sideEffectError->getMessage(),
+                ]);
+            }
 
             return $this->sendResponse($order, 'Order created successfully', 201);
-        } catch (\Exception $e) {
-            DB::rollBack();
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             return $this->sendError('Failed to create order', 500, ['error' => $e->getMessage()]);
         }
     }
@@ -474,6 +484,10 @@ class OrderController extends BaseController
 
             // Load the order's user relationship
             $order->load('user');
+
+            if (!$order->user) {
+                return $this->sendError('Order has no associated customer account', 400);
+            }
 
             // Send notification to the customer
             $order->user->notify(new OrderStatusNotification($order, $validated['type']));

@@ -152,6 +152,7 @@ export function useMyAttendance() {
     queryKey: ['staff', 'me', 'attendance'],
     queryFn: () => getData<MyAttendanceData>('/employee/attendance'),
     enabled: isAuthenticated,
+    retry: false,
   });
 }
 
@@ -181,6 +182,7 @@ export function useMyShifts() {
     queryKey: ['staff', 'me', 'shifts'],
     queryFn: async () => toList<ShiftItem>(await getData('/employee/shifts')),
     enabled: isAuthenticated,
+    retry: false,
   });
 }
 
@@ -190,6 +192,7 @@ export function useMyTasks() {
     queryKey: ['staff', 'me', 'tasks'],
     queryFn: async () => toList<StaffTask>(await getData('/employee/tasks')),
     enabled: isAuthenticated,
+    retry: false,
   });
 }
 

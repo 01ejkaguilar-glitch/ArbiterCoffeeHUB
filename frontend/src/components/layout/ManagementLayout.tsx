@@ -1,5 +1,6 @@
-import { Suspense } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   Boxes,
@@ -11,9 +12,11 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Menu,
   Settings,
   Users,
   Wifi,
+  X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
@@ -54,14 +57,100 @@ export function ManagementLayout() {
   const { user, logout } = useAuth();
   const { connected, configured } = useRealtime();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const isAdmin = hasAnyRole(user, ADMIN_ROLES);
 
   const allMobileLinks = [...WORKFORCE_LINKS, ...(isAdmin ? ADMIN_LINKS : [])];
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileNavOpen]);
 
   const handleLogout = async () => {
     await logout();
     navigate('/', { replace: true });
   };
+
+  const renderSidebarNav = (onNavigate?: () => void) => (
+    <div className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
+      <div>
+        <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
+        <nav aria-label="Workforce management" className="mt-2 space-y-1">
+          {WORKFORCE_LINKS.map(({ to, label, Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                  isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                )
+              }
+            >
+              <Icon className="size-4 shrink-0" aria-hidden /> {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      {isAdmin && (
+        <div>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
+          <nav aria-label="Admin management" className="mt-2 space-y-1">
+            {ADMIN_LINKS.map(({ to, label, Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                    isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                  )
+                }
+              >
+                <Icon className="size-4 shrink-0" aria-hidden /> {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSidebarFooter = (onNavigate?: () => void) => (
+    <div className="space-y-2 border-t border-white/10 p-4 text-xs">
+      <div className="flex items-center gap-2 text-white/65">
+        <Wifi className={cn('size-3.5', connected ? 'text-brand-green' : 'text-white/40')} aria-hidden />
+        <span>{configured ? (connected ? 'Reverb Live' : 'Reconnecting...') : 'Polling Mode'}</span>
+      </div>
+      <div className="flex gap-2 pt-1">
+        <Link to="/staff" onClick={onNavigate} className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
+          <Coffee className="size-3.5" /> Staff
+        </Link>
+        <Link to="/" onClick={onNavigate} className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
+          <ExternalLink className="size-3.5" /> Site
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex min-h-dvh bg-ink-50 text-brand-black">
@@ -77,66 +166,8 @@ export function ManagementLayout() {
           <Logo variant="white" />
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
-          <div>
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
-            <nav aria-label="Workforce management" className="mt-2 space-y-1">
-              {WORKFORCE_LINKS.map(({ to, label, Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
-                      isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
-                    )
-                  }
-                >
-                  <Icon className="size-4 shrink-0" aria-hidden /> {label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
-
-          {isAdmin && (
-            <div>
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
-              <nav aria-label="Admin management" className="mt-2 space-y-1">
-                {ADMIN_LINKS.map(({ to, label, Icon, end }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
-                        isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
-                      )
-                    }
-                  >
-                    <Icon className="size-4 shrink-0" aria-hidden /> {label}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-2 border-t border-white/10 p-4 text-xs">
-          <div className="flex items-center gap-2 text-white/65">
-            <Wifi className={cn('size-3.5', connected ? 'text-brand-green' : 'text-white/40')} aria-hidden />
-            <span>{configured ? (connected ? 'Reverb Live' : 'Reconnecting...') : 'Polling Mode'}</span>
-          </div>
-          <div className="flex gap-2 pt-1">
-            <Link to="/staff" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
-              <Coffee className="size-3.5" /> Staff
-            </Link>
-            <Link to="/" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
-              <ExternalLink className="size-3.5" /> Site
-            </Link>
-          </div>
-        </div>
+        {renderSidebarNav()}
+        {renderSidebarFooter()}
       </aside>
 
       {/* Main area */}
@@ -144,6 +175,16 @@ export function ManagementLayout() {
         <header className="pt-safe sticky top-0 z-30 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={mobileNavOpen}
+                aria-controls="management-mobile-sidebar"
+                className="flex size-10 items-center justify-center rounded-full border border-ink-200 text-brand-black hover:bg-ink-50 lg:hidden"
+              >
+                <Menu className="size-5" aria-hidden />
+              </button>
               <div className="lg:hidden">
                 <Logo showText={false} />
               </div>
@@ -194,6 +235,50 @@ export function ManagementLayout() {
           </Suspense>
         </main>
       </div>
+
+      {/* Mobile slide-out sidebar drawer */}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <div
+            id="management-mobile-sidebar"
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Management navigation"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileNavOpen(false)}
+              className="fixed inset-0 bg-brand-black/50 backdrop-blur-xs"
+            />
+
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+              className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-brand-black text-white shadow-2xl"
+            >
+              <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+                <Logo variant="white" />
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="flex size-10 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+
+              {renderSidebarNav(() => setMobileNavOpen(false))}
+              {renderSidebarFooter(() => setMobileNavOpen(false))}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

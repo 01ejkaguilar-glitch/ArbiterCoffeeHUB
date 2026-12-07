@@ -2,19 +2,21 @@
 
 namespace App\Listeners;
 
+use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Models\Product;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Support\Facades\Cache;
 
 class ClearProductCache implements ShouldQueue
 {
+    use CacheTaggingTrait;
+
     /**
      * Handle the event.
      */
     public function handle($event)
     {
-        // Flush all cache entries tagged with 'products'
-        Cache::tags(['products'])->flush();
+        // Clear all cache entries tagged with 'products' (safe on non-taggable stores)
+        $this->clearTaggedCache(['products']);
 
         // Warm up critical product data to prevent cache stampede
         $this->warmCriticalProducts();
@@ -27,13 +29,14 @@ class ClearProductCache implements ShouldQueue
     {
         // Warm up the main products list (without filters)
         $mainProductsKey = 'products_list_' . md5(json_encode([]));
-        if (!Cache::tags(['products'])->has($mainProductsKey)) {
-            $products = Product::with('category')
-                ->where('is_available', true)
-                ->orderBy('created_at', 'desc')
-                ->take(20)
-                ->get();
-            Cache::tags(['products'])->put($mainProductsKey, $products, 300); // 5 minutes TTL
+        if (!$this->hasTagged($mainProductsKey, ['products'])) {
+            $this->rememberTagged($mainProductsKey, 300, function () {
+                return Product::with('category')
+                    ->where('is_available', true)
+                    ->orderBy('created_at', 'desc')
+                    ->take(20)
+                    ->get();
+            }, ['products']);
         }
     }
 }

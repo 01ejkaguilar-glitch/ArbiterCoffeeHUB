@@ -410,17 +410,24 @@ class AdminController extends BaseController
             $this->clearTaggedCache(['orders']);
 
             // Broadcast real-time event and send notification to customer
-            event(new OrderStatusUpdated($order, $oldStatus, $newStatus, Auth::user()));
+            try {
+                event(new OrderStatusUpdated($order, $oldStatus, $newStatus, Auth::user()));
 
-            if ($order->user) {
-                $notifType = match ($newStatus) {
-                    'preparing' => 'status_update',
-                    'ready'     => 'order_ready',
-                    'completed' => 'order_completed',
-                    'cancelled' => 'order_cancelled',
-                    default     => 'status_update',
-                };
-                $order->user->notify(new OrderStatusNotification($order, $notifType));
+                if ($order->user) {
+                    $notifType = match ($newStatus) {
+                        'preparing' => 'status_update',
+                        'ready'     => 'order_ready',
+                        'completed' => 'order_completed',
+                        'cancelled' => 'order_cancelled',
+                        default     => 'status_update',
+                    };
+                    $order->user->notify(new OrderStatusNotification($order, $notifType));
+                }
+            } catch (\Throwable $notifyError) {
+                Log::warning('Order status notification failed', [
+                    'order_id' => $order->id,
+                    'error' => $notifyError->getMessage(),
+                ]);
             }
 
             return $this->sendResponse($order->load(['user', 'orderItems.product']), 'Order status updated successfully');

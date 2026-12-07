@@ -1,20 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
-import { Badge, Skeleton } from '@/components/ui/primitives';
+import { Badge, Skeleton, SmartImage } from '@/components/ui/primitives';
 import {
   useAdminAnnouncements,
   useAdminBeans,
   useAdminCategories,
   useAdminProducts,
 } from '@/lib/manageQueries';
-import { deleteData, errorMessage, postData, putData, validationErrors } from '@/lib/api';
+import { assetUrl, deleteData, errorMessage, postData, putData, validationErrors } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
+import type { Product } from '@/types/api';
 
 type Tab = 'products' | 'categories' | 'beans' | 'announcements';
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 
 export default function AdminCatalogPage() {
   const queryClient = useQueryClient();
@@ -28,23 +32,129 @@ export default function AdminCatalogPage() {
   const { data: announcements = [] } = useAdminAnnouncements();
 
   const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 50 });
+  const [editingProductId, setEditingProductId] = useState<number | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [catForm, setCatForm] = useState({ name: '', description: '', sort_order: 0 });
   const [beanForm, setBeanForm] = useState({ name: '', origin_country: 'Philippines', region: '', tasting_notes: '', stock_quantity: 20, is_featured: false });
   const [annForm, setAnnForm] = useState({ title: '', content: '', category: 'promo' as 'promo' | 'event' | 'news' | 'update', is_published: true });
 
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (categories.length > 0 && !prodForm.category_id) {
+      setProdForm((f) => ({ ...f, category_id: String(categories[0].id) }));
+    }
+  }, [categories, prodForm.category_id]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  const clearSelectedImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      clearSelectedImage();
+      return;
+    }
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError('Image must be in JPEG, PNG, GIF, or WebP format.');
+      clearSelectedImage();
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setError('Image size cannot exceed 2MB.');
+      clearSelectedImage();
+      return;
+    }
+    setError(null);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const startEditProduct = (product: Product) => {
+    setEditingProductId(product.id);
+    setProdForm({
+      name: product.name,
+      description: product.description ?? '',
+      price: Number(product.price) || 0,
+      category_id: String(product.category_id ?? product.category?.id ?? categories[0]?.id ?? ''),
+      stock_quantity: Number(product.stock_quantity ?? 0),
+    });
+    setExistingImageUrl(product.image_url ?? null);
+    clearSelectedImage();
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEditProduct = () => {
+    setEditingProductId(null);
+    setExistingImageUrl(null);
+    clearSelectedImage();
+    setProdForm((f) => ({
+      name: '',
+      description: '',
+      price: 150,
+      category_id: f.category_id || (categories[0]?.id ? String(categories[0].id) : ''),
+      stock_quantity: 50,
+    }));
+  };
+
+  const handleSubmitProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const trimmedName = prodForm.name.trim();
+    const trimmedDescription = prodForm.description.trim();
+    if (trimmedName.length < 2) {
+      setError('Product name must be at least 2 characters.');
+      return;
+    }
+    if (!prodForm.category_id) {
+      setError('Please select a category.');
+      return;
+    }
+    if (!trimmedDescription) {
+      setError('Product description is required.');
+      return;
+    }
+    if (prodForm.price < 0) {
+      setError('Price cannot be negative.');
+      return;
+    }
     setBusy(true);
     try {
-      await postData('/products', {
-        ...prodForm,
-        category_id: Number(prodForm.category_id),
-        is_available: true,
-      });
-      setProdForm((f) => ({ ...f, name: '', description: '' }));
+      const formData = new FormData();
+      formData.append('name', trimmedName);
+      formData.append('description', trimmedDescription);
+      formData.append('price', String(prodForm.price));
+      formData.append('category_id', String(Number(prodForm.category_id)));
+      formData.append('stock_quantity', String(prodForm.stock_quantity));
+      if (imageFile) {
+        formData.append('image', imageFile);
+      }
+
+      if (editingProductId === null) {
+        formData.append('is_available', '1');
+        await postData('/products', formData);
+      } else {
+        formData.append('_method', 'PUT');
+        await postData(`/products/${editingProductId}`, formData);
+      }
+
+      cancelEditProduct();
       await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] });
       await queryClient.invalidateQueries({ queryKey: ['products'] });
+      await queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (err) {
       const fields = validationErrors(err);
       setError(Object.values(fields)[0] ?? errorMessage(err));
@@ -58,6 +168,8 @@ export default function AdminCatalogPage() {
     try {
       await putData(`/products/${id}`, { is_available: !current });
       await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] });
+      await queryClient.invalidateQueries({ queryKey: ['products'] });
+      await queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -161,23 +273,72 @@ export default function AdminCatalogPage() {
 
       {tab === 'products' && (
         <div className="space-y-6">
-          <form onSubmit={handleCreateProduct} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-            <h2 className="font-display text-xl font-bold">Add Product</h2>
+          <form onSubmit={handleSubmitProduct} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="font-display text-xl font-bold">{editingProductId ? 'Edit Product' : 'Add Product'}</h2>
+              {editingProductId !== null && (
+                <Button type="button" variant="ghost" size="sm" onClick={cancelEditProduct}>
+                  Cancel
+                </Button>
+              )}
+            </div>
             <div className="grid gap-4 sm:grid-cols-4">
-              <Field label="Name" required>{(p) => <Input {...p} value={prodForm.name} onChange={(e) => setProdForm((f) => ({ ...f, name: e.target.value }))} />}</Field>
+              <Field label="Name" required>{(p) => <Input {...p} required minLength={2} value={prodForm.name} onChange={(e) => setProdForm((f) => ({ ...f, name: e.target.value }))} />}</Field>
               <Field label="Category" required>
                 {(p) => (
-                  <Select {...p} value={prodForm.category_id} onChange={(e) => setProdForm((f) => ({ ...f, category_id: e.target.value }))}>
+                  <Select {...p} required value={prodForm.category_id} onChange={(e) => setProdForm((f) => ({ ...f, category_id: e.target.value }))}>
                     <option value="">Select category...</option>
                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select>
                 )}
               </Field>
-              <Field label="Price (₱)" required>{(p) => <Input {...p} type="number" min={0} step="0.01" value={prodForm.price} onChange={(e) => setProdForm((f) => ({ ...f, price: Number(e.target.value) }))} />}</Field>
+              <Field label="Price (₱)" required>{(p) => <Input {...p} required type="number" min={0} step="0.01" value={prodForm.price} onChange={(e) => setProdForm((f) => ({ ...f, price: Number(e.target.value) }))} />}</Field>
               <Field label="Stock">{(p) => <Input {...p} type="number" min={0} value={prodForm.stock_quantity} onChange={(e) => setProdForm((f) => ({ ...f, stock_quantity: Number(e.target.value) }))} />}</Field>
             </div>
-            <Field label="Description" required>{(p) => <Input {...p} value={prodForm.description} onChange={(e) => setProdForm((f) => ({ ...f, description: e.target.value }))} />}</Field>
-            <Button type="submit" size="sm" loading={busy}><Plus className="size-4" /> Create Product</Button>
+            <Field label="Description" required>{(p) => <Input {...p} required value={prodForm.description} onChange={(e) => setProdForm((f) => ({ ...f, description: e.target.value }))} />}</Field>
+            <div className="space-y-2">
+              <label htmlFor="product-image-upload" className="block text-sm font-medium text-ink-800">
+                Product Image
+              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-ink-200 bg-ink-50">
+                  {imagePreview ? (
+                    <img src={imagePreview} alt={prodForm.name || 'Selected product preview'} className="h-full w-full object-cover" />
+                  ) : editingProductId !== null && existingImageUrl ? (
+                    <SmartImage src={assetUrl(existingImageUrl)} alt={prodForm.name || 'Product preview'} className="h-full w-full" />
+                  ) : (
+                    <ImagePlus className="size-6 text-ink-400" aria-hidden />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    id="product-image-upload"
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    onChange={handleImageChange}
+                    className="block w-full text-sm text-ink-600 file:mr-3 file:rounded-full file:border file:border-ink-200 file:bg-white file:px-4 file:py-2 file:text-xs file:font-semibold file:text-ink-700 hover:file:bg-ink-50"
+                  />
+                  <p className="text-xs text-ink-500">JPEG, PNG, GIF, or WebP · Max 2 MB</p>
+                  {imageFile && (
+                    <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-ink-100 px-3 py-1 text-xs text-ink-700">
+                      <span className="truncate">{imageFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={clearSelectedImage}
+                        aria-label="Clear selected image"
+                        className="rounded-full p-0.5 text-ink-500 hover:text-red-600"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            <Button type="submit" size="sm" loading={busy}>
+              <Plus className="size-4" /> {editingProductId ? 'Save Changes' : 'Create Product'}
+            </Button>
           </form>
 
           {loadingProducts ? (
@@ -187,11 +348,17 @@ export default function AdminCatalogPage() {
               {products.map((p) => (
                 <article key={p.id} className="flex flex-col justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
                   <div>
+                    <SmartImage src={assetUrl(p.image_url)} alt={p.name} className="mb-3 h-36 w-full rounded-2xl" />
                     <div className="flex items-start justify-between gap-2">
                       <Badge tone="muted">{p.category?.name ?? 'Uncategorized'}</Badge>
-                      <button type="button" onClick={() => void handleDelete(`/products/${p.id}`, [['manage', 'admin', 'products']])} aria-label="Delete product" className="rounded-full p-1 text-ink-400 hover:text-red-600">
-                        <Trash2 className="size-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => startEditProduct(p)} aria-label="Edit product" className="rounded-full p-1 text-ink-400 hover:text-brand-green-dark">
+                          <Pencil className="size-4" />
+                        </button>
+                        <button type="button" onClick={() => void handleDelete(`/products/${p.id}`, [['manage', 'admin', 'products'], ['products'], ['recommendations']])} aria-label="Delete product" className="rounded-full p-1 text-ink-400 hover:text-red-600">
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
                     </div>
                     <h3 className="mt-2 font-display text-lg font-bold">{p.name}</h3>
                     <p className="mt-1 font-bold text-brand-green-dark">{formatPrice(p.price)}</p>

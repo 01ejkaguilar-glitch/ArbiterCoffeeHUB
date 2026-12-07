@@ -42,6 +42,17 @@ class DatabaseSeeder extends Seeder
         $admin->assignRole('admin');
         $this->command->info("Admin user created: admin@arbiter.com / password123");
 
+        Employee::create([
+            'user_id'         => $admin->id,
+            'employee_number' => 'EMP-000',
+            'position'        => 'Store Administrator',
+            'department'      => 'Management',
+            'hire_date'       => now()->subYear()->toDateString(),
+            'salary'          => 35000.00,
+            'status'          => 'active',
+        ]);
+        $this->command->info("Employee record created for admin test user.");
+
         // Create barista user
         $barista = User::create([
             'name' => 'Barista User',

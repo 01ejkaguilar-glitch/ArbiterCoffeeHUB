@@ -155,6 +155,18 @@ class RecommendationController extends BaseController
                     ->values()
                     ->all();
 
+                $recommendedIds = collect($products)->pluck('id')->filter()->values()->all();
+                if (!empty($recommendedIds)) {
+                    $liveAvailableIds = \App\Models\Product::whereIn('id', $recommendedIds)
+                        ->where('is_available', true)
+                        ->pluck('id')
+                        ->flip();
+                    $products = collect($products)
+                        ->filter(fn ($p) => isset($p['id']) && $liveAvailableIds->has($p['id']))
+                        ->values()
+                        ->all();
+                }
+
                 $coffeeBeans = collect($this->recommendationService->getCoffeeBeanRecommendations($customerId, 3))
                     ->map(function ($rec) {
                         if (is_array($rec) && isset($rec['bean'])) {

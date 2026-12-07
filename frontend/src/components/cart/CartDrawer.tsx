@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -10,7 +10,7 @@ import { assetUrl } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 
 export function CartDrawer() {
-  const { cart, isOpen, closeDrawer, updateQuantity, removeItem, clearCart, lastAddedName } = useCart();
+  const { cart, isOpen, closeDrawer, updateQuantity, removeItem, clearCart, lastAddedName, cartError, clearCartError } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -35,7 +35,27 @@ export function CartDrawer() {
   return (
     <>
       <AnimatePresence>
-        {lastAddedName && !isOpen && (
+        {!isOpen && cartError && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            role="alert"
+            className="fixed right-4 bottom-20 z-40 flex max-w-sm items-center gap-2.5 rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white shadow-lift lg:bottom-6"
+          >
+            <AlertCircle className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{cartError}</span>
+            <button
+              type="button"
+              onClick={clearCartError}
+              aria-label="Dismiss error"
+              className="rounded-full p-0.5 text-white/80 hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          </motion.div>
+        )}
+        {!isOpen && !cartError && lastAddedName && (
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -90,6 +110,17 @@ export function CartDrawer() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-5">
+                {cartError && (
+                  <div role="alert" className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700">
+                    <span className="flex items-center gap-2">
+                      <AlertCircle className="size-4 shrink-0" aria-hidden />
+                      <span>{cartError}</span>
+                    </span>
+                    <button type="button" onClick={clearCartError} aria-label="Dismiss error" className="rounded-full p-1 hover:bg-red-100">
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                )}
                 {cart.items.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
                     <div className="flex size-16 items-center justify-center rounded-3xl bg-leaf-50 text-brand-green-dark">

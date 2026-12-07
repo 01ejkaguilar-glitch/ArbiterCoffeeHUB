@@ -39,7 +39,8 @@ export function SmartImage({
   kind?: keyof typeof PLACEHOLDER_ICONS;
   label?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = Boolean(src && failedSrc === src);
   const patternId = useId();
   const Icon = PLACEHOLDER_ICONS[kind];
 
@@ -75,7 +76,7 @@ export function SmartImage({
       alt={alt}
       loading="lazy"
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src ?? null)}
       className={cn('object-cover', className)}
     />
   );

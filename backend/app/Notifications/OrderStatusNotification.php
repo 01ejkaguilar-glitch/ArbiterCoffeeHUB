@@ -43,7 +43,12 @@ class OrderStatusNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        $channels = ['database', 'mail'];
+        $channels = ['database'];
+        $mailer = config('mail.default');
+        $smtpHost = config('mail.mailers.smtp.host');
+        if ($mailer && !($mailer === 'smtp' && (empty($smtpHost) || $smtpHost === 'smtp.example.com'))) {
+            $channels[] = 'mail';
+        }
 
         if (
             config('services.vapid.public_key')

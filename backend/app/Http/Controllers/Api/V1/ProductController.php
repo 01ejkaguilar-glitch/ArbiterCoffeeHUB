@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\ProductCollection;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
@@ -290,7 +291,7 @@ class ProductController extends BaseController
     {
         $this->authorize('create', Product::class);
 
-        $productData = $request->except('image');
+        $productData = $request->except(['image', '_method']);
 
         // Handle image upload
         if ($request->hasFile('image')) {
@@ -432,13 +433,16 @@ class ProductController extends BaseController
 
         $this->authorize('update', $product);
 
-        $productData = $request->except('image');
+        $productData = $request->except(['image', '_method']);
 
         // Handle image upload
         if ($request->hasFile('image')) {
-            // Delete old image if exists
-            if ($product->image_url && file_exists(public_path($product->image_url))) {
-                unlink(public_path($product->image_url));
+            // Delete old image from public disk if stored locally
+            if ($product->image_url && str_starts_with($product->image_url, '/storage/')) {
+                $oldPath = ltrim(substr($product->image_url, strlen('/storage/')), '/');
+                if ($oldPath !== '') {
+                    Storage::disk('public')->delete($oldPath);
+                }
             }
 
             $image = $request->file('image');

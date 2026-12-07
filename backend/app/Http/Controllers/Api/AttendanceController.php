@@ -67,11 +67,12 @@ class AttendanceController extends BaseController
                 return $this->sendError('Employee profile not found', 404);
             }
 
-            $today = Carbon::today();
+            $todayStr = Carbon::today()->format('Y-m-d');
 
             // Check if already clocked in today
-            $attendance = Attendance::where('employee_id', $employee->id)
-                ->where('date', $today->format('Y-m-d'))
+            $attendance = Attendance::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('date', $todayStr)
                 ->first();
 
             if ($attendance && $attendance->clock_in) {
@@ -82,7 +83,7 @@ class AttendanceController extends BaseController
             if (!$attendance) {
                 $attendance = Attendance::create([
                     'employee_id' => $employee->id,
-                    'date' => $today,
+                    'date' => $todayStr,
                     'clock_in' => now(),
                     'status' => 'present',
                 ]);
@@ -115,10 +116,11 @@ class AttendanceController extends BaseController
                 return $this->sendError('Employee profile not found', 404);
             }
 
-            $today = Carbon::today();
+            $todayStr = Carbon::today()->format('Y-m-d');
 
-            $attendance = Attendance::where('employee_id', $employee->id)
-                ->where('date', $today->format('Y-m-d'))
+            $attendance = Attendance::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('date', $todayStr)
                 ->first();
 
             if (!$attendance || !$attendance->clock_in) {
@@ -157,18 +159,26 @@ class AttendanceController extends BaseController
                 'notes' => 'nullable|string|max:500',
             ]);
 
-            $attendance = Attendance::updateOrCreate(
-                [
-                    'employee_id' => $request->input('employee_id'),
-                    'date' => $request->input('date'),
-                ],
-                [
-                        'clock_in' => $request->input('clock_in') ? Carbon::parse($request->input('date') . ' ' . $request->input('clock_in')) : null,
-                        'clock_out' => $request->input('clock_out') ? Carbon::parse($request->input('date') . ' ' . $request->input('clock_out')) : null,
-                        'status' => $request->input('status'),
-                        'notes' => $request->input('notes'),
-                ]
-            );
+            $dateStr = Carbon::parse($request->input('date'))->format('Y-m-d');
+            $attendance = Attendance::query()
+                ->where('employee_id', $request->input('employee_id'))
+                ->whereDate('date', $dateStr)
+                ->first();
+
+            $payload = [
+                'employee_id' => $request->input('employee_id'),
+                'date' => $dateStr,
+                'clock_in' => $request->input('clock_in') ? Carbon::parse($dateStr . ' ' . $request->input('clock_in')) : null,
+                'clock_out' => $request->input('clock_out') ? Carbon::parse($dateStr . ' ' . $request->input('clock_out')) : null,
+                'status' => $request->input('status'),
+                'notes' => $request->input('notes'),
+            ];
+
+            if ($attendance) {
+                $attendance->update($payload);
+            } else {
+                $attendance = Attendance::create($payload);
+            }
 
             $attendance->load('employee.user');
 
@@ -257,23 +267,28 @@ class AttendanceController extends BaseController
             }
 
             $today = Carbon::today();
+            $todayStr = $today->format('Y-m-d');
+            $startOfMonthStr = $today->copy()->startOfMonth()->format('Y-m-d');
 
             // Today's record
-            $todayRecord = Attendance::where('employee_id', $employee->id)
-                ->where('date', $today->format('Y-m-d'))
+            $todayRecord = Attendance::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('date', $todayStr)
                 ->first();
 
             // Recent history – last 14 days (excluding today)
-            $history = Attendance::where('employee_id', $employee->id)
-                ->where('date', '<', $today->format('Y-m-d'))
+            $history = Attendance::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('date', '<', $todayStr)
                 ->orderBy('date', 'desc')
                 ->limit(14)
                 ->get();
 
             // Monthly stats for current month
-            $startOfMonth = $today->copy()->startOfMonth();
-            $monthRecords = Attendance::where('employee_id', $employee->id)
-                ->whereBetween('date', [$startOfMonth, $today])
+            $monthRecords = Attendance::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('date', '>=', $startOfMonthStr)
+                ->whereDate('date', '<=', $todayStr)
                 ->get();
 
             $stats = [
