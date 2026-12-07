@@ -1,4 +1,5 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
+import ReactDOM from 'react-dom';
 import PropTypes from 'prop-types';
 import './Modal.css';
 
@@ -15,15 +16,29 @@ const ResponsiveModal = ({
   className = '',
   ...props
 }) => {
+  useEffect(() => {
+    if (!show || !keyboard || !onHide) return undefined;
+    const handleDocKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onHide();
+      }
+    };
+    document.addEventListener('keydown', handleDocKeyDown);
+    return () => document.removeEventListener('keydown', handleDocKeyDown);
+  }, [show, keyboard, onHide]);
+
+  useEffect(() => {
+    if (!show) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [show]);
+
   if (!show) {
     return null;
   }
-
-  const handleKeyDown = (e) => {
-    if (keyboard && e.key === 'Escape' && onHide) {
-      onHide();
-    }
-  };
 
   const handleBackdropClick = (e) => {
     if (backdrop && backdrop !== 'static' && e.target === e.currentTarget && onHide) {
@@ -37,15 +52,15 @@ const ResponsiveModal = ({
     centered ? 'modal-dialog-centered' : '',
   ].filter(Boolean).join(' ');
 
-  return (
+  const modalMarkup = (
     <ModalContext.Provider value={{ onHide: onHide || (() => {}) }}>
       {backdrop && <div className="modal-backdrop fade show" />}
       <div
         className={`modal fade show d-block${className ? ` ${className}` : ''}`}
         tabIndex="-1"
         role="dialog"
+        aria-modal="true"
         style={{ display: 'block' }}
-        onKeyDown={handleKeyDown}
         onClick={handleBackdropClick}
         {...props}
       >
@@ -57,6 +72,10 @@ const ResponsiveModal = ({
       </div>
     </ModalContext.Provider>
   );
+
+  return typeof document !== 'undefined'
+    ? ReactDOM.createPortal(modalMarkup, document.body)
+    : modalMarkup;
 };
 
 ResponsiveModal.propTypes = {
@@ -113,10 +132,11 @@ const ModalCloseButton = ({
   ...props
 }) => {
   const ctx = useContext(ModalContext);
+  const hasCustomChildren = React.Children.count(children) > 0;
   return (
     <button
       type="button"
-      className={`btn-close ${className}`}
+      className={hasCustomChildren ? `modal-custom-close ${className}` : `btn-close ${className}`}
       aria-label="Close"
       onClick={onClick || ctx.onHide}
       {...props}
@@ -127,7 +147,7 @@ const ModalCloseButton = ({
 };
 ResponsiveModal.CloseButton = ModalCloseButton;
 
-ResponsiveModal.Body = ({
+const ModalBody = ({
   children,
   className = '',
   ...props
@@ -136,8 +156,9 @@ ResponsiveModal.Body = ({
     {children}
   </div>
 );
+ResponsiveModal.Body = ModalBody;
 
-ResponsiveModal.Footer = ({
+const ModalFooter = ({
   children,
   className = '',
   ...props
@@ -146,5 +167,6 @@ ResponsiveModal.Footer = ({
     {children}
   </div>
 );
+ResponsiveModal.Footer = ModalFooter;
 
 export default ResponsiveModal;

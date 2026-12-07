@@ -3,14 +3,7 @@ import { Link } from 'react-router-dom';
 import { FaEnvelope, FaExclamationCircle, FaCheckCircle, FaArrowLeft } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
-import { FadeIn, SlideInUp } from '../../components/animations/AnimationWrappers';
-import './Auth.css';
-import {
-  ResponsiveButton,
-  ResponsiveContainer,
-  ResponsiveForm,
-  ResponsiveAlert,
-} from '@/components/responsive';
+import AuthSplitLayout from './components/AuthSplitLayout';
 
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
@@ -44,36 +37,8 @@ const ForgotPasswordPage = () => {
   }, [email]);
 
   return (
-    <main role="main" className="auth-page">
-      {/* ── Brand Panel (desktop only) ── */}
-      <div className="auth-brand-panel" aria-hidden="true">
-        <div className="auth-brand-content">
-          <img
-            src="/assets/arbiter-logo-white.png"
-            alt=""
-            className="auth-brand-logo"
-          />
-          <h2 className="auth-brand-title">Arbiter Coffee</h2>
-          <p className="auth-brand-tagline">
-            Premium artisan coffee, crafted with care and delivered to&nbsp;your&nbsp;door.
-          </p>
-        </div>
-        <div className="auth-brand-decoration" />
-        <div className="auth-brand-decoration-sm" />
-      </div>
-
-      {/* ── Form Panel ── */}
-      <div className="auth-form-panel">
-        <ResponsiveContainer className="auth-form-container">
-          <FadeIn duration={0.3}>
-            {/* Mobile brand header */}
-            <div className="auth-mobile-brand">
-              <img src="/assets/arbiter-logo.png" alt="" className="auth-mobile-logo" />
-              <span className="auth-mobile-name">Arbiter Coffee</span>
-            </div>
-
-            <SlideInUp duration={0.4} delay={0.05}>
-              {!submitted ? (
+    <AuthSplitLayout>
+      {!submitted ? (
                 <>
                   <header className="auth-header">
                     <h1 id="forgot-heading" className="auth-heading">Forgot Password?</h1>
@@ -83,13 +48,13 @@ const ForgotPasswordPage = () => {
                   </header>
 
                   {error && (
-                    <ResponsiveAlert variant="danger" onClose={() => setError('')} dismissible>
-                      <FaExclamationCircle className="me-2" />
-                      {error}
-                    </ResponsiveAlert>
+                    <div className="auth-alert" role="alert">
+                      <FaExclamationCircle aria-hidden="true" />
+                      <span>{error}</span>
+                    </div>
                   )}
 
-                  <ResponsiveForm onSubmit={handleSubmit} aria-labelledby="forgot-heading" noValidate>
+                  <form onSubmit={handleSubmit} aria-labelledby="forgot-heading" noValidate>
                     <div className="auth-field">
                       <label htmlFor="forgot-email" className="auth-field-label">
                         <FaEnvelope aria-hidden="true" />
@@ -109,10 +74,9 @@ const ForgotPasswordPage = () => {
                       />
                     </div>
 
-                    <ResponsiveButton
+                    <button
                       type="submit"
-                      variant="primary"
-                      size="lg"
+                      className="auth-submit-btn"
                       disabled={loading || !email}
                     >
                       {loading ? (
@@ -123,8 +87,8 @@ const ForgotPasswordPage = () => {
                       ) : (
                         'Send Reset Link'
                       )}
-                    </ResponsiveButton>
-                  </ResponsiveForm>
+                    </button>
+                  </form>
                 </>
               ) : (
                 /* ── Success State ── */
@@ -156,11 +120,7 @@ const ForgotPasswordPage = () => {
                   Back to Sign&nbsp;In
                 </Link>
               </p>
-            </SlideInUp>
-          </FadeIn>
-        </ResponsiveContainer>
-      </div>
-    </main>
+    </AuthSplitLayout>
   );
 };
 

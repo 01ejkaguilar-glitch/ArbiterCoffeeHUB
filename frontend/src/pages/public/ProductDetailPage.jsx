@@ -183,7 +183,7 @@ const ProductDetailPage = () => {
         <div className="pdp-layout" itemScope itemType="https://schema.org/Product">
 
           {/* Image column */}
-          <div className="pdp-image-col">
+          <div className={`pdp-image-col${product.images && product.images.length > 0 ? ' d-none d-md-block' : ''}`}>
             <div className="pdp-image-wrapper">
               <img
                 src={productImage}

@@ -72,14 +72,20 @@
   background: #fff;
   border: 1.5px solid #e5e7eb;
   border-radius: 8px;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: #6b7280;
   transition: background 0.15s, border-color 0.15s;
+}
+@media (max-width: 1024px) {
+  .ms-month-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 .ms-month-btn:hover { background: #f3f4f6; border-color: #d1d5db; }
 .ms-month-label {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge } from 'react-bootstrap';
+import { Badge } from '@/components/responsive';
 import { FaWifi, FaExclamationTriangle, FaBell } from 'react-icons/fa';
 
 /**

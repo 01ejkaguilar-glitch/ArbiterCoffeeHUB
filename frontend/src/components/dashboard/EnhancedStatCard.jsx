@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Card } from 'react-bootstrap';
+import { Card } from '@/components/responsive';
 import { motion } from 'framer-motion';
 import { FaArrowUp, FaArrowDown, FaMinus } from 'react-icons/fa';
 import { SparklineChart } from '../charts';
@@ -86,7 +86,7 @@ const getTrendColor = (trend, isNegativeGood = false) => {
  * @param {Object} props
  * @param {string} props.title - Card title
  * @param {number} props.value - Main numeric value
- * @param {string} props.prefix - Value prefix (e.g., '₱')
+ * @param {string} props.prefix - Value prefix (e.g., 'â‚±')
  * @param {string} props.suffix - Value suffix (e.g., '%')
  * @param {React.ComponentType} props.icon - Icon component
  * @param {string} props.iconColor - Icon color class (e.g., 'primary', 'success')

@@ -22,16 +22,17 @@ import {
   FaTasks,
   FaCalendarAlt,
   FaBoxes,
+  FaCog,
+  FaCheck,
+  FaTrash,
+  FaInbox,
 } from 'react-icons/fa';
-import {
-  HiOutlineCog6Tooth,
-  HiOutlineCheck,
-  HiOutlineTrash,
-  HiOutlineInboxStack,
-} from 'react-icons/hi2';
 import useNotifications from '../../hooks/useNotifications';
 import { NOTIFICATION_TYPES } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 import SEO from '../../components/SEO';
+import './NotificationCenter.css';
 
 /* ── icon & colour maps ─────────────────────────────────── */
 const ICON_MAP = {
@@ -99,8 +100,19 @@ const TASK_TYPES     = [NOTIFICATION_TYPES.TASK_ASSIGNED, NOTIFICATION_TYPES.TAS
 
 /* ══════════════════════════════════════════════════════════ */
 const NotificationCenter = () => {
+  const { user } = useAuth();
   const [tab, setTab] = useState('all');
   const [selected, setSelected] = useState(new Set());
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  const isStaff = Array.isArray(user?.roles)
+    ? user.roles.some((r) => ['admin', 'super-admin', 'workforce-manager', 'barista', 'kitchen-staff'].includes(r))
+    : false;
+
+  const visibleTabs = useMemo(
+    () => (isStaff ? TABS : TABS.filter((t) => t.key !== 'tasks')),
+    [isStaff]
+  );
 
   const {
     notifications,
@@ -164,14 +176,14 @@ const NotificationCenter = () => {
                 </button>
               )}
               <Link to="/notifications/settings" className="nc-action-btn nc-action-btn--outline">
-                <HiOutlineCog6Tooth /> <span>Settings</span>
+                <FaCog /> <span>Settings</span>
               </Link>
             </div>
           </header>
 
           {/* ── Tabs ── */}
           <nav className="nc-tabs" role="tablist">
-            {TABS.map(t => (
+            {visibleTabs.map(t => (
               <button
                 key={t.key}
                 role="tab"
@@ -198,8 +210,8 @@ const NotificationCenter = () => {
               >
                 <span className="nc-bulk-label">{selected.size} selected</span>
                 <div className="nc-bulk-actions">
-                  <button className="nc-bulk-btn" onClick={markSelRead}><HiOutlineCheck /> Mark read</button>
-                  <button className="nc-bulk-btn nc-bulk-btn--danger" onClick={delSel}><HiOutlineTrash /> Delete</button>
+                  <button className="nc-bulk-btn" onClick={markSelRead}><FaCheck /> Mark read</button>
+                  <button className="nc-bulk-btn nc-bulk-btn--danger" onClick={delSel}><FaTrash /> Delete</button>
                   <button className="nc-bulk-btn nc-bulk-btn--ghost" onClick={() => setSelected(new Set())}>Cancel</button>
                 </div>
               </motion.div>
@@ -257,12 +269,12 @@ const NotificationCenter = () => {
 
                             <div className="nc-item-actions">
                               {!n.read && (
-                                <button className="nt-tiny-btn" onClick={() => markAsRead(n.id)} title="Mark read">
-                                  <HiOutlineCheck />
+                                <button className="nt-tiny-btn" onClick={() => markAsRead(n.id)} title="Mark read" aria-label="Mark as read">
+                                  <FaCheck />
                                 </button>
                               )}
-                              <button className="nt-tiny-btn nt-tiny-btn--del" onClick={() => deleteNotification(n.id)} title="Delete">
-                                <HiOutlineTrash />
+                              <button className="nt-tiny-btn nt-tiny-btn--del" onClick={() => deleteNotification(n.id)} title="Delete" aria-label="Delete notification">
+                                <FaTrash />
                               </button>
                             </div>
                           </motion.div>
@@ -276,7 +288,7 @@ const NotificationCenter = () => {
           ) : (
             <div className="nc-empty">
               <div className="nc-empty-circle">
-                <HiOutlineInboxStack className="nc-empty-icon" />
+                <FaInbox className="nc-empty-icon" />
               </div>
               <h3 className="nc-empty-title">No notifications</h3>
               <p className="nc-empty-sub">
@@ -292,14 +304,23 @@ const NotificationCenter = () => {
             <div className="nc-footer">
               <button
                 className="nc-clear-btn"
-                onClick={() => { if (window.confirm('Clear all notifications?')) clearAll(); }}
+                onClick={() => setShowClearConfirm(true)}
               >
-                <HiOutlineTrash /> Clear all notifications
+                <FaTrash /> Clear all notifications
               </button>
             </div>
           )}
         </ResponsiveContainer>
       </main>
+      <ConfirmationDialog
+        show={showClearConfirm}
+        onHide={() => setShowClearConfirm(false)}
+        onConfirm={() => { clearAll(); setShowClearConfirm(false); }}
+        title="Clear All Notifications"
+        message="Are you sure you want to clear all notifications? This cannot be undone."
+        confirmText="Clear All"
+        variant="danger"
+      />
     </>
   );
 };

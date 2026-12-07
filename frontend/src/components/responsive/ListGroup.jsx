@@ -24,4 +24,10 @@ ResponsiveListGroup.propTypes = {
   className: PropTypes.string,
 };
 
+ResponsiveListGroup.Item = ({ children, className = '', as: Component = 'li', ...props }) => (
+  <Component className={`list-group-item ${className}`} {...props}>
+    {children}
+  </Component>
+);
+
 export default ResponsiveListGroup;

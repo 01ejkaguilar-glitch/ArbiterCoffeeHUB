@@ -1,5 +1,5 @@
 import React from 'react';
-import { Col } from 'react-bootstrap';
+import { Col } from '@/components/responsive';
 import EnhancedStatCard, { StatCardGroup } from './EnhancedStatCard';
 
 /**
@@ -10,7 +10,7 @@ import EnhancedStatCard, { StatCardGroup } from './EnhancedStatCard';
  * @param {Array<Object>} props.stats - Array of stat card configs
  * @param {string} props.stats[].title - Card title
  * @param {number} props.stats[].value - Main numeric value
- * @param {string} [props.stats[].prefix] - Value prefix (e.g. '₱')
+ * @param {string} [props.stats[].prefix] - Value prefix (e.g. 'â‚±')
  * @param {string} [props.stats[].suffix] - Value suffix (e.g. '%')
  * @param {React.ComponentType} props.stats[].icon - Icon component
  * @param {string} [props.stats[].iconColor] - Icon color class

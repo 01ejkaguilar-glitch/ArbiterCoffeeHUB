@@ -8,13 +8,13 @@ import apiService from '../../services/api.service';
 import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
 import useApiError from '../../hooks/useApiError';
-import './AdminSettings.css';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 
-// ─── Blank helpers ────────────────────────────────────────────────────────────
+// â”€â”€â”€ Blank helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const blankTimeline = () => ({ year: new Date().getFullYear(), title: '', description: '' });
 const blankMember   = () => ({ name: '', position: '', bio: '', photo_url: '', order: 0 });
 
-// ── Validation Functions ─────────────────────────────────────────────────────
+// â”€â”€ Validation Functions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const validateTimelineField = (field, value) => {
   let error = '';
   switch (field) {
@@ -84,12 +84,13 @@ const validateTeamMemberField = (field, value) => {
 };
 
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+// â”€â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const AdminSettings = () => {
   const [timeline, setTimeline]   = useState([]);
   const [team, setTeam]           = useState([]);
   const [loading, setLoading]     = useState({ timeline: true, team: true });
   const [saving, setSaving]       = useState({ timeline: false, team: false });
+  const [confirmState, setConfirmState] = useState({ show: false, type: null, item: null });
   const [alert, setAlert]         = useState({ timeline: null, team: null });
   const { errorInfo, getErrorInfo } = useApiError();
   // Validation states
@@ -153,7 +154,7 @@ const AdminSettings = () => {
     setTimeout(() => clearAlert(key), 4000);
   };
 
-  // ── Fetch Timeline ──────────────────────────────────────────────────────────
+  // â”€â”€ Fetch Timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Only getErrorInfo is in the dependency array because it's the only value that can change between renders.
   // API_ENDPOINTS.ADMIN.SETTINGS.TIMELINE and apiService.get are imported constants/immutable references
   // that never change, so they don't need to be in the dependency array.
@@ -168,7 +169,7 @@ const AdminSettings = () => {
     finally { setLoading(p => ({ ...p, timeline: false })); }
   }, [getErrorInfo]);
 
-  // ── Fetch Team ──────────────────────────────────────────────────────────────
+  // â”€â”€ Fetch Team â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Only getErrorInfo is in the dependency array because it's the only value that can change between renders.
 // API_ENDPOINTS.ADMIN.SETTINGS.TEAM and apiService.get are imported constants/immutable references
 // that never change, so they don't need to be in the dependency array.
@@ -185,7 +186,7 @@ const AdminSettings = () => {
 
   useEffect(() => { fetchTimeline(); fetchTeam(); }, [fetchTimeline, fetchTeam]);
 
-  // ── Timeline CRUD ───────────────────────────────────────────────────────────
+  // â”€â”€ Timeline CRUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const openTlAdd  = () => { setSelected(null); setTlForm(blankTimeline()); setTlModal(true); };
   const openTlEdit = (item) => { setSelected(item); setTlForm({ year: item.year || '', title: item.title || '', description: item.description || '' }); setTlModal(true); };
 
@@ -210,14 +211,8 @@ const AdminSettings = () => {
     finally { setSaving(p => ({ ...p, timeline: false })); }
   };
 
-  const deleteTl = async (item) => {
-    if (!window.confirm(`Delete "${item.title}" (${item.year})?`)) return;
-    try {
-      await apiService.delete(`${API_ENDPOINTS.ADMIN.SETTINGS.TIMELINE}/${item.id}`);
-      fetchTimeline(); showAlert('timeline', 'Entry deleted.');
-    } catch (err) {
-      getErrorInfo(err);
-    }
+  const deleteTl = (item) => {
+    setConfirmState({ show: true, type: 'timeline', item });
   };
 
   const moveTl = (idx, dir) => {
@@ -228,7 +223,7 @@ const AdminSettings = () => {
     setTimeline(arr);
   };
 
-  // ── Team CRUD ───────────────────────────────────────────────────────────────
+  // â”€â”€ Team CRUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const openTmAdd  = () => { setSelected(null); setTmForm(blankMember()); setTmErrors({}); setTmModal(true); };
   const openTmEdit = (m) => { setSelected(m); setTmForm({ name: m.name || '', position: m.position || m.role || '', bio: m.bio || '', photo_url: m.photo_url || '', order: m.order ?? m.display_order ?? 0 }); setTmErrors({}); setTmModal(true); };
 
@@ -253,13 +248,25 @@ const AdminSettings = () => {
     finally { setSaving(p => ({ ...p, team: false })); }
   };
 
-  const deleteTm = async (m) => {
-    if (!window.confirm(`Remove team member "${m.name}"?`)) return;
+  const deleteTm = (m) => {
+    setConfirmState({ show: true, type: 'team', item: m });
+  };
+
+  const confirmDeleteSetting = async () => {
+    const { type, item } = confirmState;
+    if (!item) return;
     try {
-      await apiService.delete(`${API_ENDPOINTS.ADMIN.SETTINGS.TEAM}/${m.id}`);
-      fetchTeam(); showAlert('team', 'Member removed.');
+      if (type === 'timeline') {
+        await apiService.delete(`${API_ENDPOINTS.ADMIN.SETTINGS.TIMELINE}/${item.id}`);
+        fetchTimeline(); showAlert('timeline', 'Entry deleted.');
+      } else if (type === 'team') {
+        await apiService.delete(`${API_ENDPOINTS.ADMIN.SETTINGS.TEAM}/${item.id}`);
+        fetchTeam(); showAlert('team', 'Member removed.');
+      }
     } catch (err) {
       getErrorInfo(err);
+    } finally {
+      setConfirmState({ show: false, type: null, item: null });
     }
   };
 
@@ -285,11 +292,26 @@ const AdminSettings = () => {
   });
 
   return (
-    <PageShell title="Settings" subtitle="Manage company timeline and team members" error={errorInfo} onRetry={() => { fetchTimeline(); fetchTeam(); }}>
+    <PageShell
+      title="Settings"
+      subtitle="Manage company timeline and team members"
+      error={errorInfo?.message || null}
+      onRetry={() => { fetchTimeline(); fetchTeam(); }}
+      headerRight={
+        <div className="d-flex gap-2">
+          <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => { fetchTimeline(); fetchTeam(); }} title="Refresh">
+            <FaSync style={{ marginRight: '.35rem' }} />Refresh
+          </ResponsiveButton>
+          <ResponsiveButton variant="primary" size="sm" onClick={openTlAdd}>
+            <FaPlus style={{ marginRight: '.35rem' }} />Add Entry
+          </ResponsiveButton>
+        </div>
+      }
+    >
       <div className="as-page">
         <div className="as-section-row row g-4">
 
-          {/* ── Company Timeline ─────────────────────────────────────────────── */}
+          {/* â”€â”€ Company Timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <div className="col-12 col-sm-6">
             <ResponsiveCard className="as-section-card">
               <div className="as-section-head">
@@ -310,7 +332,7 @@ const AdminSettings = () => {
                 <ResponsiveAlert show={!!alert.timeline?.msg} onHide={() => clearAlert('timeline')} message={alert.timeline?.msg} type={alert.timeline?.type} />
                 {loading.timeline ? (
                   <div className="as-loading">
-                    <div className="as-spinner" />Loading timeline…</div>
+                    <div className="as-spinner" />Loading timelineâ€¦</div>
                     ) : timeline.length === 0 ? (
                     <div className="as-empty">
                       <div className="as-empty-icon"><FaHistory /></div>
@@ -346,7 +368,7 @@ const AdminSettings = () => {
             </ResponsiveCard>
           </div>
 
-          {/* ── Team Members ─────────────────────────────────────────────────── */}
+          {/* â”€â”€ Team Members â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <div className="col-12 col-sm-6">
             <ResponsiveCard className="as-section-card">
               <div className="as-section-head">
@@ -366,7 +388,7 @@ const AdminSettings = () => {
               <div className="as-section-body">
                 <ResponsiveAlert show={!!alert.team?.msg} onHide={() => clearAlert('team')} message={alert.team?.msg} type={alert.team?.type} />
                 {loading.team ? (
-                  <div className="as-loading"><div className="as-spinner" />Loading team members…</div>
+                  <div className="as-loading"><div className="as-spinner" />Loading team membersâ€¦</div>
                     ) : team.length === 0 ? (
                     <div className="as-empty">
                       <div className="as-empty-icon"><FaUsers /></div>
@@ -384,7 +406,7 @@ const AdminSettings = () => {
                             : <div className="as-avatar-placeholder" style={{ width: 32, height: 32, fontSize: '.9rem' }}><FaUserCircle /></div>}
                           <span className={`as-entry-title ${m.name ? '' : 'muted'}`}>
                             {m.name || 'Unnamed'}
-                            {(m.position || m.role) && <span style={{ fontWeight: 400, color: '#9ca3af', marginLeft: '.4rem', fontSize: '.8rem' }}>— {m.position || m.role}</span>}
+                            {(m.position || m.role) && <span style={{ fontWeight: 400, color: '#9ca3af', marginLeft: '.4rem', fontSize: '.8rem' }}>â€” {m.position || m.role}</span>}
                           </span>
                           <div className="as-entry-actions">
                             <button className="as-icon-btn" title="Edit" onClick={() => openTmEdit(m)}><FaEdit /></button>
@@ -404,7 +426,7 @@ const AdminSettings = () => {
           </div>
         </div>
       </div>
-      {/* ── Timeline Modal ────────────────────────────────────────────────── */}
+      {/* â”€â”€ Timeline Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <ResponsiveModal show={tlModal} onHide={() => setTlModal(false)}>
         <div className="as-modal-head">
           <span className="as-modal-title"><FaHistory style={{ marginRight: '.5rem' }} />{selected ? 'Edit Timeline Entry' : 'Add Timeline Entry'}</span>
@@ -426,7 +448,7 @@ const AdminSettings = () => {
             </div>
             <div className="as-form-row">
               <label className="as-label">Description *</label>
-              <textarea className={`as-textarea ${tlErrors.description ? 'error' : ''}`} rows={3} required placeholder="Describe this milestone…" {...tlField('description')} />
+              <textarea className={`as-textarea ${tlErrors.description ? 'error' : ''}`} rows={3} required placeholder="Describe this milestoneâ€¦" {...tlField('description')} />
               {tlErrors.description && <span className="as-error-message">{tlErrors.description}</span>}
             </div>
           </div>
@@ -435,13 +457,13 @@ const AdminSettings = () => {
               Cancel
             </ResponsiveButton>
             <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving.timeline}>
-              <FaSave style={{ marginRight: '.3rem' }} />{saving.timeline ? 'Saving…' : selected ? 'Update' : 'Add Entry'}
+              <FaSave style={{ marginRight: '.3rem' }} />{saving.timeline ? 'Savingâ€¦' : selected ? 'Update' : 'Add Entry'}
             </ResponsiveButton>
           </div>
         </form>
       </ResponsiveModal>
 
-      {/* ── Team Member Modal ─────────────────────────────────────────────── */}
+      {/* â”€â”€ Team Member Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <ResponsiveModal show={tmModal} onHide={() => setTmModal(false)}>
         <div className="as-modal-head">
           <span className="as-modal-title"><FaUsers style={{ marginRight: '.5rem' }} />{selected ? 'Edit Team Member' : 'Add Team Member'}</span>
@@ -460,22 +482,22 @@ const AdminSettings = () => {
                 <input className={`as-input ${tmErrors.position ? 'error' : ''}`} placeholder="e.g. Head Barista" required {...tmField('position')} />
                 {tmErrors.position && <span className="as-error-message">{tmErrors.position}</span>}
               </div>
+            </div>
+            <div className="as-form-row">
+              <label className="as-label">Bio *</label>
+              <textarea className={`as-textarea ${tmErrors.bio ? 'error' : ''}`} rows={3} required placeholder="Short bio or descriptionâ€¦" {...tmField('bio')} />
+              {tmErrors.bio && <span className="as-error-message">{tmErrors.bio}</span>}
+            </div>
+            <div className="as-form-row as-2col">
               <div>
-                <label className="as-label">Bio *</label>
-                <textarea className={`as-textarea ${tmErrors.bio ? 'error' : ''}`} rows={3} required placeholder="Short bio or description…" {...tmField('bio')} />
-                {tmErrors.bio && <span className="as-error-message">{tmErrors.bio}</span>}
+                <label className="as-label">Photo URL</label>
+                <input className={`as-input ${tmErrors.photo_url ? 'error' : ''}`} placeholder="https://â€¦" {...tmField('photo_url')} />
+                {tmErrors.photo_url && <span className="as-error-message">{tmErrors.photo_url}</span>}
               </div>
-              <div className="as-form-row as-2col">
-                <div>
-                  <label className="as-label">Photo URL</label>
-                  <input className={`as-input ${tmErrors.photo_url ? 'error' : ''}`} placeholder="https://…" {...tmField('photo_url')} />
-                  {tmErrors.photo_url && <span className="as-error-message">{tmErrors.photo_url}</span>}
-                </div>
-                <div>
-                  <label className="as-label">Display Order</label>
-                  <input type="number" min="0" className={`as-input ${tmErrors.order ? 'error' : ''}`} {...tmField('order')} />
-                  {tmErrors.order && <span className="as-error-message">{tmErrors.order}</span>}
-                </div>
+              <div>
+                <label className="as-label">Display Order</label>
+                <input type="number" min="0" className={`as-input ${tmErrors.order ? 'error' : ''}`} {...tmField('order')} />
+                {tmErrors.order && <span className="as-error-message">{tmErrors.order}</span>}
               </div>
             </div>
             {tmForm.photo_url && (
@@ -490,11 +512,24 @@ const AdminSettings = () => {
               Cancel
             </ResponsiveButton>
             <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving.team}>
-              <FaSave style={{ marginRight: '.3rem' }} />{saving.team ? 'Saving…' : selected ? 'Update' : 'Add Member'}
+              <FaSave style={{ marginRight: '.3rem' }} />{saving.team ? 'Savingâ€¦' : selected ? 'Update' : 'Add Member'}
             </ResponsiveButton>
           </div>
         </form>
       </ResponsiveModal>
+      <ConfirmationDialog
+        show={confirmState.show}
+        onHide={() => setConfirmState({ show: false, type: null, item: null })}
+        onConfirm={confirmDeleteSetting}
+        title={confirmState.type === 'timeline' ? 'Delete Timeline Entry' : 'Remove Team Member'}
+        message={
+          confirmState.type === 'timeline'
+            ? `Delete "${confirmState.item?.title}" (${confirmState.item?.year})?`
+            : `Remove team member "${confirmState.item?.name}"?`
+        }
+        confirmText="Delete"
+        variant="danger"
+      />
     </PageShell>
   );
 };

@@ -70,17 +70,18 @@ const ResponsiveTable = ({
                 {mergedColumns.map((col, colIndex) => {
                   const key = col._key;
                   const value = row[key];
+                  const dataLabel = typeof col.Header === 'string' ? col.Header : '';
                   if (typeof col.Cell === 'function') {
                     const rowArg = { original: originalRow, values: row };
                     const cellArg = { value, row: rowArg, column: col };
                     return (
-                      <td key={colIndex}>
+                      <td key={colIndex} data-label={dataLabel}>
                         {col.Cell({ value, row: rowArg, cell: cellArg })}
                       </td>
                     );
                   }
                   return (
-                    <td key={colIndex}>
+                    <td key={colIndex} data-label={dataLabel}>
                       {value !== undefined && value !== null ? value : ''}
                     </td>
                   );

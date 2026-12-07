@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Button, Modal, Form, Row, Col } from 'react-bootstrap';
+import { Button, Modal, Form, Row, Col } from '@/components/responsive';
 import { FaPlus } from 'react-icons/fa';
 import { useEscapeKey, useFocusTrap } from '../../hooks/useKeyboardNavigation';
 
@@ -156,7 +156,7 @@ function AddressSelector({ addresses, selectedAddressId, setSelectedAddressId, o
     </Modal>
   );
 
-  /* triggerOnly mode — just a button + the modal */
+  /* triggerOnly mode â€” just a button + the modal */
   if (triggerOnly) {
     return (
       <>

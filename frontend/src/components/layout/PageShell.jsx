@@ -1,5 +1,5 @@
 import React from 'react';
-import { Container, Row, Col, Alert, Button, Breadcrumb } from 'react-bootstrap';
+import { Container, Row, Col, Alert, Button, Breadcrumb } from '@/components/responsive';
 import { Link } from 'react-router-dom';
 import { FaRedo, FaExclamationTriangle } from 'react-icons/fa';
 
@@ -30,8 +30,12 @@ function PageShell({
   className = '',
   children,
 }) {
+  const errorText = typeof error === 'string'
+    ? error
+    : (error && typeof error === 'object' ? (error.message || 'An unexpected error occurred.') : null);
+
   return (
-    <main role="main">
+    <section className="page-shell-section">
       <Container className={`py-4 ${className}`.trim()}>
         {/* Breadcrumbs */}
         {breadcrumbs && breadcrumbs.length > 0 && (
@@ -67,22 +71,22 @@ function PageShell({
                   </>
                 ) : (
                   <>
-                    <h1 className="display-5 fw-bold mb-1">{title}</h1>
-                    {subtitle && <p className="lead text-muted mb-0">{subtitle}</p>}
+                    <h1 className="h2 fw-bold mb-1" style={{ color: 'var(--color-primary-black)' }}>{title}</h1>
+                    {subtitle && <p className="text-muted mb-0" style={{ fontSize: '0.95rem' }}>{subtitle}</p>}
                   </>
                 )}
               </div>
-              {headerRight && <div className="d-flex align-items-center gap-3">{headerRight}</div>}
+              {headerRight && <div className="d-flex align-items-center flex-wrap gap-2">{headerRight}</div>}
             </header>
           </Col>
         </Row>
 
         {/* Error State */}
-        {error && (
+        {errorText && (
           <Alert variant="danger" className="mb-4">
             <div className="d-flex align-items-center">
               <FaExclamationTriangle className="me-2" />
-              <div className="flex-grow-1">{error}</div>
+              <div className="flex-grow-1">{errorText}</div>
               {onRetry && (
                 <Button variant="outline-danger" size="sm" onClick={onRetry}>
                   <FaRedo className="me-1" /> Retry
@@ -95,7 +99,7 @@ function PageShell({
         {/* Page Content */}
         {children}
       </Container>
-    </main>
+    </section>
   );
 }
 

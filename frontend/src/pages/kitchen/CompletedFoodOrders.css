@@ -218,7 +218,7 @@
   letter-spacing: 0.04em;
   text-align: center;
 }
-.cfo-order-type-badge.dine_in { background: #fff7ed; color: var(--color-kitchen-primary); }
+.cfo-order-type-badge.dine_in { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .cfo-order-type-badge.take_out { background: #fef3c7; color: #b45309; }
 .cfo-order-type-badge.delivery { background: #f0fdf4; color: #16a34a; }
 .cfo-view-btn {
@@ -235,7 +235,7 @@
   transition: all 0.15s;
   margin-left: auto;
 }
-.cfo-view-btn:hover { background: #fff7ed; border-color: #fed7aa; color: var(--color-kitchen-primary); }
+.cfo-view-btn:hover { background: var(--portal-tint); border-color: var(--portal-tint-border); color: var(--color-kitchen-primary); }
 
 /* Table header */
 .cfo-table-header {
@@ -277,7 +277,7 @@
   cursor: pointer;
   transition: all 0.15s;
 }
-.cfo-page-btn:hover:not(:disabled) { background: #fff7ed; border-color: #fed7aa; color: var(--color-kitchen-primary); }
+.cfo-page-btn:hover:not(:disabled) { background: var(--portal-tint); border-color: var(--portal-tint-border); color: var(--color-kitchen-primary); }
 .cfo-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* -- Empty / Loading ------------------------------------------- */

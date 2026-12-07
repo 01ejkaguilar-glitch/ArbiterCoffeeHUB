@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Spinner, Alert, Badge, Row, Col } from 'react-bootstrap';
+import { Card, Spinner, Alert, Badge, Row, Col } from '@/components/responsive';
 import { FaShoppingCart, FaCalendarAlt, FaMoneyBillWave, FaClock } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
@@ -114,7 +114,7 @@ const PurchaseBehaviorCard = () => {
           <Col xs={6}>
             <div className="text-center">
               <small className="text-muted d-block">Avg Order</small>
-              <span className="fw-bold text-primary">₱{avgOrder.toFixed(2)}</span>
+              <span className="fw-bold text-primary">â‚±{avgOrder.toFixed(2)}</span>
             </div>
           </Col>
 

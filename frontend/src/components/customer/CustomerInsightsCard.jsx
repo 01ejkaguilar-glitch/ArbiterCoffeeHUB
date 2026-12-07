@@ -1,5 +1,5 @@
 import React from 'react';
-import { Row, Col } from 'react-bootstrap';
+import { Row, Col } from '@/components/responsive';
 import EngagementScoreCard from './EngagementScoreCard';
 import PurchaseBehaviorCard from './PurchaseBehaviorCard';
 import ProductAffinityCard from './ProductAffinityCard';

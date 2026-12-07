@@ -14,11 +14,10 @@ import ResponsiveButton from '../../components/responsive/Button';
 import ResponsiveCard from '../../components/responsive/Card';
 import ResponsiveTable from '../../components/responsive/Table';
 import ResponsiveCol from '../../components/responsive/Col';
-import './AdminAnalytics.css';
 
-/* ── Helpers ──────────────────────────────────────────────────── */
+/* â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const php = (val) =>
-  `₱${parseFloat(val || 0).toLocaleString('en-PH', {
+  `â‚±${parseFloat(val || 0).toLocaleString('en-PH', {
     minimumFractionDigits: 2, maximumFractionDigits: 2
   })}`;
 const pct = (val) => `${parseFloat(val || 0).toFixed(1)}%`;
@@ -41,7 +40,7 @@ const TIME_RANGES = [
   { key: 'year',  label: 'This Year'  },
 ];
 
-/* ── Sub-components ───────────────────────────────────────────── */
+/* â”€â”€ Sub-components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const KpiCard = ({ icon, iconClass, label, value, sub, className = '' }) => (
   <ResponsiveCard className={`aa-kpi-card text-center ${className}`}>
     <div className={`aa-kpi-icon ${iconClass}`}>{icon}</div>
@@ -58,9 +57,9 @@ const Empty = () => (
   <div className="aa-empty">No data available for this period.</div>
 );
 
-/* ═══════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Main Component
-   ═══════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 const AdminAnalytics = () => {
   const [activeTab,  setActiveTab]  = useState('sales');
   const [timeRange,  setTimeRange]  = useState('month');
@@ -99,7 +98,7 @@ const AdminAnalytics = () => {
     };
   }, []);
 
-  /* ── Fetch helpers ─────────────────────────────────────────── */
+  /* â”€â”€ Fetch helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const fetchSales = useCallback(async (range) => {
     setLoadingSales(true);
     try {
@@ -178,7 +177,7 @@ const AdminAnalytics = () => {
       exportToCSV(perfData.employee_performance, `performance-${timeRange}.csv`);
   };
 
-  /* ── Chart data (memoised) ──────────────────────────────────── */
+  /* â”€â”€ Chart data (memoised) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const salesCharts = useMemo(() => {
     if (!salesData) return {};
     return {
@@ -191,11 +190,11 @@ const AdminAnalytics = () => {
   }, [salesData]);
 
 
-  /* ══════════════════════════════════════════════════════════════
+  /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      Render tabs
-     ══════════════════════════════════════════════════════════════ */
+     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
   const renderSales = () => {
-    if (loadingSales) return <div className="aa-loading"><span className="aa-spinner" />Loading sales data…</div>;
+    if (loadingSales) return <div className="aa-loading"><span className="aa-spinner" />Loading sales dataâ€¦</div>;
     if (!salesData) return <Empty />;
     return (
       <>
@@ -317,7 +316,7 @@ const AdminAnalytics = () => {
   };
 
   const renderCustomers = () => {
-    if (loadingCust) return <div className="aa-loading"><span className="aa-spinner" />Loading customer data…</div>;
+    if (loadingCust) return <div className="aa-loading"><span className="aa-spinner" />Loading customer dataâ€¦</div>;
     if (!custData)   return <Empty />;
     const s = custData.summary || {};
     return (
@@ -343,7 +342,7 @@ const AdminAnalytics = () => {
             data={custData.top_customers?.length > 0 ? custData.top_customers.map((c, i) => ({
               rank: `#${i + 1}`,
               name: c.name || c.user?.name || 'N/A',
-              email: c.email || c.user?.email || '—',
+              email: c.email || c.user?.email || 'â€”',
               total_orders: c.order_count ?? c.total_orders ?? c.orders_count ?? 0,
               total_spent: php(c.total_spent || c.revenue),
               average_order_value: php(c.average_order_value ?? c.avg_order ?? ((c.order_count || c.total_orders) ? (c.total_spent / (c.order_count || c.total_orders)) : 0))
@@ -356,7 +355,7 @@ const AdminAnalytics = () => {
   };
 
   const renderPerformance = () => {
-    if (loadingPerf) return <div className="aa-loading"><span className="aa-spinner" />Loading performance data…</div>;
+    if (loadingPerf) return <div className="aa-loading"><span className="aa-spinner" />Loading performance dataâ€¦</div>;
     if (!perfData)   return <Empty />;
     const s = perfData.summary || {};
     return (
@@ -392,7 +391,7 @@ const AdminAnalytics = () => {
   };
 
   const renderSegments = () => {
-    if (loadingSegments) return <div className="aa-loading"><span className="aa-spinner" />Loading customer segments…</div>;
+    if (loadingSegments) return <div className="aa-loading"><span className="aa-spinner" />Loading customer segmentsâ€¦</div>;
     if (!segmentsData)   return <Empty />;
     const rawSegments = segmentsData.segments || segmentsData.customer_segments || segmentsData.data || [];
     const summary  = segmentsData.summary || {};
@@ -449,7 +448,7 @@ const AdminAnalytics = () => {
   };
 
   const renderBarista = () => {
-    if (loadingBarista) return <div className="aa-loading"><span className="aa-spinner" />Loading barista data…</div>;
+    if (loadingBarista) return <div className="aa-loading"><span className="aa-spinner" />Loading barista dataâ€¦</div>;
     if (!baristaData)   return <Empty />;
     const baristas = baristaData.performance_data || baristaData.barista_performance || baristaData.performance || baristaData.data || [];
     const summary  = baristaData.summary || {};
@@ -489,7 +488,7 @@ const AdminAnalytics = () => {
     );
   };
 
-  /* ── Header controls ────────────────────────────────────────── */
+  /* â”€â”€ Header controls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const headerRight = (
     <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
       <div className="aa-time-toggle">

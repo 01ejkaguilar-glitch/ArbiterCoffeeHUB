@@ -1,8 +1,9 @@
 import React from 'react';
-import { Container, Row, Col } from 'react-bootstrap';
+import { Container, Row, Col } from '@/components/responsive';
 import { FaFacebook, FaInstagram, FaEnvelope, FaPhone, FaMapMarkerAlt } from 'react-icons/fa';
 import { FaTiktok } from 'react-icons/fa6';
 import { Link } from 'react-router-dom';
+import STORE_INFO from '../../constants/storeInfo';
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -22,20 +23,20 @@ const Footer = () => {
                 height="40"
                 loading="lazy"
               />
-              <h4 className="mb-0 text-white">Arbiter Coffee Hub</h4>
+              <h4 className="mb-0 text-white">{STORE_INFO.name}</h4>
             </div>
             <p className="footer-brand-text">
               Specialty coffee experience delivered with passion. Serving the finest coffee beans
               and artisan beverages since our establishment.
             </p>
             <div className="d-flex gap-2 mt-3">
-              <a href="https://www.facebook.com/profile.php?id=100085413528378" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our Facebook page">
+              <a href={STORE_INFO.social.facebook} target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our Facebook page">
                 <FaFacebook />
               </a>
-              <a href="https://instagram.com/arbitercoffee.ph" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our Instagram page">
+              <a href={STORE_INFO.social.instagram} target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our Instagram page">
                 <FaInstagram />
               </a>
-              <a href="https://tiktok.com/@arbitercoffee.ph" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our TikTok page">
+              <a href={STORE_INFO.social.tiktok} target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Visit our TikTok page">
                 <FaTiktok />
               </a>
             </div>
@@ -91,18 +92,18 @@ const Footer = () => {
             <ul className="list-unstyled">
               <li className="mb-3 d-flex align-items-start">
                 <FaMapMarkerAlt className="mt-1 me-2 flex-shrink-0" style={{ color: 'var(--color-medium-green)', opacity: 0.8 }} />
-                <span style={{ color: 'rgba(255,255,255,0.65)' }}>Behind House 146, Bagong Bayan 2, Bongabong, 5211 Oriental Mindoro</span>
+                <span style={{ color: 'rgba(255,255,255,0.65)' }}>{STORE_INFO.address.full}</span>
               </li>
               <li className="mb-3 d-flex align-items-center">
                 <FaPhone className="me-2 flex-shrink-0" style={{ color: 'var(--color-medium-green)', opacity: 0.8 }} />
-                <a href="tel:09772788903" className="text-decoration-none">
-                  0977 278 8903
+                <a href={STORE_INFO.phoneHref} className="text-decoration-none">
+                  {STORE_INFO.phone}
                 </a>
               </li>
               <li className="mb-3 d-flex align-items-center">
                 <FaEnvelope className="me-2 flex-shrink-0" style={{ color: 'var(--color-medium-green)', opacity: 0.8 }} />
-                <a href="mailto:arbitercoffee.ph@gmail.com" className="text-decoration-none">
-                  arbitercoffee.ph@gmail.com
+                <a href={`mailto:${STORE_INFO.email}`} className="text-decoration-none">
+                  {STORE_INFO.email}
                 </a>
               </li>
             </ul>

@@ -13,6 +13,7 @@ import {
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import SEO from '../../components/SEO';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const InquiriesPage = () => {
   const [activeTab, setActiveTab] = useState('barista');
@@ -152,19 +153,12 @@ const InquiriesPage = () => {
         type="website"
       />
       
-      {/* Hero Section */}
-      <section aria-labelledby="inquiries-hero-heading" className="hero-section">
-        <ResponsiveContainer>
-          <ResponsiveRow className="align-items-center">
-            <ResponsiveCol lg={8} className="mx-auto text-center">
-              <h1 id="inquiries-hero-heading" className="hero-title">Special Services</h1>
-              <p className="hero-subtitle">
-                Join our training program or book our mobile coffee service
-              </p>
-            </ResponsiveCol>
-          </ResponsiveRow>
-        </ResponsiveContainer>
-      </section>
+      <PublicPageHeader
+        headingId="inquiries-hero-heading"
+        eyebrow="Barista Training & Events"
+        title="Special Services"
+        subtitle="Join our training program or book our mobile coffee service"
+      />
 
       <ResponsiveContainer className="py-5">
         {baristaAlert.show && activeTab === 'barista' && (
@@ -267,7 +261,7 @@ const InquiriesPage = () => {
                           onChange={handleBaristaChange}
                           required
                         >
-                          <option value="">ResponsiveForm.Select experience level</option>
+                          <option value="">Select experience level</option>
                           <option value="beginner">Beginner - No experience</option>
                           <option value="intermediate">Intermediate - Some experience</option>
                           <option value="advanced">Advanced - Professional experience</option>
@@ -457,7 +451,7 @@ const InquiriesPage = () => {
                           onChange={handleExpressChange}
                           required
                         >
-                          <option value="">ResponsiveForm.Select service type</option>
+                          <option value="">Select service type</option>
                           <option value="basic">Basic - Coffee Bar Setup</option>
                           <option value="premium">Premium - Full Service with Barista</option>
                           <option value="custom">Custom - Tailored Package</option>
@@ -472,7 +466,7 @@ const InquiriesPage = () => {
                           value={expressForm.budget_range}
                           onChange={handleExpressChange}
                         >
-                          <option value="">ResponsiveForm.Select budget range</option>
+                          <option value="">Select budget range</option>
                           <option value="5000-10000">₱5,000 - ₱10,000</option>
                           <option value="10000-20000">₱10,000 - ₱20,000</option>
                           <option value="20000-50000">₱20,000 - ₱50,000</option>

@@ -13,6 +13,8 @@ import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import LoadingFallback from '../../components/common/LoadingFallback';
 import SEO from '../../components/SEO';
+import { useToast } from '../../components/animations/Toast';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const getCategoryBadge = (category) => {
   const map = {
@@ -27,6 +29,7 @@ const getCategoryBadge = (category) => {
 const AnnouncementDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [announcement, setAnnouncement] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -64,7 +67,7 @@ const AnnouncementDetailPage = () => {
 
     if (platform === 'instagram') {
       navigator.clipboard?.writeText(decodeURIComponent(url))
-        .then(() => alert('Link copied! Share it on Instagram.'))
+        .then(() => toast.success('Link copied! Share it on Instagram.'))
         .catch(() => window.open(shareUrls[platform], '_blank', 'width=600,height=400'));
       return;
     }
@@ -104,33 +107,27 @@ const AnnouncementDetailPage = () => {
         type="article"
       />
 
-      {/* Hero */}
-      <section className="hero-section" aria-labelledby="announcement-detail-heading">
-        <ResponsiveContainer>
-          <ResponsiveRow className="align-items-center">
-            <ResponsiveCol lg={8} className="mx-auto text-center">
-              <span className="hero-eyebrow">
-                <ResponsiveBadge bg={getCategoryBadge(announcement.category)} className="text-capitalize">
-                  {announcement.category}
-                </ResponsiveBadge>
-              </span>
-              <h1 id="announcement-detail-heading" className="hero-title mt-2">
-                {announcement.title}
-              </h1>
-              <p className="hero-subtitle d-flex align-items-center justify-content-center gap-2">
-                <FaCalendar aria-hidden="true" />
-                <time dateTime={announcement.published_at || announcement.created_at}>
-                  {publishedDate.toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                </time>
-              </p>
-            </ResponsiveCol>
-          </ResponsiveRow>
-        </ResponsiveContainer>
-      </section>
+      <PublicPageHeader
+        headingId="announcement-detail-heading"
+        eyebrow={
+          <ResponsiveBadge bg={getCategoryBadge(announcement.category)} className="text-capitalize">
+            {announcement.category}
+          </ResponsiveBadge>
+        }
+        title={announcement.title}
+        subtitle={
+          <span className="d-inline-flex align-items-center justify-content-center gap-2">
+            <FaCalendar aria-hidden="true" />
+            <time dateTime={announcement.published_at || announcement.created_at}>
+              {publishedDate.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </time>
+          </span>
+        }
+      />
 
       <ResponsiveContainer className="py-5">
         {/* Back link */}

@@ -15,10 +15,12 @@ import {
   ResponsiveDropdown,
 } from '../../components/responsive';
 import { FaEye, FaRedo, FaWifi, FaExclamationTriangle, FaSearch, FaFilter, FaDownload, FaRedoAlt, FaCalendarAlt, FaTimes } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useOrderUpdates } from '../../hooks/useBroadcast';
 import { useNotificationSystem } from '../../components/common/NotificationSystem';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import StatusBadge from '../../components/common/StatusBadge';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import { TableRowSkeleton } from '../../components/animations/LoadingSkeleton';
@@ -29,6 +31,8 @@ const OrderHistory = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [cancelTargetId, setCancelTargetId] = useState(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -109,29 +113,32 @@ const OrderHistory = () => {
     }
   };
 
-  const handleCancelRequest = async (orderId) => {
-    if (!window.confirm('Are you sure you want to request cancellation for this order? This action requires admin approval.')) {
-      return;
-    }
+  const handleCancelRequest = (orderId) => {
+    setCancelTargetId(orderId);
+  };
 
+  const confirmCancelRequest = async () => {
+    if (!cancelTargetId) return;
+    setCancelLoading(true);
     try {
-      const response = await apiService.post(API_ENDPOINTS.ORDERS.CANCEL_REQUEST(orderId));
+      const response = await apiService.post(API_ENDPOINTS.ORDERS.CANCEL_REQUEST(cancelTargetId));
       if (response.success) {
-        // Update the order status in local state
-        setOrders(prevOrders => 
-          prevOrders.map(order => 
-            order.id === orderId 
-              ? { ...order, status: 'cancellation_requested' } 
+        setOrders(prevOrders =>
+          prevOrders.map(order =>
+            order.id === cancelTargetId
+              ? { ...order, status: 'cancellation_requested' }
               : order
           )
         );
-        alert('Cancellation request submitted successfully. Please wait for admin confirmation.');
+        toast.success('Cancellation request submitted. Please wait for admin confirmation.');
       } else {
         setError(response.message || 'Failed to request cancellation');
       }
     } catch (error) {
-      // Cancellation error handled
       setError(error.response?.data?.message || 'Failed to request cancellation. Please try again.');
+    } finally {
+      setCancelLoading(false);
+      setCancelTargetId(null);
     }
   };
 
@@ -347,7 +354,7 @@ Thank you for your business!
             />
           </ResponsiveInputGroup>
         </ResponsiveCol>
-        <ResponsiveCol lg={6} className="d-flex gap-2 justify-content-end">
+        <ResponsiveCol lg={6} className="d-flex flex-wrap gap-2 justify-content-lg-end mt-2 mt-lg-0">
           <ResponsiveDropdown>
             <ResponsiveDropdown.Toggle variant="outline-secondary" size="sm">
               <FaFilter className="me-2" />
@@ -438,7 +445,7 @@ Thank you for your business!
             <ResponsiveCard className="shadow-sm">
               <ResponsiveCard.Body className="text-center py-5">
                 <p className="text-muted mb-3">No orders yet</p>
-                <ResponsiveButton variant="primary" href="/products">
+                <ResponsiveButton as={Link} to="/products" variant="primary">
                   Start Shopping
                 </ResponsiveButton>
               </ResponsiveCard.Body>
@@ -479,7 +486,7 @@ Thank you for your business!
                           <strong>{order.order_number}</strong>
                         </td>
                         <td>{formatDate(order.created_at)}</td>
-                        <td><ResponsiveBadge variant="secondary">{order.status?.toUpperCase() || ''}</ResponsiveBadge></td>
+                        <td><StatusBadge type="order" status={order.status} /></td>
                         <td>₱{parseFloat(order.total_amount).toFixed(2)}</td>
                         <td>
                           <ResponsiveBadge variant="light">
@@ -606,6 +613,16 @@ Thank you for your business!
       </ResponsiveRow>
     </ResponsiveContainer>
   </PullToRefresh>
+      <ConfirmationDialog
+        show={!!cancelTargetId}
+        onHide={() => setCancelTargetId(null)}
+        onConfirm={confirmCancelRequest}
+        title="Cancel Order"
+        message="Are you sure you want to request cancellation for this order? This action requires admin approval."
+        confirmText="Submit Request"
+        variant="danger"
+        isLoading={cancelLoading}
+      />
     </main>
   );
 };

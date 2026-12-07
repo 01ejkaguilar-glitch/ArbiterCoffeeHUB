@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Form, Alert } from 'react-bootstrap';
+import { Card, Form, Alert } from '@/components/responsive';
 import { FaQrcode } from 'react-icons/fa';
 
 function PaymentMethodSelector({ paymentMethod, setPaymentMethod }) {

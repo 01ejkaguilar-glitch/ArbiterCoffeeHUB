@@ -1,12 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
-import { FaChevronLeft, FaChevronRight, FaCoffee, FaArrowLeft, FaTachometerAlt, FaBars, FaTimes } from 'react-icons/fa';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  FaChevronLeft,
+  FaChevronRight,
+  FaCoffee,
+  FaArrowLeft,
+  FaTachometerAlt,
+  FaBars,
+  FaTimes,
+  FaBell,
+  FaSignOutAlt,
+  FaUserCircle,
+} from 'react-icons/fa';
+import { useAuth } from '../../context/AuthContext';
+import NotificationBell from '../notifications/NotificationBell';
 import './Sidebar.css';
 
-function Sidebar({ items, title, groups }) {
+function Sidebar({ items, title, groups, icon: BrandIcon = FaCoffee }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const handleLogout = useCallback(async () => {
+    setDrawerOpen(false);
+    await logout();
+    navigate('/login');
+  }, [logout, navigate]);
 
   // Close drawer on route change
   useEffect(() => {
@@ -78,7 +99,7 @@ function Sidebar({ items, title, groups }) {
       {/* ── Desktop sidebar (hidden ≤991px) ─────────────────────── */}
       <aside className={`sidebar ${collapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="sidebar-header">
-          <FaCoffee className="sidebar-brand-icon" />
+          <BrandIcon className="sidebar-brand-icon" />
           {!collapsed && <span className="sidebar-brand-text">{title}</span>}
           <button
             className="sidebar-toggle"
@@ -92,10 +113,32 @@ function Sidebar({ items, title, groups }) {
         {renderNav(false)}
 
         <div className="sidebar-footer">
+          <div className="sidebar-footer-utility">
+            {!collapsed && user?.name && (
+              <div className="sidebar-user-chip">
+                <FaUserCircle className="sidebar-icon" />
+                <span className="sidebar-label">{user.name}</span>
+              </div>
+            )}
+            <NotificationBell className="sidebar-footer-bell" />
+          </div>
+          <Link to="/notifications" className="sidebar-back-link" title="All Notifications">
+            <FaBell className="sidebar-icon" />
+            {!collapsed && <span className="sidebar-label">Notifications</span>}
+          </Link>
           <Link to="/" className="sidebar-back-link" title="Back to Store">
             <FaArrowLeft className="sidebar-icon" />
             {!collapsed && <span className="sidebar-label">Back to Store</span>}
           </Link>
+          <button
+            type="button"
+            className="sidebar-back-link sidebar-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+          >
+            <FaSignOutAlt className="sidebar-icon" />
+            {!collapsed && <span className="sidebar-label">Logout</span>}
+          </button>
         </div>
       </aside>
 
@@ -110,9 +153,12 @@ function Sidebar({ items, title, groups }) {
           <FaBars />
         </button>
         <span className="sidebar-mobile-title">
-          <FaCoffee className="sidebar-mobile-brand-icon" />
+          <BrandIcon className="sidebar-mobile-brand-icon" />
           {title}
         </span>
+        <div className="sidebar-mobile-actions">
+          <NotificationBell className="sidebar-mobile-bell" />
+        </div>
       </div>
 
       {/* ── Overlay ──────────────────────────────────────────────── */}
@@ -127,7 +173,7 @@ function Sidebar({ items, title, groups }) {
       {/* ── Slide-over drawer ────────────────────────────────────── */}
       <aside className={`sidebar-drawer ${drawerOpen ? 'sidebar-drawer-open' : ''}`} aria-label="Navigation menu">
         <div className="sidebar-header">
-          <FaCoffee className="sidebar-brand-icon" />
+          <BrandIcon className="sidebar-brand-icon" />
           <span className="sidebar-brand-text">{title}</span>
           <button
             className="sidebar-toggle"
@@ -141,10 +187,28 @@ function Sidebar({ items, title, groups }) {
         {renderNav(true)}
 
         <div className="sidebar-footer">
+          {user?.name && (
+            <div className="sidebar-user-chip">
+              <FaUserCircle className="sidebar-icon" />
+              <span className="sidebar-label">{user.name}</span>
+            </div>
+          )}
+          <Link to="/notifications" className="sidebar-back-link" onClick={closeDrawer}>
+            <FaBell className="sidebar-icon" />
+            <span className="sidebar-label">Notifications</span>
+          </Link>
           <Link to="/" className="sidebar-back-link" onClick={closeDrawer}>
             <FaArrowLeft className="sidebar-icon" />
             <span className="sidebar-label">Back to Store</span>
           </Link>
+          <button
+            type="button"
+            className="sidebar-back-link sidebar-logout-btn"
+            onClick={handleLogout}
+          >
+            <FaSignOutAlt className="sidebar-icon" />
+            <span className="sidebar-label">Logout</span>
+          </button>
         </div>
       </aside>
     </>

@@ -4,7 +4,6 @@ import ResponsiveModal from '../../components/responsive/Modal';
 import ResponsiveAlert from '../../components/responsive/Alert';
 import ResponsiveTable from '../../components/responsive/Table';
 import ResponsiveCard from '../../components/responsive/Card';
-import ResponsiveContainer from '../../components/responsive/Container';
 import ResponsiveInputGroup from '../../components/responsive/InputGroup';
 import ResponsiveBadge from '../../components/responsive/Badge';
 import ResponsiveLoadingFallback from '../../components/responsive/LoadingFallback';
@@ -12,6 +11,8 @@ import ResponsiveRow from '../../components/responsive/Row';
 import ResponsiveCol from '../../components/responsive/Col';
 import ResponsiveForm from '../../components/responsive/Form';
 import { FaEdit, FaTrash, FaSearch, FaStar, FaPlus } from 'react-icons/fa';
+import PageShell from '../../components/layout/PageShell';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import apiService from '../../services/api.service';
 
@@ -22,6 +23,7 @@ const AdminCoffeeBeans = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingBean, setEditingBean] = useState(null);
   const [alert, setAlert] = useState({ show: false, message: '', type: '' });
+  const [deleteBeanId, setDeleteBeanId] = useState(null);
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   
@@ -160,24 +162,28 @@ const AdminCoffeeBeans = () => {
     }
   };
 
-  const handleDelete = async (beanId) => {
-    if (window.confirm('Are you sure you want to delete this coffee bean?')) {
-      try {
-        const response = await apiService.delete(API_ENDPOINTS.ADMIN.COFFEE_BEANS.DELETE(beanId));
-        if (response.success) {
-          showAlert('Coffee bean deleted successfully!', 'success');
-          fetchCoffeeBeans(true); // Bust cache to get fresh data
-        }
-      } catch (error) {
-        const errorMessage = error.response?.status === 404 
-          ? 'Coffee bean not found. It may have already been deleted.' 
-          : 'Failed to delete coffee bean';
-        showAlert(errorMessage, error.response?.status === 404 ? 'warning' : 'danger');
-        // Refresh the list even on 404 to sync with backend state
-        if (error.response?.status === 404) {
-          fetchCoffeeBeans(true);
-        }
+  const handleDelete = (beanId) => {
+    setDeleteBeanId(beanId);
+  };
+
+  const confirmDeleteBean = async () => {
+    if (!deleteBeanId) return;
+    try {
+      const response = await apiService.delete(API_ENDPOINTS.ADMIN.COFFEE_BEANS.DELETE(deleteBeanId));
+      if (response.success) {
+        showAlert('Coffee bean deleted successfully!', 'success');
+        fetchCoffeeBeans(true); // Bust cache to get fresh data
       }
+    } catch (error) {
+      const errorMessage = error.response?.status === 404
+        ? 'Coffee bean not found. It may have already been deleted.'
+        : 'Failed to delete coffee bean';
+      showAlert(errorMessage, error.response?.status === 404 ? 'warning' : 'danger');
+      if (error.response?.status === 404) {
+        fetchCoffeeBeans(true);
+      }
+    } finally {
+      setDeleteBeanId(null);
     }
   };
 
@@ -203,29 +209,23 @@ const AdminCoffeeBeans = () => {
   }
 
   return (
-    <ResponsiveContainer className="py-5">
-      <div className="row mb-4">
-        <div className="col">
-          <div className="d-flex justify-content-between align-items-center">
-            <div>
-              <h1 className="display-5 fw-bold">Coffee Bean Management</h1>
-              <p className="lead text-muted">Manage your coffee bean inventory</p>
-            </div>
-            <ResponsiveButton variant="primary" size="lg" onClick={() => handleShowModal()}>
-              <FaPlus className="me-2" />
-              Add Coffee Bean
-            </ResponsiveButton>
-          </div>
-        </div>
-      </div>
-
+    <PageShell
+      title="Coffee Bean Management"
+      subtitle="Manage your coffee bean inventory"
+      headerRight={
+        <ResponsiveButton variant="primary" size="md" onClick={() => handleShowModal()}>
+          <FaPlus className="me-2" />
+          Add Coffee Bean
+        </ResponsiveButton>
+      }
+    >
       {alert.show && (
-        <ResponsiveAlert show={alert.show} onHide={() => setAlert({ show: false, message: '', type: '' })} message={alert.message} type={alert.type} />
+        <ResponsiveAlert show={alert.show} onHide={() => setAlert({ show: false, message: '', type: '' })} message={alert.message} type={alert.type} className="mb-4" />
       )}
 
       {/* Stats Cards */}
       <div className="row mb-4 g-2 g-md-3">
-        <div className="col-xs-6 col-md-3">
+        <div className="col-6 col-md-3">
           <ResponsiveCard className="border-0 shadow-sm">
             <div className="p-2 p-md-3">
               <h6 className="text-muted mb-1 small">Total Beans</h6>
@@ -233,7 +233,7 @@ const AdminCoffeeBeans = () => {
             </div>
           </ResponsiveCard>
         </div>
-        <div className="col-xs-6 col-md-3">
+        <div className="col-6 col-md-3">
           <ResponsiveCard className="border-0 shadow-sm">
             <div className="p-2 p-md-3">
               <h6 className="text-muted mb-1 small">Featured</h6>
@@ -241,7 +241,7 @@ const AdminCoffeeBeans = () => {
             </div>
           </ResponsiveCard>
         </div>
-        <div className="col-xs-6 col-md-3">
+        <div className="col-6 col-md-3">
           <ResponsiveCard className="border-0 shadow-sm">
             <div className="p-2 p-md-3">
               <h6 className="text-muted mb-1 small">Low Stock</h6>
@@ -249,7 +249,7 @@ const AdminCoffeeBeans = () => {
             </div>
           </ResponsiveCard>
         </div>
-        <div className="col-xs-6 col-md-3">
+        <div className="col-6 col-md-3">
           <ResponsiveCard className="border-0 shadow-sm">
             <div className="p-2 p-md-3">
               <h6 className="text-muted mb-1 small">Out of Stock</h6>
@@ -524,7 +524,16 @@ const AdminCoffeeBeans = () => {
         </ResponsiveModal.Footer>
       </ResponsiveForm>
     </ResponsiveModal>
-  </ResponsiveContainer>
+    <ConfirmationDialog
+      show={!!deleteBeanId}
+      onHide={() => setDeleteBeanId(null)}
+      onConfirm={confirmDeleteBean}
+      title="Delete Coffee Bean"
+      message="Are you sure you want to delete this coffee bean? This action cannot be undone."
+      confirmText="Delete"
+      variant="danger"
+    />
+  </PageShell>
   );
 };
 

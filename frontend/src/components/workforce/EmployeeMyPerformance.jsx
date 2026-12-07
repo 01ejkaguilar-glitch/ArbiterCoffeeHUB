@@ -69,7 +69,7 @@ const ReviewCard = ({ review, theme }) => {
     <div className="mp-review-card">
       <div
   className="mp-review-header"
-  tabindex="0"
+  tabIndex={0}
   role="button"
   aria-expanded={open}
   aria-label="Toggle review details"
@@ -366,7 +366,10 @@ const EmployeeMyPerformance = ({
                   <div className="mp-bar-track">
                     <div
                       className={`mp-bar-fill ${barCls(cat.avg)}`}
-                      style={{ width: `${(cat.avg / 5) * 100}%`, background: t.gradient }}
+                      style={{
+                        width: `${(cat.avg / 5) * 100}%`,
+                        ...(barCls(cat.avg) === 'high' ? { background: t.gradient } : {}),
+                      }}
                     />
                   </div>
                 </div>

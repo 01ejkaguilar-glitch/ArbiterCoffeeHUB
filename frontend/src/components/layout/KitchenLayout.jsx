@@ -1,5 +1,6 @@
 import React from 'react';
 import { Outlet, Navigate } from 'react-router-dom';
+import { FaUtensils } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import Sidebar from './Sidebar';
 import { KITCHEN_OPERATIONS_ITEMS, KITCHEN_WORKFORCE_ITEMS } from '../../constants/navigation';
@@ -25,16 +26,18 @@ function KitchenLayout({ children }) {
 
   return (
     <div className="d-flex">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <Sidebar
         title="Kitchen"
+        icon={FaUtensils}
         groups={[
           { label: 'Operations', items: KITCHEN_OPERATIONS_ITEMS },
           { label: 'Workforce', items: KITCHEN_WORKFORCE_ITEMS },
         ]}
       />
-      <div className="flex-grow-1 min-vh-100 kitchen-content-area" style={{minWidth: 0}}>
+      <main id="main-content" className="flex-grow-1 min-vh-100 kitchen-content-area" style={{ minWidth: 0 }}>
         {children || <Outlet />}
-      </div>
+      </main>
     </div>
   );
 }

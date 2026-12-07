@@ -1,30 +1,16 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FaUser, FaEnvelope, FaLock, FaPhone, FaEye, FaEyeSlash,
-  FaExclamationCircle, FaTimes, FaCheck, FaCircle,
+  FaExclamationCircle, FaTimes,
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/animations/Toast';
-import { FadeIn, SlideInUp } from '../../components/animations/AnimationWrappers';
-import './Auth.css';
+import AuthSplitLayout from './components/AuthSplitLayout';
+import PasswordStrengthField from './components/PasswordStrengthField';
 import {
-  ResponsiveContainer,
   ResponsiveForm,
 } from '@/components/responsive';
-
-/* ── Password strength helper ── */
-const getPasswordStrength = (pw) => {
-  if (!pw) return { score: 0, label: '' };
-  let score = 0;
-  if (pw.length >= 12) score++;
-  if (/[a-z]/.test(pw)) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/\d/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  const labels = ['', 'Weak', 'Fair', 'Fair', 'Good', 'Strong'];
-  return { score: Math.min(4, score), label: labels[score] };
-};
 
 const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -44,17 +30,6 @@ const RegisterPage = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-
-  const strength = useMemo(() => getPasswordStrength(formData.password), [formData.password]);
-
-  /* Password requirement flags */
-  const pwReqs = useMemo(() => ({
-    length: formData.password.length >= 12,
-    lower: /[a-z]/.test(formData.password),
-    upper: /[A-Z]/.test(formData.password),
-    digit: /\d/.test(formData.password),
-    special: /[^A-Za-z0-9]/.test(formData.password),
-  }), [formData.password]);
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
@@ -101,47 +76,12 @@ const RegisterPage = () => {
     }
   }, [formData, agreeToTerms, register, toast, navigate]);
 
-  const ReqItem = ({ met, children }) => (
-    <span className={`auth-req-item${met ? ' met' : ''}`}>
-      {met
-        ? <FaCheck className="auth-req-icon" aria-hidden="true" />
-        : <FaCircle className="auth-req-icon" aria-hidden="true" />
-      }
-      {children}
-    </span>
-  );
-
   return (
-    <main role="main" className="auth-page">
-      {/* ── Brand Panel (desktop only) ── */}
-      <div className="auth-brand-panel" aria-hidden="true">
-        <div className="auth-brand-content">
-          <img
-            src="/assets/arbiter-logo-white.png"
-            alt=""
-            className="auth-brand-logo"
-          />
-          <h2 className="auth-brand-title">Arbiter Coffee</h2>
-          <p className="auth-brand-tagline">
-            Join our community of coffee lovers and experience artisan brews like never&nbsp;before.
-          </p>
-        </div>
-        <div className="auth-brand-decoration" />
-        <div className="auth-brand-decoration-sm" />
-      </div>
-
-      {/* ── Form Panel ── */}
-      <div className="auth-form-panel">
-        <ResponsiveContainer className="auth-form-container auth-form-container--wide">
-          <FadeIn duration={0.3}>
-            {/* Mobile brand header */}
-            <div className="auth-mobile-brand">
-              <img src="/assets/arbiter-logo.png" alt="" className="auth-mobile-logo" />
-              <span className="auth-mobile-name">Arbiter Coffee</span>
-            </div>
-
-            <SlideInUp duration={0.4} delay={0.05}>
-              <header className="auth-header">
+    <AuthSplitLayout
+      wide
+      tagline="Join our community of coffee lovers and experience artisan brews like never\u00A0before."
+    >
+      <header className="auth-header">
                 <h1 id="register-heading" className="auth-heading">Create Account</h1>
                 <p className="auth-subheading">Join Arbiter Coffee today</p>
               </header>
@@ -238,65 +178,16 @@ const RegisterPage = () => {
                 </div>
 
                 {/* Password */}
-                <div className="auth-field">
-                  <label htmlFor="register-password" className="auth-field-label">
-                    <FaLock aria-hidden="true" />
-                    Password
-                    <span className="auth-field-required" aria-label="required">*</span>
-                  </label>
-                  <div className="auth-password-wrapper">
-                    <input
-                      id="register-password"
-                      type={showPassword ? 'text' : 'password'}
-                      name="password"
-                      className={`auth-input${errors.password ? ' is-invalid' : ''}`}
-                      value={formData.password}
-                      onChange={handleChange}
-                      required
-                      placeholder="Create a strong password"
-                      autoComplete="new-password"
-                      aria-required="true"
-                      aria-invalid={errors.password ? 'true' : 'false'}
-                      aria-describedby="pw-reqs password-error"
-                    />
-                    <button
-                      type="button"
-                      className="auth-password-toggle"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      tabIndex={-1}
-                    >
-                      {showPassword ? <FaEyeSlash /> : <FaEye />}
-                    </button>
-                  </div>
-                  {errors.password && (
-                    <span className="auth-field-error" id="password-error" role="alert">{errors.password[0]}</span>
-                  )}
-
-                  {/* Strength meter */}
-                  {formData.password && (
-                    <div className="auth-password-strength" aria-live="polite">
-                      <div className="auth-strength-bar-track">
-                        <div
-                          className="auth-strength-bar-fill"
-                          data-strength={strength.score}
-                        />
-                      </div>
-                      <div className="auth-strength-label" data-strength={strength.score}>
-                        {strength.label}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Requirement checklist */}
-                  <div className="auth-password-reqs" id="pw-reqs">
-                    <ReqItem met={pwReqs.length}>12+ characters</ReqItem>
-                    <ReqItem met={pwReqs.lower}>Lowercase letter</ReqItem>
-                    <ReqItem met={pwReqs.upper}>Uppercase letter</ReqItem>
-                    <ReqItem met={pwReqs.digit}>Number</ReqItem>
-                    <ReqItem met={pwReqs.special}>Special character</ReqItem>
-                  </div>
-                </div>
+                <PasswordStrengthField
+                  id="register-password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  showPassword={showPassword}
+                  onToggleShow={() => setShowPassword((v) => !v)}
+                  error={errors.password}
+                  errorId="password-error"
+                  reqsId="pw-reqs"
+                />
 
                 {/* Confirm Password */}
                 <div className="auth-field">
@@ -328,7 +219,6 @@ const RegisterPage = () => {
                       className="auth-password-toggle"
                       onClick={() => setShowConfirmPassword((v) => !v)}
                       aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                      tabIndex={-1}
                     >
                       {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
                     </button>
@@ -382,11 +272,7 @@ const RegisterPage = () => {
                   Sign in
                 </Link>
               </p>
-            </SlideInUp>
-          </FadeIn>
-        </ResponsiveContainer>
-      </div>
-    </main>
+    </AuthSplitLayout>
   );
 };
 

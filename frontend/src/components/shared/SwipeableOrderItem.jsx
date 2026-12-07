@@ -57,7 +57,7 @@ const SwipeableOrderItem = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       role="button"
-      tabindex="0"
+      tabIndex={0}
       aria-label={`Order #${order.order_number || order.id}. Swipe to dismiss.`}
     >
       {/* Visual indicator for swipe progress */}

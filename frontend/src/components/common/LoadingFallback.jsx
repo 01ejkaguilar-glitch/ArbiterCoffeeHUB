@@ -1,5 +1,5 @@
 import React from 'react';
-import { Spinner, Container } from 'react-bootstrap';
+import { Spinner, Container } from '@/components/responsive';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import SkeletonCard from '../shared/SkeletonCard';
 import SkeletonLayout from '../shared/SkeletonLayout';

@@ -388,7 +388,7 @@ function showBrowserNotification(notification) {
   try {
     const bn = new Notification(notification.title, {
       body: notification.message,
-      icon: notification.icon || '/assets/arbiter-logo.png',
+      icon: notification.icon || '/assets/arbiterlogo.png',
       tag: notification.id,
       data: notification.data,
       requireInteraction: false,

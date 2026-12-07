@@ -10,13 +10,15 @@ import {
 import {
   FaArrowLeft, FaSync, FaUtensils, FaShoppingBag, FaTruck,
   FaMapMarkerAlt, FaClock, FaCalendarAlt, FaReceipt,
-  FaCreditCard, FaStickyNote, FaCheckCircle, FaTimesCircle,
-  FaHourglassHalf, FaFire, FaBan, FaCoffee, FaRedo
+  FaCreditCard, FaStickyNote, FaTimesCircle, FaRedo
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import SEO from '../../components/SEO';
 import { useToast } from '../../components/animations/Toast';
+import StatusBadge from '../../components/common/StatusBadge';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import './OrderDetailPage.css';
 
 /* ── helpers ── */
 const fmt = (v) => { const n = parseFloat(v); return isNaN(n) ? '0.00' : n.toFixed(2); };
@@ -28,16 +30,6 @@ const ORDER_TYPE_META = {
   'dine-in':  { icon: FaUtensils,    label: 'Dine In' },
   'take-out': { icon: FaShoppingBag, label: 'Take Out' },
   'delivery': { icon: FaTruck,       label: 'Delivery' },
-};
-
-const STATUS_META = {
-  pending:                { icon: FaHourglassHalf, label: 'Pending',       cls: 'od-status--pending' },
-  confirmed:              { icon: FaCheckCircle,   label: 'Confirmed',     cls: 'od-status--confirmed' },
-  preparing:              { icon: FaFire,          label: 'Preparing',     cls: 'od-status--preparing' },
-  ready:                  { icon: FaCoffee,        label: 'Ready',         cls: 'od-status--ready' },
-  completed:              { icon: FaCheckCircle,   label: 'Completed',     cls: 'od-status--completed' },
-  cancelled:              { icon: FaTimesCircle,   label: 'Cancelled',     cls: 'od-status--cancelled' },
-  cancellation_requested: { icon: FaBan,           label: 'Cancel Req.',   cls: 'od-status--cancel-req' },
 };
 
 const PAYMENT_LABELS = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', card: 'Card' };
@@ -53,6 +45,7 @@ const OrderDetailPage = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const fetchOrder = useCallback(async (isRefresh = false) => {
     try {
@@ -83,13 +76,17 @@ const OrderDetailPage = () => {
     return () => clearInterval(interval);
   }, [order, fetchOrder]);
 
-  const handleCancelOrder = async () => {
-    if (!window.confirm('Are you sure you want to cancel this order?')) return;
+  const handleCancelOrder = () => {
+    setShowCancelConfirm(true);
+  };
+
+  const confirmCancelOrder = async () => {
     setActionLoading(true);
     try {
       const res = await apiService.post(API_ENDPOINTS.ORDERS.CANCEL_REQUEST(id));
       if (res.success) {
         toast.success('Cancellation request submitted');
+        setShowCancelConfirm(false);
         fetchOrder(true);
       }
     } catch (e) {
@@ -141,8 +138,6 @@ const OrderDetailPage = () => {
 
   /* ── Derived data ── */
   const items = order?.orderItems || order?.order_items || [];
-  const status = STATUS_META[order?.status] || STATUS_META.pending;
-  const StatusIcon = status.icon;
   const typeMeta = ORDER_TYPE_META[order?.order_type] || ORDER_TYPE_META['dine-in'];
   const TypeIcon = typeMeta.icon;
   const addr = order?.deliveryAddress || order?.delivery_address;
@@ -164,17 +159,16 @@ const OrderDetailPage = () => {
             </div>
           </div>
           <div className="od-header-right">
-            <span className={`od-status-pill ${status.cls}`}>
-              <StatusIcon className="me-1" /> {status.label}
-            </span>
+            <StatusBadge type="order" status={order?.status} />
             <ResponsiveButton
               variant="outline-primary"
               size="sm"
               onClick={() => fetchOrder(true)}
               disabled={refreshing}
               className="od-refresh-btn"
+              aria-label="Refresh order details"
             >
-              <FaSync className={refreshing ? 'fa-spin' : ''} />
+              <FaSync />
             </ResponsiveButton>
           </div>
         </div>
@@ -344,6 +338,16 @@ const OrderDetailPage = () => {
           </ResponsiveCol>
         </ResponsiveRow>
       </ResponsiveContainer>
+      <ConfirmationDialog
+        show={showCancelConfirm}
+        onHide={() => setShowCancelConfirm(false)}
+        onConfirm={confirmCancelOrder}
+        title="Cancel Order"
+        message="Are you sure you want to request cancellation for this order?"
+        confirmText="Cancel Order"
+        variant="danger"
+        isLoading={actionLoading}
+      />
     </main>
   );
 };

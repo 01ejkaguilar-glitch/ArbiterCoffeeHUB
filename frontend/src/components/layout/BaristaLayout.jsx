@@ -1,5 +1,6 @@
 import React from 'react';
 import { Outlet, Navigate } from 'react-router-dom';
+import { FaCoffee } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import Sidebar from './Sidebar';
 import { BARISTA_OPERATIONS_ITEMS, BARISTA_WORKFORCE_ITEMS } from '../../constants/navigation';
@@ -25,16 +26,18 @@ function BaristaLayout({ children }) {
 
   return (
     <div className="d-flex">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <Sidebar
         title="Barista"
+        icon={FaCoffee}
         groups={[
           { label: 'Operations', items: BARISTA_OPERATIONS_ITEMS },
           { label: 'Workforce', items: BARISTA_WORKFORCE_ITEMS },
         ]}
       />
-      <div className="flex-grow-1 min-vh-100 barista-content-area" style={{minWidth: 0}}>
+      <main id="main-content" className="flex-grow-1 min-vh-100 barista-content-area" style={{ minWidth: 0 }}>
         {children || <Outlet />}
-      </div>
+      </main>
     </div>
   );
 }

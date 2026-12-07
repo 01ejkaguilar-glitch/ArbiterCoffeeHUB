@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  FaTasks, FaSearch, FaPlus, FaEdit, FaTrash, FaTimes,
+  FaTasks, FaPlus, FaEdit, FaTrash,
   FaSync, FaCheckCircle, FaHourglassHalf, FaExclamationCircle, FaUser,
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
@@ -8,8 +8,12 @@ import { API_ENDPOINTS } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
 import ResponsiveButton from '@/components/responsive/Button';
 import ResponsiveForm from '@/components/responsive/Form';
+import ResponsiveModal from '@/components/responsive/Modal';
 import ResponsiveTable from '@/components/responsive/Table';
-import './AdminWorkforce.css';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import AdminStatGrid from './components/AdminStatGrid';
+import AdminFilterBar from './components/AdminFilterBar';
+import { useNotificationSystem } from '../../components/common/NotificationSystem';
 
 const blankForm = () => ({
   title: '', description: '', assigned_to: '', priority: 'medium',
@@ -28,6 +32,7 @@ const StatusBadge = ({ status }) => {
 
 const AdminTasks = () => {
   const [tasks, setTasks]           = useState([]);
+  const { showSuccessNotification } = useNotificationSystem();
   const [employees, setEmployees]   = useState([]);
   const [stats, setStats]           = useState({ total: 0, pending: 0, inProgress: 0, completed: 0 });
   const [loading, setLoading]       = useState(true);
@@ -89,7 +94,11 @@ const AdminTasks = () => {
       const res = selected
         ? await apiService.put(API_ENDPOINTS.WORKFORCE.TASK_DETAIL(selected.id), formData)
         : await apiService.post(API_ENDPOINTS.WORKFORCE.TASKS, formData);
-      if (res.success) { setShowModal(false); fetchTasks(); }
+      if (res.success) {
+        showSuccessNotification(selected ? 'Task updated' : 'Task assigned', `"${formData.title}" saved successfully.`);
+        setShowModal(false);
+        fetchTasks();
+      }
       else setError(res.message || 'Save failed.');
     } catch { setError('Failed to save task.'); }
     finally { setSaving(false); }
@@ -99,6 +108,7 @@ const AdminTasks = () => {
     if (!toDelete) return;
     try {
       await apiService.delete(API_ENDPOINTS.WORKFORCE.TASK_DETAIL(toDelete.id));
+      showSuccessNotification('Task deleted', 'Task has been removed.');
       setShowDelete(false); setToDelete(null); fetchTasks();
     } catch { setError('Failed to delete task.'); }
   };
@@ -113,7 +123,7 @@ const AdminTasks = () => {
       return val.user?.name || val.name || `#${val.id}`;
     }
     const e = employees.find(e => String(e.id) === String(val));
-    return e ? (e.user?.name || e.name || `#${val}`) : val ? `#${val}` : '—';
+    return e ? (e.user?.name || e.name || `#${val}`) : val ? `#${val}` : 'â€”';
   };
 
   const filtered = tasks.filter(t => {
@@ -127,30 +137,41 @@ const AdminTasks = () => {
   const overdue = (t) => t.due_date && t.status !== 'completed' && new Date(t.due_date) < new Date();
 
   return (
-    <PageShell title="Task Management" subtitle="Assign and track employee tasks" error={error} onRetry={fetchTasks}>
+    <PageShell
+      title="Task Management"
+      subtitle="Assign and track employee tasks"
+      error={error}
+      onRetry={fetchTasks}
+      headerRight={
+        <div className="d-flex gap-2">
+          <ResponsiveButton variant="outline-secondary" size="sm" onClick={fetchTasks} title="Refresh">
+            <FaSync />
+          </ResponsiveButton>
+          <ResponsiveButton variant="primary" size="sm" onClick={openAdd}>
+            <FaPlus style={{ marginRight: '.4rem' }} />Add Task
+          </ResponsiveButton>
+        </div>
+      }
+    >
       <div className="wf-page">
 
         {/* Stats */}
-        <div className="wf-stat-grid">
-          {[
-            { label: 'Total Tasks',  val: stats.total,      icon: <FaTasks />,           color: 'blue'  },
-            { label: 'Pending',      val: stats.pending,    icon: <FaHourglassHalf />,   color: 'amber' },
-            { label: 'In Progress',  val: stats.inProgress, icon: <FaExclamationCircle />, color: 'teal'},
-            { label: 'Completed',   val: stats.completed,  icon: <FaCheckCircle />,      color: 'green' },
-          ].map(({ label, val, icon, color }) => (
-            <div className="wf-stat-card" key={label}>
-              <div className={`wf-stat-icon ${color}`}>{icon}</div>
-              <div><div className="wf-stat-val">{val}</div><div className="wf-stat-label">{label}</div></div>
-            </div>
-          ))}
-        </div>
+        <AdminStatGrid
+          stats={[
+            { label: 'Total Tasks', value: stats.total,      icon: FaTasks,             tone: 'info' },
+            { label: 'Pending',     value: stats.pending,    icon: FaHourglassHalf,     tone: 'warning' },
+            { label: 'In Progress', value: stats.inProgress, icon: FaExclamationCircle, tone: 'dark' },
+            { label: 'Completed',   value: stats.completed,  icon: FaCheckCircle,       tone: 'success' },
+          ]}
+        />
 
         {/* Filter bar */}
-        <div className="wf-filter-bar">
-          <div className="wf-search-wrap">
-            <FaSearch className="wf-search-icon" />
-            <input className="wf-search-input" placeholder="Search tasks or assignee…" value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
+        <AdminFilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search tasks or assignee…"
+          searchAriaLabel="Search tasks"
+        >
           <select className="wf-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
@@ -165,9 +186,7 @@ const AdminTasks = () => {
             <option value="medium">Medium</option>
             <option value="low">Low</option>
           </select>
-          <ResponsiveButton variant="outline-secondary" size="sm" className="wf-btn-icon" onClick={fetchTasks} title="Refresh"><FaSync /></ResponsiveButton>
-          <ResponsiveButton variant="primary" size="md" onClick={openAdd}><FaPlus style={{ marginRight: '.4rem' }} />Add Task</ResponsiveButton>
-        </div>
+        </AdminFilterBar>
 
         {/* Table */}
         <ResponsiveTable
@@ -207,7 +226,7 @@ const AdminTasks = () => {
               accessor: 'due_date',
               Cell: ({ value }) => (
                 <span className="wf-td-muted">
-                  {value ? new Date(String(value).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                  {value ? new Date(String(value).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'â€”'}
                 </span>
               ),
             },
@@ -245,104 +264,93 @@ const AdminTasks = () => {
         />
 
         {/* Add/Edit Modal */}
-        {showModal && (
-          <div className="wf-modal-overlay" onClick={() => setShowModal(false)}>
-            <div className="wf-modal" onClick={e => e.stopPropagation()}>
-              <div className="wf-modal-head">
-                <span className="wf-modal-title"><FaTasks style={{ marginRight: '.5rem' }} />{selected ? 'Edit Task' : 'Add Task'}</span>
-                <button className="wf-modal-close" onClick={() => setShowModal(false)}><FaTimes /></button>
-              </div>
-              <form onSubmit={handleSubmit}>
-                <div className="wf-modal-body">
-                  <ResponsiveForm.Group className="wf-form-row">
-                    <ResponsiveForm.Label className="wf-form-label">Task Title *</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="text"
-                      placeholder="Task title"
-                      required
-                      {...field('title')}
-                    />
-                  </ResponsiveForm.Group>
-                  <ResponsiveForm.Group className="wf-form-row">
-                    <ResponsiveForm.Label className="wf-form-label">Description</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="textarea"
-                      rows={3}
-                      placeholder="Task description…"
-                      {...field('description')}
-                    />
-                  </ResponsiveForm.Group>
-                  <ResponsiveForm.Group className="wf-form-row">
-                    <ResponsiveForm.Label className="wf-form-label">Assign To</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="select"
-                      {...field('assigned_to')}
-                    >
-                      <option value="">Unassigned</option>
-                      {employees.map(e => <option key={e.id} value={e.id}>{e.user?.name || e.name}</option>)}
-                    </ResponsiveForm.Control>
-                  </ResponsiveForm.Group>
-                  <ResponsiveForm.Group className="wf-form-row wf-2col">
-                    <div>
-                      <ResponsiveForm.Label className="wf-form-label">Priority</ResponsiveForm.Label>
-                      <ResponsiveForm.Control
-                        type="select"
-                        {...field('priority')}
-                      >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="urgent">Urgent</option>
-                      </ResponsiveForm.Control>
-                    </div>
-                    <div>
-                      <ResponsiveForm.Label className="wf-form-label">Status</ResponsiveForm.Label>
-                      <ResponsiveForm.Control
-                        type="select"
-                        {...field('status')}
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                      </ResponsiveForm.Control>
-                    </div>
-                  </ResponsiveForm.Group>
-                  <ResponsiveForm.Group className="wf-form-row">
-                    <ResponsiveForm.Label className="wf-form-label">Due Date</ResponsiveForm.Label>
-                    <ResponsiveForm.Control
-                      type="date"
-                      {...field('due_date')}
-                    />
-                  </ResponsiveForm.Group>
+        <ResponsiveModal show={showModal} onHide={() => setShowModal(false)} centered>
+          <ResponsiveModal.Header closeButton onHide={() => setShowModal(false)}>
+            <ResponsiveModal.Title>
+              <FaTasks style={{ marginRight: '.5rem' }} />{selected ? 'Edit Task' : 'Add Task'}
+            </ResponsiveModal.Title>
+          </ResponsiveModal.Header>
+          <form onSubmit={handleSubmit}>
+            <ResponsiveModal.Body>
+              <ResponsiveForm.Group className="wf-form-row">
+                <ResponsiveForm.Label className="wf-form-label">Task Title *</ResponsiveForm.Label>
+                <ResponsiveForm.Control
+                  type="text"
+                  placeholder="Task title"
+                  required
+                  {...field('title')}
+                />
+              </ResponsiveForm.Group>
+              <ResponsiveForm.Group className="wf-form-row">
+                <ResponsiveForm.Label className="wf-form-label">Description</ResponsiveForm.Label>
+                <ResponsiveForm.Control
+                  type="textarea"
+                  rows={3}
+                  placeholder="Task description…"
+                  {...field('description')}
+                />
+              </ResponsiveForm.Group>
+              <ResponsiveForm.Group className="wf-form-row">
+                <ResponsiveForm.Label className="wf-form-label">Assign To</ResponsiveForm.Label>
+                <ResponsiveForm.Control
+                  type="select"
+                  {...field('assigned_to')}
+                >
+                  <option value="">Unassigned</option>
+                  {employees.map(e => <option key={e.id} value={e.id}>{e.user?.name || e.name}</option>)}
+                </ResponsiveForm.Control>
+              </ResponsiveForm.Group>
+              <ResponsiveForm.Group className="wf-form-row wf-2col">
+                <div>
+                  <ResponsiveForm.Label className="wf-form-label">Priority</ResponsiveForm.Label>
+                  <ResponsiveForm.Control
+                    type="select"
+                    {...field('priority')}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </ResponsiveForm.Control>
                 </div>
-                <div className="wf-modal-foot">
-                  <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>Cancel</ResponsiveButton>
-                  <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving}>{saving ? 'Saving…' : selected ? 'Update Task' : 'Add Task'}</ResponsiveButton>
+                <div>
+                  <ResponsiveForm.Label className="wf-form-label">Status</ResponsiveForm.Label>
+                  <ResponsiveForm.Control
+                    type="select"
+                    {...field('status')}
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </ResponsiveForm.Control>
                 </div>
-              </form>
-            </div>
-          </div>
-        )}
+              </ResponsiveForm.Group>
+              <ResponsiveForm.Group className="wf-form-row">
+                <ResponsiveForm.Label className="wf-form-label">Due Date</ResponsiveForm.Label>
+                <ResponsiveForm.Control
+                  type="date"
+                  {...field('due_date')}
+                />
+              </ResponsiveForm.Group>
+            </ResponsiveModal.Body>
+            <ResponsiveModal.Footer>
+              <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>Cancel</ResponsiveButton>
+              <ResponsiveButton variant="primary" size="sm" type="submit" disabled={saving}>{saving ? 'Saving…' : selected ? 'Update Task' : 'Add Task'}</ResponsiveButton>
+            </ResponsiveModal.Footer>
+          </form>
+        </ResponsiveModal>
 
         {/* Delete Confirm */}
-        {showDelete && toDelete && (
-          <div className="wf-modal-overlay" onClick={() => setShowDelete(false)}>
-            <div className="wf-modal sm" onClick={e => e.stopPropagation()}>
-              <div className="wf-modal-head">
-                <span className="wf-modal-title" style={{ color: '#C41E3A' }}>Delete Task</span>
-                <button className="wf-modal-close" onClick={() => setShowDelete(false)}><FaTimes /></button>
-              </div>
-              <div className="wf-modal-body" style={{ textAlign: 'center', padding: '1.5rem' }}>
-                <p>Delete task <strong>"{toDelete.title}"</strong>?</p>
-              </div>
-              <div className="wf-modal-foot">
-                <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowDelete(false)}>Cancel</ResponsiveButton>
-                <ResponsiveButton variant="outline-danger" size="sm" onClick={handleDelete}>Delete</ResponsiveButton>
-              </div>
-            </div>
-          </div>
-        )}
+        <ConfirmationDialog
+          show={!!(showDelete && toDelete)}
+          onHide={() => setShowDelete(false)}
+          onConfirm={handleDelete}
+          title="Delete Task"
+          message={toDelete ? `Delete task "${toDelete.title}"?` : ''}
+          confirmText="Delete"
+          variant="danger"
+        />
       </div>
     </PageShell>
   );

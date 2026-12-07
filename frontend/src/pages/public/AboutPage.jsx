@@ -6,12 +6,13 @@ import {
   ResponsiveRow,
 } from '@/components/responsive';
 import { FaCoffee, FaAward, FaUsers, FaLeaf } from 'react-icons/fa';
-import { Badge } from 'react-bootstrap';
+import { Badge } from '@/components/responsive';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
-// Loading removed — static content renders immediately
+// Loading removed â€” static content renders immediately
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const coreValues = [
   { icon: FaCoffee, title: 'Premium Quality', text: 'Hand-selected beans from the world\'s finest coffee regions' },
@@ -23,7 +24,7 @@ const coreValues = [
 const detailedValues = [
   { title: 'Quality First', text: 'We never compromise on quality. Every cup of coffee we serve meets our highest standards of excellence.' },
   { title: 'Sustainability', text: 'We partner with farms that practice sustainable agriculture and fair trade, ensuring a better future for all.' },
-  { title: 'Community', text: 'We\'re more than a coffee shop – we\'re a gathering place where relationships are built and memories are made.' },
+  { title: 'Community', text: 'We\'re more than a coffee shop â€“ we\'re a gathering place where relationships are built and memories are made.' },
 ];
 
 const AboutPage = () => {
@@ -58,7 +59,7 @@ const AboutPage = () => {
   };
 
   if (loading) {
-    // Don't block static content — show a subtle inline spinner in dynamic sections instead
+    // Don't block static content â€” show a subtle inline spinner in dynamic sections instead
   }
 
   return (
@@ -79,20 +80,12 @@ const AboutPage = () => {
         ]}
       />
       
-      {/* Hero */}
-      <section aria-labelledby="about-hero-heading" className="hero-section">
-        <ResponsiveContainer>
-          <ResponsiveRow className="align-items-center">
-            <ResponsiveCol lg={8} className="mx-auto text-center">
-              <span className="hero-eyebrow">Our Story</span>
-              <h1 id="about-hero-heading" className="hero-title">About Arbiter Coffee</h1>
-              <p className="hero-subtitle">
-                Crafting exceptional coffee experiences since our founding
-              </p>
-            </ResponsiveCol>
-          </ResponsiveRow>
-        </ResponsiveContainer>
-      </section>
+      <PublicPageHeader
+        headingId="about-hero-heading"
+        eyebrow="Our Story"
+        title="About Arbiter Coffee"
+        subtitle="Crafting exceptional coffee experiences since our founding"
+      />
 
       {/* Story */}
       <section aria-labelledby="story-heading" className="section-modern">

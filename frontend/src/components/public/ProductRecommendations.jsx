@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Row, Col, Button, Spinner, Alert } from 'react-bootstrap';
+import { Card, Row, Col, Button, Spinner, Alert } from '@/components/responsive';
 import { FaLightbulb, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -118,7 +118,7 @@ const ProductRecommendations = ({ currentProductId, limit = 3 }) => {
               <h6 className="mb-2">{rec.product.name}</h6>
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                  <span className="fw-bold text-primary">₱{rec.product.price}</span>
+                  <span className="fw-bold text-primary">â‚±{rec.product.price}</span>
                   {rec.product.rating && (
                     <div className="d-flex align-items-center mt-1">
                       <FaStar className="text-warning me-1" size={12} />

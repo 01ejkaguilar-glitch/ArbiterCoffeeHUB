@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Badge, Dropdown } from 'react-bootstrap';
-import { FaShoppingCart, FaUser, FaCoffee, FaSignOutAlt, FaTachometerAlt, FaUtensils, FaBars, FaTimes, FaComment } from 'react-icons/fa';
+import { Badge, Dropdown } from '@/components/responsive';
+import { FaShoppingCart, FaUser, FaCoffee, FaSignOutAlt, FaTachometerAlt, FaUtensils, FaBars, FaTimes, FaComment, FaClipboardList, FaUserCog, FaBell } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useFeedbackModal } from '../../context/FeedbackModalContext';
@@ -95,7 +95,7 @@ const Navbar = () => {
 
   return (
     <>
-      {/* ── Sticky top bar ────────────────────────────────────────── */}
+      {/* â”€â”€ Sticky top bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <nav className="app-navbar" aria-label="Main navigation">
         <div className="app-navbar-inner">
 
@@ -113,7 +113,7 @@ const Navbar = () => {
             <span>Arbiter Coffee Hub</span>
           </Link>
 
-          {/* Desktop links (≥1200px) */}
+          {/* Desktop links (â‰¥1200px) */}
           <div className="app-navbar-desktop-links">
             {NAV_LINKS.map((link) => (
               <Link
@@ -154,6 +154,13 @@ const Navbar = () => {
                   {user?.name || 'User'}
                 </Dropdown.Toggle>
                 <Dropdown.Menu>
+                  <Dropdown.Item as={Link} to="/dashboard"><FaTachometerAlt className="me-2" />Dashboard</Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/customer/orders"><FaClipboardList className="me-2" />My Orders</Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/customer/profile"><FaUserCog className="me-2" />My Profile</Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/notifications"><FaBell className="me-2" />Notifications</Dropdown.Item>
+                  {(user?.roles?.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r)) || user?.roles?.includes('barista') || user?.roles?.includes('kitchen-staff')) && (
+                    <Dropdown.Divider />
+                  )}
                   {user?.roles?.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r)) && (
                     <Dropdown.Item as={Link} to="/admin"><FaTachometerAlt className="me-2" />Admin Panel</Dropdown.Item>
                   )}
@@ -212,7 +219,7 @@ const Navbar = () => {
         </div>
       </nav>
 
-      {/* ── Overlay ──────────────────────────────────────────────── */}
+      {/* â”€â”€ Overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {drawerOpen && (
         <div
           className="app-nav-overlay"
@@ -221,7 +228,7 @@ const Navbar = () => {
         />
       )}
 
-      {/* ── Slide-over drawer (from right) ────────────────────────── */}
+      {/* â”€â”€ Slide-over drawer (from right) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <aside
         className={`app-nav-drawer ${drawerOpen ? 'open' : ''}`}
         aria-label="Navigation menu"
@@ -230,7 +237,7 @@ const Navbar = () => {
         {/* Drawer header */}
         <div className="app-nav-drawer-header">
           <Link to="/" className="app-navbar-brand" onClick={closeDrawer}>
-            <img src="/assets/arbiter-logo.png" alt="" width="32" height="32" loading="lazy" />
+            <img src="/assets/arbiterlogo.png" alt="Arbiter Coffee Hub" width="32" height="32" loading="lazy" />
             <span>Arbiter Coffee Hub</span>
           </Link>
           <button className="app-nav-drawer-close" onClick={closeDrawer} aria-label="Close menu">
@@ -266,6 +273,14 @@ const Navbar = () => {
         <div className="app-nav-drawer-user">
           {isAuthenticated ? (
             <>
+              <div className="app-nav-drawer-user-header">
+                <FaUser className="me-2" />
+                <span>{user?.name || 'Customer'}</span>
+              </div>
+              <Link to="/dashboard" className="app-nav-drawer-link" onClick={closeDrawer}><FaTachometerAlt className="me-2" />Dashboard</Link>
+              <Link to="/customer/orders" className="app-nav-drawer-link" onClick={closeDrawer}><FaClipboardList className="me-2" />My Orders</Link>
+              <Link to="/customer/profile" className="app-nav-drawer-link" onClick={closeDrawer}><FaUserCog className="me-2" />My Profile</Link>
+              <Link to="/notifications" className="app-nav-drawer-link" onClick={closeDrawer}><FaBell className="me-2" />Notifications</Link>
               {user?.roles?.some((r) => ['admin', 'super-admin', 'workforce-manager'].includes(r)) && (
                 <Link to="/admin" className="app-nav-drawer-link" onClick={closeDrawer}><FaTachometerAlt className="me-2" />Admin Panel</Link>
               )}
@@ -276,7 +291,7 @@ const Navbar = () => {
                 <Link to="/kitchen" className="app-nav-drawer-link" onClick={closeDrawer}><FaUtensils className="me-2" />Kitchen Staff</Link>
               )}
               {/* Feedback button */}
-              <button className="app-nav-drawer-feedback" onClick={() => toggleFeedbackModal()}>
+              <button className="app-nav-drawer-feedback" onClick={() => { closeDrawer(); toggleFeedbackModal(); }}>
                 <FaComment className="me-2" />Feedback
               </button>
               <button className="app-nav-drawer-logout" onClick={handleLogout}>
@@ -285,8 +300,8 @@ const Navbar = () => {
             </>
           ) : (
             <div className="app-nav-drawer-auth">
-              <Link to="/login"    className="btn btn-outline-secondary w-100 mb-2" onClick={closeDrawer}>Login</Link>
-              <Link to="/register" className="btn btn-success w-100"               onClick={closeDrawer}>Register</Link>
+              <Link to="/login"    className="btn btn-outline-light w-100 mb-2" onClick={closeDrawer}>Login</Link>
+              <Link to="/register" className="btn btn-primary w-100"             onClick={closeDrawer}>Register</Link>
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Row, Col, Button, Spinner } from 'react-bootstrap';
+import { Card, Row, Col, Button, Spinner } from '@/components/responsive';
 import { FaCoffee, FaShoppingCart, FaArrowRight } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -154,7 +154,7 @@ const HomepageRecommendations = () => {
               <small className="text-muted">{rec.reason}</small>
               <h6 className="mb-1" style={{ fontSize: '0.9rem' }}>{rec.title}</h6>
               <div className="d-flex justify-content-between align-items-center">
-                <span className="fw-bold text-primary">{rec.price != null ? `₱${Number(rec.price).toFixed(2)}` : ''}</span>
+                <span className="fw-bold text-primary">{rec.price != null ? `â‚±${Number(rec.price).toFixed(2)}` : ''}</span>
                 <Button
                   as={Link}
                   to={rec.type === 'product' && rec.id ? `/products/${rec.id}` : '/products'}

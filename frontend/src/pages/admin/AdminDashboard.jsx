@@ -14,7 +14,6 @@ import PageShell from '../../components/layout/PageShell';
 import DashboardStatGrid from '../../components/dashboard/DashboardStatGrid';
 import ConnectionStatus from '../../components/common/ConnectionStatus';
 import '../../components/dashboard/EnhancedStatCard.css';
-import '../../styles/admin.css';
 import AdminChartSection from './components/AdminChartSection';
 import AdminRecentOrders from './components/AdminRecentOrders';
 
@@ -163,7 +162,7 @@ const AdminDashboard = () => {
       <DashboardStatGrid
         stats={[
           { title: 'Total Orders', value: stats.totalOrders, icon: FaShoppingBag, iconColor: 'primary', trend: ordersTrend, trendLabel: 'vs last week' },
-          { title: 'Total Revenue', value: stats.totalRevenue, prefix: '₱', icon: FaDollarSign, iconColor: 'warning', trend: revenueTrend, trendLabel: 'vs last week' },
+          { title: 'Total Revenue', value: stats.totalRevenue, prefix: 'â‚±', icon: FaDollarSign, iconColor: 'warning', trend: revenueTrend, trendLabel: 'vs last week' },
           { title: 'Total Users', value: stats.totalUsers, icon: FaUsers, iconColor: 'success', trendLabel: 'registered users' },
           { title: 'Total Products', value: stats.totalProducts, icon: FaBoxes, iconColor: 'info', trendLabel: 'in catalog' },
         ]}

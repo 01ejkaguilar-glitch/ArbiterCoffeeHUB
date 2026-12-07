@@ -390,7 +390,7 @@ const KitchenDashboard = () => {
             {/* Right column */}
             <ResponsiveCol md={4}>
               {/* Shift card */}
-              <ResponsiveCard className="border-0 shadow-sm h-100">
+              <ResponsiveCard className="border-0 shadow-sm">
                 <ResponsiveCard.Header className="d-flex justify-content-between align-items-center">
                   <div>
                     <h6 className="mb-0 text-muted">Current Shift</h6>
@@ -405,29 +405,21 @@ const KitchenDashboard = () => {
                   <FaCalendarAlt size={18} className="text-primary" />
                 </ResponsiveCard.Header>
                 <ResponsiveCard.Body className="p-3">
-                  <div className="d-flex justify-content-end gap-3">
-                    <Link to="/kitchen/attendance" className="text-decoration-none">
-                      <ResponsiveButton variant="outline-primary" size="sm" className="">
-                        <div className="d-flex justify-content-start align-items-center">
-                          <FaSignInAlt size={13} className="me-2" />
-                          <span>Clock In/Out</span>
-                        </div>
-                      </ResponsiveButton>
-                    </Link>
-                    <Link to="/kitchen/shifts" className="text-decoration-none">
-                      <ResponsiveButton variant="outline-secondary" size="sm" className="">
-                        <div className="d-flex justify-content-start align-items-center">
-                          <FaCalendarAlt size={13} className="me-2" />
-                          <span>My Shifts</span>
-                        </div>
-                      </ResponsiveButton>
-                    </Link>
+                  <div className="d-flex flex-wrap justify-content-end gap-2">
+                    <ResponsiveButton as={Link} to="/kitchen/attendance" variant="outline-primary" size="sm">
+                      <FaSignInAlt size={13} className="me-2" />
+                      <span>Clock In/Out</span>
+                    </ResponsiveButton>
+                    <ResponsiveButton as={Link} to="/kitchen/my-shifts" variant="outline-secondary" size="sm">
+                      <FaCalendarAlt size={13} className="me-2" />
+                      <span>My Shifts</span>
+                    </ResponsiveButton>
                   </div>
                 </ResponsiveCard.Body>
               </ResponsiveCard>
 
               {/* Quick actions */}
-              <ResponsiveCard className="border-0 shadow-sm h-100 mt-3">
+              <ResponsiveCard className="border-0 shadow-sm mt-3">
                 <ResponsiveCard.Header>
                   <h5 className="mb-0">
                     <FaBolt size={14} />
@@ -437,50 +429,42 @@ const KitchenDashboard = () => {
                 <ResponsiveCard.Body className="p-3">
                   <ResponsiveRow className="g-2">
                     <ResponsiveCol md={6}>
-                      <Link to="/kitchen/orders" className="text-decoration-none">
-                        <ResponsiveButton to="/kitchen/orders" variant="outline-warning" size="sm" className="w-100">
-                          <div className="d-flex justify-content-start align-items-center">
-                            <FaClock size={15} className="me-2" />
-                            <span>Food Orders</span>
-                            {pendingOrders > 0 && (
-                              <span className="ms-auto badge bg-warning">{pendingOrders}</span>
-                            )}
-                          </div>
-                        </ResponsiveButton>
-                      </Link>
+                      <ResponsiveButton as={Link} to="/kitchen/orders" variant="outline-warning" size="sm" className="w-100">
+                        <div className="d-flex justify-content-start align-items-center w-100">
+                          <FaClock size={15} className="me-2" />
+                          <span>Food Orders</span>
+                          {pendingOrders > 0 && (
+                            <span className="ms-auto badge bg-warning">{pendingOrders}</span>
+                          )}
+                        </div>
+                      </ResponsiveButton>
                     </ResponsiveCol>
                     <ResponsiveCol md={6}>
-                      <Link to="/kitchen/tasks" className="text-decoration-none">
-                        <ResponsiveButton to="/kitchen/tasks" variant="outline-primary" size="sm" className="w-100">
-                          <div className="d-flex justify-content-start align-items-center">
-                            <FaTasks size={15} className="me-2" />
-                            <span>My Tasks</span>
-                            {todaysTasks.length > 0 && (
-                              <span className="ms-auto badge bg-primary">{todaysTasks.length}</span>
-                            )}
-                          </div>
-                        </ResponsiveButton>
-                      </Link>
+                      <ResponsiveButton as={Link} to="/kitchen/my-tasks" variant="outline-primary" size="sm" className="w-100">
+                        <div className="d-flex justify-content-start align-items-center w-100">
+                          <FaTasks size={15} className="me-2" />
+                          <span>My Tasks</span>
+                          {todaysTasks.length > 0 && (
+                            <span className="ms-auto badge bg-primary">{todaysTasks.length}</span>
+                          )}
+                        </div>
+                      </ResponsiveButton>
                     </ResponsiveCol>
                     <ResponsiveCol md={6}>
-                      <Link to="/kitchen/inventory" className="text-decoration-none">
-                        <ResponsiveButton to="/kitchen/inventory" variant="outline-secondary" size="sm" className="w-100">
-                          <div className="d-flex justify-content-start align-items-center">
-                            <FaBoxes size={15} className="me-2" />
-                            <span>Inventory Check</span>
-                          </div>
-                        </ResponsiveButton>
-                      </Link>
+                      <ResponsiveButton as={Link} to="/kitchen/inventory" variant="outline-secondary" size="sm" className="w-100">
+                        <div className="d-flex justify-content-start align-items-center w-100">
+                          <FaBoxes size={15} className="me-2" />
+                          <span>Inventory Check</span>
+                        </div>
+                      </ResponsiveButton>
                     </ResponsiveCol>
                     <ResponsiveCol md={6}>
-                      <Link to="/kitchen/performance" className="text-decoration-none">
-                        <ResponsiveButton to="/kitchen/performance" variant="outline-success" size="sm" className="w-100">
-                          <div className="d-flex justify-content-start align-items-center">
-                            <FaChartLine size={15} className="me-2" />
-                            <span>My Performance</span>
-                          </div>
-                        </ResponsiveButton>
-                      </Link>
+                      <ResponsiveButton as={Link} to="/kitchen/my-performance" variant="outline-success" size="sm" className="w-100">
+                        <div className="d-flex justify-content-start align-items-center w-100">
+                          <FaChartLine size={15} className="me-2" />
+                          <span>My Performance</span>
+                        </div>
+                      </ResponsiveButton>
                     </ResponsiveCol>
                   </ResponsiveRow>
                 </ResponsiveCard.Body>

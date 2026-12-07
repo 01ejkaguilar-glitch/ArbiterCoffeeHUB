@@ -61,12 +61,12 @@ function PublicLayout({ children }) {
   }, []);
 
   return (
-    <div className="App d-flex flex-column min-vh-100">
+    <div className="App has-bottom-nav d-flex flex-column min-vh-100">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <Navbar />
-      <div id="main-content" className="flex-grow-1">
+      <main id="main-content" className="flex-grow-1">
         {children || <Outlet />}
-      </div>
+      </main>
       {showFooter ? (
         <Suspense fallback={null}>
           <Footer />

@@ -18,7 +18,7 @@ import {
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
-import './AdminInventory.css';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 
 const INVENTORY_TYPES = [
   { key: 'bar',        label: 'Bar Inventory',      icon: FaCoffee },
@@ -198,12 +198,19 @@ const AdminInventory = () => {
     } catch (err) { showAlertMsg(err.response?.data?.message || 'Failed to save item', 'danger'); }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this item? This cannot be undone.')) return;
+  const [deleteItemId, setDeleteItemId] = useState(null);
+
+  const handleDelete = (id) => {
+    setDeleteItemId(id);
+  };
+
+  const confirmDeleteItem = async () => {
+    if (!deleteItemId) return;
     try {
-      const res = await apiService.delete(API_ENDPOINTS.ADMIN.INVENTORY.DELETE(id));
+      const res = await apiService.delete(API_ENDPOINTS.ADMIN.INVENTORY.DELETE(deleteItemId));
       if (res.success) { showAlertMsg('Item deleted.'); fetchInventoryItems(); }
     } catch { showAlertMsg('Failed to delete item', 'danger'); }
+    finally { setDeleteItemId(null); }
   };
 
   const handleOpenAdjust = (item) => { setAdjustItem(item); setAdjustType('restock'); setAdjustQty(''); setAdjustReason(''); setShowAdjust(true); };
@@ -382,7 +389,7 @@ const AdminInventory = () => {
                 index: (page - 1) * PAGE_SIZE + idx + 1,
                 name: item.name,
                 category: item.category,
-                source: item.source || '—',
+                source: item.source || 'â€”',
                 quantity: parseFloat(item.quantity).toFixed(2),
                 unit: item.unit,
                 status: (
@@ -418,7 +425,7 @@ const AdminInventory = () => {
           {totalPages > 1 && (
             <div className="ai-pagination">
               <span className="ai-pagination-info">
-                Showing {Math.min((page - 1) * PAGE_SIZE + 1, filteredItems.length)}–{Math.min(page * PAGE_SIZE, filteredItems.length)} of {filteredItems.length}
+                Showing {Math.min((page - 1) * PAGE_SIZE + 1, filteredItems.length)}â€“{Math.min(page * PAGE_SIZE, filteredItems.length)} of {filteredItems.length}
               </span>
               <div className="ai-pagination-controls">
                 <button className="ai-page-btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}><FaChevronLeft /></button>
@@ -454,15 +461,15 @@ const AdminInventory = () => {
                     return (
                       <tr key={log.id || i}>
                         <td style={{ whiteSpace: 'nowrap', fontSize: '.78rem', color: '#6b7280' }}>
-                          {log.created_at ? new Date(log.created_at).toLocaleString() : '—'}
+                          {log.created_at ? new Date(log.created_at).toLocaleString() : 'â€”'}
                         </td>
-                        <td><div className="ai-item-name">{log.item?.name || log.inventory_item?.name || '—'}</div></td>
+                        <td><div className="ai-item-name">{log.item?.name || log.inventory_item?.name || 'â€”'}</div></td>
                         <td><span className={`ai-cat-badge ${log.type || 'adjustment'}`} style={{ textTransform: 'capitalize' }}>{log.type || 'adjustment'}</span></td>
                         <td><span className={`ai-log-qty ${change >= 0 ? 'positive' : 'negative'}`}>{change >= 0 ? '+' : ''}{change}</span></td>
-                        <td style={{ fontSize: '.8rem' }}>{log.quantity_before ?? log.previous_quantity ?? '—'}</td>
-                        <td style={{ fontSize: '.8rem' }}>{log.quantity_after ?? log.new_quantity ?? '—'}</td>
-                        <td style={{ fontSize: '.78rem', color: '#4A4A4A' }}>{log.reason || '—'}</td>
-                        <td style={{ fontSize: '.78rem', color: '#6b7280' }}>{log.user?.name || log.adjusted_by || '—'}</td>
+                        <td style={{ fontSize: '.8rem' }}>{log.quantity_before ?? log.previous_quantity ?? 'â€”'}</td>
+                        <td style={{ fontSize: '.8rem' }}>{log.quantity_after ?? log.new_quantity ?? 'â€”'}</td>
+                        <td style={{ fontSize: '.78rem', color: '#4A4A4A' }}>{log.reason || 'â€”'}</td>
+                        <td style={{ fontSize: '.78rem', color: '#6b7280' }}>{log.user?.name || log.adjusted_by || 'â€”'}</td>
                       </tr>
                     );
                   }) : (
@@ -667,12 +674,12 @@ const AdminInventory = () => {
                             </div>
                           </div>
                           {log.quantity_before != null && (
-                            <div style={{ fontSize: '.72rem', color: '#9ca3af' }}>{log.quantity_before} → {log.quantity_after}</div>
+                            <div style={{ fontSize: '.72rem', color: '#9ca3af' }}>{log.quantity_before} â†’ {log.quantity_after}</div>
                           )}
                           {(log.notes || log.reason) && <div className="ai-log-notes">{log.notes || log.reason}</div>}
                           <div className="ai-log-meta">
                             {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
-                            {log.user?.name ? ` · ${log.user.name}` : ''}
+                            {log.user?.name ? ` Â· ${log.user.name}` : ''}
                           </div>
                         </div>
                       </li>
@@ -801,6 +808,15 @@ const AdminInventory = () => {
         </ResponsiveForm>
       </ResponsiveModal.Body>
       </ResponsiveModal>
+      <ConfirmationDialog
+        show={!!deleteItemId}
+        onHide={() => setDeleteItemId(null)}
+        onConfirm={confirmDeleteItem}
+        title="Delete Inventory Item"
+        message="Delete this item? This cannot be undone."
+        confirmText="Delete"
+        variant="danger"
+      />
     </PageShell>
   );
 };

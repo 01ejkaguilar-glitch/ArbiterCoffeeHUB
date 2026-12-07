@@ -20,7 +20,9 @@ import apiService from '../../services/api.service';
 import { API_ENDPOINTS, resolveMediaUrl } from '../../config/api';
 import { useToast } from '../../components/animations/Toast';
 import AddressSelector from '../../components/checkout/AddressSelector';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 import SEO from '../../components/SEO';
+import './CheckoutPage.css';
 
 /* ── helpers ── */
 const fmt = (val) => {
@@ -57,6 +59,7 @@ const CheckoutPage = () => {
   const { cart, clearCart } = useCart();
   const { isAuthenticated } = useAuth();
   const toast = useToast();
+  const [showPlaceOrderConfirm, setShowPlaceOrderConfirm] = useState(false);
 
   /* state */
   const [addresses, setAddresses] = useState([]);
@@ -121,28 +124,26 @@ const CheckoutPage = () => {
   };
 
   /* place order */
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = () => {
     setError('');
-
-    // Confirmation dialog
-    if (!window.confirm('Are you sure you want to place this order?')) {
+    if (orderType === 'delivery' && !selectedAddressId) {
+      toast.warning('Please select a delivery address');
+      setError('Please select a delivery address');
       return;
     }
+    if (!cart?.items?.length) {
+      toast.error('Your cart is empty');
+      setError('Your cart is empty');
+      return;
+    }
+    setShowPlaceOrderConfirm(true);
+  };
 
+  const confirmPlaceOrder = async () => {
+    setShowPlaceOrderConfirm(false);
+    setError('');
     setLoading(true);
     try {
-      if (orderType === 'delivery' && !selectedAddressId) {
-        toast.warning('Please select a delivery address');
-        setError('Please select a delivery address');
-        setLoading(false);
-        return;
-      }
-      if (!cart?.items?.length) {
-        toast.error('Your cart is empty');
-        setError('Your cart is empty');
-        setLoading(false);
-        return;
-      }
 
       const orderData = {
         order_type: orderType,
@@ -532,6 +533,16 @@ const CheckoutPage = () => {
           </div>
         </ResponsiveModal.Body>
       </ResponsiveModal>
+      <ConfirmationDialog
+        show={showPlaceOrderConfirm}
+        onHide={() => setShowPlaceOrderConfirm(false)}
+        onConfirm={confirmPlaceOrder}
+        title="Confirm Your Order"
+        message="Are you sure you want to place this order?"
+        confirmText="Place Order"
+        variant="primary"
+        isLoading={loading}
+      />
     </main>
   );
 };

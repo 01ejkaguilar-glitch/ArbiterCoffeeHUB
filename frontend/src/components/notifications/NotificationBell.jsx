@@ -22,10 +22,13 @@ import {
   FaTasks,
   FaCalendarAlt,
   FaBoxes,
+  FaCog,
+  FaCheck,
+  FaTrash,
 } from 'react-icons/fa';
-import { HiOutlineCog6Tooth, HiOutlineCheck, HiOutlineTrash } from 'react-icons/hi2';
 import useNotifications from '../../hooks/useNotifications';
 import { NOTIFICATION_TYPES } from '../../context/NotificationContext';
+import './NotificationBell.css';
 
 /* ── icon / colour maps ─────────────────────────────────── */
 const ICON_MAP = {
@@ -84,7 +87,6 @@ const NotificationBell = ({ className = '' }) => {
   const bellRef = useRef(null);
 
   const {
-    notifications,
     unreadCount,
     markAsRead,
     markAllAsRead,
@@ -169,8 +171,8 @@ const NotificationBell = ({ className = '' }) => {
                     <FaCheckDouble />
                   </button>
                 )}
-                <Link to="/notifications/settings" className="nt-icon-btn" onClick={() => setIsOpen(false)} title="Settings">
-                  <HiOutlineCog6Tooth />
+                <Link to="/notifications/settings" className="nt-icon-btn" onClick={() => setIsOpen(false)} title="Settings" aria-label="Notification Settings">
+                  <FaCog />
                 </Link>
               </div>
             </div>
@@ -199,12 +201,12 @@ const NotificationBell = ({ className = '' }) => {
                           </div>
                           <div className="nt-row-actions">
                             {!n.read && (
-                              <button className="nt-tiny-btn" onClick={(e) => { e.stopPropagation(); markAsRead(n.id); }} title="Mark read">
-                                <HiOutlineCheck />
+                              <button className="nt-tiny-btn" onClick={(e) => { e.stopPropagation(); markAsRead(n.id); }} title="Mark read" aria-label="Mark as read">
+                                <FaCheck />
                               </button>
                             )}
-                            <button className="nt-tiny-btn nt-tiny-btn--del" onClick={(e) => { e.stopPropagation(); deleteNotification(n.id); }} title="Delete">
-                              <HiOutlineTrash />
+                            <button className="nt-tiny-btn nt-tiny-btn--del" onClick={(e) => { e.stopPropagation(); deleteNotification(n.id); }} title="Delete" aria-label="Delete notification">
+                              <FaTrash />
                             </button>
                           </div>
                         </div>
@@ -227,13 +229,11 @@ const NotificationBell = ({ className = '' }) => {
             </div>
 
             {/* footer */}
-            {notifications.length > 5 && (
-              <div className="nt-dropdown-foot">
-                <Link to="/notifications" className="nt-view-all" onClick={() => setIsOpen(false)}>
-                  View all notifications
-                </Link>
-              </div>
-            )}
+            <div className="nt-dropdown-foot">
+              <Link to="/notifications" className="nt-view-all" onClick={() => setIsOpen(false)}>
+                View all notifications
+              </Link>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

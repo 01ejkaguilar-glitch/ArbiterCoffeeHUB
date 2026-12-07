@@ -7,16 +7,18 @@ import { FaUtensils, FaCookieBite, FaSnowflake, FaBox, FaSprayCan, FaPencilAlt }
 
 export const DEFAULT_THEME = {
   primary: '#006837',
-  gradient: 'linear-gradient(90deg, #006837, #009245)',
+  gradient: 'linear-gradient(135deg, #006837 0%, #009245 100%)',
   tint: '#E8F5E9',
-  tintBorder: '#a5d6a7',
+  tintBorder: '#A5D6A7',
+  dark: '#1A1A1A',
 };
 
 export const KITCHEN_THEME = {
-  primary: '#c2410c',
-  gradient: 'linear-gradient(90deg, #c2410c, #ea580c)',
-  tint: '#fff7ed',
-  tintBorder: '#fdba74',
+  primary: '#006837',
+  gradient: 'linear-gradient(135deg, #006837 0%, #009245 100%)',
+  tint: '#E8F5E9',
+  tintBorder: '#A5D6A7',
+  dark: '#1A1A1A',
 };
 
 export const KITCHEN_INVENTORY_TYPES = [

@@ -8,7 +8,8 @@ import BatchActionModal from './components/BatchActionModal';
 import PageShell from '../../components/layout/PageShell';
 import ResponsiveButton from '../../components/responsive/Button';
 import ResponsiveCard from '../../components/responsive/Card';
-import './AdminProducts.css';
+import ResponsiveAlert from '../../components/responsive/Alert';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
@@ -33,6 +34,7 @@ const AdminProducts = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [categories, setCategories] = useState([]);
   const [alert, setAlert] = useState({ show: false, message: '', type: '' });
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
 
   // Search / filter / sort state
   const [search, setSearch] = useState('');
@@ -47,7 +49,7 @@ const AdminProducts = () => {
 
   const fetchProducts = async () => {
     try {
-      // Use the admin-specific endpoint — bypasses the public cache so the list
+      // Use the admin-specific endpoint â€” bypasses the public cache so the list
       // is always fresh and includes products regardless of availability status.
       const response = await apiService.get(API_ENDPOINTS.ADMIN.PRODUCTS.LIST);
       if (response.success && response.data) {
@@ -104,7 +106,7 @@ const AdminProducts = () => {
           } else if (priceNum <= 0) {
             error = 'Price must be greater than zero';
           } else if (priceNum > 10000) {
-            error = 'Price must not exceed $10,000';
+            error = 'Price must not exceed â‚±10,000';
           }
         }
         break;
@@ -297,22 +299,27 @@ const AdminProducts = () => {
     }
   };
 
-  const handleDelete = async (productId) => {
-    if (window.confirm('Are you sure you want to delete this product?')) {
-      try {
-        const response = await apiService.delete(API_ENDPOINTS.PRODUCTS.DELETE(productId));
-        if (response.success) {
-          setAlert({ show: true, message: 'Product deleted successfully!', type: 'success' });
-          fetchProducts();
-          setTimeout(() => setAlert({ show: false, message: '', type: '' }), 3000);
-        }
-      } catch (error) {
-        setAlert({
-          show: true,
-          message: error.response?.data?.message || 'Failed to delete product',
-          type: 'danger'
-        });
+  const handleDelete = (productId) => {
+    setDeleteTargetId(productId);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!deleteTargetId) return;
+    try {
+      const response = await apiService.delete(API_ENDPOINTS.PRODUCTS.DELETE(deleteTargetId));
+      if (response.success) {
+        setAlert({ show: true, message: 'Product deleted successfully!', type: 'success' });
+        fetchProducts();
+        setTimeout(() => setAlert({ show: false, message: '', type: '' }), 3000);
       }
+    } catch (error) {
+      setAlert({
+        show: true,
+        message: error.response?.data?.message || 'Failed to delete product',
+        type: 'danger'
+      });
+    } finally {
+      setDeleteTargetId(null);
     }
   };
 
@@ -347,7 +354,7 @@ const AdminProducts = () => {
         case 'stock':
           updateData = { stock_quantity: parseInt(batchValue) };
           break;
-        case 'available':
+        case 'availability':
           updateData = { is_available: batchValue === 'true' };
           break;
         default:
@@ -372,7 +379,7 @@ const AdminProducts = () => {
     }
   };
 
-  // ── Derived: filtered + sorted products ─────────────────────
+  // â”€â”€ Derived: filtered + sorted products â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const filteredProducts = useMemo(() => {
     let list = [...products];
     const q = search.trim().toLowerCase();
@@ -391,7 +398,7 @@ const AdminProducts = () => {
     return list;
   }, [products, search, filterCategory, filterAvail, sortBy]);
 
-  // ── Stats ────────────────────────────────────────────────────
+  // â”€â”€ Stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const stats = useMemo(() => ({
     total:     products.length,
     available: products.filter(p => p.is_available).length,
@@ -421,9 +428,13 @@ const AdminProducts = () => {
     >
       {/* Alert */}
       {alert.show && (
-        <div className={`ap-alert ap-alert-${alert.type} mb-4`} role="alert">
-          {alert.message}
-        </div>
+        <ResponsiveAlert
+          show={alert.show}
+          onHide={() => setAlert({ show: false, message: '', type: '' })}
+          message={alert.message}
+          type={alert.type}
+          className="mb-4"
+        />
       )}
 
       {/* Stats Bar */}
@@ -447,7 +458,7 @@ const AdminProducts = () => {
           <ResponsiveCard className="ap-stat-card text-center amber">
             <FaExclamationTriangle className="ap-stat-icon" />
             <div className="ap-stat-value">{stats.lowStock}</div>
-            <div className="ap-stat-label">Low Stock (≤10)</div>
+            <div className="ap-stat-label">Low Stock (â‰¤10)</div>
           </ResponsiveCard>
         </div>
       )}
@@ -463,7 +474,7 @@ const AdminProducts = () => {
             <input
               type="search"
               className="ap-search-input"
-              placeholder="Search by name or ID…"
+              placeholder="Search by name or IDâ€¦"
               value={search}
               onChange={e => { setSearch(e.target.value); setSelectedProducts([]); }}
             />
@@ -501,9 +512,9 @@ const AdminProducts = () => {
             onChange={e => setSortBy(e.target.value)}
             aria-label="Sort by"
           >
-            <option value="name">Sort: Name A–Z</option>
-            <option value="price">Sort: Price ↑</option>
-            <option value="stock">Sort: Stock ↑</option>
+            <option value="name">Sort: Name Aâ€“Z</option>
+            <option value="price">Sort: Price â†‘</option>
+            <option value="stock">Sort: Stock â†‘</option>
             <option value="newest">Sort: Newest</option>
           </select>
 
@@ -547,7 +558,16 @@ const AdminProducts = () => {
         setBatchAction={setBatchAction}
         batchValue={batchValue}
         setBatchValue={setBatchValue}
-        onApply={handleBatchAction}
+        onSubmit={handleBatchAction}
+      />
+      <ConfirmationDialog
+        show={!!deleteTargetId}
+        onHide={() => setDeleteTargetId(null)}
+        onConfirm={confirmDeleteProduct}
+        title="Delete Product"
+        message="Are you sure you want to delete this product? This action cannot be undone."
+        confirmText="Delete"
+        variant="danger"
       />
     </PageShell>
   );

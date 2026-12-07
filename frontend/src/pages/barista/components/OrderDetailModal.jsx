@@ -1,18 +1,32 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FaTimes } from 'react-icons/fa';
+import { ResponsiveButton } from '../../../components/responsive';
 
 const formatStatusLabel = (value) => String(value || 'pending').replaceAll('_', ' ');
 
 const OrderDetailModal = ({ show, onHide, order }) => {
+  useEffect(() => {
+    if (!show || !onHide) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onHide(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [show, onHide]);
+
   if (!show || !order) {
     return null;
   }
 
-  const items = order.order_items || order.items || [];
+  const items = order.order_items || order.orderItems || order.items || [];
   const total = order.total_amount ?? order.total ?? null;
 
   return (
-    <div className="oq-overlay" role="dialog" aria-modal="true" aria-label="Order details">
+    <div
+      className="oq-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Order details"
+      onClick={(e) => { if (e.target === e.currentTarget) onHide?.(); }}
+    >
       <div className="oq-dialog">
         <div className="oq-dialog-head">
           <h2 className="oq-dialog-title">Order #{order.order_number || order.id}</h2>
@@ -49,24 +63,27 @@ const OrderDetailModal = ({ show, onHide, order }) => {
 
           <div className="oq-dialog-section-title">Items</div>
           <div>
-            {items.map((item, index) => (
-              <div key={`${item?.id || index}`} className="oq-dialog-item-row">
-                <span className="oq-dialog-qty">{item?.quantity ?? 1}×</span>
-                <span className="oq-dialog-item-name">{item?.product?.name || item?.product_name || item?.name || 'Item'}</span>
-                {item?.price != null && <span className="oq-dialog-item-price">${Number(item.price).toFixed(2)}</span>}
-              </div>
-            ))}
+            {items.map((item, index) => {
+              const unitPrice = item?.unit_price ?? item?.price;
+              return (
+                <div key={`${item?.id || index}`} className="oq-dialog-item-row">
+                  <span className="oq-dialog-qty">{item?.quantity ?? 1}×</span>
+                  <span className="oq-dialog-item-name">{item?.product?.name || item?.product_name || item?.name || 'Item'}</span>
+                  {unitPrice != null && <span className="oq-dialog-item-price">₱{Number(unitPrice).toFixed(2)}</span>}
+                </div>
+              );
+            })}
           </div>
 
           {total != null && (
-            <div className="oq-dialog-total">Total: ${Number(total).toFixed(2)}</div>
+            <div className="oq-dialog-total">Total: ₱{Number(total).toFixed(2)}</div>
           )}
         </div>
 
         <div className="oq-dialog-footer">
-          <button type="button" className="oq-btn cancel" onClick={onHide}>
+          <ResponsiveButton variant="outline-secondary" size="sm" onClick={onHide}>
             Close
-          </button>
+          </ResponsiveButton>
         </div>
       </div>
     </div>

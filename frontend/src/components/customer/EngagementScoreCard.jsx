@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Spinner, Alert, ProgressBar, Badge } from 'react-bootstrap';
+import { Card, Spinner, Alert, ProgressBar, Badge } from '@/components/responsive';
 import { FaStar, FaUsers } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
@@ -94,7 +94,7 @@ const EngagementScoreCard = () => {
             <FaUsers className="me-1" />
             Based on the last 90 days
           </small>
-          <Badge bg={tier === 'Gold' ? 'warning' : tier === 'Silver' ? 'secondary' : 'bronze'} className="fs-6">
+          <Badge bg={tier === 'Gold' ? 'warning' : tier === 'Silver' ? 'secondary' : 'dark'} className="fs-6">
             {tier}
           </Badge>
         </div>

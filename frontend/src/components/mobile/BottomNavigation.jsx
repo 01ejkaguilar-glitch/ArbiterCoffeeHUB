@@ -31,7 +31,7 @@ const BottomNavigation = () => {
       return false;
     }
 
-    return window.matchMedia('(max-width: 639px)').matches;
+    return window.matchMedia('(max-width: 767.98px)').matches;
   });
 
   useEffect(() => {
@@ -39,7 +39,7 @@ const BottomNavigation = () => {
       return undefined;
     }
 
-    const mediaQuery = window.matchMedia('(max-width: 768px)');
+    const mediaQuery = window.matchMedia('(max-width: 767.98px)');
     const handleChange = (event) => setIsMobile(event.matches);
 
     setIsMobile(mediaQuery.matches);
@@ -63,8 +63,12 @@ const BottomNavigation = () => {
     return null;
   }
 
-  // Don't show on admin/barista pages (they have their own nav)
-  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/barista')) {
+  // Don't show on admin/barista/kitchen pages (they have their own nav)
+  if (
+    location.pathname.startsWith('/admin') ||
+    location.pathname.startsWith('/barista') ||
+    location.pathname.startsWith('/kitchen')
+  ) {
     return null;
   }
 
@@ -87,12 +91,12 @@ const BottomNavigation = () => {
       badge: cartCount > 0 ? cartCount : null
     },
     {
-      to: isAuthenticated ? '/orders' : '/login',
+      to: isAuthenticated ? '/customer/orders' : '/login',
       icon: FaClipboardList,
       label: 'Orders'
     },
     {
-      to: isAuthenticated ? '/dashboard' : '/login',
+      to: isAuthenticated ? '/customer/profile' : '/login',
       icon: isAuthenticated ? FaTachometerAlt : FaUser,
       label: isAuthenticated ? 'Profile' : 'Login'
     }

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Container, Row, Col } from 'react-bootstrap';
+import { Container, Row, Col } from '@/components/responsive';
 import { FaInbox } from 'react-icons/fa';
 
 const EmptyState = ({ 

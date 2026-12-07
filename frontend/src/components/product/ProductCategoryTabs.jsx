@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tabs, Tab } from 'react-bootstrap';
+import { Tabs, Tab } from '@/components/responsive';
 
 function ProductCategoryTabs({ activeCategory, onSelect, categories, products, getCategoryIcon }) {
   return (

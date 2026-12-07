@@ -134,7 +134,15 @@ const NotFound = () => {
         }
 
         .hover-shadow:hover .card-body {
-          color: var(--color-coffee-brown);
+          color: var(--color-dark-green);
+        }
+
+        .text-coffee {
+          color: var(--color-dark-green);
+        }
+
+        .notfound-heading {
+          color: var(--color-primary-black);
         }
       `}</style>
       </div>

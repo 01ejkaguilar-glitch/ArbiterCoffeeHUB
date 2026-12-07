@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Spinner, Alert, Badge, ListGroup } from 'react-bootstrap';
+import { Card, Spinner, Alert, Badge, ListGroup } from '@/components/responsive';
 import { FaHeart, FaCoffee, FaStar } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
@@ -88,7 +88,7 @@ const ProductAffinityCard = () => {
             <small className="text-muted d-block mb-2">Preferred Categories</small>
             <div className="d-flex flex-wrap gap-1">
               {favoriteCategories.slice(0, 4).map((category, index) => (
-                <Badge key={index} bg="outline-primary" className="fs-6">
+                <Badge key={index} bg="success" className="fs-6">
                   {category.name || category.category || category.category_name || 'Category'}
                 </Badge>
               ))}

@@ -10,13 +10,22 @@ const ResponsiveCard = ({
   footer,
   ...props
 }) => {
+  const childArray = React.Children.toArray(children);
+  const hasCardParts = !body && childArray.some(
+    (child) =>
+      React.isValidElement(child) &&
+      (child.type === ResponsiveCard.Header ||
+        child.type === ResponsiveCard.Body ||
+        child.type === ResponsiveCard.Footer)
+  );
+
   return (
     <div
-      className={`card ${className}`}
+      className={`card${className ? ` ${className}` : ''}`}
       {...props}
     >
       {header && <div className="card-header">{header}</div>}
-      <div className="card-body">{body || children}</div>
+      {hasCardParts ? children : <div className="card-body">{body || children}</div>}
       {footer && <div className="card-footer">{footer}</div>}
     </div>
   );
@@ -25,28 +34,31 @@ const ResponsiveCard = ({
 ResponsiveCard.propTypes = {
   children: PropTypes.node,
   className: PropTypes.string,
-  header: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
-  body: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
-  footer: PropTypes.oneOfType([PropTypes.string, PropTypes.element])
+  header: PropTypes.oneOfType([PropTypes.string, PropTypes.element, PropTypes.node]),
+  body: PropTypes.oneOfType([PropTypes.string, PropTypes.element, PropTypes.node]),
+  footer: PropTypes.oneOfType([PropTypes.string, PropTypes.element, PropTypes.node])
 };
 
+const CardHeader = ({ children, className = '', ...props }) => (
+  <div className={`card-header${className ? ` ${className}` : ''}`} {...props}>
+    {children}
+  </div>
+);
+
+const CardBody = ({ children, className = '', ...props }) => (
+  <div className={`card-body${className ? ` ${className}` : ''}`} {...props}>
+    {children}
+  </div>
+);
+
+const CardFooter = ({ children, className = '', ...props }) => (
+  <div className={`card-footer${className ? ` ${className}` : ''}`} {...props}>
+    {children}
+  </div>
+);
+
+ResponsiveCard.Header = CardHeader;
+ResponsiveCard.Body = CardBody;
+ResponsiveCard.Footer = CardFooter;
+
 export default ResponsiveCard;
-
-// Sub-components for semantic structure
-ResponsiveCard.Header = ({ children, className, ...props }) => (
-  <div className={`card-header ${className}`} {...props}>
-    {children}
-  </div>
-);
-
-ResponsiveCard.Body = ({ children, className, ...props }) => (
-  <div className={`card-body ${className}`} {...props}>
-    {children}
-  </div>
-);
-
-ResponsiveCard.Footer = ({ children, className, ...props }) => (
-  <div className={`card-footer ${className}`} {...props}>
-    {children}
-  </div>
-);

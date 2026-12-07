@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa';
 import SEO from '../../components/SEO';
 import { OrganizationSchema, WebSiteSchema } from '../../components/StructuredData';
+import STORE_INFO from '../../constants/storeInfo';
 
 const HomepageRecommendations = lazy(() => import('../../components/public/HomepageRecommendations'));
 
@@ -100,17 +101,17 @@ const HomePage = () => {
       />
 
       <OrganizationSchema
-        name="Arbiter Coffee"
+        name={STORE_INFO.name}
         description="Premium artisan coffee shop offering specialty coffee, espresso drinks, and handcrafted beverages made with passion and expertise."
         address={{
-          streetAddress: "123 Coffee Street",
-          city: "Manila",
-          region: "Metro Manila",
-          postalCode: "1000",
-          country: "PH"
+          streetAddress: STORE_INFO.address.streetAddress,
+          city: STORE_INFO.address.city,
+          region: STORE_INFO.address.region,
+          postalCode: STORE_INFO.address.postalCode,
+          country: STORE_INFO.address.country,
         }}
-        telephone="+63-2-1234-5678"
-        email="contact@arbitercoffeeshop.com"
+        telephone={STORE_INFO.phoneIntl}
+        email={STORE_INFO.email}
         openingHours={[
           { dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "08:00", closes: "22:00" },
           { dayOfWeek: ["Saturday", "Sunday"], opens: "09:00 AM", closes: "09:00 PM" }
@@ -134,11 +135,11 @@ const HomePage = () => {
                 Discover specialty coffees that awaken your senses and fuel your day.
               </p>
               <div className="mt-4 d-flex gap-3 justify-content-center flex-wrap">
-                <ResponsiveButton to="/products" variant="outline-secondary" size="lg" aria-label="Browse our coffee products">
+                <ResponsiveButton as={Link} to="/products" variant="primary" size="lg" aria-label="Browse our coffee products">
                   <FaCoffee className="me-2" aria-hidden="true" />
                   Browse Products
                 </ResponsiveButton>
-                <ResponsiveButton as={Link} to="/about" variant="outline-secondary" size="lg" aria-label="Learn more about Arbiter Coffee">
+                <ResponsiveButton as={Link} to="/about" variant="outline-light" size="lg" aria-label="Learn more about Arbiter Coffee">
                   Our Story
                 </ResponsiveButton>
               </div>
@@ -273,10 +274,10 @@ const HomePage = () => {
               </p>
             </ResponsiveCol>
             <ResponsiveCol lg={5} className="text-lg-end mt-4 mt-lg-0 d-flex gap-3 justify-content-lg-end justify-content-center flex-wrap">
-              <ResponsiveButton to="/register" variant="outline-secondary" size="lg" aria-label="Sign up for an Arbiter Coffee account">
+              <ResponsiveButton as={Link} to="/register" variant="primary" size="lg" aria-label="Sign up for an Arbiter Coffee account">
                 Sign Up Free <FaArrowRight className="ms-2" aria-hidden="true" />
               </ResponsiveButton>
-              <ResponsiveButton to="/products" variant="outline-secondary" size="lg" aria-label="Browse products">
+              <ResponsiveButton as={Link} to="/products" variant="outline-light" size="lg" aria-label="Browse products">
                 Shop Now
               </ResponsiveButton>
             </ResponsiveCol>

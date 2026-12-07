@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Modal, Button } from 'react-bootstrap';
+import { Modal, Button } from '@/components/responsive';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaSearchPlus, FaSearchMinus, FaExpand, FaChevronLeft, FaChevronRight, FaTimes } from 'react-icons/fa';
 import './ImageGallery.css';

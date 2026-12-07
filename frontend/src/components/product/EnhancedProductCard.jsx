@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Badge, Button } from 'react-bootstrap';
+import { Card, Badge, Button } from '@/components/responsive';
 import { motion } from 'framer-motion';
 import { FaShoppingCart, FaHeart, FaRegHeart, FaEye, FaCheckCircle, FaTimesCircle, FaStar } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
@@ -37,7 +37,7 @@ const EnhancedProductCard = ({
   const isInStock = product.is_available !== false && product.stock_quantity > 0;
   const isLowStock = isInStock && product.stock_quantity <= 5;
 
-  // Safe price formatter — returns "0.00" when value is null/undefined/NaN
+  // Safe price formatter â€” returns "0.00" when value is null/undefined/NaN
   const formatPrice = (val) => {
     const num = parseFloat(val);
     return isNaN(num) ? '0.00' : num.toFixed(2);
@@ -192,11 +192,11 @@ const EnhancedProductCard = ({
             <div className="product-price-container">
               {isOnSale ? (
                 <>
-                  <span className="product-price-sale">₱{formatPrice(product.sale_price)}</span>
-                  <span className="product-price-original">₱{formatPrice(product.price)}</span>
+                  <span className="product-price-sale">â‚±{formatPrice(product.sale_price)}</span>
+                  <span className="product-price-original">â‚±{formatPrice(product.price)}</span>
                 </>
               ) : (
-                <span className="product-price">₱{formatPrice(product.price)}</span>
+                <span className="product-price">â‚±{formatPrice(product.price)}</span>
               )}
             </div>
 

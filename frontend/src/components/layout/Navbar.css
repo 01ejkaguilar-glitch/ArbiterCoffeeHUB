@@ -1,117 +1,141 @@
 /* =====================================================
-   App Navbar
+   App Navbar - Modern Arbiter Dark Chrome (#1A1A1A + #006837 + #009245 + #FFFFFF)
    ===================================================== */
 
 .app-navbar {
   position: sticky;
   top: 0;
   z-index: 1020;
-  background: var(--color-bg-dark);
-  box-shadow: var(--shadow-sm);
+  background: rgba(26, 26, 26, 0.98);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 12px rgba(26, 26, 26, 0.16);
 }
 
 .app-navbar-inner {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: 0 var(--spacing-3);
-  height: calc(var(--spacing-12) + var(--spacing-3)); /* 60px */
-  max-width: 100%;
+  gap: 0.75rem;
+  padding: 0 var(--spacing-page-inline, 1.25rem);
+  height: 64px;
+  max-width: 1380px;
+  margin: 0 auto;
 }
 
 /* ── Brand ─────────────────────────────────────────── */
 .app-navbar-brand {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: 0.625rem;
   color: var(--color-white);
+  font-family: var(--font-heading);
   font-weight: var(--font-weight-bold);
-  font-size: var(--font-size-lg);
+  font-size: 1.15rem;
+  letter-spacing: -0.015em;
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .app-navbar-brand:hover,
-.app-navbar-brand:focus {
+.app-navbar-brand:focus,
+.app-navbar-brand:visited {
   color: var(--color-white);
   text-decoration: none;
 }
 
 .app-navbar-brand img {
-  height: var(--font-size-2xl);
-  width: auto;
+  height: 36px;
+  width: 36px;
+  object-fit: contain;
 }
 
-/* ── Desktop links ─────────────────────────────────── */
+/* ── Desktop links (≥992px) ────────────────────────── */
 .app-navbar-desktop-links {
   display: flex;
   align-items: center;
-  gap: var(--spacing-1);
-  margin-left: var(--spacing-3);
+  gap: 0.25rem;
+  margin-left: 0.75rem;
 }
 
 .app-nav-link {
-  color: rgba(var(--color-white-rgb), 0.75);
+  position: relative;
+  color: rgba(255, 255, 255, 0.78);
   text-decoration: none;
-  padding: var(--spacing-1) var(--spacing-2);
+  padding: 0.45rem 0.75rem;
   border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  transition: color var(--transition-fast), background var(--transition-fast);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  transition: color var(--duration-fast) ease, background var(--duration-fast) ease;
   white-space: nowrap;
 }
 
 .app-nav-link:visited {
-  color: rgba(var(--color-text-on-dark-rgb), 0.75);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .app-nav-link:hover,
 .app-nav-link:focus {
   color: var(--color-white);
-  background: rgba(var(--color-white-rgb), 0.08);
+  background: rgba(255, 255, 255, 0.08);
   text-decoration: none;
 }
 
-.app-nav-link.active {
-  color: var(--color-white);
-  background: rgba(var(--color-white-rgb), 0.12);
-  font-weight: var(--font-weight-medium);
-}
-
+.app-nav-link.active,
 .app-nav-link.active:visited {
   color: var(--color-white);
+  background: var(--color-dark-green);
+  font-weight: var(--font-weight-semibold);
 }
 
-/* ── Desktop actions ────────────────────────────────── */
+/* ── Desktop actions ───────────────────────────────── */
 .app-navbar-desktop-actions {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: 0.5rem;
   margin-left: auto;
 }
 
-/* ── Icon buttons (cart, bell, etc.) ───────────────── */
+.app-navbar-desktop-actions #dropdown-user {
+  background: var(--color-dark-green);
+  border-color: var(--color-dark-green);
+  color: var(--color-white);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-semibold);
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-md);
+  min-height: 38px;
+}
+
+.app-navbar-desktop-actions #dropdown-user:hover {
+  background: var(--color-medium-green);
+  border-color: var(--color-medium-green);
+}
+
+/* ── Icon buttons (cart, bell, feedback) ───────────── */
 .app-nav-icon-btn {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgba(var(--color-text-on-dark-rgb), 0.8);
-  padding: var(--spacing-2);
+  min-width: 40px;
+  min-height: 40px;
+  color: rgba(255, 255, 255, 0.84);
+  padding: 0.45rem;
   border-radius: var(--radius-md);
   text-decoration: none;
-  transition: color var(--transition-fast), background var(--transition-fast);
+  transition: color var(--duration-fast) ease, background var(--duration-fast) ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .app-nav-icon-btn:visited {
-  color: rgba(var(--color-text-on-dark-rgb), 0.8);
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .app-nav-icon-btn:hover,
 .app-nav-icon-btn:focus {
   color: var(--color-white);
-  background: rgba(var(--color-white-rgb), 0.08);
+  background: rgba(255, 255, 255, 0.1);
   text-decoration: none;
 }
 
@@ -122,69 +146,58 @@
 
 .app-nav-cart-badge {
   position: absolute;
-  top: calc(-1 * var(--spacing-1));
-  right: calc(-1 * var(--spacing-1));
-  min-width: calc(var(--spacing-2) * 2);
-  height: calc(var(--spacing-2) * 2);
-  font-size: var(--font-size-xs);
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.65rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 var(--spacing-1);
+  padding: 0 4px;
+  border: 2px solid var(--color-primary-black);
 }
 
-/* ── Hamburger button (mobile only) ────────────────── */
+.app-navbar-feedback-btn,
 .app-navbar-hamburger {
   background: transparent;
   border: none;
-  color: rgba(var(--color-text-on-dark-rgb), 0.85);
-  font-size: var(--font-size-2xl);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 1.15rem;
   cursor: pointer;
-  padding: var(--spacing-2) var(--spacing-3);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
   border-radius: var(--radius-md);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
   -webkit-tap-highlight-color: transparent;
-  min-height: calc(var(--spacing-8) * 1.1); /* ~44px */
-  min-width: calc(var(--spacing-8) * 1.1); /* ~44px */
 }
 
-/* Ensure touch targets are at least 44x44px on mobile */
-@media (max-width: 1199px) {
-  .app-navbar-hamburger {
-    padding: var(--spacing-3) var(--spacing-4); /* Increased padding to maintain visual balance while ensuring touch target */
-  }
-
-  .app-nav-drawer-link {
-    min-height: calc(var(--spacing-8) * 1.1);
-    padding: var(--spacing-3) var(--spacing-3); /* Adjusted padding to ensure 44px touch target */
-  }
-
-  .app-nav-icon-btn {
-    min-height: calc(var(--spacing-8) * 1.1);
-    min-width: calc(var(--spacing-8) * 1.1);
-    padding: var(--spacing-3); /* Increased padding to ensure 44px touch target while centering icon */
-  }
-}
-
+.app-navbar-feedback-btn:hover,
 .app-navbar-hamburger:hover {
-  background: rgba(var(--color-white-rgb), 0.1);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--color-white);
 }
 
-/* ── Mobile actions strip ───────────────────────────── */
+/* ── Mobile actions strip (visible ≤991px) ─────────── */
 .app-navbar-mobile-actions {
   display: none;
   align-items: center;
-  gap: var(--spacing-1);
+  gap: 0.25rem;
   margin-left: auto;
 }
 
-/* ── Responsive breakpoints ─────────────────────────── */
-/* Small screens and up - introduce side drawer for navigation */
-@media (max-width: 1199px) {
+@media (max-width: 1120px) {
+  .app-navbar-desktop-actions > div:first-child {
+    width: 180px !important;
+  }
+}
+
+@media (max-width: 991.98px) {
   .app-navbar-desktop-links,
   .app-navbar-desktop-actions {
     display: none;
@@ -193,229 +206,187 @@
   .app-navbar-mobile-actions {
     display: flex;
   }
-}
 
-/* Extra small screens - hamburger menu visible */
-@media (max-width: 639px) {
-  .app-navbar-hamburger {
-    display: flex;
-  }
-
-  .app-navbar-desktop-links,
-  .app-navbar-desktop-actions {
-    display: none;
-  }
-
-  .app-navbar-mobile-actions {
-    display: flex;
-  }
-}
-
-/* Small screens - hamburger menu hidden, show nav links */
-@media (min-width: 640px) and (max-width: 1199px) {
-  .app-navbar-hamburger {
-    display: none;
-  }
-
-  .app-navbar-desktop-links {
-    display: flex;
-  }
-
-  .app-navbar-desktop-actions {
-    display: flex;
-  }
-
-  .app-navbar-mobile-actions {
-    display: none;
-  }
-
-  /* Two-column layout for navbar content with luxury spacing */
-  .app-navbar-inner {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--spacing-4);
-    padding: 0 var(--spacing-3);
-  }
-
-  /* Brand and nav links on left */
-  .app-navbar-brand,
-  .app-navbar-desktop-links {
-    grid-column: 1;
-  }
-
-  /* Actions on right */
-  .app-navbar-desktop-actions,
-  .app-navbar-mobile-actions {
-    grid-column: 2;
-    justify-self: end;
-  }
-
-  /* Luxury typography enhancements */
   .app-navbar-brand {
-    font-family: var(--font-display);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: -0.25px;
-  }
-
-  .app-navbar-brand span {
-    display: inline-block;
-    margin-left: var(--spacing-1);
-  }
-
-  .app-nav-link {
-    font-family: var(--font-body);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-normal);
-    padding: var(--spacing-2) var(--spacing-3);
-    border-radius: var(--radius-md);
-    transition: all var(--transition-normal);
-    position: relative;
-    overflow: hidden;
-  }
-
-  .app-nav-link:hover,
-  .app-nav-link:focus {
-    color: var(--color-white);
-    background: rgba(var(--color-white-rgb), 0.12);
-    transform: translateY(-1px);
-  }
-
-  .app-nav-link:hover::after,
-  .app-nav-link:focus::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: var(--border-width-medium);
-    background: var(--color-luxury-gold);
-    transform: scaleX(0);
-    transition: transform var(--transition-normal);
-  }
-
-  .app-nav-link:hover::after,
-  .app-nav-link:focus::after {
-    transform: scaleX(1);
-  }
-
-  .app-nav-link.active {
-    color: var(--color-white);
-    background: rgba(var(--color-white-rgb), 0.18);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .app-nav-link.active::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: var(--border-width-medium);
-    background: var(--color-luxury-gold);
-    transform: scaleX(1);
-  }
-
-  /* Luxury icon button enhancements */
-  .app-nav-icon-btn {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: rgba(var(--color-text-on-dark-rgb), 0.8);
-    padding: var(--spacing-2);
-    border-radius: var(--radius-md);
-    text-decoration: none;
-    transition: all var(--transition-normal);
-    -webkit-tap-highlight-color: transparent;
-    border: none;
-    background: transparent;
-    font-size: 1.1rem;
-  }
-
-  .app-nav-icon-btn:visited {
-    color: rgba(var(--color-white-rgb), 0.8);
-  }
-
-  .app-nav-icon-btn:hover,
-  .app-nav-icon-btn:focus {
-    color: var(--color-white);
-    background: rgba(var(--color-white-rgb), 0.12);
-    transform: translateY(-2px) scale(1.05);
-    text-decoration: none;
-  }
-
-  .app-nav-icon-btn:hover::after,
-  .app-nav-icon-btn:focus::after {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle, rgba(212,175,55,0.1) 0%, transparent 70%);
-    animation: shine 1.5s ease-out;
-  }
-
-  /* Enhanced cart badge */
-  .app-nav-cart-badge {
-    position: absolute;
-    top: -1px;
-    right: -2px;
-    min-width: 20px;
-    height: 20px;
-    font-size: 0.65rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 4px;
-    border-radius: 50%;
-    font-weight: 700;
-    border: 2px solid var(--color-white);
-  }
-
-  /* Ensure touch targets are at least 48x48px */
-  .app-nav-link,
-  .app-nav-icon-btn {
-    min-height: 48px;
-    min-width: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    font-size: 1.05rem;
   }
 }
 
-/* Landscape mode adjustments for tablets */
-@media (max-height: 500px) and (orientation: landscape) and (min-width: 640px) {
-  .app-navbar {
-    height: calc(var(--spacing-12) * 0.9); /* 43px approx */
-  }
-
-  .app-navbar-inner {
-    height: 100%;
-    padding: 0 var(--spacing-2);
-  }
-
-  .app-navbar-brand img {
-    height: var(--font-size-xl);
-    width: auto;
-  }
-
+@media (max-width: 400px) {
   .app-navbar-brand span {
-    display: none;
+    font-size: 0.95rem;
   }
+}
 
-  .app-navbar-desktop-links .app-nav-link {
-    padding: var(--spacing-2) var(--spacing-2);
-    font-size: var(--font-size-sm);
-  }
+/* ── Slide-over Mobile Navigation Drawer ───────────── */
+.app-nav-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 26, 26, 0.58);
+  backdrop-filter: blur(2px);
+  z-index: 1045;
+  animation: navFadeIn 0.2s ease;
+}
 
-  .app-navbar-desktop-actions {
-    gap: var(--spacing-1);
-  }
+@keyframes navFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 
-  .app-navbar-hamburger {
-    display: none;
-  }
+.app-nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(330px, 88vw);
+  background: var(--color-primary-black);
+  color: var(--color-white);
+  z-index: 1055;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.28s var(--ease-out), visibility 0.28s ease;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35);
+  overflow-y: auto;
+}
+
+.app-nav-drawer.open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+body.nav-drawer-open {
+  overflow: hidden;
+}
+
+.app-nav-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.125rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-nav-drawer-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: var(--color-white);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.1rem;
+  transition: background var(--duration-fast) ease;
+}
+
+.app-nav-drawer-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.app-nav-drawer-search {
+  padding: 0.875rem 1.125rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.app-nav-drawer-links {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem;
+  gap: 0.25rem;
+}
+
+.app-nav-drawer-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.65rem 0.875rem;
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-medium);
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.app-nav-drawer-link:visited {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.app-nav-drawer-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-white);
+  text-decoration: none;
+}
+
+.app-nav-drawer-link.active,
+.app-nav-drawer-link.active:visited {
+  background: var(--color-dark-green);
+  color: var(--color-white);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-nav-drawer-user {
+  margin-top: auto;
+  padding: 1rem 0.75rem calc(1.25rem + env(safe-area-inset-bottom, 0));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.app-nav-drawer-user-header {
+  display: flex;
+  align-items: center;
+  padding: 0.4rem 0.875rem 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.app-nav-drawer-feedback,
+.app-nav-drawer-logout {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.875rem;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--duration-fast) ease;
+}
+
+.app-nav-drawer-feedback {
+  color: var(--color-white);
+  background: rgba(255, 255, 255, 0.06);
+  margin-top: 0.25rem;
+}
+
+.app-nav-drawer-feedback:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.app-nav-drawer-logout {
+  color: #FCA5A5;
+  background: rgba(196, 30, 58, 0.14);
+}
+
+.app-nav-drawer-logout:hover {
+  background: rgba(196, 30, 58, 0.28);
+}
+
+.app-nav-drawer-auth {
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
 }

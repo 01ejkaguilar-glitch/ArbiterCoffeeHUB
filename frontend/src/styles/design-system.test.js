@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 describe('Design System Tokens', () => {
-  const designSystemPath = path.resolve(__dirname, 'design-system.css');
+  const designSystemPath = path.resolve(__dirname, 'variables.css');
   let designSystemContent = '';
 
   beforeAll(() => {

@@ -12,6 +12,7 @@ import {
 } from '../../components/responsive';
 import apiService from '@/services/api.service';
 import { API_ENDPOINTS, resolveMediaUrl } from '@/config/api';
+import { useNotificationSystem } from '../../components/common/NotificationSystem';
 import './PosPage.css';
 
 /* ─── helpers ─── */
@@ -35,6 +36,7 @@ const QUICK_TENDERS = [20, 50, 100, 200, 500, 1000];
 
 export default function PosPage() {
   const navigate = useNavigate();
+  const { showSuccessNotification, showErrorNotification } = useNotificationSystem();
 
   /* ─── state ─── */
   const [categories, setCategories] = useState([]);
@@ -193,7 +195,7 @@ export default function PosPage() {
         loadProducts();
       }
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to submit order');
+      showErrorNotification('Checkout Error', err?.response?.data?.message || 'Failed to submit order');
     } finally {
       setSubmitting(false);
     }
@@ -212,9 +214,10 @@ export default function PosPage() {
       });
       if (res.success) {
         clearCart();
+        showSuccessNotification('Order Held', 'Order moved to held queue.');
       }
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to hold order');
+      showErrorNotification('Hold Error', err?.response?.data?.message || 'Failed to hold order');
     } finally {
       setSubmitting(false);
     }
@@ -276,7 +279,7 @@ export default function PosPage() {
       loadTransactions();
       loadSummary();
     } catch (err) {
-      alert(err?.response?.data?.message || 'Void failed');
+      showErrorNotification('Void Error', err?.response?.data?.message || 'Void failed');
     }
   };
 
@@ -709,71 +712,75 @@ export default function PosPage() {
       </ResponsiveModal>
 
       {/* ─ RECEIPT MODAL ─ */}
-      <ResponsiveModal show={receipt} onHide={() => setReceipt(null)}>
-        <ResponsiveModal.Header>
-          <div className="pos-modal-title"><FaReceipt /> Receipt</div>
-          <button className="pos-modal-x" onClick={() => setReceipt(null)}>&times;</button>
-        </ResponsiveModal.Header>
-        <ResponsiveModal.Body>
-          <div id="pos-receipt-print" className="pos-receipt-paper">
-            <div className="prec-header center">
-              <div className="prec-shop-name bold">ARBITER COFFEE SHOP</div>
-              <div className="prec-meta">Order: {receipt.order.order_number}</div>
-              <div className="prec-meta">{receipt.order.created_at}</div>
-              <div className="prec-meta">Barista: {receipt.order.barista_name}</div>
-              {receipt.order.customer_name && <div className="prec-meta">Customer: {receipt.order.customer_name}</div>}
-              <div className="prec-meta">Type: {receipt.order.order_type}</div>
-            </div>
-            <div className="line" />
-            <table>
-              <thead>
-                <tr>
-                  <td className="bold">Item</td>
-                  <td className="right bold">Qty</td>
-                  <td className="right bold">Amount</td>
-                </tr>
-              </thead>
-              <tbody>
-                {receipt.order.items.map((it, idx) => (
-                  <tr key={idx}>
-                    <td>{it.product_name}</td>
-                    <td className="right">{it.quantity}</td>
-                    <td className="right">{peso(it.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="line" />
-            <div className="pos-receipt-totals">
-              <div><span>Subtotal:</span><span>{peso(receipt.order.subtotal)}</span></div>
-              {receipt.order.discount_amount > 0 && (
-                <div><span>Discount:</span><span>−{peso(receipt.order.discount_amount)}</span></div>
-              )}
-              <div className="bold"><span>TOTAL:</span><span>{peso(receipt.order.total_amount)}</span></div>
-              <div className="line" />
-              <div><span>Payment:</span><span>{receipt.payment.method.toUpperCase()}</span></div>
-              {receipt.payment.method === 'cash' && (
-                <>
-                  <div><span>Tendered:</span><span>{peso(receipt.payment.amount_tendered)}</span></div>
-                  <div className="bold"><span>Change:</span><span>{peso(receipt.payment.change)}</span></div>
-                </>
-              )}
-              {receipt.payment.method !== 'cash' && receipt.payment.reference && (
-                <div><span>Ref#:</span><span>{receipt.payment.reference}</span></div>
-              )}
-            </div>
-            <div className="line" />
-            <div className="center">Thank you! Please visit us again.</div>
-            <div className="center" style={{ marginTop: 4, fontSize: 11 }}>— www.arbitercoffeeshop.com —</div>
-          </div>
-        </ResponsiveModal.Body>
-        <ResponsiveModal.Footer>
-          <div className="pos-modal-foot">
-            <button className="pos-foot-btn ghost" onClick={() => setReceipt(null)}>Close</button>
-            <button className="pos-foot-btn secondary" onClick={downloadReceipt}><FaDownload /> Download</button>
-            <button className="pos-foot-btn primary" onClick={printReceipt}><FaPrint /> Print</button>
-          </div>
-        </ResponsiveModal.Footer>
+      <ResponsiveModal show={!!receipt} onHide={() => setReceipt(null)}>
+        {receipt && (
+          <>
+            <ResponsiveModal.Header>
+              <div className="pos-modal-title"><FaReceipt /> Receipt</div>
+              <button className="pos-modal-x" onClick={() => setReceipt(null)} aria-label="Close receipt">&times;</button>
+            </ResponsiveModal.Header>
+            <ResponsiveModal.Body>
+              <div id="pos-receipt-print" className="pos-receipt-paper">
+                <div className="prec-header center">
+                  <div className="prec-shop-name bold">ARBITER COFFEE SHOP</div>
+                  <div className="prec-meta">Order: {receipt.order.order_number}</div>
+                  <div className="prec-meta">{receipt.order.created_at}</div>
+                  <div className="prec-meta">Barista: {receipt.order.barista_name}</div>
+                  {receipt.order.customer_name && <div className="prec-meta">Customer: {receipt.order.customer_name}</div>}
+                  <div className="prec-meta">Type: {receipt.order.order_type}</div>
+                </div>
+                <div className="line" />
+                <table>
+                  <thead>
+                    <tr>
+                      <td className="bold">Item</td>
+                      <td className="right bold">Qty</td>
+                      <td className="right bold">Amount</td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {receipt.order.items.map((it, idx) => (
+                      <tr key={idx}>
+                        <td>{it.product_name}</td>
+                        <td className="right">{it.quantity}</td>
+                        <td className="right">{peso(it.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="line" />
+                <div className="pos-receipt-totals">
+                  <div><span>Subtotal:</span><span>{peso(receipt.order.subtotal)}</span></div>
+                  {receipt.order.discount_amount > 0 && (
+                    <div><span>Discount:</span><span>−{peso(receipt.order.discount_amount)}</span></div>
+                  )}
+                  <div className="bold"><span>TOTAL:</span><span>{peso(receipt.order.total_amount)}</span></div>
+                  <div className="line" />
+                  <div><span>Payment:</span><span>{receipt.payment.method.toUpperCase()}</span></div>
+                  {receipt.payment.method === 'cash' && (
+                    <>
+                      <div><span>Tendered:</span><span>{peso(receipt.payment.amount_tendered)}</span></div>
+                      <div className="bold"><span>Change:</span><span>{peso(receipt.payment.change)}</span></div>
+                    </>
+                  )}
+                  {receipt.payment.method !== 'cash' && receipt.payment.reference && (
+                    <div><span>Ref#:</span><span>{receipt.payment.reference}</span></div>
+                  )}
+                </div>
+                <div className="line" />
+                <div className="center">Thank you! Please visit us again.</div>
+                <div className="center" style={{ marginTop: 4, fontSize: 11 }}>— www.arbitercoffeeshop.com —</div>
+              </div>
+            </ResponsiveModal.Body>
+            <ResponsiveModal.Footer>
+              <div className="pos-modal-foot">
+                <button className="pos-foot-btn ghost" onClick={() => setReceipt(null)}>Close</button>
+                <button className="pos-foot-btn secondary" onClick={downloadReceipt}><FaDownload /> Download</button>
+                <button className="pos-foot-btn primary" onClick={printReceipt}><FaPrint /> Print</button>
+              </div>
+            </ResponsiveModal.Footer>
+          </>
+        )}
       </ResponsiveModal>
 
       {/* ─ HELD ORDERS ─ */}
@@ -898,38 +905,42 @@ export default function PosPage() {
       </ResponsiveModal>
 
       {/* ─ VOID CONFIRM ─ */}
-      <ResponsiveModal show={showVoid && voidTarget} onHide={() => setShowVoid(false)}>
-        <ResponsiveModal.Header danger>
-          <div className="pos-modal-title"><FaBan /> Void Order</div>
-          <button className="pos-modal-x" onClick={() => setShowVoid(false)}>&times;</button>
-        </ResponsiveModal.Header>
-        <ResponsiveModal.Body>
-          <div className="pos-void-info">
-            Void <strong>{voidTarget.order_number}</strong> for <strong>{peso(voidTarget.total_amount)}</strong>?
-            This will restore stock and mark the payment as refunded.
-          </div>
-          <label className="pos-pay-field-label">Reason for voiding</label>
-          <textarea
-            className="pos-pay-field"
-            rows={3}
-            value={voidReason}
-            onChange={(e) => setVoidReason(e.target.value)}
-            placeholder="Enter reason…"
-            autoFocus
-          />
-        </ResponsiveModal.Body>
-        <ResponsiveModal.Footer>
-          <div className="pos-modal-foot">
-            <button className="pos-foot-btn ghost" onClick={() => setShowVoid(false)}>Cancel</button>
-            <button
-              className="pos-foot-btn danger"
-              onClick={performVoid}
-              disabled={!voidReason.trim()}
-            >
-              <FaBan /> Confirm Void
-            </button>
-          </div>
-        </ResponsiveModal.Footer>
+      <ResponsiveModal show={!!(showVoid && voidTarget)} onHide={() => setShowVoid(false)}>
+        {voidTarget && (
+          <>
+            <ResponsiveModal.Header>
+              <div className="pos-modal-title"><FaBan /> Void Order</div>
+              <button className="pos-modal-x" onClick={() => setShowVoid(false)} aria-label="Close void modal">&times;</button>
+            </ResponsiveModal.Header>
+            <ResponsiveModal.Body>
+              <div className="pos-void-info">
+                Void <strong>{voidTarget.order_number}</strong> for <strong>{peso(voidTarget.total_amount)}</strong>?
+                This will restore stock and mark the payment as refunded.
+              </div>
+              <label className="pos-pay-field-label">Reason for voiding</label>
+              <textarea
+                className="pos-pay-field"
+                rows={3}
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Enter reason…"
+                autoFocus
+              />
+            </ResponsiveModal.Body>
+            <ResponsiveModal.Footer>
+              <div className="pos-modal-foot">
+                <button className="pos-foot-btn ghost" onClick={() => setShowVoid(false)}>Cancel</button>
+                <button
+                  className="pos-foot-btn danger"
+                  onClick={performVoid}
+                  disabled={!voidReason.trim()}
+                >
+                  <FaBan /> Confirm Void
+                </button>
+              </div>
+            </ResponsiveModal.Footer>
+          </>
+        )}
       </ResponsiveModal>
     </div>
   );

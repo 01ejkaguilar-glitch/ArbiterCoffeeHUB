@@ -13,6 +13,8 @@ import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
+import STORE_INFO from '../../constants/storeInfo';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -128,16 +130,14 @@ const ContactPage = () => {
         ]}
       />
       
-      <header>
-      <ResponsiveRow className="mb-5">
-        <ResponsiveCol lg={8} className="mx-auto text-center">
-          <h1 className="display-4 fw-bold mb-3">Contact Us</h1>
-          <p className="lead text-muted">
-            Have a question or feedback? We'd love to hear from you!
-          </p>
-        </ResponsiveCol>
-      </ResponsiveRow>
-      </header>
+      <PublicPageHeader
+        variant="compact"
+        eyebrow="Get in Touch"
+        title="Contact Us"
+        subtitle="Have a question or feedback? We'd love to hear from you!"
+        headingId="contact-hero-heading"
+        className="mb-4"
+      />
 
       <ResponsiveRow className="g-4">
         <ResponsiveCol lg={8}>
@@ -293,9 +293,9 @@ const ContactPage = () => {
                   </>
                 ) : (
                   <>
-                    123 Coffee Street<br />
-                    Manila, Metro Manila<br />
-                    1000, Philippines
+                    {STORE_INFO.address.streetAddress}<br />
+                    {STORE_INFO.address.city}, {STORE_INFO.address.region}<br />
+                    {STORE_INFO.address.postalCode}, {STORE_INFO.address.countryName}
                   </>
                 )}
               </p>
@@ -309,8 +309,8 @@ const ContactPage = () => {
                 Call Us
               </h5>
               <p className="mb-0">
-                <a href={`tel:${contactInfo?.phone || '+639171234567'}`} className="text-decoration-none">
-                  {contactInfo?.phone || '+63 917 123 4567'}
+                <a href={`tel:${contactInfo?.phone || STORE_INFO.phone}`} className="text-decoration-none">
+                  {contactInfo?.phone || STORE_INFO.phone}
                 </a>
               </p>
             </ResponsiveCard.Body>
@@ -323,8 +323,8 @@ const ContactPage = () => {
                 Email Us
               </h5>
               <p className="mb-0">
-                <a href={`mailto:${contactInfo?.email || 'hello@arbitercoffeeshop.com'}`} className="text-decoration-none">
-                  {contactInfo?.email || 'hello@arbitercoffeeshop.com'}
+                <a href={`mailto:${contactInfo?.email || STORE_INFO.email}`} className="text-decoration-none">
+                  {contactInfo?.email || STORE_INFO.email}
                 </a>
               </p>
             </ResponsiveCard.Body>
@@ -362,7 +362,7 @@ const ContactPage = () => {
               <h5 className="mb-3">Follow Us</h5>
               <div className="d-flex gap-3 flex-wrap">
                 <a
-                  href={contactInfo?.social_media?.facebook || 'https://www.facebook.com/profile.php?id=100085413528378'}
+                  href={contactInfo?.social_media?.facebook || STORE_INFO.social.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-outline-primary rounded-circle p-2 social-icon"
@@ -371,7 +371,7 @@ const ContactPage = () => {
                   <FaFacebookF />
                 </a>
                 <a
-                  href={contactInfo?.social_media?.instagram || 'https://instagram.com/arbitercoffee.ph'}
+                  href={contactInfo?.social_media?.instagram || STORE_INFO.social.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-outline-danger rounded-circle p-2 social-icon"

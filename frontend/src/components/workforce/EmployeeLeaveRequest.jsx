@@ -50,7 +50,7 @@ function FormDrawer({ onClose, onSubmit, submitting }) {
     <>
       <div
         className="lr-overlay"
-        tabindex="0"
+        tabIndex={0}
         role="button"
         aria-label="Close form"
         onClick={onClose}
@@ -120,7 +120,7 @@ function DetailDrawer({ request, onClose, onCancel, cancelling }) {
     <>
       <div
         className="lr-overlay"
-        tabindex="0"
+        tabIndex={0}
         role="button"
         aria-label="Close details"
         onClick={onClose}

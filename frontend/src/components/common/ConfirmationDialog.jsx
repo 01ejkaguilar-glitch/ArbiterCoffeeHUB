@@ -4,8 +4,8 @@
  */
 
 import React from 'react';
-import { Modal, Button } from 'react-bootstrap';
-import { FaExclamationTriangle, FaTrash, FaTimes } from 'react-icons/fa';
+import { ResponsiveModal, ResponsiveButton } from '../responsive';
+import { FaExclamationTriangle, FaTrash, FaTimes, FaCheck } from 'react-icons/fa';
 
 const ConfirmationDialog = ({
   show,
@@ -17,25 +17,27 @@ const ConfirmationDialog = ({
   cancelText = 'Cancel',
   variant = 'danger',
   icon: CustomIcon = FaExclamationTriangle,
+  confirmIcon: ConfirmIcon,
   isLoading = false
 }) => {
+  const ResolvedConfirmIcon = ConfirmIcon || (variant === 'danger' ? FaTrash : FaCheck);
   return (
-    <Modal show={show} onHide={onHide} centered>
-      <Modal.Header closeButton>
-        <Modal.Title className="d-flex align-items-center">
-          <CustomIcon className="me-2" style={{ color: variant === 'danger' ? 'var(--color-danger, #C41E3A)' : 'var(--color-warning, #9B6B00)' }} />
+    <ResponsiveModal show={show} onHide={onHide} centered>
+      <ResponsiveModal.Header closeButton onHide={onHide}>
+        <ResponsiveModal.Title className="d-flex align-items-center">
+          <CustomIcon className="me-2" style={{ color: variant === 'danger' ? 'var(--color-danger, #C41E3A)' : variant === 'primary' || variant === 'success' ? 'var(--color-dark-green, #006837)' : 'var(--color-warning, #9B6B00)' }} />
           {title}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
+        </ResponsiveModal.Title>
+      </ResponsiveModal.Header>
+      <ResponsiveModal.Body>
         <p className="mb-0">{message}</p>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" onClick={onHide} disabled={isLoading}>
+      </ResponsiveModal.Body>
+      <ResponsiveModal.Footer>
+        <ResponsiveButton variant="outline-secondary" onClick={onHide} disabled={isLoading}>
           <FaTimes className="me-1" />
           {cancelText}
-        </Button>
-        <Button variant={variant} onClick={onConfirm} disabled={isLoading}>
+        </ResponsiveButton>
+        <ResponsiveButton variant={variant} onClick={onConfirm} disabled={isLoading}>
           {isLoading ? (
             <>
               <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
@@ -43,13 +45,13 @@ const ConfirmationDialog = ({
             </>
           ) : (
             <>
-              <FaTrash className="me-1" />
+              <ResolvedConfirmIcon className="me-1" />
               {confirmText}
             </>
           )}
-        </Button>
-      </Modal.Footer>
-    </Modal>
+        </ResponsiveButton>
+      </ResponsiveModal.Footer>
+    </ResponsiveModal>
   );
 };
 

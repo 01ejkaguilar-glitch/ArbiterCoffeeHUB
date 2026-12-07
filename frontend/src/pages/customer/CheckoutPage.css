@@ -1,0 +1,711 @@
+/* ========================================
+   CHECKOUT PAGE
+   ======================================== */
+
+/* â”€â”€ Header â”€â”€ */
+.co-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-8);
+}
+
+.co-back-btn {
+  align-self: flex-start;
+}
+
+.co-title {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.co-subtitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+  margin: var(--spacing-1) 0 0;
+}
+
+/* â”€â”€ Alert â”€â”€ */
+.co-alert {
+  display: flex;
+  align-items: center;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--spacing-5);
+}
+
+.co-alert-danger {
+  background: var(--color-danger-bg);
+  border-left: 4px solid var(--color-danger);
+  color: var(--color-danger);
+}
+
+.co-alert-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.co-alert-close:hover {
+  opacity: 1;
+}
+
+/* â”€â”€ Section â”€â”€ */
+.co-section {
+  background: var(--color-white);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-6);
+  margin-bottom: var(--spacing-5);
+  transition: box-shadow var(--transition-base);
+}
+
+.co-section:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.co-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--spacing-5);
+}
+
+.co-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: var(--color-dark-green);
+  color: var(--color-white);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  flex-shrink: 0;
+}
+
+.co-optional {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-muted);
+  margin-left: auto;
+}
+
+/* â”€â”€ Order Type Cards â”€â”€ */
+.co-type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--spacing-3);
+}
+
+.co-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-5) var(--spacing-3);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  background: var(--color-white);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  text-align: center;
+}
+
+.co-type-card:hover {
+  border-color: var(--color-medium-green);
+  box-shadow: var(--shadow-green);
+}
+
+.co-type-active {
+  border-color: var(--color-dark-green);
+  background: rgba(0, 104, 55, 0.04);
+  box-shadow: var(--shadow-green);
+}
+
+.co-type-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  font-size: 1.25rem;
+  background: rgba(0, 104, 55, 0.08);
+  color: var(--color-dark-green);
+  transition: all var(--transition-base);
+}
+
+.co-type-active .co-type-icon {
+  background: var(--color-dark-green);
+  color: var(--color-white);
+}
+
+.co-type-label {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.co-type-desc {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+}
+
+/* â”€â”€ Pickup Time Cards â”€â”€ */
+.co-pickup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-3);
+}
+
+.co-pickup-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3) var(--spacing-2);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  text-align: center;
+}
+
+.co-pickup-card:hover {
+  border-color: var(--color-medium-green);
+}
+
+.co-pickup-active {
+  border-color: var(--color-dark-green);
+  background: rgba(0, 104, 55, 0.04);
+}
+
+.co-pickup-icon {
+  color: var(--color-dark-green);
+  font-size: 1rem;
+}
+
+.co-pickup-label {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.co-pickup-desc {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+}
+
+.co-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+/* â”€â”€ Address Cards â”€â”€ */
+.co-address-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-4);
+}
+
+.co-address-card {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  text-align: left;
+  width: 100%;
+}
+
+.co-address-card:hover {
+  border-color: var(--color-medium-green);
+}
+
+.co-address-active {
+  border-color: var(--color-dark-green);
+  background: rgba(0, 104, 55, 0.04);
+}
+
+.co-address-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 104, 55, 0.08);
+  color: var(--color-dark-green);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.co-address-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.co-address-type {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.co-badge-default {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: var(--font-weight-semibold);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.co-address-text {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.co-address-check {
+  color: var(--color-dark-green);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.co-add-address-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 2px dashed var(--color-border-medium);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-dark-green);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.co-add-address-btn:hover {
+  border-color: var(--color-dark-green);
+  background: rgba(0, 104, 55, 0.04);
+}
+
+.co-empty-address {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-6);
+  text-align: center;
+}
+
+.co-empty-icon {
+  font-size: 2rem;
+  color: var(--color-text-muted);
+}
+
+.co-empty-address p {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+/* â”€â”€ Payment Cards â”€â”€ */
+.co-pay-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--spacing-3);
+}
+
+.co-pay-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-4) var(--spacing-3);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  background: var(--color-white);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  text-align: center;
+}
+
+.co-pay-card:hover {
+  border-color: var(--color-medium-green);
+}
+
+.co-pay-active {
+  border-color: var(--color-dark-green);
+  background: rgba(0, 104, 55, 0.04);
+  box-shadow: var(--shadow-green);
+}
+
+.co-pay-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 104, 55, 0.08);
+  color: var(--color-dark-green);
+  font-size: 1.1rem;
+  transition: all var(--transition-base);
+}
+
+.co-pay-active .co-pay-icon {
+  background: var(--color-dark-green);
+  color: var(--color-white);
+}
+
+.co-pay-label {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.co-pay-desc {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+}
+
+.co-pay-note {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-4);
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--color-info-bg, #E8F5E9);
+  color: var(--color-info, #006837);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+}
+
+/* â”€â”€ Notes â”€â”€ */
+.co-notes-wrap {
+  position: relative;
+}
+
+.co-notes-icon {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.co-notes-input {
+  padding-left: 40px !important;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  resize: vertical;
+  font-size: var(--font-size-sm);
+}
+
+.co-notes-input:focus {
+  border-color: var(--color-dark-green);
+  box-shadow: 0 0 0 0.2rem rgba(0, 104, 55, 0.15);
+}
+
+/* â”€â”€ Order Summary Sidebar â”€â”€ */
+.co-summary-card {
+  background: var(--color-white);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-6);
+  position: sticky;
+  top: calc(var(--spacing-5) + 56px);
+}
+
+.co-summary-title {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--spacing-5);
+  padding-bottom: var(--spacing-4);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.co-summary-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: var(--spacing-1);
+  margin-bottom: var(--spacing-4);
+}
+
+.co-summary-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.co-summary-img {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.co-summary-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.co-summary-item-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.co-summary-item-qty {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+}
+
+.co-summary-item-total {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  flex-shrink: 0;
+}
+
+.co-summary-rows {
+  padding: var(--spacing-4) 0;
+  border-top: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.co-summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.co-summary-total {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--spacing-4) 0;
+  border-top: 2px solid var(--color-primary-black);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.co-place-btn {
+  margin-top: var(--spacing-4);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-normal);
+  padding: var(--spacing-3) var(--spacing-6);
+}
+
+.co-summary-warn {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-warning);
+  text-align: center;
+  margin: var(--spacing-3) 0 0;
+}
+
+.co-trust {
+  display: flex;
+  justify-content: center;
+  gap: var(--spacing-6);
+  margin-top: var(--spacing-6);
+  padding-top: var(--spacing-5);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.co-trust-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--color-text-muted);
+}
+
+.co-trust-item svg {
+  color: var(--color-dark-green);
+}
+
+/* â”€â”€ QR Payment Modal â”€â”€ */
+.co-qr-modal .modal-content {
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.co-qr-success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 2rem;
+  margin-bottom: var(--spacing-4);
+}
+
+.co-qr-title {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--spacing-2);
+}
+
+.co-qr-subtitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--spacing-4);
+}
+
+.co-qr-amount {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-dark-green);
+  margin-bottom: var(--spacing-5);
+}
+
+.co-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-6);
+  background: var(--color-bg-light);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--spacing-5);
+  color: var(--color-text-muted);
+}
+
+.co-qr-box svg {
+  color: var(--color-text-secondary);
+}
+
+.co-qr-box p {
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.co-qr-steps {
+  text-align: left;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  padding-left: var(--spacing-5);
+  margin: 0;
+}
+
+.co-qr-steps li {
+  margin-bottom: var(--spacing-2);
+}
+
+/* â”€â”€ Checkout Responsive â”€â”€ */
+@media (max-width: 991px) {
+  .co-summary-card {
+    position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .co-title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .co-type-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .co-type-card {
+    flex-direction: row;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3) var(--spacing-4);
+    text-align: left;
+  }
+
+  .co-pickup-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .co-pay-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .co-pay-card {
+    flex-direction: row;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3) var(--spacing-4);
+    text-align: left;
+  }
+
+  .co-section {
+    padding: var(--spacing-4);
+  }
+
+  .co-summary-card {
+    padding: var(--spacing-4);
+  }
+
+  .co-trust {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  .co-address-text {
+    white-space: normal;
+  }
+}

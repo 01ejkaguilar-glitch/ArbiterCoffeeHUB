@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import './Button.css';
 
 const ResponsiveButton = ({
-  as: Component = 'button',
+  as,
   type = 'button',
   variant = 'primary',
   size = 'md',
@@ -14,6 +14,9 @@ const ResponsiveButton = ({
   block = false,
   ...props
 }) => {
+  const hasToWithoutAs = !as && Boolean(props.to);
+  const Component = as || (props.href || hasToWithoutAs ? 'a' : 'button');
+
   const handleClick = (e) => {
     if (disabled) {
       e.preventDefault();
@@ -26,11 +29,17 @@ const ResponsiveButton = ({
 
   const classes = `btn btn-${variant} btn-${size}${disabled ? ' disabled' : ''}${block ? ' btn-block' : ''}${className ? ` ${className}` : ''}`;
 
+  const resolvedProps = { ...props };
+  if (hasToWithoutAs) {
+    resolvedProps.href = resolvedProps.to;
+    delete resolvedProps.to;
+  }
+
   const componentProps = {
     className: classes,
     onClick: handleClick,
     ...(Component === 'button' ? { type, disabled } : { 'aria-disabled': disabled || undefined }),
-    ...props,
+    ...resolvedProps,
   };
 
   return (

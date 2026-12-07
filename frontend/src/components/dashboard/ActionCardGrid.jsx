@@ -1,5 +1,5 @@
 import React from 'react';
-import { Row, Col, Card } from 'react-bootstrap';
+import { Row, Col, Card } from '@/components/responsive';
 import { Link } from 'react-router-dom';
 
 /**
@@ -19,7 +19,7 @@ function ActionCardGrid({
     <Row className={`g-4 mb-5 ${className}`.trim()}>
       {items.map((item) => {
         const IconComponent = item.icon;
-        // Extract color keyword from class like 'text-primary' → 'primary'
+        // Extract color keyword from class like 'text-primary' â†’ 'primary'
         const colorKey = (item.iconColor || 'text-primary').replace('text-', '');
         return (
           <Col md={6} lg={lgCol} key={item.path}>

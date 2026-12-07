@@ -25,7 +25,7 @@ import {
   ResponsiveContainer,
   Cell
 } from 'recharts';
-import { Card } from 'react-bootstrap';
+import { Card } from '@/components/responsive';
 import { motion } from 'framer-motion';
 import './Charts.css';
 
@@ -108,7 +108,7 @@ export const SalesLineChart = ({
   height = 300,
   showGrid = true,
   showLegend = true,
-  valuePrefix = '₱',
+  valuePrefix = 'â‚±',
   color = CHART_COLORS.primary,
   comparisonColor = CHART_COLORS.muted
 }) => {
@@ -272,7 +272,7 @@ export const RevenuePieChart = ({
             ))}
           </Pie>
           <Tooltip 
-            formatter={(value) => [`₱${value.toLocaleString()}`, 'Revenue']}
+            formatter={(value) => [`â‚±${value.toLocaleString()}`, 'Revenue']}
           />
           {showLegend && <Legend />}
         </PieChart>

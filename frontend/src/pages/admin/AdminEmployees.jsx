@@ -1,18 +1,20 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  FaUsers, FaSearch, FaPlus, FaEdit, FaTrash, FaTimes,
-  FaUserCheck, FaUserTimes, FaSync, FaExclamationTriangle,
+  FaUsers, FaPlus, FaEdit, FaTrash, FaTimes,
+  FaUserCheck, FaUserTimes, FaSync,
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
 import {
   ResponsiveButton,
-  ResponsiveCard,
   ResponsiveModal,
   ResponsiveTable
 } from '../../components/responsive';
-import './AdminWorkforce.css';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import AdminStatGrid from './components/AdminStatGrid';
+import AdminFilterBar from './components/AdminFilterBar';
+import { useNotificationSystem } from '../../components/common/NotificationSystem';
 
 const blankForm = () => ({
   name: '', email: '', phone: '', password: '', role: 'barista',
@@ -33,6 +35,7 @@ const AdminEmployees = () => {
   const [showDelete, setShowDelete] = useState(false);
   const [toDelete, setToDelete]     = useState(null);
   const [error, setError]           = useState(null);
+  const { showSuccessNotification } = useNotificationSystem();
 
   const fetchEmployees = useCallback(async () => {
     setLoading(true);
@@ -150,7 +153,11 @@ const AdminEmployees = () => {
         };
         res = await apiService.post(API_ENDPOINTS.WORKFORCE.EMPLOYEES, payload);
       }
-      if (res.success) { setShowModal(false); fetchEmployees(); }
+      if (res.success) {
+        showSuccessNotification(selected ? 'Employee updated' : 'Employee created', `${formData.name} saved successfully.`);
+        setShowModal(false);
+        fetchEmployees();
+      }
       else setError(res.message || 'Save failed.');
     } catch (err) { setError(err?.response?.data?.message || 'Failed to save employee.'); }
     finally { setSaving(false); }
@@ -160,7 +167,10 @@ const AdminEmployees = () => {
     if (!toDelete) return;
     try {
       const res = await apiService.delete(API_ENDPOINTS.WORKFORCE.EMPLOYEE_DETAIL(toDelete.id));
-      if (res.success) { setShowDelete(false); setToDelete(null); fetchEmployees(); }
+      if (res.success) {
+        showSuccessNotification('Employee removed', 'The employee record has been deleted.');
+        setShowDelete(false); setToDelete(null); fetchEmployees();
+      }
     } catch { setError('Failed to delete employee.'); }
   };
 
@@ -180,40 +190,46 @@ const AdminEmployees = () => {
   });
 
   return (
-    <PageShell title="Employee Management" subtitle="Manage your team members" error={error} onRetry={fetchEmployees}>
+    <PageShell
+      title="Employee Management"
+      subtitle="Manage your team members"
+      error={error}
+      onRetry={fetchEmployees}
+      headerRight={
+        <div className="d-flex gap-2">
+          <ResponsiveButton variant="outline-secondary" size="sm" onClick={fetchEmployees} title="Refresh">
+            <FaSync />
+          </ResponsiveButton>
+          <ResponsiveButton variant="primary" size="sm" onClick={openAdd}>
+            <FaPlus style={{ marginRight: '.4rem' }} />Add Employee
+          </ResponsiveButton>
+        </div>
+      }
+    >
       <div className="wf-page">
 
         {/* Stats */}
-        <div className="wf-stat-grid row g-4">
-          {[
-            { label: 'Total Employees', val: stats.total,    icon: <FaUsers />,     color: 'blue'  },
-            { label: 'Active',          val: stats.active,   icon: <FaUserCheck />, color: 'green' },
-            { label: 'Inactive',        val: stats.inactive, icon: <FaUserTimes />, color: 'red'   },
-            { label: 'New This Month',  val: stats.new,      icon: <FaPlus />,      color: 'amber' },
-          ].map(({ label, val, icon, color }, idx) => (
-            <div key={idx} className="col-12 col-sm-6">
-              <ResponsiveCard className={`wf-stat-card text-center ${color}`}>
-                <div className="wf-stat-icon">{icon}</div>
-                <div className="wf-stat-val">{val}</div>
-                <div className="wf-stat-label">{label}</div>
-              </ResponsiveCard>
-            </div>
-          ))}
-        </div>
+        <AdminStatGrid
+          stats={[
+            { label: 'Total Employees', value: stats.total,    icon: FaUsers,     tone: 'info' },
+            { label: 'Active',          value: stats.active,   icon: FaUserCheck, tone: 'success' },
+            { label: 'Inactive',        value: stats.inactive, icon: FaUserTimes, tone: 'danger' },
+            { label: 'New This Month',  value: stats.new,      icon: FaPlus,      tone: 'warning' },
+          ]}
+        />
 
         {/* Filter bar */}
-        <div className="wf-filter-bar">
-          <div className="wf-search-wrap">
-            <FaSearch className="wf-search-icon" />
-            <input className="wf-search-input" placeholder="Search by name or email…" value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
+        <AdminFilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search by name or email…"
+          searchAriaLabel="Search employees"
+        >
           <select className="wf-select" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
             <option value="all">All Roles</option>
             {['barista', 'kitchen-staff', 'workforce-manager', 'admin'].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
-          <ResponsiveButton variant="outline-secondary" size="sm" className="wf-btn-icon" onClick={fetchEmployees} title="Refresh"><FaSync /></ResponsiveButton>
-          <ResponsiveButton variant="primary" size="md" onClick={openAdd}><FaPlus style={{ marginRight: '.4rem' }} />Add Employee</ResponsiveButton>
-        </div>
+        </AdminFilterBar>
 
         {/* Table */}
         <div className="wf-table-wrap">
@@ -236,8 +252,8 @@ const AdminEmployees = () => {
                 emp.phone ? `Phone: ${emp.phone}` : null
               ].filter(Boolean).join(' / '),
               role: emp.role,
-              department: emp.department || '—',
-              hire_date: emp.hire_date ? new Date(emp.hire_date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
+              department: emp.department || 'â€”',
+              hire_date: emp.hire_date ? new Date(emp.hire_date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'â€”',
               status: emp.status
             }))}
             loading={loading}
@@ -325,7 +341,7 @@ const AdminEmployees = () => {
                 </div>
                 <div className="wf-form-row wf-2col">
                   <div>
-                    <label className="wf-form-label">Salary (₱)</label>
+                    <label className="wf-form-label">Salary (â‚±)</label>
                     <input type="number" min="0" step="0.01" className="wf-field-input" placeholder="0.00" {...field('salary')} />
                   </div>
                   <div>
@@ -342,31 +358,21 @@ const AdminEmployees = () => {
             </ResponsiveModal.Body>
             <ResponsiveModal.Footer>
               <button type="button" className="wf-btn secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button type="submit" form="employee-form" className="wf-btn primary" disabled={saving}>{saving ? 'Saving…' : selected ? 'Update Employee' : 'Add Employee'}</button>
+              <button type="submit" form="employee-form" className="wf-btn primary" disabled={saving}>{saving ? 'Savingâ€¦' : selected ? 'Update Employee' : 'Add Employee'}</button>
             </ResponsiveModal.Footer>
           </ResponsiveModal>
         )}
 
         {/* Delete Confirm */}
-        {showDelete && toDelete && (
-          <ResponsiveModal show={showDelete} onHide={() => setShowDelete(false)} size="sm">
-            <ResponsiveModal.Header>
-              <ResponsiveModal.Title style={{ color: '#C41E3A' }}>
-                <FaExclamationTriangle style={{ marginRight: '.5rem' }} />Delete Employee
-              </ResponsiveModal.Title>
-              <ResponsiveModal.CloseButton onClick={() => setShowDelete(false)}>
-                <FaTimes />
-              </ResponsiveModal.CloseButton>
-            </ResponsiveModal.Header>
-            <ResponsiveModal.Body style={{ textAlign: 'center', padding: '1.5rem 1.75rem' }}>
-              <p>Are you sure you want to delete <strong>{toDelete.name}</strong>? This action cannot be undone.</p>
-            </ResponsiveModal.Body>
-            <ResponsiveModal.Footer>
-              <button className="wf-btn secondary" onClick={() => setShowDelete(false)}>Cancel</button>
-              <button className="wf-btn danger" onClick={handleDelete}>Delete</button>
-            </ResponsiveModal.Footer>
-          </ResponsiveModal>
-        )}
+        <ConfirmationDialog
+          show={!!(showDelete && toDelete)}
+          onHide={() => setShowDelete(false)}
+          onConfirm={handleDelete}
+          title="Delete Employee"
+          message={toDelete ? `Are you sure you want to delete ${toDelete.name}? This action cannot be undone.` : ''}
+          confirmText="Delete"
+          variant="danger"
+        />
       </div>
     </PageShell>
   );

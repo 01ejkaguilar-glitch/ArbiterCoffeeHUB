@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Row, Col, Card } from 'react-bootstrap';
+import { Row, Col, Card } from '@/components/responsive';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaHistory, FaTimes } from 'react-icons/fa';
@@ -233,7 +233,7 @@ const RecentlyViewed = ({
                           <span className="card-category">{item.category.name}</span>
                         )}
                         <h3 className="card-title">{item.name}</h3>
-                        <p className="card-price">₱{parseFloat(item.price).toFixed(2)}</p>
+                        <p className="card-price">â‚±{parseFloat(item.price).toFixed(2)}</p>
                       </Card.Body>
                     </Link>
                   </Card>

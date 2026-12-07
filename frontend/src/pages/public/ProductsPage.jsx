@@ -10,6 +10,7 @@ import PullToRefresh from '../../components/mobile/PullToRefresh';
 import { useCategories } from '../../hooks/useCategories';
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 import { useToast } from '../../components/animations/Toast';
 import ProductFilterForm from '../../components/product/ProductFilterForm';
 import ProductCategoryTabs from '../../components/product/ProductCategoryTabs';
@@ -192,9 +193,8 @@ const ProductsPage = () => {
   return (
     <main role="main">
       <PullToRefresh onRefresh={reloadProducts}>
-        <ResponsiveContainer className="py-5">
         <SEO
-          title={`${categoryName} - Browse Our Premium Coffee ResponsiveCollection`}
+          title={`${categoryName} - Browse Our Premium Coffee Collection`}
           description={`Explore ${productCount} premium coffee products. Shop specialty coffee, espresso, lattes, merchandise, and more.`}
           keywords="coffee products, specialty coffee, espresso, latte, coffee beans, coffee merchandise, buy coffee online"
           url="/products"
@@ -203,10 +203,17 @@ const ProductsPage = () => {
         />
         <BreadcrumbSchema items={[{ name: 'Home', url: '/' }, { name: 'Products', url: '/products' }]} />
 
-        <div className="page-header-modern mb-0" style={{ paddingTop: 0, paddingBottom: 0 }}>
-          <h1>Our Products</h1>
-          <p>Discover our premium coffee selection</p>
-        </div>
+        <PublicPageHeader
+          variant="compact"
+          align="left"
+          eyebrow="Catalog"
+          title="Our Products"
+          subtitle="Discover our premium coffee selection"
+          headingId="products-heading"
+          className="mb-0"
+        />
+
+        <ResponsiveContainer className="py-4">
 
         {/* Search, Sort & Filter Controls */}
         <ResponsiveRow className="mb-3 align-items-center g-2">

@@ -304,7 +304,7 @@ const OrderCard = ({
                 disabled={updatingOrder === order?.id}
                 onClick={() => onUpdateStatus?.(order?.id, action.status)}
               >
-                {updatingOrder === order?.id ? <span className="me-2"><FaSync className="fa-spin" /> </span> : <action.icon />}
+                {updatingOrder === order?.id ? <span className="me-2"><FaSync className="spin" /> </span> : <action.icon />}
                 {action.label}
               </button>
             ))}
@@ -317,7 +317,7 @@ const OrderCard = ({
                 aria-label="Cancel order"
                 disabled={updatingOrder === order?.id}
               >
-                {updatingOrder === order?.id ? <span className="me-2"><FaSync className="fa-spin" /> </span> : <FaTimes />}
+                {updatingOrder === order?.id ? <span className="me-2"><FaSync className="spin" /> </span> : <FaTimes />}
                 Cancel
               </button>
             )}

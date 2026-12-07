@@ -70,31 +70,35 @@ const ProductFormModal = ({ show, onHide, formData = {}, handleChange, handleRem
             />
             {errors.description && <div className="invalid-feedback">{errors.description}</div>}
           </div>
-          <div className="d-grid gap-3" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            <div className="form-group">
-              <label className="form-label">Price</label>
-              <input
-                type="number"
-                step="0.01"
-                className={`form-control${errors.price ? ' is-invalid' : ''}`}
-                name="price"
-                value={formData.price || ''}
-                onChange={handleChange}
-                required
-              />
-              {errors.price && <div className="invalid-feedback">{errors.price}</div>}
+          <div className="row g-3">
+            <div className="col-12 col-sm-6">
+              <div className="form-group">
+                <label className="form-label">Price</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className={`form-control${errors.price ? ' is-invalid' : ''}`}
+                  name="price"
+                  value={formData.price || ''}
+                  onChange={handleChange}
+                  required
+                />
+                {errors.price && <div className="invalid-feedback">{errors.price}</div>}
+              </div>
             </div>
-            <div className="form-group">
-              <label className="form-label">Stock Quantity</label>
-              <input
-                type="number"
-                className={`form-control${errors.stock_quantity ? ' is-invalid' : ''}`}
-                name="stock_quantity"
-                value={formData.stock_quantity || ''}
-                onChange={handleChange}
-                required
-              />
-              {errors.stock_quantity && <div className="invalid-feedback">{errors.stock_quantity}</div>}
+            <div className="col-12 col-sm-6">
+              <div className="form-group">
+                <label className="form-label">Stock Quantity</label>
+                <input
+                  type="number"
+                  className={`form-control${errors.stock_quantity ? ' is-invalid' : ''}`}
+                  name="stock_quantity"
+                  value={formData.stock_quantity || ''}
+                  onChange={handleChange}
+                  required
+                />
+                {errors.stock_quantity && <div className="invalid-feedback">{errors.stock_quantity}</div>}
+              </div>
             </div>
           </div>
           <div className="form-group">

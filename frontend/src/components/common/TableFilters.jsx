@@ -1,5 +1,5 @@
 import React from 'react';
-import { Row, Col, Form, InputGroup, Button } from 'react-bootstrap';
+import { Row, Col, Form, InputGroup, Button } from '@/components/responsive';
 import { FaSearch, FaTimes } from 'react-icons/fa';
 
 /**

@@ -1,17 +1,20 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  FaCalendarAlt, FaSearch, FaCheck, FaTimes, FaSync,
+  FaCalendarAlt, FaCheck, FaTimes, FaSync,
   FaHourglassHalf, FaTimesCircle, FaCheckCircle, FaFilter,
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
 import ResponsiveButton from '../../components/responsive/Button';
+import ResponsiveModal from '../../components/responsive/Modal';
 import ResponsiveTable from '../../components/responsive/Table';
 import ResponsiveBadge from '../../components/responsive/Badge';
-import './AdminWorkforce.css';
+import AdminStatGrid from './components/AdminStatGrid';
+import AdminFilterBar from './components/AdminFilterBar';
+import { useNotificationSystem } from '../../components/common/NotificationSystem';
 
-const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'â€”';
 const diffDays = (s, e) => {
   if (!s || !e) return 0;
   const ms = new Date(e) - new Date(s);
@@ -22,6 +25,7 @@ const LEAVE_TYPES = ['sick', 'vacation', 'personal', 'emergency', 'bereavement']
 
 const AdminLeaveRequests = () => {
   const [requests, setRequests]       = useState([]);
+  const { showSuccessNotification }   = useNotificationSystem();
   const [stats, setStats]             = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
   const [loading, setLoading]         = useState(true);
   const [search, setSearch]           = useState('');
@@ -70,11 +74,18 @@ const AdminLeaveRequests = () => {
         API_ENDPOINTS.WORKFORCE.LEAVE_REQUEST_DETAIL(selected.id),
         { status: action, review_notes: remarks }
       );
-      if (res.success) { setShowModal(false); fetchRequests(); }
+      if (res.success) {
+        showSuccessNotification(
+          action === 'approved' ? 'Leave approved' : 'Leave rejected',
+          `Leave request has been ${action}.`
+        );
+        setShowModal(false);
+        fetchRequests();
+      }
       else setError(res.message || 'Action failed.');
     } catch { setError('Failed to process leave request.'); }
     finally { setActionLoading(false); }
-  }, [selected, action, remarks, setActionLoading, setError, setShowModal, fetchRequests]);
+  }, [selected, action, remarks, setActionLoading, setError, setShowModal, fetchRequests, showSuccessNotification]);
 
   const filtered = useMemo(() => {
     return requests.filter(r => {
@@ -87,30 +98,36 @@ const AdminLeaveRequests = () => {
   }, [requests, search, statusFilter, typeFilter]);
 
   return (
-    <PageShell title="Leave Requests" subtitle="Review and approve employee leave requests" error={error} onRetry={fetchRequests}>
+    <PageShell
+      title="Leave Requests"
+      subtitle="Review and approve employee leave requests"
+      error={error}
+      onRetry={fetchRequests}
+      headerRight={
+        <ResponsiveButton variant="outline-secondary" size="sm" onClick={fetchRequests} title="Refresh">
+          <FaSync style={{ marginRight: '.4rem' }} />Refresh
+        </ResponsiveButton>
+      }
+    >
       <div className="wf-page">
 
         {/* Stats */}
-        <div className="wf-stat-grid">
-          {[
-            { label: 'Total Requests', val: stats.total,    icon: <FaCalendarAlt />,  color: 'blue'  },
-            { label: 'Pending Review', val: stats.pending,  icon: <FaHourglassHalf />, color: 'amber' },
-            { label: 'Approved',       val: stats.approved, icon: <FaCheckCircle />,   color: 'green' },
-            { label: 'Rejected',       val: stats.rejected, icon: <FaTimesCircle />,   color: 'red'   },
-          ].map(({ label, val, icon, color }) => (
-            <div className="wf-stat-card" key={label}>
-              <div className={`wf-stat-icon ${color}`}>{icon}</div>
-              <div><div className="wf-stat-val">{val}</div><div className="wf-stat-label">{label}</div></div>
-            </div>
-          ))}
-        </div>
+        <AdminStatGrid
+          stats={[
+            { label: 'Total Requests', value: stats.total,    icon: FaCalendarAlt,   tone: 'info' },
+            { label: 'Pending Review', value: stats.pending,  icon: FaHourglassHalf, tone: 'warning' },
+            { label: 'Approved',       value: stats.approved, icon: FaCheckCircle,   tone: 'success' },
+            { label: 'Rejected',       value: stats.rejected, icon: FaTimesCircle,   tone: 'danger' },
+          ]}
+        />
 
         {/* Filter bar */}
-        <div className="wf-filter-bar">
-          <div className="wf-search-wrap">
-            <FaSearch className="wf-search-icon" />
-            <input className="wf-search-input" placeholder="Search by employee name…" value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
+        <AdminFilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search by employee name…"
+          searchAriaLabel="Search leave requests"
+        >
           <select className="wf-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="all">All Statuses</option>
             {['pending', 'approved', 'rejected', 'cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
@@ -119,8 +136,7 @@ const AdminLeaveRequests = () => {
             <option value="all">All Types</option>
             {LEAVE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
-          <button className="wf-btn secondary wf-btn-icon" onClick={fetchRequests} title="Refresh"><FaSync /></button>
-        </div>
+        </AdminFilterBar>
 
         {/* Table */}
         <ResponsiveTable responsive hover className="wf-table">
@@ -132,17 +148,17 @@ const AdminLeaveRequests = () => {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center fw-light py-4">Loading leave requests…</td></tr>
+              <tr><td colSpan={8} className="text-center fw-light py-4">Loading leave requestsâ€¦</td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={8} className="text-center fw-light py-4"><FaFilter size={26} style={{ color: '#d1d5db', display: 'block', margin: '0 auto .5rem' }} />No requests match your filters.</td></tr>
             ) : filtered.map(req => (
               <tr key={req.id}>
                 <td className="fw-bold">{req.employee_name || req.employee?.user?.name || req.employee?.name || `#${req.employee_id}`}</td>
-                <td><span className="badge bg-teal">{req.type || req.leave_type || 'vacation'}</span></td>
+                <td><ResponsiveBadge variant="info">{req.type || req.leave_type || 'vacation'}</ResponsiveBadge></td>
                 <td className="text-muted">{fmtDate(req.start_date)}</td>
                 <td className="text-muted">{fmtDate(req.end_date)}</td>
                 <td style={{ textAlign: 'center', fontWeight: 600 }}>{diffDays(req.start_date, req.end_date)}</td>
-                <td className="text-muted" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{req.reason || '—'}</td>
+                <td className="text-muted" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{req.reason || 'â€”'}</td>
                 <td>
                   <ResponsiveBadge variant={
                     req.status === 'pending' ? 'warning' :
@@ -174,43 +190,44 @@ const AdminLeaveRequests = () => {
         </ResponsiveTable>
 
         {/* Review Modal */}
-        {showModal && selected && (
-          <div className="wf-modal-overlay" onClick={() => setShowModal(false)}>
-            <div className="wf-modal" onClick={e => e.stopPropagation()}>
-              <div className="wf-modal-head">
-                <span className="wf-modal-title"><FaCalendarAlt style={{ marginRight: '.5rem' }} />Review Leave Request</span>
-                <button className="wf-modal-close" onClick={() => setShowModal(false)}><FaTimes /></button>
-              </div>
-              <form onSubmit={handleAction}>
-                <div className="wf-modal-body">
-                  <div style={{ background: '#f9fafb', borderRadius: 8, padding: '1rem', marginBottom: '1rem', fontSize: '.875rem' }}>
-                    <p><strong>Employee:</strong> {selected.employee_name || selected.employee?.user?.name || selected.employee?.name}</p>
-                    <p><strong>Type:</strong> {selected.type || selected.leave_type}</p>
-                    <p><strong>Period:</strong> {fmtDate(selected.start_date)} — {fmtDate(selected.end_date)} ({diffDays(selected.start_date, selected.end_date)} day/s)</p>
-                    {selected.reason && <p><strong>Reason:</strong> {selected.reason}</p>}
-                  </div>
-                  <div className="wf-form-row">
-                    <label className="wf-form-label">Decision</label>
-                    <select className="wf-field-select" value={action} onChange={e => setAction(e.target.value)}>
-                      <option value="approved">Approve</option>
-                      <option value="rejected">Reject</option>
-                    </select>
-                  </div>
-                  <div className="wf-form-row">
-                    <label className="wf-form-label">Remarks (optional)</label>
-                    <textarea className="wf-field-textarea" rows={3} placeholder="Add a note for the employee…" value={remarks} onChange={e => setRemarks(e.target.value)} />
-                  </div>
+        <ResponsiveModal show={!!(showModal && selected)} onHide={() => setShowModal(false)} centered>
+          <ResponsiveModal.Header closeButton onHide={() => setShowModal(false)}>
+            <ResponsiveModal.Title>
+              <FaCalendarAlt style={{ marginRight: '.5rem' }} />Review Leave Request
+            </ResponsiveModal.Title>
+          </ResponsiveModal.Header>
+          {selected && (
+            <form onSubmit={handleAction}>
+              <ResponsiveModal.Body>
+                <div style={{ background: 'var(--color-bg-light)', borderRadius: 8, padding: '1rem', marginBottom: '1rem', fontSize: '.875rem' }}>
+                  <p><strong>Employee:</strong> {selected.employee_name || selected.employee?.user?.name || selected.employee?.name}</p>
+                  <p><strong>Type:</strong> {selected.type || selected.leave_type}</p>
+                  <p><strong>Period:</strong> {fmtDate(selected.start_date)} — {fmtDate(selected.end_date)} ({diffDays(selected.start_date, selected.end_date)} day/s)</p>
+                  {selected.reason && <p className="mb-0"><strong>Reason:</strong> {selected.reason}</p>}
                 </div>
-                <div className="wf-modal-foot">
-                  <button type="button" className="wf-btn secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                  <button type="submit" className={`wf-btn ${action === 'approved' ? 'primary' : 'danger'}`} disabled={actionLoading}>
-                    {actionLoading ? 'Processing…' : action === 'approved' ? 'Approve Request' : 'Reject Request'}
-                  </button>
+                <div className="wf-form-row">
+                  <label className="wf-form-label">Decision</label>
+                  <select className="wf-field-select" value={action} onChange={e => setAction(e.target.value)}>
+                    <option value="approved">Approve</option>
+                    <option value="rejected">Reject</option>
+                  </select>
                 </div>
-              </form>
-            </div>
-          </div>
-        )}
+                <div className="wf-form-row">
+                  <label className="wf-form-label">Remarks (optional)</label>
+                  <textarea className="wf-field-textarea" rows={3} placeholder="Add a note for the employee…" value={remarks} onChange={e => setRemarks(e.target.value)} />
+                </div>
+              </ResponsiveModal.Body>
+              <ResponsiveModal.Footer>
+                <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>
+                  Cancel
+                </ResponsiveButton>
+                <ResponsiveButton type="submit" variant={action === 'approved' ? 'primary' : 'danger'} size="sm" disabled={actionLoading}>
+                  {actionLoading ? 'Processing…' : action === 'approved' ? 'Approve Request' : 'Reject Request'}
+                </ResponsiveButton>
+              </ResponsiveModal.Footer>
+            </form>
+          )}
+        </ResponsiveModal>
       </div>
     </PageShell>
   );

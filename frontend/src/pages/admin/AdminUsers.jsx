@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  FaBan, FaCheckCircle, FaEdit, FaEye, FaPlus, FaSearch,
-  FaUsers, FaUserCheck, FaUserShield, FaUserTimes, FaTimes,
-  FaExclamationTriangle, FaPaperclip
+  FaPlus, FaEdit, FaEye, FaBan, FaCheckCircle,
+  FaUsers, FaUserCheck, FaUserShield, FaUserTimes,
+  FaPaperclip
 } from 'react-icons/fa';
 import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import PageShell from '../../components/layout/PageShell';
+import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import AdminStatGrid from './components/AdminStatGrid';
+import AdminFilterBar from './components/AdminFilterBar';
 import { useNotificationSystem } from '../../components/common/NotificationSystem';
 import ResponsiveButton from '@/components/responsive/Button';
 import ResponsiveForm from '@/components/responsive/Form';
+import ResponsiveModal from '@/components/responsive/Modal';
 import ResponsiveTable from '@/components/responsive/Table';
-import ResponsiveCard from '@/components/responsive/Card';
 import ResponsiveBadge from '@/components/responsive/Badge';
-import './AdminUsers.css';
 
 const PER_PAGE_OPTIONS = [10, 15, 25, 50];
 const ROLES = ['customer', 'barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'];
@@ -40,23 +42,23 @@ function StatusChip({ status }) {
 }
 
 const AdminUsers = () => {
-  /* ── server-side state ── */
+  /* â”€â”€ server-side state â”€â”€ */
   const [users, setUsers]         = useState([]);
   const [loading, setLoading]     = useState(true);
   const [meta, setMeta]           = useState({ total:0, last_page:1, current_page:1, from:0, to:0 });
   const [page, setPage]           = useState(1);
   const [perPage, setPerPage]     = useState(15);
 
-  /* ── filters ── */
+  /* â”€â”€ filters â”€â”€ */
   const [search, setSearch]                   = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [roleFilter, setRoleFilter]           = useState('all');
   const [statusFilter, setStatusFilter]       = useState('all');
 
-  /* ── stats ── */
+  /* â”€â”€ stats â”€â”€ */
   const [stats, setStats] = useState({ total_users:0, active_users:0, inactive_users:0, by_role:{} });
 
-  /* ── modals ── */
+  /* â”€â”€ modals â”€â”€ */
   const [showDetail, setShowDetail]     = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [detailData, setDetailData]     = useState(null);
@@ -88,7 +90,7 @@ const AdminUsers = () => {
   const [confirmUser, setConfirmUser] = useState(null);
   const [toggling, setToggling]       = useState(false);
 
-  /* ── form validation ── */
+  /* â”€â”€ form validation â”€â”€ */
   const [formErrors, setFormErrors] = useState({});
   const [formTouched, setFormTouched] = useState({});
 
@@ -261,6 +263,19 @@ const AdminUsers = () => {
     return 3; // Account Info, Profile Info, Address Info
   };
 
+  const isCurrentStepValid = () => {
+    switch (currentStep) {
+      case 1:
+        return ['name', 'email', 'password', 'role'].every((field) => !validateField(field, editForm[field]));
+      case 2:
+        return !(editMode === 'create' && !editForm.profile_image);
+      case 3:
+        return ['address_line_1', 'city', 'state', 'postal_code', 'country'].every((field) => !validateField(field, editForm[field]));
+      default:
+        return true;
+    }
+  };
+
   const validateCurrentStep = () => {
     // Reset errors for current step validation
     const stepErrors = {};
@@ -310,13 +325,13 @@ const AdminUsers = () => {
   };
 
   
-  /* ── debounce ── */
+  /* â”€â”€ debounce â”€â”€ */
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
     return () => clearTimeout(t);
   }, [search]);
 
-  /* ── fetch users ── */
+  /* â”€â”€ fetch users â”€â”€ */
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
@@ -339,7 +354,7 @@ const AdminUsers = () => {
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
-  /* ── stats ── */
+  /* â”€â”€ stats â”€â”€ */
   const fetchStats = useCallback(async () => {
     try {
       const res = await apiService.get(API_ENDPOINTS.ADMIN.USER_STATISTICS);
@@ -349,12 +364,12 @@ const AdminUsers = () => {
 
   useEffect(() => { fetchStats(); }, [fetchStats]);
 
-  /* ── filter handlers ── */
+  /* â”€â”€ filter handlers â”€â”€ */
   const handleRole    = (v) => { setRoleFilter(v);       setPage(1); };
   const handleStatus  = (v) => { setStatusFilter(v);     setPage(1); };
   const handlePerPage = (v) => { setPerPage(Number(v));  setPage(1); };
 
-  /* ── view detail ── */
+  /* â”€â”€ view detail â”€â”€ */
   const handleView = async (user) => {
     setSelectedUser(user);
     setShowDetail(true);
@@ -367,7 +382,7 @@ const AdminUsers = () => {
     setDetailLoading(false);
   };
 
-  /* ── create / edit ── */
+  /* â”€â”€ create / edit â”€â”€ */
   const handleOpenCreate = () => {
     setEditMode('create');
     setCurrentStep(1);
@@ -418,7 +433,7 @@ const AdminUsers = () => {
     }
   };
 
-  /* ── toggle status ── */
+  /* â”€â”€ toggle status â”€â”€ */
   const handleToggleRequest = (user) => { setConfirmUser(user); setShowConfirm(true); };
 
   const handleToggleConfirm = async () => {
@@ -449,7 +464,7 @@ const AdminUsers = () => {
   // Mock address autocomplete function
   // In a real application, this would call an address validation/autocomplete service like Google Maps Places API
   
-  /* ── pagination buttons ── */
+  /* â”€â”€ pagination buttons â”€â”€ */
   const pageButtons = useMemo(() => {
     const { last_page, current_page } = meta;
     if (last_page <= 1) return [];
@@ -466,59 +481,32 @@ const AdminUsers = () => {
       title="User Management"
       subtitle="Manage user accounts, roles and permissions"
       loading={false}
+      headerRight={
+        <ResponsiveButton variant="primary" size="sm" onClick={handleOpenCreate}>
+          <FaPlus style={{ marginRight: '.4rem' }} />Add User
+        </ResponsiveButton>
+      }
     >
       {/* Stats Bar */}
-      <div className="au-stats-bar">
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon blue"><FaUsers /></div>
-            <div><div className="au-stat-label">Total Users</div><div className="au-stat-value">{stats.total_users}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon green"><FaUserCheck /></div>
-            <div><div className="au-stat-label">Active</div><div className="au-stat-value">{stats.active_users}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon red"><FaUserTimes /></div>
-            <div><div className="au-stat-label">Inactive</div><div className="au-stat-value">{stats.inactive_users}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon purple"><FaUserShield /></div>
-            <div><div className="au-stat-label">Admins</div><div className="au-stat-value">{stats.by_role?.admins ?? 0}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon teal"><FaUsers /></div>
-            <div><div className="au-stat-label">Baristas</div><div className="au-stat-value">{stats.by_role?.baristas ?? 0}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-        <ResponsiveCard className="au-stat-card">
-          <ResponsiveCard.Body>
-            <div className="au-stat-icon amber"><FaUsers /></div>
-            <div><div className="au-stat-label">Customers</div><div className="au-stat-value">{stats.by_role?.customers ?? 0}</div></div>
-          </ResponsiveCard.Body>
-        </ResponsiveCard>
-      </div>
+      <AdminStatGrid
+        stats={[
+          { label: 'Total Users', value: stats.total_users,           icon: FaUsers,      tone: 'info' },
+          { label: 'Active',      value: stats.active_users,          icon: FaUserCheck,  tone: 'success' },
+          { label: 'Inactive',    value: stats.inactive_users,        icon: FaUserTimes,  tone: 'danger' },
+          { label: 'Admins',      value: stats.by_role?.admins ?? 0,  icon: FaUserShield, tone: 'dark' },
+          { label: 'Baristas',    value: stats.by_role?.baristas ?? 0,icon: FaUsers,      tone: 'brand' },
+          { label: 'Customers',   value: stats.by_role?.customers ?? 0,icon: FaUsers,     tone: 'warning' },
+        ]}
+      />
 
       {/* Filter Bar */}
-      <div className="au-filter-bar">
-        <div className="au-search-wrap">
-          <FaSearch className="au-search-icon" />
-          <ResponsiveForm.Control
-            type="text"
-            className="au-search"
-            placeholder="Search by name or email…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </div>
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search by name or email…"
+        searchAriaLabel="Search users"
+        actions={meta.total > 0 ? <span className="au-count-label">{meta.from}–{meta.to} of {meta.total}</span> : null}
+      >
         <ResponsiveForm.Control
           type="select"
           className="au-select"
@@ -543,20 +531,16 @@ const AdminUsers = () => {
           className="au-select"
           value={perPage}
           onChange={e => handlePerPage(e.target.value)}
-          style={{minWidth:90}}
+          style={{ minWidth: 90 }}
         >
           {PER_PAGE_OPTIONS.map(n => <option key={n} value={n}>{n} / page</option>)}
         </ResponsiveForm.Control>
-        {meta.total > 0 && <span className="au-count-label">{meta.from}–{meta.to} of {meta.total}</span>}
-        <ResponsiveButton variant="primary" size="md" className="au-add-btn" onClick={handleOpenCreate}>
-          <FaPlus /> Add User
-        </ResponsiveButton>
-      </div>
+      </AdminFilterBar>
 
       {/* Table */}
       <div className="au-table-wrap">
         {loading ? (
-          <div className="au-empty"><p>Loading users…</p></div>
+          <div className="au-empty"><p>Loading usersâ€¦</p></div>
         ) : users.length === 0 ? (
           <div className="au-empty">
             <div className="au-empty-icon"><FaUsers /></div>
@@ -629,7 +613,7 @@ const AdminUsers = () => {
               <button className="au-page-btn" onClick={() => setPage(p => Math.max(1,p-1))} disabled={meta.current_page===1}>&#8249;</button>
               {pageButtons.map(btn =>
                 typeof btn === 'string'
-                  ? <span key={btn} className="au-page-ellipsis">…</span>
+                  ? <span key={btn} className="au-page-ellipsis">â€¦</span>
                   : <button key={btn} className={`au-page-btn${btn===meta.current_page?' active':''}`} onClick={() => setPage(btn)}>{btn}</button>
               )}
               <button className="au-page-btn" onClick={() => setPage(p => Math.min(meta.last_page,p+1))} disabled={meta.current_page===meta.last_page}>&#8250;</button>
@@ -640,14 +624,14 @@ const AdminUsers = () => {
       </div>
 
       {/* Detail Modal */}
-      {showDetail && selectedUser && (
-        <div className="au-modal-backdrop" onClick={e => { if (e.target===e.currentTarget) setShowDetail(false); }}>
-          <div className="au-modal lg">
-            <div className="au-modal-header">
-              <span className="au-modal-title">User Details — {selectedUser.name}</span>
-              <button className="au-modal-close" onClick={() => setShowDetail(false)}><FaTimes /></button>
-            </div>
-            <div className="au-modal-body">
+      {/* Detail Modal */}
+      <ResponsiveModal show={!!(showDetail && selectedUser)} onHide={() => setShowDetail(false)} size="lg" centered>
+        <ResponsiveModal.Header closeButton onHide={() => setShowDetail(false)}>
+          <ResponsiveModal.Title>User Details — {selectedUser?.name}</ResponsiveModal.Title>
+        </ResponsiveModal.Header>
+        {selectedUser && (
+          <>
+            <ResponsiveModal.Body>
               {detailLoading ? <div className="au-empty"><p>Loading…</p></div> : (() => {
                 const u = detailData || selectedUser;
                 return (
@@ -680,7 +664,7 @@ const AdminUsers = () => {
                             <span>#{order.order_number}</span>
                             <StatusChip status={order.status} />
                             <span>₱{parseFloat(order.total_amount||0).toFixed(2)}</span>
-                            <span style={{color:'#aaa',fontSize:'.76rem'}}>{new Date(order.created_at).toLocaleDateString()}</span>
+                            <span style={{color:'var(--color-text-muted)',fontSize:'.76rem'}}>{new Date(order.created_at).toLocaleDateString()}</span>
                           </div>
                         ))}
                       </div>
@@ -688,36 +672,33 @@ const AdminUsers = () => {
                   </>
                 );
               })()}
-            </div>
-            <div className="au-modal-footer">
-              <button className="au-btn ghost" onClick={() => setShowDetail(false)}>Close</button>
-              <button className="au-btn primary" onClick={() => { setShowDetail(false); handleOpenEdit(selectedUser); }}>Edit User</button>
-            </div>
-          </div>
-        </div>
-      )}
+            </ResponsiveModal.Body>
+            <ResponsiveModal.Footer>
+              <ResponsiveButton variant="outline-secondary" size="sm" onClick={() => setShowDetail(false)}>Close</ResponsiveButton>
+              <ResponsiveButton variant="primary" size="sm" onClick={() => { setShowDetail(false); handleOpenEdit(selectedUser); }}>Edit User</ResponsiveButton>
+            </ResponsiveModal.Footer>
+          </>
+        )}
+      </ResponsiveModal>
 
       {/* Create / Edit Modal */}
-      {showEdit && (
-        <div className="au-modal-backdrop" onClick={e => { if (e.target===e.currentTarget) setShowEdit(false); }}>
-          <div className="au-modal">
-            <div className="au-modal-header">
-              <span className="au-modal-title">{editMode==='create' ? 'Add New User' : `Edit — ${editForm.name}`}</span>
-              <button className="au-modal-close" onClick={() => setShowEdit(false)}><FaTimes /></button>
-            </div>
-            <div className="au-modal-body">
-              {/* Step Progress Indicator */}
-              <div className="au-wizard-steps">
-                {[1, 2, 3].map(step => (
-                  <div key={step} className={`au-wizard-step${step === currentStep ? ' active' : ''}${step < currentStep ? ' completed' : ''}`}>
-                    <div className="au-wizard-step-circle">{step}</div>
-                    <div className="au-wizard-step-label">{getStepTitle(step)}</div>
-                  </div>
-                ))}
+      <ResponsiveModal show={showEdit} onHide={() => setShowEdit(false)} centered>
+        <ResponsiveModal.Header closeButton onHide={() => setShowEdit(false)}>
+          <ResponsiveModal.Title>{editMode==='create' ? 'Add New User' : `Edit — ${editForm.name}`}</ResponsiveModal.Title>
+        </ResponsiveModal.Header>
+        <ResponsiveModal.Body>
+          {/* Step Progress Indicator */}
+          <div className="au-wizard-steps">
+            {[1, 2, 3].map(step => (
+              <div key={step} className={`au-wizard-step${step === currentStep ? ' active' : ''}${step < currentStep ? ' completed' : ''}`}>
+                <div className="au-wizard-step-circle">{step}</div>
+                <div className="au-wizard-step-label">{getStepTitle(step)}</div>
               </div>
+            ))}
+          </div>
 
-              {/* Step Content */}
-              <div className="au-wizard-content">
+          {/* Step Content */}
+          <div className="au-wizard-content">
                 {currentStep === 1 && (
                   <>
                     <div className="au-form-group">
@@ -839,71 +820,60 @@ const AdminUsers = () => {
                     )}
                   </>
                 )}
-              </div>
-            </div>
-            <div className="au-modal-footer">
-              <button
-                className="au-btn ghost"
-                onClick={() => {
-                  if (currentStep > 1) {
-                    goToPreviousStep();
-                  } else {
-                    setShowEdit(false);
-                  }
-                }}
-              >
-                {currentStep === 1 ? 'Cancel' : 'Back'}
-              </button>
-              <button
-                className="au-btn primary"
-                onClick={() => {
-                  if (currentStep === getTotalSteps()) {
-                    handleSaveUser();
-                  } else {
-                    goToNextStep();
-                  }
-                }}
-                disabled={editSaving || !validateCurrentStep()}
-              >
-                {currentStep === getTotalSteps()
-                  ? (editSaving ? 'Saving…' : (editMode==='create' ? 'Create User' : 'Save Changes'))
-                  : (editSaving ? 'Saving…' : 'Next Step')}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        </ResponsiveModal.Body>
+        <ResponsiveModal.Footer>
+          <ResponsiveButton
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => {
+              if (currentStep > 1) {
+                goToPreviousStep();
+              } else {
+                setShowEdit(false);
+              }
+            }}
+          >
+            {currentStep === 1 ? 'Cancel' : 'Back'}
+          </ResponsiveButton>
+          <ResponsiveButton
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              if (currentStep === getTotalSteps()) {
+                handleSaveUser();
+              } else {
+                goToNextStep();
+              }
+            }}
+            disabled={editSaving || !isCurrentStepValid()}
+          >
+            {currentStep === getTotalSteps()
+              ? (editSaving ? 'Saving…' : (editMode==='create' ? 'Create User' : 'Save Changes'))
+              : (editSaving ? 'Saving…' : 'Next Step')}
+          </ResponsiveButton>
+        </ResponsiveModal.Footer>
+      </ResponsiveModal>
 
       {/* Confirm Deactivate / Reactivate */}
-      {showConfirm && confirmUser && (
-        <div className="au-modal-backdrop" onClick={e => { if (e.target===e.currentTarget) { setShowConfirm(false); setConfirmUser(null); } }}>
-          <div className="au-modal sm">
-            <div className="au-modal-header">
-              <span className="au-modal-title">{(confirmUser.status||'active')==='active' ? 'Deactivate' : 'Reactivate'} User</span>
-              <button className="au-modal-close" onClick={() => { setShowConfirm(false); setConfirmUser(null); }}><FaTimes /></button>
-            </div>
-            <div className="au-modal-body au-confirm-body">
-              <div className="au-confirm-icon">
-                <FaExclamationTriangle style={{color:(confirmUser.status||'active')==='active'?'#e74c3c':'#2ecc71',fontSize:'2.5rem'}} />
-              </div>
-              <div className="au-confirm-title">{(confirmUser.status||'active')==='active'?'Deactivate':'Reactivate'} {confirmUser.name}?</div>
-              <p className="au-confirm-msg">
-                {(confirmUser.status||'active')==='active'
+      <ConfirmationDialog
+        show={!!(showConfirm && confirmUser)}
+        onHide={() => { setShowConfirm(false); setConfirmUser(null); }}
+        onConfirm={handleToggleConfirm}
+        title={`${(confirmUser?.status||'active')==='active' ? 'Deactivate' : 'Reactivate'} User`}
+        message={
+          confirmUser
+            ? `${(confirmUser.status||'active')==='active' ? 'Deactivate' : 'Reactivate'} ${confirmUser.name}? ${
+                (confirmUser.status||'active')==='active'
                   ? 'This will prevent the user from logging in. You can reactivate them later.'
-                  : 'This will restore access for this user.'}
-              </p>
-            </div>
-            <div className="au-modal-footer">
-              <button className="au-btn ghost" onClick={() => { setShowConfirm(false); setConfirmUser(null); }}>Cancel</button>
-              <button
-                className={`au-btn ${(confirmUser.status||'active')==='active'?'danger':'success'}`}
-                onClick={handleToggleConfirm}
-                disabled={toggling}
-              >{toggling?'Please wait…':((confirmUser.status||'active')==='active'?'Deactivate':'Reactivate')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+                  : 'This will restore access for this user.'
+              }`
+            : ''
+        }
+        confirmText={(confirmUser?.status||'active')==='active' ? 'Deactivate' : 'Reactivate'}
+        variant={(confirmUser?.status||'active')==='active' ? 'danger' : 'success'}
+        isLoading={toggling}
+      />
     </PageShell>
   );
 };

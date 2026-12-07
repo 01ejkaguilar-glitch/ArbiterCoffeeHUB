@@ -103,8 +103,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1.5px solid #DEE2E6;
   border-radius: 8px;
   background: transparent;
@@ -266,6 +266,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  min-height: 40px;
   padding: 6px 14px;
   border: 1.5px solid #DEE2E6;
   border-radius: 20px;
@@ -600,13 +601,13 @@
   flex-shrink: 0;
 }
 .pos-qty-btn {
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1.5px solid #DEE2E6;
   background: #fff;
   color: #495057;
-  font-size: 10px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -639,15 +640,21 @@
   color: var(--color-dark-green);
 }
 .pos-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   background: none;
   border: none;
-  color: #CED4DA;
+  color: #9CA6A0;
   cursor: pointer;
-  font-size: 11px;
-  padding: 2px;
-  transition: color 0.15s;
+  font-size: 13px;
+  padding: 6px;
+  border-radius: 8px;
+  transition: color 0.15s, background 0.15s;
 }
-.pos-remove-btn:hover { color: #C41E3A; }
+.pos-remove-btn:hover { color: #C41E3A; background: #FFEBEE; }
 
 /* Discount section */
 .pos-discount-wrap {
@@ -670,7 +677,8 @@
   gap: 6px;
 }
 .pos-disc-chip {
-  padding: 5px 12px;
+  min-height: 38px;
+  padding: 6px 14px;
   border: 1.5px solid #DEE2E6;
   border-radius: 16px;
   background: transparent;
@@ -1310,20 +1318,25 @@ textarea.pos-pay-field {
 }
 
 /* ═══ RESPONSIVE ═══ */
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
+  .pos-root { height: calc(100vh - 56px); }
+  .pos-qty-btn,
+  .pos-remove-btn,
+  .pos-cat-pill,
+  .pos-disc-chip { min-height: 44px; min-width: 44px; }
   .pos-order-panel { width: clamp(280px, 35vw, 340px); }
   .pos-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
 
-@media (max-width: 768px) {
-  .pos-body { flex-direction: column; }
+@media (max-width: 767.98px) {
+  .pos-root { height: auto; min-height: calc(100vh - 56px); overflow-y: auto; }
+  .pos-body { flex-direction: column; overflow: visible; }
   .pos-order-panel {
     width: 100%;
-    max-height: 50vh;
+    max-height: none;
     border-left: none;
     border-top: 1px solid #E9ECEF;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow-y: visible;
   }
   .pos-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .pos-header { padding: 0 12px; gap: 10px; }

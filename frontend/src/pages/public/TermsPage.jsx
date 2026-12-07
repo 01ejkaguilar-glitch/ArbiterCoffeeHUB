@@ -7,6 +7,7 @@ import {
 import { FaFileContract, FaShoppingCart, FaUserCog, FaUndoAlt, FaBan, FaGavel } from 'react-icons/fa';
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const sections = [
   {
@@ -53,12 +54,14 @@ function TermsPage() {
       />
       <BreadcrumbSchema items={[{ name: 'Home', url: '/' }, { name: 'Terms of Service', url: '/terms' }]} />
 
-      <div className="page-header-modern">
-        <ResponsiveContainer>
-          <h1>Terms of Service</h1>
-          <p>Please read these terms carefully before using the Arbiter Coffee Shop platform.</p>
-        </ResponsiveContainer>
-      </div>
+      <PublicPageHeader
+        variant="compact"
+        eyebrow="Legal"
+        title="Terms of Service"
+        subtitle="Please read these terms carefully before using the Arbiter Coffee Shop platform."
+        headingId="terms-heading"
+        className="mb-0"
+      />
 
       <section className="section-modern">
         <ResponsiveContainer>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal } from 'react-bootstrap';
+import { Modal } from '@/components/responsive';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaShoppingCart, FaMinus, FaPlus, FaTimes, FaHeart, FaRegHeart, FaExternalLinkAlt, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
@@ -174,7 +174,7 @@ const QuickViewModal = ({
                   <h2 id="quick-view-title" className="quick-view-title">{product.name}</h2>
 
                   <div className="quick-view-price">
-                    ₱{(parseFloat(product.price) || 0).toFixed(2)}
+                    â‚±{(parseFloat(product.price) || 0).toFixed(2)}
                   </div>
 
                   <div className="qvm-stock">
@@ -232,10 +232,10 @@ const QuickViewModal = ({
                         onClick={handleAddToCart}
                         disabled={isAddingToCart}
                       >
-                        {isAddingToCart ? 'Adding…' : (
+                        {isAddingToCart ? 'Addingâ€¦' : (
                           <>
                             <FaShoppingCart size={14} />
-                            Add to Cart · ₱{((parseFloat(product.price) || 0) * quantity).toFixed(2)}
+                            Add to Cart Â· â‚±{((parseFloat(product.price) || 0) * quantity).toFixed(2)}
                           </>
                         )}
                       </button>

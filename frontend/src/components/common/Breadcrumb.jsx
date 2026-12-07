@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Breadcrumb as BSBreadcrumb } from 'react-bootstrap';
+import { Breadcrumb as BSBreadcrumb } from '@/components/responsive';
 import { Link, useLocation } from 'react-router-dom';
 import { FaHome } from 'react-icons/fa';
 

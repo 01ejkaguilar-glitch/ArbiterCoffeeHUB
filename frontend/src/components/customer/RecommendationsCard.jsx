@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Spinner, Alert, Button, Row, Col } from 'react-bootstrap';
+import { Card, Spinner, Alert, Button, Row, Col } from '@/components/responsive';
 import { FaLightbulb, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import apiService from '../../services/api.service';
@@ -80,7 +80,7 @@ const RecommendationsCard = () => {
                         <h6 className="mb-1 fw-bold">{recommendation.product.name}</h6>
                         <p className="mb-2 text-muted small">{recommendation.product.description}</p>
                         <div className="d-flex align-items-center justify-content-between">
-                          <span className="fw-bold text-primary">₱{recommendation.product.price}</span>
+                          <span className="fw-bold text-primary">â‚±{recommendation.product.price}</span>
                           <div className="d-flex align-items-center">
                             <FaStar className="text-warning me-1" size={12} />
                             <small className="text-muted">{recommendation.product.rating || '4.5'}</small>

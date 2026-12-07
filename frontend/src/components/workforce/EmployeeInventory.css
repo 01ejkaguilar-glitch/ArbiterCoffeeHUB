@@ -357,6 +357,8 @@
 }
 .ic-type-badge.bar        { background: var(--wf-tint, #E8F5E9); color: var(--wf-primary, #006837); }
 .ic-type-badge.kitchen    { background: #fef3c7; color: #92400e; }
+.ic-type-badge.baking     { background: #FFF9E6; color: #9B6B00; }
+.ic-type-badge.deli       { background: #E3F2FD; color: #0D5F8F; }
 .ic-type-badge.packaging  { background: #f3f4f6; color: #4A4A4A; }
 .ic-type-badge.cleaning   { background: #f0fdf4; color: #14532d; }
 .ic-type-badge.stationery { background: #f3f4f6; color: #6b7280; }
@@ -419,8 +421,8 @@
   gap: .5rem;
 }
 .ic-adj-btn {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: 1.5px solid #e5e7eb;
   border-radius: 8px;
   background: #f9fafb;
@@ -428,10 +430,17 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: .8rem;
+  font-size: .85rem;
   color: #374151;
   transition: all .15s;
   flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .ic-adj-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 .ic-adj-btn:hover { border-color: var(--wf-primary, #006837); color: var(--wf-primary, #006837); background: #f0fdf4; }
 .ic-adj-btn:active { transform: scale(.92); }

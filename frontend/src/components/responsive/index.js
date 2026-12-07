@@ -1,5 +1,6 @@
 export { default as ResponsiveAlert } from './Alert';
 export { default as ResponsiveBadge } from './Badge';
+export { default as ResponsiveBreadcrumb } from './Breadcrumb';
 export { default as ResponsiveButton } from './Button';
 export { default as ResponsiveCard } from './Card';
 export { default as ResponsiveCol } from './Col';
@@ -20,3 +21,25 @@ export { default as ResponsiveStack } from './Stack';
 export { default as ResponsiveTab } from './Tab';
 export { default as ResponsiveTabs } from './Tabs';
 export { default as ResponsiveTable } from './Table';
+
+// Encapsulated Bootstrap adapter re-exports for feature components
+export {
+  Alert,
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Container,
+  Dropdown,
+  Form,
+  InputGroup,
+  ListGroup,
+  Modal,
+  Pagination,
+  ProgressBar,
+  Row,
+  Spinner,
+  Tab,
+  Tabs,
+} from './bootstrapBridge';

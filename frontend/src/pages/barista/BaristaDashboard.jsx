@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FaClock,
   FaUtensils,
@@ -97,6 +98,7 @@ const SkeletonLoader = () => (
    BARISTA DASHBOARD
    ════════════════════════════════════════════════════════════════════ */
 const BaristaDashboard = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { showOrderNotification } = useNotificationSystem();
 
@@ -388,10 +390,7 @@ const BaristaDashboard = () => {
                         <ResponsiveButton
                           variant="outline-primary"
                           size="sm"
-                          onClick={() => {
-                            // In a real app, this might show all orders or open order management
-                            showOrderNotification('Viewing all orders', 'info');
-                          }}
+                          onClick={() => navigate('/barista/order-queue')}
                         >
                           <FaEye /> View All
                         </ResponsiveButton>

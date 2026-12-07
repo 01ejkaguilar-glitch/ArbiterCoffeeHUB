@@ -3,8 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaExclamationCircle, FaTimes } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/animations/Toast';
-import { FadeIn, SlideInUp } from '../../components/animations/AnimationWrappers';
-import './Auth.css';
+import AuthSplitLayout from './components/AuthSplitLayout';
 import {
   ResponsiveForm,
   ResponsiveRow,
@@ -48,36 +47,8 @@ const LoginPage = () => {
   }, [email, password, rememberMe, login, toast, navigate, returnUrl]);
 
   return (
-    <main role="main" className="auth-page">
-      {/* ── Brand Panel (desktop only) ── */}
-      <div className="auth-brand-panel" aria-hidden="true">
-        <div className="auth-brand-content">
-          <img
-            src="/assets/arbiter-logo-white.png"
-            alt=""
-            className="auth-brand-logo"
-          />
-          <h2 className="auth-brand-title">Arbiter Coffee</h2>
-          <p className="auth-brand-tagline">
-            Premium artisan coffee, crafted with care and delivered to&nbsp;your&nbsp;door.
-          </p>
-        </div>
-        <div className="auth-brand-decoration" />
-        <div className="auth-brand-decoration-sm" />
-      </div>
-
-      {/* ── Form Panel ── */}
-      <div className="auth-form-panel">
-        <div className="auth-form-container">
-          <FadeIn duration={0.3}>
-            {/* Mobile brand header */}
-            <div className="auth-mobile-brand">
-              <img src="/assets/arbiter-logo.png" alt="" className="auth-mobile-logo" />
-              <span className="auth-mobile-name">Arbiter Coffee</span>
-            </div>
-
-            <SlideInUp duration={0.4} delay={0.05}>
-              <header className="auth-header">
+    <AuthSplitLayout>
+      <header className="auth-header">
                 <h1 id="login-heading" className="auth-heading">Welcome Back</h1>
                 <p className="auth-subheading">Sign in to your account to continue</p>
               </header>
@@ -146,7 +117,6 @@ const LoginPage = () => {
                           className="auth-password-toggle"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          tabIndex={-1}
                         >
                           {showPassword ? <FaEyeSlash /> : <FaEye />}
                         </button>
@@ -194,11 +164,7 @@ const LoginPage = () => {
                   Create one
                 </Link>
               </p>
-            </SlideInUp>
-          </FadeIn>
-        </div>
-      </div>
-    </main>
+    </AuthSplitLayout>
   );
 };
 

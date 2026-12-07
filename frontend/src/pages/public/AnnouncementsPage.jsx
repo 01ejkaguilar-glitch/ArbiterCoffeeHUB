@@ -15,8 +15,11 @@ import apiService from '../../services/api.service';
 import { API_ENDPOINTS } from '../../config/api';
 import LoadingFallback from '../../components/common/LoadingFallback';
 import SEO from '../../components/SEO';
+import { useToast } from '../../components/animations/Toast';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
 
 const AnnouncementsPage = () => {
+  const toast = useToast();
   const [announcements, setAnnouncements] = useState([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -106,7 +109,7 @@ const AnnouncementsPage = () => {
     // For platforms that don't support direct sharing, copy to clipboard instead
     if (platform === 'instagram') {
       navigator.clipboard?.writeText(decodeURIComponent(url))
-        .then(() => alert('Link copied! Share it on Instagram.'))
+        .then(() => toast.success('Link copied! Share it on Instagram.'))
         .catch(() => window.open(shareUrls[platform], '_blank', 'width=600,height=400'));
       return;
     }
@@ -131,20 +134,12 @@ const AnnouncementsPage = () => {
         type="website"
       />
       
-      {/* Hero Section */}
-      <section aria-labelledby="announcements-hero-heading" className="hero-section">
-        <ResponsiveContainer>
-            <ResponsiveRow className="align-items-center">
-              <ResponsiveCol lg={8} className="mx-auto text-center">
-                <span className="hero-eyebrow">Stay Updated</span>
-                <h1 id="announcements-hero-heading" className="hero-title">Announcements</h1>
-                <p className="hero-subtitle">
-                  Stay updated with our latest news, promotions, and events
-                </p>
-              </ResponsiveCol>
-            </ResponsiveRow>
-          </ResponsiveContainer>
-      </section>
+      <PublicPageHeader
+        headingId="announcements-hero-heading"
+        eyebrow="Stay Updated"
+        title="Announcements"
+        subtitle="Stay updated with our latest news, promotions, and events"
+      />
 
       <ResponsiveContainer className="py-5">
         {/* Filters and Search */}

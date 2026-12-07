@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Spinner } from 'react-bootstrap';
+import { Card, Spinner } from '@/components/responsive';
 import { AnimatedButton } from '../animations/AnimationWrappers';
 
 function OrderSummary({ cart, subtotal, deliveryFee, total, loading, onPlaceOrder, canOrder }) {
@@ -14,10 +14,10 @@ function OrderSummary({ cart, subtotal, deliveryFee, total, loading, onPlaceOrde
             <div key={index} className="d-flex justify-content-between mb-2">
               <div className="flex-grow-1">
                 <div className="fw-bold">{item.product?.name || 'Product'}</div>
-                <div className="text-muted small">Qty: {item.quantity} x ₱{parseFloat(item.unit_price).toFixed(2)}</div>
+                <div className="text-muted small">Qty: {item.quantity} x â‚±{parseFloat(item.unit_price).toFixed(2)}</div>
               </div>
               <div className="fw-bold">
-                ₱{(item.unit_price * item.quantity).toFixed(2)}
+                â‚±{(item.unit_price * item.quantity).toFixed(2)}
               </div>
             </div>
           ))}
@@ -27,16 +27,16 @@ function OrderSummary({ cart, subtotal, deliveryFee, total, loading, onPlaceOrde
 
         <div className="d-flex justify-content-between mb-2">
           <span>Subtotal:</span>
-          <span>₱{subtotal.toFixed(2)}</span>
+          <span>â‚±{subtotal.toFixed(2)}</span>
         </div>
         <div className="d-flex justify-content-between mb-2">
           <span>Delivery Fee:</span>
-          <span>₱{deliveryFee.toFixed(2)}</span>
+          <span>â‚±{deliveryFee.toFixed(2)}</span>
         </div>
         <hr />
         <div className="d-flex justify-content-between mb-4">
           <span className="fw-bold">Total:</span>
-          <span className="fw-bold fs-5">₱{total.toFixed(2)}</span>
+          <span className="fw-bold fs-5">â‚±{total.toFixed(2)}</span>
         </div>
         <AnimatedButton
           variant="success"

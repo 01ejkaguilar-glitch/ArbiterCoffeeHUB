@@ -297,14 +297,14 @@ const CustomerDashboard = () => {
       .sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [recentOrders]);
 
-  // Animation variant for motion components
-  const fadeUp = useMemo(() => {
-    return {
-      initial: { y: 20, opacity: 0 },
-      animate: { y: 0, opacity: 1 },
-      transition: { duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }
-    };
-  }, []);
+  const fadeUp = useMemo(() => ({
+    hidden: { y: 20, opacity: 0 },
+    visible: (i = 0) => ({
+      y: 0,
+      opacity: 1,
+      transition: { delay: Math.min(i, 6) * 0.04, duration: 0.4, ease: [0.25, 0.1, 0.25, 1] },
+    }),
+  }), []);
 
   const fetchDashboard = async () => {
     try {

@@ -9,20 +9,12 @@ import { API_ENDPOINTS } from '../../config/api';
 import apiService from '../../services/api.service';
 import { useNotificationSystem } from '../common/NotificationSystem';
 import './EmployeeInventory.css';
-import { DEFAULT_THEME } from '../../constants/workforceThemes';
+import { DEFAULT_THEME, KITCHEN_INVENTORY_TYPES } from '../../constants/workforceThemes';
+export { KITCHEN_INVENTORY_TYPES };
 
 /* ── Default Constants (Barista) ──────────────────────────── */
 export const BARISTA_INVENTORY_TYPES = [
   { key: 'bar',        label: 'Bar',         icon: FaCoffee    },
-  { key: 'kitchen',    label: 'Kitchen',     icon: FaUtensils  },
-  { key: 'baking',     label: 'Baking',      icon: FaCookieBite },
-  { key: 'deli',       label: 'Deli Frozen', icon: FaSnowflake },
-  { key: 'packaging',  label: 'Packaging',   icon: FaBox       },
-  { key: 'cleaning',   label: 'Cleaning',    icon: FaSprayCan  },
-  { key: 'stationery', label: 'Stationery',  icon: FaPencilAlt },
-];
-
-export const KITCHEN_INVENTORY_TYPES = [
   { key: 'kitchen',    label: 'Kitchen',     icon: FaUtensils  },
   { key: 'baking',     label: 'Baking',      icon: FaCookieBite },
   { key: 'deli',       label: 'Deli Frozen', icon: FaSnowflake },

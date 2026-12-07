@@ -1,18 +1,23 @@
 import React from 'react';
-import { ResponsiveContainer, ResponsiveButton } from '../../components/responsive';
 import { Link } from 'react-router-dom';
+import { FaArrowLeft } from 'react-icons/fa';
+import PageShell from '../../components/layout/PageShell';
+import CustomerInsightsCard from '../../components/customer/CustomerInsightsCard';
+import { ResponsiveButton } from '../../components/responsive';
 
 const CustomerInsightsPage = () => {
   return (
-    <main role="main">
-      <ResponsiveContainer className="py-5 text-center">
-        <h1>Customer Insights</h1>
-        <p className="text-muted">This page was simplified to restore a working frontend build.</p>
-        <ResponsiveButton as={Link} to="/customer/dashboard" variant="primary">
-          Back to Dashboard
+    <PageShell
+      title="My Coffee Insights"
+      subtitle="Personalized taste profile, engagement tier, and ordering trends"
+      headerRight={
+        <ResponsiveButton as={Link} to="/customer/dashboard" variant="outline-secondary" size="sm">
+          <FaArrowLeft className="me-1" /> Back to Dashboard
         </ResponsiveButton>
-      </ResponsiveContainer>
-    </main>
+      }
+    >
+      <CustomerInsightsCard />
+    </PageShell>
   );
 };
 

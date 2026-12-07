@@ -6,13 +6,13 @@ import {
   ResponsiveTable,
   ResponsiveAlert,
   ResponsiveSpinner,
-  ResponsiveBadge,
-  ResponsiveContainer
+  ResponsiveBadge
 } from '@/components/responsive';
 import ResponsiveRow from '@/components/responsive/Row';
 import ResponsiveCol from '@/components/responsive/Col';
 import ResponsiveTabs from '@/components/responsive/Tabs';
 import ResponsiveTab from '@/components/responsive/Tab';
+import PageShell from '../../components/layout/PageShell';
 // Note: We're keeping Bootstrap's Tab/Tabs for now as they're primarily layout/components
 // and we don't have responsive equivalents yet
 import { FaFileDownload, FaFilter, FaCoffee, FaTasks, FaUserClock, FaBriefcase } from 'react-icons/fa';
@@ -492,29 +492,23 @@ const AdminReports = () => {
   };
 
   return (
-    <ResponsiveContainer className="py-5">
-      <ResponsiveRow className="mb-4">
-        <ResponsiveCol>
-          <div className="d-flex justify-content-between align-items-center">
-            <div>
-              <h1 className="display-5 fw-bold">Reports & Analytics</h1>
-              <p className="lead text-muted">View comprehensive reports and export data</p>
-            </div>
-            <ResponsiveButton
-              variant="success"
-              size="lg"
-              onClick={() => handleExport('csv')}
-              disabled={loading || !reportData}
-            >
-              <FaFileDownload className="me-2" />
-              Export CSV
-            </ResponsiveButton>
-          </div>
-        </ResponsiveCol>
-      </ResponsiveRow>
-
+    <PageShell
+      title="Reports & Analytics"
+      subtitle="View comprehensive reports and export data"
+      headerRight={
+        <ResponsiveButton
+          variant="primary"
+          size="md"
+          onClick={() => handleExport('csv')}
+          disabled={loading || !reportData}
+        >
+          <FaFileDownload className="me-2" />
+          Export CSV
+        </ResponsiveButton>
+      }
+    >
       {alert.show && (
-        <ResponsiveAlert show={alert.show} onHide={() => setAlert({ show: false, message: '', type: '' })} message={alert.message} type={alert.type} />
+        <ResponsiveAlert show={alert.show} onHide={() => setAlert({ show: false, message: '', type: '' })} message={alert.message} type={alert.type} className="mb-4" />
       )}
 
       {/* Filters */}
@@ -623,7 +617,7 @@ const AdminReports = () => {
           )}
         </ResponsiveCard.Body>
       </ResponsiveCard>
-    </ResponsiveContainer>
+    </PageShell>
   );
 };
 

@@ -252,8 +252,8 @@
 .lr-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.35);
-  z-index: 999;
+  background: rgba(26, 26, 26, 0.45);
+  z-index: 1054;
 }
 .lr-drawer {
   position: fixed;
@@ -263,8 +263,8 @@
   max-width: 95vw;
   height: 100vh;
   background: #fff;
-  box-shadow: -4px 0 24px rgba(0,0,0,.12);
-  z-index: 1000;
+  box-shadow: -4px 0 24px rgba(0,0,0,.16);
+  z-index: 1055;
   display: flex;
   flex-direction: column;
   animation: lr-slide-right 0.2s ease;
@@ -446,23 +446,18 @@
 
   .lr-filter-tab {
     min-height: 44px;
-    padding: 0.75rem 1rem;
+    padding: 0.625rem 1rem;
     display: flex;
     align-items: center;
   }
 
   .lr-badge {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0.75rem 1rem;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
   }
 
   .lr-duration-hint {
-    min-height: 44px;
-    padding: 0.75rem 1rem;
     display: flex;
     align-items: center;
   }

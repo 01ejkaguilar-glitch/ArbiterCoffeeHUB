@@ -569,3 +569,10 @@
 }
 .oq-dialog-footer .oq-btn.cancel { flex: 0 0 auto; padding: .42rem 1.1rem; }
 
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+

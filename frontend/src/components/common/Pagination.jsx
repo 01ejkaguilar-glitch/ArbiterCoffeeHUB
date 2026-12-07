@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pagination as BSPagination, Form } from 'react-bootstrap';
+import { Pagination as BSPagination, Form } from '@/components/responsive';
 
 /**
  * Pagination Component

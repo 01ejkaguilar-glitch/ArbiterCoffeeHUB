@@ -28,7 +28,7 @@ const Drawer = ({ task, onClose, onUpdate, updating, theme }) => {
   return (
     <div
   className="mt-overlay"
-  tabindex="0"
+  tabIndex={0}
   role="button"
   aria-label="Close task drawer"
   onClick={(e) => e.target === e.currentTarget && onClose()}

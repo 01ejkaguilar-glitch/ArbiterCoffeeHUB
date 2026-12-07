@@ -81,22 +81,29 @@ ResponsiveForm.Control.propTypes = {
 
 ResponsiveForm.Checkbox = ({
   children,
+  label,
   className = '',
+  id,
   ...props
 }) => (
-  <div className={`form-check ${className}`} {...props}>
+  <div className={`form-check ${className}`}>
     <input
+      id={id}
       className="form-check-input"
       type="checkbox"
       {...props}
     />
-    <label className="form-check-label">{children}</label>
+    <label className="form-check-label" htmlFor={id}>
+      {label || children}
+    </label>
   </div>
 );
 
 ResponsiveForm.Checkbox.propTypes = {
   children: PropTypes.node,
-  className: PropTypes.string
+  label: PropTypes.node,
+  className: PropTypes.string,
+  id: PropTypes.string,
 };
 
 ResponsiveForm.Text = ({

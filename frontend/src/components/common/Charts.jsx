@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card } from 'react-bootstrap';
+import { Card } from '@/components/responsive';
 import { 
   FaChartLine, FaChartBar, FaChartPie, FaChartArea 
 } from 'react-icons/fa';
@@ -231,7 +231,7 @@ export const StatsCard = ({ icon: Icon, title, value, trend, trendValue, color =
             <h2 className="mb-0">{value}</h2>
             {trendValue && (
               <small className={`text-${trendColor}`}>
-                {trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→'} {trendValue}
+                {trend === 'up' ? 'â†‘' : trend === 'down' ? 'â†“' : 'â†’'} {trendValue}
               </small>
             )}
           </div>

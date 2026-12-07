@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParam
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { NotificationCenterProvider } from './context/NotificationContext';
 import { NotificationProvider } from './components/common/NotificationSystem';
@@ -15,7 +15,11 @@ import DashboardRedirect from './components/common/DashboardRedirect';
 import { FeedbackModalProvider } from './context/FeedbackModalContext';
 import EmployeeInventory, { KITCHEN_INVENTORY_TYPES } from './components/workforce/EmployeeInventory';
 import EmployeeMyPerformance from './components/workforce/EmployeeMyPerformance';
-import { KITCHEN_THEME } from './constants/workforceThemes';
+import EmployeeAttendance from './components/workforce/EmployeeAttendance';
+import EmployeeMyTasks from './components/workforce/EmployeeMyTasks';
+import EmployeeMyShifts from './components/workforce/EmployeeMyShifts';
+import EmployeeLeaveRequest from './components/workforce/EmployeeLeaveRequest';
+import { DEFAULT_THEME, KITCHEN_THEME } from './constants/workforceThemes';
 import { API_ENDPOINTS } from './config/api';
 import apiService from './services/api.service';
 import NotificationCenter from './pages/notifications/NotificationCenter';
@@ -76,19 +80,11 @@ import TrainingInsights from './pages/barista/TrainingInsights';
 import CompletedOrders from './pages/barista/CompletedOrders';
 import TodaysOriginManagement from './pages/barista/TodaysOriginManagement';
 import PosPage from './pages/barista/PosPage';
-import BaristaAttendance from './pages/barista/BaristaAttendance';
-import MyTasks from './pages/barista/MyTasks';
-import MyShifts from './pages/barista/MyShifts';
-import LeaveRequest from './pages/barista/LeaveRequest';
 
 import KitchenLayout from './components/layout/KitchenLayout';
 import KitchenDashboard from './pages/kitchen/KitchenDashboard';
 import FoodOrderQueue from './pages/kitchen/FoodOrderQueue';
 import CompletedFoodOrders from './pages/kitchen/CompletedFoodOrders';
-import KitchenAttendance from './pages/kitchen/KitchenAttendance';
-import KitchenMyTasks from './pages/kitchen/KitchenMyTasks';
-import KitchenMyShifts from './pages/kitchen/KitchenMyShifts';
-import KitchenLeaveRequest from './pages/kitchen/KitchenLeaveRequest';
 
 import NotFound from './pages/NotFound';
 
@@ -170,6 +166,15 @@ function App() {
   );
 }
 
+function CartLayout({ children }) {
+  const { isAuthenticated, user } = useAuth();
+  const isCustomer = user?.role === 'customer' || user?.roles?.includes('customer');
+  if (isAuthenticated && isCustomer) {
+    return <CustomerLayout>{children}</CustomerLayout>;
+  }
+  return <PublicLayout>{children}</PublicLayout>;
+}
+
 function AnimatedRoutes() {
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -201,7 +206,7 @@ function AnimatedRoutes() {
     if (pathname.startsWith('/admin')) return 'admin';
     if (pathname.startsWith('/barista')) return 'barista';
     if (pathname.startsWith('/kitchen')) return 'kitchen';
-    if (pathname.startsWith('/customer') || pathname.startsWith('/orders') || pathname === '/cart' || pathname === '/profile' || pathname === '/checkout') return 'customer';
+    if (pathname.startsWith('/customer') || pathname.startsWith('/orders') || pathname.startsWith('/notifications') || pathname === '/cart' || pathname === '/profile' || pathname === '/checkout') return 'customer';
     if (pathname.startsWith('/auth') || pathname === '/login' || pathname === '/register' || pathname === '/forgot-password' || pathname === '/reset-password') return 'auth';
     if (pathname.startsWith('/products') || pathname === '/' || pathname === '/about' || pathname === '/announcements' || pathname === '/inquiries' || pathname === '/contact') return 'public';
     return 'public'; // default
@@ -230,14 +235,14 @@ function AnimatedRoutes() {
       exit: { opacity: 0, x: 20, transition: { duration: 0.2, ease: [0.43, 0.13, 0.23, 0.96] } }
     },
     barista: {
-      initial: { opacity: 0, x: 20 },
-      animate: { opacity: 1, x: 0, transition: { duration: 0.3, ease: [0.43, 0.13, 0.23, 0.96] } },
-      exit: { opacity: 0, x: -20, transition: { duration: 0.2, ease: [0.43, 0.13, 0.23, 0.96] } }
+      initial: { opacity: 0, y: 10 },
+      animate: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.43, 0.13, 0.23, 0.96] } },
+      exit: { opacity: 0, y: -10, transition: { duration: 0.2, ease: [0.43, 0.13, 0.23, 0.96] } }
     },
     kitchen: {
-      initial: { opacity: 0, scale: 0.95 },
-      animate: { opacity: 1, scale: 1, transition: { duration: 0.3, ease: [0.43, 0.13, 0.23, 0.96] } },
-      exit: { opacity: 0, scale: 0.95, transition: { duration: 0.2, ease: [0.43, 0.13, 0.23, 0.96] } }
+      initial: { opacity: 0, y: 10 },
+      animate: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.43, 0.13, 0.23, 0.96] } },
+      exit: { opacity: 0, y: -10, transition: { duration: 0.2, ease: [0.43, 0.13, 0.23, 0.96] } }
     }
   };
 
@@ -491,9 +496,9 @@ function AnimatedRoutes() {
               animate="animate"
               exit="exit"
             >
-              <PublicLayout>
+              <CartLayout>
                 <CartPage />
-              </PublicLayout>
+              </CartLayout>
             </motion.div>
           }
         />
@@ -578,18 +583,7 @@ function AnimatedRoutes() {
         />
         <Route
           path="/customer/cart"
-          element={
-            <motion.div
-              variants={getRouteVariants('/customer/cart')}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <CustomerLayout>
-                <CartPage />
-              </CustomerLayout>
-            </motion.div>
-          }
+          element={<Navigate to="/cart" replace />}
         />
         <Route
           path="/customer/checkout"
@@ -995,7 +989,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <BaristaAttendance />
+                <EmployeeAttendance theme={DEFAULT_THEME} />
               </BaristaLayout>
             </motion.div>
           }
@@ -1010,7 +1004,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <MyTasks />
+                <EmployeeMyTasks theme={DEFAULT_THEME} />
               </BaristaLayout>
             </motion.div>
           }
@@ -1025,7 +1019,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <MyShifts />
+                <EmployeeMyShifts theme={DEFAULT_THEME} />
               </BaristaLayout>
             </motion.div>
           }
@@ -1040,7 +1034,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <BaristaLayout>
-                <LeaveRequest />
+                <EmployeeLeaveRequest theme={DEFAULT_THEME} />
               </BaristaLayout>
             </motion.div>
           }
@@ -1139,7 +1133,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <KitchenLayout>
-                <KitchenAttendance />
+                <EmployeeAttendance theme={KITCHEN_THEME} />
               </KitchenLayout>
             </motion.div>
           }
@@ -1154,7 +1148,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <KitchenLayout>
-                <KitchenMyTasks />
+                <EmployeeMyTasks theme={KITCHEN_THEME} />
               </KitchenLayout>
             </motion.div>
           }
@@ -1169,7 +1163,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <KitchenLayout>
-                <KitchenMyShifts />
+                <EmployeeMyShifts theme={KITCHEN_THEME} />
               </KitchenLayout>
             </motion.div>
           }
@@ -1184,7 +1178,7 @@ function AnimatedRoutes() {
               exit="exit"
             >
               <KitchenLayout>
-                <KitchenLeaveRequest />
+                <EmployeeLeaveRequest theme={KITCHEN_THEME} />
               </KitchenLayout>
             </motion.div>
           }
@@ -1218,7 +1212,9 @@ function AnimatedRoutes() {
               animate="animate"
               exit="exit"
             >
-              <NotFound />
+              <PublicLayout>
+                <NotFound />
+              </PublicLayout>
             </motion.div>
           }
         />

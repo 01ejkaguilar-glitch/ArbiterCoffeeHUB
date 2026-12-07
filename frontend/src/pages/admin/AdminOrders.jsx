@@ -15,7 +15,6 @@ import { useNotificationSystem } from '../../components/common/NotificationSyste
 import useApiError from '../../hooks/useApiError';
 import PageShell from '../../components/layout/PageShell';
 import { exportToCSV } from '../../utils/exportUtils';
-import './AdminOrders.css';
 
 const ORDER_STATUSES = [
   { value: 'pending',               label: 'Pending' },
@@ -297,11 +296,11 @@ const AdminOrders = () => {
   const handleExportCSV = () => {
     const exportData = orders.map(order => ({
       'Order #': order.order_number,
-      Customer: order.user?.name || '—',
+      Customer: order.user?.name || 'â€”',
       'Date & Time': new Date(order.created_at).toLocaleString(),
       Status: order.status,
       Total: parseFloat(order.total_amount).toFixed(2),
-      Type: order.order_type || '—'
+      Type: order.order_type || 'â€”'
     }));
     exportToCSV(exportData, `orders-${new Date().toISOString().split('T')[0]}.csv`);
   };
@@ -342,11 +341,11 @@ const AdminOrders = () => {
               ${orders.map(order => `
                 <tr>
                   <td>${order.order_number}</td>
-                  <td>${order.user?.name || '—'}</td>
+                  <td>${order.user?.name || 'â€”'}</td>
                   <td>${new Date(order.created_at).toLocaleString()}</td>
                   <td>${order.status}</td>
-                  <td>₱${parseFloat(order.total_amount).toFixed(2)}</td>
-                  <td>${order.order_type || '—'}</td>
+                  <td>â‚±${parseFloat(order.total_amount).toFixed(2)}</td>
+                  <td>${order.order_type || 'â€”'}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -428,7 +427,7 @@ const AdminOrders = () => {
     [...new Set(orders.map(o => o.order_type).filter(Boolean))],
     [orders]);
 
-  // ── Page number range (show at most 5 page buttons) ──────────
+  // â”€â”€ Page number range (show at most 5 page buttons) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const pageButtons = useMemo(() => {
     const total = meta.last_page;
     if (total <= 1) return [];
@@ -607,7 +606,7 @@ const AdminOrders = () => {
             <input
               type="search"
               className="ao-search-input"
-              placeholder="Search order #, customer…"
+              placeholder="Search order #, customerâ€¦"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -652,7 +651,7 @@ const AdminOrders = () => {
           {/* Column visibility */}
           <div
   className="ao-column-toggle"
-  tabindex="0"
+  tabIndex={0}
   role="button"
   aria-expanded={showColumnDropdown}
   aria-label="Toggle column visibility"
@@ -671,7 +670,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.orderNumber}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, orderNumber: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, orderNumber: e.target.checked }))}
                 />
                 <label className="form-check-label">Order #</label>
               </div>
@@ -680,7 +679,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.customer}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, customer: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, customer: e.target.checked }))}
                 />
                 <label className="form-check-label">Customer</label>
               </div>
@@ -689,7 +688,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.dateTime}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, dateTime: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, dateTime: e.target.checked }))}
                 />
                 <label className="form-check-label">Date & Time</label>
               </div>
@@ -698,7 +697,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.status}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, status: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, status: e.target.checked }))}
                 />
                 <label className="form-check-label">Status</label>
               </div>
@@ -707,7 +706,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.total}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, total: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, total: e.target.checked }))}
                 />
                 <label className="form-check-label">Total</label>
               </div>
@@ -716,7 +715,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.type}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, type: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, type: e.target.checked }))}
                 />
                 <label className="form-check-label">Type</label>
               </div>
@@ -725,7 +724,7 @@ const AdminOrders = () => {
                   className="form-check-input"
                   type="checkbox"
                   checked={columnVisibility.actions}
-                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, actions: e.target.value }))}
+                  onChange={(e) => setColumnVisibility(prev => ({ ...prev, actions: e.target.checked }))}
                 />
                 <label className="form-check-label">Actions</label>
               </div>
@@ -733,7 +732,7 @@ const AdminOrders = () => {
           </div>
 
           <span className="ao-filter-count">
-            {meta.from ?? 0}–{meta.to ?? 0} of {meta.total}
+            {meta.from ?? 0}â€“{meta.to ?? 0} of {meta.total}
           </span>
         </div>
       )}
@@ -787,7 +786,7 @@ const AdminOrders = () => {
                     )}
                     {columnVisibility.customer && (
                       <td>
-                        <div className="ao-customer-name">{order.user?.name || '—'}</div>
+                        <div className="ao-customer-name">{order.user?.name || 'â€”'}</div>
                         {order.user?.email && (
                           <div className="ao-customer-email">{order.user.email}</div>
                         )}
@@ -805,12 +804,12 @@ const AdminOrders = () => {
                     )}
                     {columnVisibility.total && (
                       <td>
-                        <span className="ao-price">₱{parseFloat(order.total_amount).toFixed(2)}</span>
+                        <span className="ao-price">â‚±{parseFloat(order.total_amount).toFixed(2)}</span>
                       </td>
                     )}
                     {columnVisibility.type && (
                       <td>
-                        <span className="ao-type-pill">{order.order_type || '—'}</span>
+                        <span className="ao-type-pill">{order.order_type || 'â€”'}</span>
                       </td>
                     )}
                     {columnVisibility.actions && (
@@ -849,7 +848,7 @@ const AdminOrders = () => {
         </div>
       </div>
 
-      {/* ── Pagination Bar ── */}
+      {/* â”€â”€ Pagination Bar â”€â”€ */}
       {meta.last_page > 1 && (
         <div className="ao-pagination">
           <span className="ao-page-info">
@@ -861,13 +860,13 @@ const AdminOrders = () => {
               onClick={() => setPage(1)}
               disabled={page === 1}
               aria-label="First page"
-            >««</button>
+            >Â«Â«</button>
             <button
               className="ao-page-btn"
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
               aria-label="Previous page"
-            >‹</button>
+            >â€¹</button>
 
             {pageButtons.map((p, i) =>
               typeof p === 'number' ? (
@@ -882,7 +881,7 @@ const AdminOrders = () => {
                   {p}
                 </ResponsiveButton>
               ) : (
-                <span key={p + i} className="ao-page-ellipsis">…</span>
+                <span key={p + i} className="ao-page-ellipsis">â€¦</span>
               )
             )}
 
@@ -891,18 +890,18 @@ const AdminOrders = () => {
               onClick={() => setPage(p => Math.min(meta.last_page, p + 1))}
               disabled={page === meta.last_page}
               aria-label="Next page"
-            >›</button>
+            >â€º</button>
             <button
               className="ao-page-btn"
               onClick={() => setPage(meta.last_page)}
               disabled={page === meta.last_page}
               aria-label="Last page"
-            >»»</button>
+            >Â»Â»</button>
           </div>
         </div>
       )}
 
-      {/* ── Order Detail Modal ── */}
+      {/* â”€â”€ Order Detail Modal â”€â”€ */}
       <ResponsiveModal show={showModal} onHide={() => setShowModal(false)} size="lg" centered>
         <div className="ao-modal-header">
           <h5 className="ao-modal-title">
@@ -921,7 +920,7 @@ const AdminOrders = () => {
               <div className="ao-meta-grid">
                 <div className="ao-meta-chip">
                   <div className="ao-meta-chip-label">Customer</div>
-                  <div className="ao-meta-chip-value">{selectedOrder.user?.name || '—'}</div>
+                  <div className="ao-meta-chip-value">{selectedOrder.user?.name || 'â€”'}</div>
                 </div>
                 <div className="ao-meta-chip">
                   <div className="ao-meta-chip-label">Order Type</div>
@@ -933,7 +932,7 @@ const AdminOrders = () => {
                 </div>
                 <div className="ao-meta-chip">
                   <div className="ao-meta-chip-label">Total Amount</div>
-                  <div className="ao-meta-chip-value ao-price">₱{parseFloat(selectedOrder.total_amount).toFixed(2)}</div>
+                  <div className="ao-meta-chip-value ao-price">â‚±{parseFloat(selectedOrder.total_amount).toFixed(2)}</div>
                 </div>
                 <div className="ao-meta-chip">
                   <div className="ao-meta-chip-label">Date Placed</div>
@@ -962,11 +961,11 @@ const AdminOrders = () => {
                   <tbody>
                     {(selectedOrder.orderItems || []).map(item => (
                       <tr key={item.id}>
-                        <td className="ao-item-name">{item.product?.name || '—'}</td>
+                        <td className="ao-item-name">{item.product?.name || 'â€”'}</td>
                         <td style={{ textAlign: 'center' }}>{item.quantity}</td>
-                        <td style={{ textAlign: 'right' }}>₱{parseFloat(item.unit_price).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }}>â‚±{parseFloat(item.unit_price).toFixed(2)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>
-                          ₱{(parseFloat(item.unit_price) * item.quantity).toFixed(2)}
+                          â‚±{(parseFloat(item.unit_price) * item.quantity).toFixed(2)}
                         </td>
                       </tr>
                     ))}
@@ -974,7 +973,7 @@ const AdminOrders = () => {
                     <tr style={{ background: '#f8f9fa', borderTop: '2px solid #e9ecef' }}>
                       <td colSpan="3" style={{ textAlign: 'right', fontWeight: 700, fontSize: '.8rem', color: '#6b7280', letterSpacing: '.04em' }}>TOTAL</td>
                       <td style={{ textAlign: 'right', fontWeight: 800, color: '#111827' }}>
-                        ₱{parseFloat(selectedOrder.total_amount).toFixed(2)}
+                        â‚±{parseFloat(selectedOrder.total_amount).toFixed(2)}
                       </td>
                     </tr>
                   </tbody>
@@ -1031,7 +1030,7 @@ const AdminOrders = () => {
         )}
       </ResponsiveModal>
 
-      {/* ── Batch Action Modal ── */}
+      {/* â”€â”€ Batch Action Modal â”€â”€ */}
       <ResponsiveModal show={showBatchModal} onHide={() => setShowBatchModal(false)} centered>
         <ResponsiveForm>
           <ResponsiveModal.Header>
@@ -1077,7 +1076,7 @@ const AdminOrders = () => {
         </ResponsiveForm>
       </ResponsiveModal>
 
-      {/* ── Export Modal ── */}
+      {/* â”€â”€ Export Modal â”€â”€ */}
       <ResponsiveModal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
         <ResponsiveForm>
           <ResponsiveModal.Header>

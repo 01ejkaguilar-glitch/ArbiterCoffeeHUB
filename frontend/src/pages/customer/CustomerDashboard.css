@@ -549,16 +549,6 @@
   gap: 0.5rem;
 }
 
-/* Reduced Motion Media Query */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* Rewards Visualization Styles */
 .cdb-rewards-container {
   display: flex;
@@ -724,7 +714,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 0;
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(155, 107, 0, 0.2);
 }
 
 .cdb-expiry-item:last-child {
@@ -739,12 +729,12 @@
 
 .cdb-expiry-amount {
   font-weight: var(--font-weight-bold);
-  color: var(--color-white);
+  color: var(--color-primary-black);
 }
 
 .cdb-expiry-date {
-  color: var(--color-white);
-  opacity: 0.9;
+  color: var(--color-warning);
+  font-weight: var(--font-weight-medium);
 }
 
 .cdb-expiry-action .btn {
@@ -776,15 +766,5 @@
 
   .cdb-expiry-action {
     margin-top: 0.5rem;
-  }
-}
-
-/* Reduced Motion Media Query */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

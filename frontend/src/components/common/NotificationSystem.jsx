@@ -2,19 +2,18 @@
  * Real-time Notification System
  *
  * Bridges WebSocket events into the persistent NotificationCenterProvider
- * and displays ephemeral toast notifications for real-time feedback.
+ * and routes ephemeral toast feedback through the unified ToastProvider.
  */
 
-import React, { useState, createContext, useContext, useCallback, useRef, useEffect } from 'react';
-import { Toast, ToastContainer } from 'react-bootstrap';
-import { FaBell, FaShoppingCart, FaExclamationTriangle, FaCheckCircle } from 'react-icons/fa';
+import React, { createContext, useContext, useCallback } from 'react';
+import { FaShoppingCart, FaExclamationTriangle, FaCheckCircle } from 'react-icons/fa';
 import { useNotifications as useBroadcastNotifications } from '../../hooks/useBroadcast';
 import { useAuth } from '../../context/AuthContext';
 import { useNotificationCenter } from '../../context/NotificationContext';
+import { useToast } from '../animations/Toast';
 
 const ToastNotificationContext = createContext();
 
-// Error Boundary for Notification System
 class NotificationErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -30,9 +29,6 @@ class NotificationErrorBoundary extends React.Component {
   }
 
   render() {
-    if (this.state.hasError) {
-      return this.props.children;
-    }
     return this.props.children;
   }
 }
@@ -46,42 +42,33 @@ export const useNotificationSystem = () => {
 };
 
 export const NotificationProvider = ({ children }) => {
-  const [toasts, setToasts] = useState([]);
   const { user } = useAuth();
   const notificationCenter = useNotificationCenter();
-  const toastsRef = useRef(toasts);
+  const toast = useToast();
 
-  useEffect(() => { toastsRef.current = toasts; }, [toasts]);
-
-  // ─── Toast lifecycle ─────────────────────────────────────
+  // Route all ephemeral toasts through the single unified ToastProvider
   const addToast = useCallback((notification) => {
-    const id = Date.now() + Math.random();
-    const toast = {
-      id,
-      type: notification.type || 'info',
-      title: notification.title || 'Notification',
-      message: notification.message || '',
-      timestamp: new Date(),
-      icon: notification.icon,
-    };
-    setToasts(prev => [toast, ...prev]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 5000);
-  }, []);
+    const rawType = notification?.type || 'info';
+    const mappedType = rawType === 'danger' ? 'error' : rawType;
+    const title = notification?.title;
+    const message = notification?.message;
+    const text = title && message && title !== message
+      ? `${title}: ${message}`
+      : (message || title || 'Notification');
+
+    const fn = toast[mappedType] || toast.info;
+    return fn(text);
+  }, [toast]);
 
   const removeNotification = useCallback((id) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
-  }, []);
+    if (toast.removeToast) toast.removeToast(id);
+  }, [toast]);
 
-  const clearAllNotifications = useCallback(() => {
-    setToasts([]);
-  }, []);
+  const clearAllNotifications = useCallback(() => {}, []);
 
-  // ─── Bridge: push to persistent NotificationCenter + show toast ──
+  // Bridge: push to persistent NotificationCenter + show toast
   const addNotification = useCallback((notification) => {
     addToast(notification);
-    // Also persist in notification center if it has title/message
     if (notification.title && notification.message) {
       notificationCenter.addNotification({
         title: notification.title,
@@ -93,7 +80,6 @@ export const NotificationProvider = ({ children }) => {
     }
   }, [addToast, notificationCenter]);
 
-  // Listen for real-time WebSocket notifications
   useBroadcastNotifications(user?.id, (notification) => {
     try {
       addNotification(notification);
@@ -102,7 +88,6 @@ export const NotificationProvider = ({ children }) => {
     }
   });
 
-  // ─── Helper functions for different notification types ────
   const showOrderNotification = useCallback((order, action) => {
     if (typeof order === 'string') {
       addNotification({
@@ -155,7 +140,7 @@ export const NotificationProvider = ({ children }) => {
   }, [addToast]);
 
   const value = {
-    notifications: toasts,
+    notifications: [],
     addNotification,
     removeNotification,
     clearAllNotifications,
@@ -168,65 +153,7 @@ export const NotificationProvider = ({ children }) => {
   return (
     <ToastNotificationContext.Provider value={value}>
       {children}
-      <NotificationContainer />
     </ToastNotificationContext.Provider>
-  );
-};
-
-const NotificationContainer = () => {
-  const { notifications, removeNotification } = useNotificationSystem();
-
-  const getIcon = (type, customIcon) => {
-    if (customIcon) return React.createElement(customIcon, { className: `text-${type === 'error' ? 'danger' : type === 'warning' ? 'warning' : 'success'}` });
-
-    switch (type) {
-      case 'success':
-        return <FaCheckCircle className="text-success" />;
-      case 'warning':
-      case 'error':
-        return <FaExclamationTriangle className="text-warning" />;
-      default:
-        return <FaBell className="text-info" />;
-    }
-  };
-
-  const getToastClass = (type) => {
-    switch (type) {
-      case 'success':
-        return 'border-success';
-      case 'warning':
-        return 'border-warning';
-      case 'error':
-        return 'border-danger';
-      default:
-        return 'border-info';
-    }
-  };
-
-  return (
-    <ToastContainer
-      position="top-end"
-      className="p-3 z-top"
-    >
-      {notifications.map((notification) => (
-        <Toast
-          key={notification.id}
-          onClose={() => removeNotification(notification.id)}
-          delay={5000}
-          autohide
-          className={`border ${getToastClass(notification.type)}`}
-        >
-          <Toast.Header>
-            {getIcon(notification.type, notification.icon)}
-            <strong className="me-auto ms-2">{notification.title}</strong>
-            <small className="text-muted">
-              {notification.timestamp.toLocaleTimeString()}
-            </small>
-          </Toast.Header>
-          <Toast.Body>{notification.message}</Toast.Body>
-        </Toast>
-      ))}
-    </ToastContainer>
   );
 };
 

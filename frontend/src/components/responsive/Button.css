@@ -1,38 +1,45 @@
 /* Button Component Styles - Using Design Tokens */
 .btn {
   /* Base button styles */
-  font-weight: var(--font-weight-semibold); /* 600 */
-  border: none;
+  font-weight: var(--font-weight-semibold);
+  border: 1px solid transparent;
+  border-radius: var(--button-radius);
   cursor: pointer;
-  transition: var(--transition-base);
+  transition: var(--button-transition);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   text-align: center;
   text-decoration: none;
   vertical-align: middle;
   touch-action: manipulation;
+  line-height: 1.35;
 }
 
 /* Size Variants */
 .btn-xs {
-  padding: var(--spacing-1) var(--spacing-2); /* 4px 8px */
-  font-size: var(--font-size-xs); /* 10.24px */
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  min-height: 30px;
 }
 
 .btn-sm {
-  padding: var(--spacing-2) var(--spacing-3); /* 8px 12px */
-  font-size: var(--font-size-sm); /* 12.8px */
+  padding: 0.42rem 0.85rem;
+  font-size: 0.85rem;
+  min-height: 36px;
 }
 
 .btn-md {
-  padding: var(--spacing-3) var(--spacing-6); /* 12px 24px */
-  font-size: var(--font-size-base); /* 16px */
+  padding: 0.5625rem 1.2rem;
+  font-size: 0.9375rem;
+  min-height: 42px;
 }
 
 .btn-lg {
-  padding: var(--spacing-6) var(--spacing-8); /* 24px 32px */
-  font-size: var(--font-size-lg); /* 20px */
+  padding: 0.75rem 1.65rem;
+  font-size: 1rem;
+  min-height: 48px;
 }
 
 /* Variant Styles */
@@ -119,7 +126,8 @@
 
 /* Danger Button */
 .btn-danger {
-  background-color: var(--color-error);
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
   color: var(--color-white);
   border-radius: var(--button-radius);
   box-shadow: var(--button-shadow);
@@ -127,6 +135,8 @@
 
 .btn-danger:hover {
   background-color: var(--color-danger-dark);
+  border-color: var(--color-danger-dark);
+  color: var(--color-white);
   transform: translateY(-1px);
   box-shadow: var(--button-shadow-hover);
 }
@@ -278,10 +288,61 @@
   cursor: not-allowed;
 }
 
+/* Outline Button Variants */
+.btn-outline-primary {
+  background-color: transparent;
+  color: var(--color-dark-green);
+  border: 1.5px solid var(--color-dark-green);
+}
+.btn-outline-primary:hover {
+  background-color: var(--color-dark-green);
+  color: var(--color-white);
+}
+
+.btn-outline-secondary {
+  background-color: var(--color-white);
+  color: var(--color-primary-black);
+  border: 1.5px solid var(--color-border-medium);
+}
+.btn-outline-secondary:hover {
+  background-color: var(--color-bg-light);
+  color: var(--color-primary-black);
+  border-color: var(--color-primary-black);
+}
+
+.btn-outline-danger {
+  background-color: transparent;
+  color: var(--color-danger);
+  border: 1.5px solid var(--color-danger);
+}
+.btn-outline-danger:hover {
+  background-color: var(--color-danger);
+  color: var(--color-white);
+}
+
+.btn-outline-light {
+  background-color: transparent;
+  color: var(--color-white);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+}
+.btn-outline-light:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--color-white);
+  border-color: var(--color-white);
+}
+
 /* Focus Styles */
-.btn:focus {
+.btn:focus,
+.btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(var(--color-dark-green-rgb), 0.25);
+}
+
+@media (max-width: 767.98px) {
+  .btn-md,
+  .btn-sm {
+    min-height: 44px;
+  }
 }
 
 /* Block Button */

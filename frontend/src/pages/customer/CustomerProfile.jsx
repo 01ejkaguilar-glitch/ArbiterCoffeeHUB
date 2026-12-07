@@ -1,5 +1,6 @@
 import PullToRefresh from '../../components/mobile/PullToRefresh';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -7,6 +8,7 @@ import {
   ResponsiveSpinner,
   ResponsiveForm,
 } from '../../components/responsive';
+import NotificationPreferences from '../notifications/NotificationPreferences';
 import {
   FaUser, FaCoffee, FaBell, FaShieldAlt, FaCamera,
   FaTrash, FaCalendarAlt, FaCheck, FaExclamationCircle,
@@ -27,13 +29,6 @@ const TABS = [
 ];
 
 const BREWING_METHODS = ['drip', 'espresso', 'french_press', 'pour_over', 'cold_brew', 'moka_pot'];
-
-const NOTIFICATION_OPTIONS = [
-  { key: 'email_notifications', label: 'Email Notifications', desc: 'Order updates and announcements via email' },
-  { key: 'sms_notifications', label: 'SMS Notifications', desc: 'Order updates via text messages' },
-  { key: 'order_updates', label: 'Order Updates', desc: 'Get notified when your order status changes' },
-  { key: 'promotional_offers', label: 'Promotional Offers', desc: 'Receive special offers and promotions' },
-];
 
 const DEFAULT_AVATAR =
   'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxjaXJjbGUgY3g9IjYwIiBjeT0iNjAiIHI9IjYwIiBmaWxsPSIjZTllOWVhIi8+CjxjaXJjbGUgY3g9IjYwIiBjeT0iNDUiIHI9IjIwIiBmaWxsPSIjOWNhM2FmIi8+CjxwYXRoIGQ9Ik0yMCA5NWMwLTIyIDI1LTMwIDQwLTMwczQwIDggNDAgMzAiIGZpbGw9IiM5Y2EzYWYiLz4KPHN2Zz4=';
@@ -58,13 +53,6 @@ const CustomerProfile = () => {
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(null);
   const [activeTab, setActiveTab] = useState('personal');
-
-  const [notifications, setNotifications] = useState({
-    email_notifications: true,
-    sms_notifications: false,
-    order_updates: true,
-    promotional_offers: false,
-  });
 
   const [tastePreferences, setTastePreferences] = useState({
     coffee_intensity: '',
@@ -110,9 +98,6 @@ const CustomerProfile = () => {
             taste_notes: prefs.taste_notes || '',
           });
 
-          if (prefs.notification_preferences) {
-            setNotifications((prev) => ({ ...prev, ...prefs.notification_preferences }));
-          }
           if (prefs.privacy_settings) {
             setPrivacySettings(prefs.privacy_settings);
           }
@@ -190,23 +175,6 @@ const CustomerProfile = () => {
         setSuccess('Coffee preferences updated');
       } else {
         getErrorInfo({ message: response.message || 'Failed to update coffee preferences' });
-      }
-    } catch (err) {
-      getErrorInfo(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleNotificationUpdate = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const response = await apiService.put(API_ENDPOINTS.CUSTOMER.NOTIFICATIONS, notifications);
-      if (response.success) {
-        setSuccess('Notification preferences updated');
-      } else {
-        getErrorInfo({ message: response.message || 'Failed to update notification preferences' });
       }
     } catch (err) {
       getErrorInfo(err);
@@ -513,11 +481,10 @@ const CustomerProfile = () => {
                     />
                     <span className="cpf-form-help">Tell us about the flavors and characteristics you love in coffee</span>
                   </div>
-
-                  <button type="submit" className="cpf-btn cpf-btn-primary" disabled={saving}>
-                    {saving ? <ResponsiveSpinner animation="border" size="sm" /> : 'Save Preferences'}
-                  </button>
                 </div>
+                <button type="submit" className="cpf-btn cpf-btn-primary" disabled={saving}>
+                  {saving ? <ResponsiveSpinner animation="border" size="sm" /> : 'Save Preferences'}
+                </button>
                 </form>
               </div>
             </motion.div>
@@ -527,34 +494,16 @@ const CustomerProfile = () => {
         {activeTab === 'notifications' && (
           <motion.div key="notifications" {...fadeIn} id="panel-notifications" role="tabpanel">
             <div className="cpf-card">
-              <div className="cpf-card-header">
-                <h2 className="cpf-card-title">Notification Preferences</h2>
-                <p className="cpf-card-subtitle">Choose how you'd like to hear from us</p>
+              <div className="cpf-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div>
+                  <h2 className="cpf-card-title">Notification Preferences</h2>
+                  <p className="cpf-card-subtitle">Manage your push, sound, and notification category settings</p>
+                </div>
+                <Link to="/notifications" className="cpf-btn cpf-btn-outline" style={{ textDecoration: 'none' }}>
+                  View History
+                </Link>
               </div>
-
-              <form onSubmit={handleNotificationUpdate}>
-                <div className="cpf-switch-list">
-                  {NOTIFICATION_OPTIONS.map((item) => (
-                    <div className="cpf-switch-item" key={item.key}>
-                      <div className="cpf-switch-info">
-                        <div className="cpf-switch-label">{item.label}</div>
-                        <p className="cpf-switch-desc">{item.desc}</p>
-                      </div>
-                      <ResponsiveForm.Checkbox
-                        type="switch"
-                        id={`cpf-${item.key}`}
-                        checked={notifications[item.key]}
-                        onChange={(e) => setNotifications((prev) => ({ ...prev, [item.key]: e.target.checked }))}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="cpf-section-gap">
-                  <button type="submit" className="cpf-btn cpf-btn-primary" disabled={saving}>
-                    {saving ? <ResponsiveSpinner animation="border" size="sm" /> : 'Save Preferences'}
-                  </button>
-                </div>
-              </form>
+              <NotificationPreferences embedded />
             </div>
           </motion.div>
         )}

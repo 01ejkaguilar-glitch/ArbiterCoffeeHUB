@@ -121,7 +121,7 @@
   flex-shrink: 0;
 }
 .kd-stat-icon.amber  { background: #fef3c7; color: #b45309; }
-.kd-stat-icon.blue   { background: #fff7ed; color: var(--color-kitchen-primary); }
+.kd-stat-icon.blue   { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .kd-stat-icon.green  { background: #dcfce7; color: #16a34a; }
 .kd-stat-icon.teal   { background: #ccfbf1; color: #0f766e; }
 .kd-stat-icon.red    { background: #fee2e2; color: #b91c1c; }
@@ -171,7 +171,7 @@
   justify-content: center;
   flex-shrink: 0;
 }
-.kd-metric-icon.blue   { background: #fff7ed; color: var(--color-kitchen-primary); }
+.kd-metric-icon.blue   { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .kd-metric-icon.green  { background: #dcfce7; color: #16a34a; }
 .kd-metric-icon.amber  { background: #fef3c7; color: #b45309; }
 .kd-metric-value {
@@ -255,7 +255,7 @@
   text-decoration: none;
   flex-shrink: 0;
 }
-.kd-see-all:hover { color: #9a3412; text-decoration: none; }
+.kd-see-all:hover { color: var(--color-primary-dark); text-decoration: none; }
 
 /* ----------------------------------------------------------------
    SHIFT CARD
@@ -275,7 +275,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--color-kitchen-primary), #ea580c);
+  background: linear-gradient(90deg, var(--color-kitchen-primary), var(--color-medium-green));
 }
 .kd-shift-header {
   display: flex;
@@ -311,7 +311,7 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #fff7ed;
+  background: var(--portal-tint);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -338,7 +338,7 @@
 }
 .kd-shift-btn:hover { transform: translateY(-1px); text-decoration: none; }
 .kd-shift-btn.primary { background: var(--color-kitchen-primary); color: #fff; }
-.kd-shift-btn.primary:hover { background: #9a3412; color: #fff; }
+.kd-shift-btn.primary:hover { background: var(--color-primary-dark); color: #fff; }
 .kd-shift-btn.outline {
   background: #f3f4f6;
   color: #374151;
@@ -365,8 +365,8 @@
   font-weight: 500;
 }
 .kd-action-item:hover {
-  background: #fff7ed;
-  border-color: #fed7aa;
+  background: var(--portal-tint);
+  border-color: var(--portal-tint-border);
   color: var(--color-kitchen-primary);
   transform: translateX(2px);
   text-decoration: none;
@@ -381,9 +381,9 @@
   flex-shrink: 0;
 }
 .kd-action-icon.amber  { background: #fef3c7; color: #b45309; }
-.kd-action-icon.blue   { background: #fff7ed; color: var(--color-kitchen-primary); }
+.kd-action-icon.blue   { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .kd-action-icon.green  { background: #dcfce7; color: #16a34a; }
-.kd-action-icon.purple { background: #fff7ed; color: var(--color-kitchen-primary); }
+.kd-action-icon.purple { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .kd-action-label { flex: 1; }
 .kd-action-chevron { color: #d1d5db; }
 
@@ -440,8 +440,8 @@
   flex-shrink: 0;
 }
 .kd-order-status.pending   { background: #fef3c7; color: #b45309; }
-.kd-order-status.confirmed { background: #fff7ed; color: var(--color-kitchen-primary); }
-.kd-order-status.preparing { background: #fff7ed; color: var(--color-kitchen-primary); }
+.kd-order-status.confirmed { background: var(--portal-tint); color: var(--color-kitchen-primary); }
+.kd-order-status.preparing { background: var(--portal-tint); color: var(--color-kitchen-primary); }
 .kd-order-status.ready     { background: #dcfce7; color: #16a34a; }
 .kd-order-empty {
   text-align: center;

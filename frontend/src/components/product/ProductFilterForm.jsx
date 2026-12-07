@@ -1,5 +1,5 @@
 import React from 'react';
-import { Form, Button } from 'react-bootstrap';
+import { Form, Button } from '@/components/responsive';
 import { FaSlidersH } from 'react-icons/fa';
 
 function ProductFilterForm({ priceRange, setPriceRange, availabilityFilter, setAvailabilityFilter, clearFilters, onApply, isMobile, isInline }) {
@@ -18,7 +18,7 @@ function ProductFilterForm({ priceRange, setPriceRange, availabilityFilter, setA
               style={{ width: 90 }}
               aria-label="Minimum price"
             />
-            <span className="align-self-center text-muted">–</span>
+            <span className="align-self-center text-muted">â€“</span>
             <Form.Control
               type="number"
               placeholder="Max"

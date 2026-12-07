@@ -7,6 +7,8 @@ import {
 import { FaShieldAlt, FaDatabase, FaLock, FaUserShield, FaCookieBite, FaEnvelope } from 'react-icons/fa';
 import SEO from '../../components/SEO';
 import { BreadcrumbSchema } from '../../components/StructuredData';
+import PublicPageHeader from '../../components/layout/PublicPageHeader';
+import STORE_INFO from '../../constants/storeInfo';
 
 const sections = [
   {
@@ -37,7 +39,7 @@ const sections = [
   {
     icon: FaEnvelope,
     title: 'Contact Us',
-    content: 'If you have questions about this privacy policy or how we handle your data, please reach out through our Contact page or email us at arbitercoffee.ph@gmail.com.',
+    content: `If you have questions about this privacy policy or how we handle your data, please reach out through our Contact page or email us at ${STORE_INFO.email}.`,
   },
 ];
 
@@ -53,12 +55,14 @@ function PrivacyPage() {
       />
       <BreadcrumbSchema items={[{ name: 'Home', url: '/' }, { name: 'Privacy Policy', url: '/privacy' }]} />
 
-      <div className="page-header-modern">
-        <ResponsiveContainer>
-          <h1>Privacy Policy</h1>
-          <p>Your privacy is important to us. This policy outlines how we collect, use, and protect your personal information.</p>
-        </ResponsiveContainer>
-      </div>
+      <PublicPageHeader
+        variant="compact"
+        eyebrow="Legal"
+        title="Privacy Policy"
+        subtitle="Your privacy is important to us. This policy outlines how we collect, use, and protect your personal information."
+        headingId="privacy-heading"
+        className="mb-0"
+      />
 
       <section className="section-modern">
         <ResponsiveContainer>

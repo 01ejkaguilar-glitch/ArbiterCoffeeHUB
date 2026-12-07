@@ -1,25 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  FaClock, FaUtensils, FaBell, FaCheckCircle, FaThumbsUp,
-  FaSync, FaClipboardList,
+  FaClock, FaUtensils, FaBell, FaCheckCircle, FaThumbsUp, FaSync,
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import { API_ENDPOINTS } from '../../config/api';
 import apiService from '../../services/api.service';
 import { useKitchenOrders } from '../../hooks/useBroadcast';
 import { useNotificationSystem } from '../../components/common/NotificationSystem';
-import {
-  ResponsiveButton,
-  ResponsiveCard,
-  ResponsiveContainer,
-  ResponsiveCol,
-  ResponsiveRow,
-} from '@/components/responsive';
-import './FoodOrderQueue.css';
+import { ResponsiveButton, ResponsiveContainer } from '../../components/responsive';
+import PortalPageHeader from '../../components/portal/PortalPageHeader';
+import OrderQueueBoard from '../../components/portal/OrderQueueBoard';
+import OrderDetailModal from '../barista/components/OrderDetailModal';
 
-const POLL_INTERVAL = 30000; // 30 s fallback polling
-
-// ─ Helpers ──────────────────────────────────────────────────────────────────────────────
+const POLL_INTERVAL = 30000;
 const EMPTY_QUEUE = { pending_orders: [], confirmed_orders: [], preparing_orders: [], ready_orders: [], total_queue: 0 };
 
 const normalise = (data) => ({
@@ -36,25 +29,6 @@ const formatElapsedTime = (ms) => {
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 };
 
-// ─ Skeleton ───────────────────────────────────────────────────────────────────────────
-const SkeletonCard = () => (
-  <div className="foq-skeleton-card">
-    <div className="foq-skeleton foq-skeleton-line foq-skeleton-sm" />
-    <div className="foq-skeleton foq-skeleton-line foq-skeleton-md" />
-    <div className="foq-skeleton foq-skeleton-line foq-skeleton-full" />
-    <div className="foq-skeleton foq-skeleton-btn" style={{ marginTop: 10 }} />
-  </div>
-);
-
-/* ── Connection chip ────────────────────────────────────────── */
-const ConnChip = ({ connected }) => (
-  <span className={`foq-conn-chip ${connected ? 'live' : 'offline'}`}>
-    <span className="foq-conn-dot" />
-    {connected ? 'Live' : 'Offline'}
-  </span>
-);
-
-// ─ Column config ──────────────────────────────────────────────────────────────────────
 const COLUMNS = [
   { key: 'pending',   label: 'Pending',   ordersKey: 'pending_orders',   icon: <FaClock /> },
   { key: 'confirmed', label: 'Confirmed', ordersKey: 'confirmed_orders', icon: <FaThumbsUp /> },
@@ -62,78 +36,16 @@ const COLUMNS = [
   { key: 'ready',     label: 'Ready',     ordersKey: 'ready_orders',     icon: <FaCheckCircle /> },
 ];
 
-// ─ Order Card ──────────────────────────────────────────────────────────────────────
-const FoodOrderCard = ({ order, timer, updatingOrder, onUpdateStatus, formatElapsedTime }) => {
-  const statusActions = {
-    pending:   [{ label: 'Confirm', status: 'confirmed' }, { label: 'Start Prep', status: 'preparing' }],
-    confirmed: [{ label: 'Start Prep', status: 'preparing' }],
-    preparing: [{ label: 'Mark Ready', status: 'ready' }],
-    ready:     [{ label: 'Complete', status: 'completed' }],
-  };
-  const actions = statusActions[order.status] || [];
-
-  return (
-    <ResponsiveCard className={`border-0 shadow-sm h-100 ${order.status} foq-order-card ${order.status}`}>
-      <ResponsiveCard.Header className="foq-order-header d-flex justify-content-between align-items-center">
-        <div className="d-flex align-items-center">
-          <span className="foq-order-num">#{order.order_number || order.id}</span>
-          <span className={`foq-order-type ${order.order_type || 'dine_in'}`}>
-            {(order.order_type || 'dine_in').replace('_', ' ')}
-          </span>
-        </div>
-        {timer && order.status === 'preparing' && (
-          <div className="d-flex align-items-center">
-            <FaClock size={11} /> {formatElapsedTime(timer.elapsed)}
-          </div>
-        )}
-      </ResponsiveCard.Header>
-      <ResponsiveCard.Body className="p-3">
-        <div className="foq-order-customer">
-          {order.user?.name || order.customer_name || 'Guest'}
-        </div>
-        <div className="foq-order-items-list">
-          {(order.order_items || order.orderItems || []).map((item, idx) => (
-            <div key={idx} className="foq-order-item-row d-flex justify-content-between">
-              <span className="foq-item-qty">{item.quantity}×</span>
-              <span className="foq-item-name">{item.product?.name || item.product_name || 'Item'}</span>
-            </div>
-          ))}
-        </div>
-        <ResponsiveCard.Footer className="p-3 foq-order-actions">
-          <div className="d-flex gap-2">
-            {actions.map((act) => (
-              <ResponsiveButton
-                key={act.status}
-                variant={act.status === 'confirmed' ? 'success' : act.status === 'preparing' ? 'primary' : 'info'}
-                size="sm"
-                onClick={() => onUpdateStatus(order.id, act.status)}
-                disabled={updatingOrder === order.id}
-              >
-                {updatingOrder === order.id ? <><FaSync className="fa-spin" /> </> : act.label}
-              </ResponsiveButton>
-            ))}
-            {!['ready', 'completed', 'cancelled'].includes(order.status) && (
-              <ResponsiveButton variant="danger" size="sm" onClick={() => onUpdateStatus(order.id, 'cancelled')} disabled={updatingOrder === order.id}>
-                {updatingOrder === order.id ? <><FaSync className="fa-spin" /> </> : 'Cancel'}
-              </ResponsiveButton>
-            )}
-          </div>
-        </ResponsiveCard.Footer>
-      </ResponsiveCard.Body>
-    </ResponsiveCard>
-  );
-};
-
 const FoodOrderQueue = () => {
   const { user, isAuthenticated } = useAuth();
   const [orders, setOrders]         = useState(EMPTY_QUEUE);
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingOrder, setUpdatingOrder] = useState(null);
+  const [detailOrder, setDetailOrder] = useState(null);
   const [orderTimers, setOrderTimers] = useState({});
   const { showSuccessNotification, showErrorNotification, showOrderNotification } = useNotificationSystem();
 
-  // ─ Broadcast (WebSocket → polling fallback) ───────────────────────────────────────
   const { isConnected: realtimeConnected } = useKitchenOrders((newOrder) => {
     showOrderNotification(newOrder, 'New Food Order!');
     setOrders(prev => ({
@@ -142,7 +54,6 @@ const FoodOrderQueue = () => {
     }));
   });
 
-  // ─ Fetch ───────────────────────────────────────────────────────────────────────────────
   const fetchOrderQueue = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
@@ -173,7 +84,6 @@ const FoodOrderQueue = () => {
   useEffect(() => {
     fetchOrderQueue();
 
-    // 1-second timer tick for elapsed display
     const tick = setInterval(() => {
       setOrderTimers(prev => {
         const next = { ...prev };
@@ -184,7 +94,6 @@ const FoodOrderQueue = () => {
       });
     }, 1000);
 
-    // 30-second background poll (fallback when WebSocket unavailable)
     const poll = setInterval(() => fetchOrderQueue(true), POLL_INTERVAL);
 
     return () => {
@@ -193,7 +102,6 @@ const FoodOrderQueue = () => {
     };
   }, [fetchOrderQueue]);
 
-  // ─ Update status ──────────────────────────────────────────────────────────────────
   const updateOrderStatus = useCallback(async (orderId, newStatus) => {
     setUpdatingOrder(orderId);
     try {
@@ -239,12 +147,10 @@ const FoodOrderQueue = () => {
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="foq-page">
-        <div style={{ textAlign: 'center', padding: '3rem', color: '#9ca3af' }}>
-          <FaBell size={36} style={{ opacity: .3, marginBottom: '.75rem', display: 'block', margin: '0 auto .75rem' }} />
-          <p style={{ fontWeight: 600 }}>Authentication required. Please log in.</p>
-        </div>
-      </div>
+      <ResponsiveContainer className="py-5 text-center text-muted">
+        <FaBell size={36} className="mb-3 opacity-50" />
+        <p className="fw-semibold">Authentication required. Please log in.</p>
+      </ResponsiveContainer>
     );
   }
 
@@ -252,109 +158,52 @@ const FoodOrderQueue = () => {
     && user.roles.some(r => ['kitchen-staff', 'admin', 'super-admin'].includes(r));
   if (!hasRole) {
     return (
-      <div className="foq-page">
-        <div style={{ textAlign: 'center', padding: '3rem', color: '#C41E3A' }}>
-          <p style={{ fontWeight: 700 }}>Access Denied — Kitchen Staff role required.</p>
-        </div>
-      </div>
+      <ResponsiveContainer className="py-5 text-center" style={{ color: 'var(--color-danger)' }}>
+        <p className="fw-bold">Access Denied — Kitchen Staff role required.</p>
+      </ResponsiveContainer>
     );
   }
 
-  const totalActive = orders.pending_orders.length + orders.confirmed_orders.length +
-    orders.preparing_orders.length + orders.ready_orders.length;
-
   return (
-    <div className="foq-page">
-      {/* Top bar */}
-      <div className="foq-topbar">
-        <div>
-          <h1 className="foq-title">
-            Food Order Queue
-          </h1>
-          <p className="foq-subtitle">Monitor and advance food orders in real time</p>
-        </div>
-        <div className="foq-topbar-actions">
-          <ConnChip connected={realtimeConnected} />
-          <button
-            className={`foq-refresh-btn${refreshing ? ' spinning' : ''}`}
-            onClick={() => fetchOrderQueue(true)}
-            disabled={refreshing}
-          >
-            <FaSync />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
-      </div>
-
-      {/* Summary pills */}
-      <ResponsiveContainer className="mb-4">
-        <ResponsiveRow className="g-4 justify-content-center">
-          {COLUMNS.map(col => (
-            <ResponsiveCol md={3} sm={6} key={col.key}>
-              <div className={`text-center p-3 border rounded ${col.key === 'pending' ? 'border-warning' :
-                                col.key === 'confirmed' ? 'border-success' :
-                                col.key === 'preparing' ? 'border-info' :
-                                col.key === 'ready' ? 'border-success' : 'border-light'} `}>
-                {col.icon}
-                <h6 className="mt-3 mb-1">{col.label}</h6>
-                <span className="fs-4 fw-bold">{orders[col.ordersKey]?.length}</span>
-              </div>
-            </ResponsiveCol>
-          ))}
-          <ResponsiveCol md={3} sm={6}>
-            <div className="text-center p-3 border rounded bg-light">
-              Total active: <span className="fs-4 fw-bold">{totalActive}</span>
-            </div>
-          </ResponsiveCol>
-        </ResponsiveRow>
-      </ResponsiveContainer>
-
-      {/* Kanban board */}
+    <div className="py-3">
       <ResponsiveContainer>
-        <ResponsiveRow className="g-4">
-          {COLUMNS.map(col => {
-            const colOrders = orders[col.ordersKey] || [];
-            return (
-              <ResponsiveCol md={3} sm={6} lg={3} xl={2} key={col.key}>
-                <div className="h-100 border rounded shadow-sm">
-                  <div className="d-flex justify-content-between align-items-start p-3">
-                    <div className="d-flex align-items-center">
-                      {col.icon}
-                      <h6 className="ms-2 mb-0">{col.label}</h6>
-                    </div>
-                    <span className="badge bg-primary rounded-pill">{colOrders.length}</span>
-                  </div>
-                  <div className="p-3">
-                    {loading ? (
-                      <div className="d-flex justify-content-center py-5">
-                        <><SkeletonCard /><SkeletonCard /></>
-                      </div>
-                    ) : colOrders.length === 0 ? (
-                      <div className="text-center py-4">
-                        <FaClipboardList className="mb-2" />
-                        <p className="text-muted mb-0">No {col.label.toLowerCase()} orders</p>
-                      </div>
-                    ) : (
-                      <div className="list-group list-group-flush">
-                        {colOrders.map(order => (
-                          <FoodOrderCard
-                            key={order.id}
-                            order={order}
-                            timer={orderTimers[order.id]}
-                            updatingOrder={updatingOrder}
-                            onUpdateStatus={updateOrderStatus}
-                            formatElapsedTime={formatElapsedTime}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </ResponsiveCol>
-            );
-          })}
-        </ResponsiveRow>
+        <PortalPageHeader
+          icon={FaUtensils}
+          title="Food Order Queue"
+          subtitle="Monitor and advance kitchen food orders in real time"
+          realtimeConnected={realtimeConnected}
+          actions={
+            <ResponsiveButton
+              variant="outline-secondary"
+              size="sm"
+              className="pq-touch-btn"
+              onClick={() => fetchOrderQueue(true)}
+              disabled={refreshing}
+            >
+              <FaSync className={refreshing ? 'pq-spin me-1' : 'me-1'} aria-hidden="true" />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </ResponsiveButton>
+          }
+        />
       </ResponsiveContainer>
+
+      <OrderQueueBoard
+        columns={COLUMNS}
+        orders={orders}
+        loading={loading}
+        orderTimers={orderTimers}
+        updatingOrder={updatingOrder}
+        onUpdateStatus={updateOrderStatus}
+        onViewDetail={setDetailOrder}
+        formatElapsedTime={formatElapsedTime}
+        emptyLabel="food orders"
+      />
+
+      <OrderDetailModal
+        show={!!detailOrder}
+        onHide={() => setDetailOrder(null)}
+        order={detailOrder}
+      />
     </div>
   );
 };
