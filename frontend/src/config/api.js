@@ -20,12 +20,14 @@ const sameOriginApiBase = typeof window !== 'undefined'
   : '/api/v1';
 
 const isLocalhostApiUrl = (value) => typeof value === 'string'
-  && (value.includes('localhost:8000') || value.includes('127.0.0.1:8000'));
+  && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(value);
 
 const resolveApiBaseUrl = () => {
-  // If we're running on localhost, always use local API regardless of env var
+  // If we're running on localhost, prefer explicit local env URL, else default to :8000
   if (isLocalRuntime) {
-    return 'http://localhost:8000/api/v1';
+    return isLocalhostApiUrl(apiBaseFromEnv)
+      ? apiBaseFromEnv
+      : 'http://localhost:8000/api/v1';
   }
 
   // If we're on production host, use env var or production default
@@ -44,9 +46,11 @@ const resolveApiBaseUrl = () => {
 };
 
 const resolveBackendBaseUrl = () => {
-  // If we're running on localhost, always use local backend regardless of env var
+  // If we're running on localhost, prefer explicit local env URL, else default to :8000
   if (isLocalRuntime) {
-    return 'http://localhost:8000';
+    return isLocalhostApiUrl(backendBaseFromEnv)
+      ? backendBaseFromEnv
+      : 'http://localhost:8000';
   }
 
   // If we're on production host, use env var or production default

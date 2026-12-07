@@ -64,10 +64,10 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -79,10 +79,10 @@ return [
             'days' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -96,10 +96,10 @@ return [
             'replace_placeholders' => true,
             'tap' => [App\Logging\ApiLogger::class],
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -112,10 +112,10 @@ return [
             'days' => 30,
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -128,10 +128,10 @@ return [
             'days' => 90,
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -144,10 +144,10 @@ return [
             'days' => 30,
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -160,10 +160,10 @@ return [
             'days' => 30,
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],
@@ -176,10 +176,10 @@ return [
             'days' => 30,
             'replace_placeholders' => true,
             // Add JSON formatting for structured logs in production
-            'formatter' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? \Monolog\Formatter\JsonFormatter::class
                 : null,
-            'formatter_with' => env('LOG_JSON_FORMATTER') && app()->environment('production')
+            'formatter_with' => env('LOG_JSON_FORMATTER') && env('APP_ENV', 'production') === 'production'
                 ? []
                 : [],
         ],

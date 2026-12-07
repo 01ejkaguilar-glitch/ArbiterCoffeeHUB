@@ -1,195 +1,33 @@
 <?php
 
+/**
+ * Sentry Laravel SDK configuration file.
+ *
+ * @see https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/
+ */
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    /// Default Sentry DSN
-    |--------------------------------------------------------------------------
-    |
-    | The Data Source Name (DSN) that Sentinel uses to store events.
-    | You can find your project's DSN in your Sentry account under
-    | "Client Keys (DSN)".
-    |
-    */
+    'dsn' => env('SENTRY_LARAVEL_DSN', env('SENTRY_DSN')),
 
-    'dsn' => env('SENTRY_LARAVEL_DSN'),
+    'release' => env('SENTRY_RELEASE'),
 
-    /*
-    |--------------------------------------------------------------------------
-    /// Symfony/Laravel Integration
-    |--------------------------------------------------------------------------
-    |
-    | The Symfony/Laravel integration integrates with the Laravel framework
-    | and allows Sentry to automatically capture exceptions and errors.
-    |
-    */
+    'environment' => env('SENTRY_ENVIRONMENT', env('APP_ENV', 'production')),
 
-    'register_exception_handler' => true,
-    'register_panic_handler'     => false,
-    'register_error_handler'     => true,
+    'sample_rate' => env('SENTRY_SAMPLE_RATE') === null ? 1.0 : (float) env('SENTRY_SAMPLE_RATE'),
 
-    /*
-    |--------------------------------------------------------------------------
-    // Breadcrumbs
-    |--------------------------------------------------------------------------
-    |
-    | Breadcrumbs are events that are added to a trail that is displayed
-    | alongside an error, giving you a trail of events that happened prior
-    | to the issue.
-    |
-    */
+    'traces_sample_rate' => env('SENTRY_TRACES_SAMPLE_RATE') === null
+        ? (env('SENTRY_LARAVEL_TRACES_SAMPLE_RATE') === null ? null : (float) env('SENTRY_LARAVEL_TRACES_SAMPLE_RATE'))
+        : (float) env('SENTRY_TRACES_SAMPLE_RATE'),
 
-    'breadcrumbs' => [
-        // Record debugging information as breadcrumbs
-        'debug' => false,
+    'profiles_sample_rate' => env('SENTRY_PROFILES_SAMPLE_RATE') === null
+        ? (env('SENTRY_LARAVEL_PROFILES_SAMPLE_RATE') === null ? null : (float) env('SENTRY_LARAVEL_PROFILES_SAMPLE_RATE'))
+        : (float) env('SENTRY_PROFILES_SAMPLE_RATE'),
 
-        // Record events such as logs as breadcrumbs
-        'log'   => true,
+    'attach_stacktrace' => true,
 
-        // Record SQLite statements as breadcrumbs
-        'sqlite' => false,
-
-        // Record Eloquent events as breadcrumbs
-        'eloquent' => [
-            // Fetch models when recording breadcrumbs
-            'capture_models' => true,
-            // Only collect data from modified columns
-            'only_print_dirty' => true,
-        ],
-
-        // Record HTTP requests as breadcrumbs
-        'http' => true,
-
-        // Capture the request body for HTTP requests
-        'http_print_body' => false,
-
-        // Set the maximum number of breadcrumbs that will be recorded. When
-        // this limit is reached, the oldest breadcrumbs will be discarded
-        // as new ones are added to the trail.
-        'max_breadcrumbs' => 100,
-
-        // Merge context from the breadcrumbs
-        'merge_context' => false,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    // Tracing
-    |--------------------------------------------------------------------------
-    |
-    | Tracing allows you to see the performance of your application and track
-    | transactions as they move through your system.
-    |
-    */
-
-    'tracing' => [
-        // Enable tracing origins
-        'origins' => [' artisan', 'commands', 'middleware', 'queue', 'scheduler' ],
-
-        // Set the traces sample rate for transaction tracing. By default, no
-        // transactions will be traced. You must set this to a float between 0.0
-        // and 1.0 to enable tracing.
-        'traces_sample_rate' => env('SENTRY_LARAVEL_TRACES_SAMPLE_RATE', 0.1),
-
-        // Set the profiles sample rate for profiling. By default, no profiles
-        // will be captured. You must set this to a float between 0.0 and 1.0
-        // to enable profiling.
-        'profiles_sample_rate' => env('SENTRY_LARAVEL_PROFILES_SAMPLE_RATE', 0.1),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    // Transport
-    |--------------------------------------------------------------------------
-    |
-    | The transport layer is responsible for sending events to Sentry.
-    |
-    */
-
-    'http' => [
-        // A proxy to use for HTTP requests
-        'proxy' => null,
-
-        // A timeout for HTTP requests in seconds
-        'timeout' => null,
-
-        // SSL verification
-        'verify' => null,
-
-        // HTTP headers to send with each request
-        'headers' => [],
-
-        // Use the system's TLS certificate bundle instead of Mozilla's
-        'ssl_no_verifypeer' => false,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    // Server Name
-    |--------------------------------------------------------------------------
-    |
-    | The name of the server or hostname that will be tagged to each event.
-    | By default, Sentry will attempt to get the hostname from the
-    | $_SERVER['SERVER_NAME'] or `php_uname('n')` variables.
-    |
-    */
-
-    'server_name' => null,
-
-    /*
-    |--------------------------------------------------------------------------
-    // Release
-    |--------------------------------------------------------------------------
-    |
-    | The release version of your application. If you don't set a release,
-    | Sentry will try to read it from the git repository. If you are not using
-    | git, you will need to set this manually.
-    |
-    */
-
-    'release' => null,
-
-    /*
-    |--------------------------------------------------------------------------
-    // Environment
-    |--------------------------------------------------------------------------
-    |
-    | The environment (e.g. 'staging' or 'production') that your application
-    | is running in.
-    |
-    */
-
-    'environment' => env('APP_ENV', 'production'),
-
-    /*
-    |--------------------------------------------------------------------------
-    // Distributed Tracing
-    |--------------------------------------------------------------------------
-    |
-    | Options for distributed tracing.
-    |
-    */
-
-    'distributed_tracing' => [
-        // Whether to send traces to Sentry
-        'enabled' => true,
-
-        // Whether to send traces to a trace propagation header
-        'beacon' => true,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    // Ignore Exceptions
-    |--------------------------------------------------------------------------
-    |
-    | An array of exception types that should not be reported to Sentry.
-    |
-    */
+    'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
 
     'ignore_exceptions' => [
-        // Ignore Laravel's built-in exceptions
         \Illuminate\Auth\AuthenticationException::class,
         \Illuminate\Auth\Access\AuthorizationException::class,
         \Illuminate\Database\ModelNotFoundException::class,
@@ -199,69 +37,39 @@ return [
         \Illuminate\Contracts\Encryption\DecryptException::class,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    // Attach Stacktrace
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, stacktraces are automatically attached to messages.
-    |
-    */
-
-    'attach_stacktrace' => true,
-
-    /*
-    |--------------------------------------------------------------------------
-    // Send Default PII
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, certain personally identifiable information (PII) is
-    | added to events, such as usernames, IP addresses, and email addresses.
-    |
-    */
-
-    'send_default_pii' => false,
-
-    /*
-    |--------------------------------------------------------------------------
-    // Breadcrumbs
-    |--------------------------------------------------------------------------
-    |--------------------------------------------------------------------------
-    */
-    'breadcrumbs' => [
-        // Record debugging information as breadcrumbs
-        'debug' => false,
-
-        // Record events such as logs as breadcrumbs
-        'log'   => true,
-
-        // Record HTTP requests as breadcrumbs
-        'http' => true,
-
-        // Set the maximum number of breadcrumbs that will be recorded. When
-        // this limit is reached, the oldest breadcrumbs will be discarded
-        // as new ones are added to the trail.
-        'max_breadcrumbs' => 100,
+    'ignore_transactions' => [
+        '/up',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    // Tracing
-    |--------------------------------------------------------------------------
-    */
+    'breadcrumbs' => [
+        'logs' => env('SENTRY_BREADCRUMBS_LOGS_ENABLED', true),
+        'cache' => env('SENTRY_BREADCRUMBS_CACHE_ENABLED', true),
+        'livewire' => env('SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED', true),
+        'sql_queries' => env('SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED', true),
+        'sql_bindings' => env('SENTRY_BREADCRUMBS_SQL_BINDINGS_ENABLED', false),
+        'queue_info' => env('SENTRY_BREADCRUMBS_QUEUE_INFO_ENABLED', true),
+        'command_info' => env('SENTRY_BREADCRUMBS_COMMAND_JOBS_ENABLED', true),
+        'http_client_requests' => env('SENTRY_BREADCRUMBS_HTTP_CLIENT_REQUESTS_ENABLED', true),
+        'notifications' => env('SENTRY_BREADCRUMBS_NOTIFICATIONS_ENABLED', true),
+    ],
+
     'tracing' => [
-        // Enable tracing origins
-        'origins' => ['artisan', 'commands', 'middleware', 'queue', 'scheduler'],
-
-        // Set the traces sample rate for transaction tracing. By default, no
-        // transactions will be traced. You must set this to a float between 0.0
-        // and 1.0 to enable tracing.
-        'traces_sample_rate' => env('SENTRY_LARAVEL_TRACES_SAMPLE_RATE', 0.1),
-
-        // Set the profiles sample rate for profiling. By default, no profiles
-        // will be captured. You must set this to a float between 0.0 and 1.0
-        // to enable profiling.
-        'profiles_sample_rate' => env('SENTRY_LARAVEL_PROFILES_SAMPLE_RATE', 0.1),
+        'queue_job_transactions' => env('SENTRY_TRACE_QUEUE_ENABLED', true),
+        'queue_jobs' => env('SENTRY_TRACE_QUEUE_JOBS_ENABLED', true),
+        'sql_queries' => env('SENTRY_TRACE_SQL_QUERIES_ENABLED', true),
+        'sql_bindings' => env('SENTRY_TRACE_SQL_BINDINGS_ENABLED', false),
+        'sql_origin' => env('SENTRY_TRACE_SQL_ORIGIN_ENABLED', true),
+        'sql_origin_threshold_ms' => env('SENTRY_TRACE_SQL_ORIGIN_THRESHOLD_MS', 100),
+        'views' => env('SENTRY_TRACE_VIEWS_ENABLED', true),
+        'livewire' => env('SENTRY_TRACE_LIVEWIRE_ENABLED', true),
+        'http_client_requests' => env('SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ENABLED', true),
+        'cache' => env('SENTRY_TRACE_CACHE_ENABLED', true),
+        'redis_commands' => env('SENTRY_TRACE_REDIS_COMMANDS', false),
+        'redis_origin' => env('SENTRY_TRACE_REDIS_ORIGIN_ENABLED', true),
+        'notifications' => env('SENTRY_TRACE_NOTIFICATIONS_ENABLED', true),
+        'missing_routes' => env('SENTRY_TRACE_MISSING_ROUTES_ENABLED', false),
+        'continue_after_response' => env('SENTRY_TRACE_CONTINUE_AFTER_RESPONSE', true),
+        'default_integrations' => env('SENTRY_TRACE_DEFAULT_INTEGRATIONS_ENABLED', true),
     ],
 
 ];
