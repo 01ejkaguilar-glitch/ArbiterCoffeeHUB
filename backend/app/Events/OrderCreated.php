@@ -14,7 +14,7 @@ class OrderCreated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $order;
+    public Order $order;
 
     /**
      * Create a new event instance.
@@ -27,13 +27,13 @@ class OrderCreated implements ShouldBroadcast
     /**
      * Get the channels the event should broadcast on.
      *
-     * @return array<int, \Illuminate\Broadcasting\Channel>
+     * @return array<int, Channel>
      */
     public function broadcastOn(): array
     {
         $channels = [
-            new Channel('barista-orders'),
-            new Channel('kitchen-orders'),
+            new PrivateChannel('barista-orders'),
+            new PrivateChannel('kitchen-orders'),
         ];
 
         if ($this->order->user_id) {

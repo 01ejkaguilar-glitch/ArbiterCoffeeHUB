@@ -12,7 +12,7 @@ class ThrottleByUser
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  \Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, int $maxAttempts = 60, int $decayMinutes = 1): Response
     {
@@ -22,9 +22,10 @@ class ThrottleByUser
         // Use user ID if authenticated, otherwise use IP address
         $key = $user ? 'user:' . $user->id : 'ip:' . $ip;
 
-        // Add route-specific throttling
-        $routeName = $request->route() ? $request->route()->getName() : 'unknown';
-        $key .= ':' . $routeName;
+        // Add route-specific throttling (fall back to method + URI when unnamed)
+        $route = $request->route();
+        $routeId = $route?->getName() ?: ($request->method() . ':' . ($route?->uri() ?? $request->path()));
+        $key .= ':' . $routeId;
 
         if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
             $secondsUntilAvailable = RateLimiter::availableIn($key);

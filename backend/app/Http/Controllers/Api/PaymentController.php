@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -12,7 +13,7 @@ class PaymentController extends BaseController
     /**
      * Process GCash payment
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function processGCash(Request $request)
@@ -20,7 +21,9 @@ class PaymentController extends BaseController
         try {
             $request->validate([
                 'order_id' => 'required|exists:orders,id',
-                'gcash_reference' => 'required|string|max:100',
+                'gcash_reference' => 'required|string|max:100|unique:payments,transaction_id',
+            ], [
+                'gcash_reference.unique' => 'This GCash reference number has already been submitted.',
             ]);
 
             $user = Auth::user();
@@ -63,7 +66,7 @@ class PaymentController extends BaseController
     /**
      * Process Maya payment
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function processMaya(Request $request)
@@ -126,7 +129,7 @@ class PaymentController extends BaseController
     /**
      * Record cash payment
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function recordCash(Request $request)
@@ -213,7 +216,7 @@ class PaymentController extends BaseController
     /**
      * Get customer's payment history
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
@@ -297,16 +300,17 @@ class PaymentController extends BaseController
     /**
      * Get all payments (admin only)
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function adminIndex(Request $request)
     {
         try {
             // Only admins can access this endpoint
+            /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user->hasAnyRole(['admin', 'super-admin'])) {
+            if (!$user || !$user->hasAnyRole(['admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 

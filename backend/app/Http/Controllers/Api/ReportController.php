@@ -79,7 +79,7 @@ class ReportController extends BaseController
                 'type' => 'nullable|in:leave,overtime,both'
             ]);
 
-            $type = $request->get('type', 'both');
+            $type = $request->input('type', 'both');
 
             $leaveRequests = [];
             $overtimeRecords = [];
@@ -166,7 +166,7 @@ class ReportController extends BaseController
                 'status' => 'nullable|in:pending,in_progress,completed,cancelled'
             ]);
 
-            $query = Task::with(['assignedTo.user', 'assignedBy.user']);
+            $query = Task::with(['assignedTo.user', 'assignedBy']);
 
             // Date range filter
             if ($request->filled('start_date')) {
@@ -227,8 +227,8 @@ class ReportController extends BaseController
                 'bean_id' => 'nullable|exists:coffee_beans,id'
             ]);
 
-            $startDate = $request->get('start_date', now()->subMonth()->toDateString());
-            $endDate = $request->get('end_date', now()->toDateString());
+            $startDate = $request->input('start_date', now()->subMonth()->toDateString());
+            $endDate = $request->input('end_date', now()->toDateString());
 
             // Get all coffee beans with featured origin counts
             $beansQuery = CoffeeBean::withCount([
@@ -244,7 +244,8 @@ class ReportController extends BaseController
             $beans = $beansQuery->get();
 
             // Calculate stock changes and usage
-            $beanUsage = $beans->map(function(CoffeeBean $bean) use ($startDate, $endDate) {
+            $beanUsage = $beans->map(function ($bean) use ($startDate, $endDate) {
+                /** @var CoffeeBean $bean */
                 // Get featured days
                 $featuredDays = $bean->dailyFeaturedOrigins()
                     ->whereBetween('feature_date', [$startDate, $endDate])
@@ -313,7 +314,7 @@ class ReportController extends BaseController
     /**
      * Helper: Get report data based on type
      */
-    private function getReportData($reportType, $request)
+    private function getReportData(string $reportType, Request $request): mixed
     {
         switch ($reportType) {
             case 'attendance':
@@ -332,7 +333,7 @@ class ReportController extends BaseController
     /**
      * Helper: Export data to CSV
      */
-    private function exportToCSV($data, $reportType)
+    private function exportToCSV(object $data, string $reportType)
     {
         $filename = $reportType . '_report_' . now()->format('Y-m-d_His') . '.csv';
         
@@ -359,7 +360,7 @@ class ReportController extends BaseController
     /**
      * Helper: Add CSV headers
      */
-    private function addCSVHeaders($file, $reportType)
+    private function addCSVHeaders(mixed $file, string $reportType): void
     {
         switch ($reportType) {
             case 'attendance':
@@ -380,7 +381,7 @@ class ReportController extends BaseController
     /**
      * Helper: Add CSV data rows
      */
-    private function addCSVData($file, $data, $reportType)
+    private function addCSVData(mixed $file, object $data, string $reportType): void
     {
         switch ($reportType) {
             case 'attendance':
@@ -422,9 +423,12 @@ class ReportController extends BaseController
                 break;
             case 'task_completion':
                 foreach ($data->tasks as $task) {
+                    $assigneeName = $task->assigned_to->user->name
+                        ?? $task->assignedTo->user->name
+                        ?? 'N/A';
                     fputcsv($file, [
                         $task->title,
-                        $task->assignedTo->user->name ?? 'N/A',
+                        $assigneeName,
                         $task->status,
                         $task->due_date,
                         $task->completed_at ?? 'N/A',
@@ -434,13 +438,14 @@ class ReportController extends BaseController
                 break;
             case 'bean_usage':
                 foreach ($data->bean_usage as $usage) {
+                    $u = (array) $usage;
                     fputcsv($file, [
-                        $usage['name'],
-                        $usage['origin_country'],
-                        $usage['region'],
-                        $usage['current_stock'],
-                        $usage['times_featured'],
-                        $usage['is_featured'] ? 'Featured' : 'Regular'
+                        $u['name'] ?? '',
+                        $u['origin_country'] ?? '',
+                        $u['region'] ?? '',
+                        $u['current_stock'] ?? 0,
+                        $u['times_featured'] ?? 0,
+                        !empty($u['is_featured']) ? 'Featured' : 'Regular'
                     ]);
                 }
                 break;

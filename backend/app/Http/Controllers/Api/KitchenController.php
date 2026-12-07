@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Models\Order;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
+use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\UpdateOrderStatusRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class KitchenController extends BaseController
 {
+    use CacheTaggingTrait;
     /**
      * Get kitchen dashboard statistics
      */
@@ -33,6 +35,7 @@ class KitchenController extends BaseController
 
             // Single query with conditional counts instead of 4 separate queries
             $counts = Order::whereIn('id', $foodOrderIds)
+                ->where('order_number', 'NOT LIKE', 'HOLD-%')
                 ->selectRaw("
                     SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_orders,
                     SUM(CASE WHEN status = 'preparing' THEN 1 ELSE 0 END) as preparing_orders,
@@ -63,6 +66,7 @@ class KitchenController extends BaseController
         try {
             // Filter food orders at the database level instead of loading all + filtering in PHP
             $foodOrders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])
+                ->where('order_number', 'NOT LIKE', 'HOLD-%')
                 ->whereHas('orderItems.product.category', function ($q) {
                     $q->where('name', 'NOT LIKE', '%coffee%')
                       ->where('name', 'NOT LIKE', '%tea%')
@@ -90,7 +94,7 @@ class KitchenController extends BaseController
     /**
      * Update order status
      */
-    public function updateOrderStatus(UpdateOrderStatusRequest $request, $id)
+    public function updateOrderStatus(UpdateOrderStatusRequest $request, int|string $id)
     {
         try {
             $order = Order::findOrFail($id);
@@ -100,11 +104,13 @@ class KitchenController extends BaseController
                 'confirmed' => ['preparing', 'cancelled'],
                 'preparing' => ['ready', 'completed', 'cancelled'],
                 'ready'     => ['completed'],
+                'cancellation_requested' => ['cancelled', 'preparing', 'ready'],
                 'completed' => [],
                 'cancelled' => [],
             ];
 
-            if (!in_array($request->input('status'), $validTransitions[$order->status])) {
+            $allowed = $validTransitions[$order->status] ?? [];
+            if (!in_array($request->input('status'), $allowed)) {
                 return $this->sendError('Invalid status transition', 400, [
                     'current_status' => $order->status,
                     'requested_status' => $request->input('status')
@@ -129,10 +135,11 @@ class KitchenController extends BaseController
             }
 
             $order->save();
+            $this->clearTaggedCache(['orders']);
             $order->load(['orderItems.product', 'user']);
 
             // Broadcast real-time event and send notification to customer
-            event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), auth()->user()));
+            event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), Auth::user()));
 
             if ($order->user) {
                 $notifType = match ($request->input('status')) {

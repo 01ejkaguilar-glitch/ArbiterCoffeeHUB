@@ -1,0 +1,125 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import path from 'node:path';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['favicon.ico', 'icons/*.png', 'assets/*.png', 'assets/*.svg', 'offline.html', 'push-sw.js'],
+      manifest: {
+        id: '/',
+        name: 'Arbiter Coffee Hub',
+        short_name: 'Arbiter Coffee',
+        description:
+          'Specialty coffee in Bongabong, Oriental Mindoro. Browse the menu, order ahead, and get it delivered.',
+        lang: 'en-PH',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        theme_color: '#006837',
+        background_color: '#FFFFFF',
+        categories: ['food', 'shopping', 'lifestyle'],
+        icons: [
+          { src: '/icons/logo72.png', sizes: '72x72', type: 'image/png' },
+          { src: '/icons/logo96.png', sizes: '96x96', type: 'image/png' },
+          { src: '/icons/logo144.png', sizes: '144x144', type: 'image/png' },
+          { src: '/icons/logo192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/logo384.png', sizes: '384x384', type: 'image/png' },
+          { src: '/icons/logo512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/logo512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'View Menu', short_name: 'Menu', url: '/menu', icons: [{ src: '/icons/logo96.png', sizes: '96x96' }] },
+          { name: 'My Orders', short_name: 'Orders', url: '/orders', icons: [{ src: '/icons/logo96.png', sizes: '96x96' }] },
+          { name: 'Visit Us', short_name: 'Visit', url: '/visit', icons: [{ src: '/icons/logo96.png', sizes: '96x96' }] },
+          { name: 'Contact', short_name: 'Contact', url: '/contact', icons: [{ src: '/icons/logo96.png', sizes: '96x96' }] },
+        ],
+      },
+      workbox: {
+        importScripts: ['/push-sw.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/assets/arbiterlogo.png'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            // Public catalog & info: fast from cache, refreshed in background
+            urlPattern: ({ url }) =>
+              /\/api\/v1\/(products|categories|coffee-beans|settings|announcements|team-members|company-timeline|recommendations\/homepage|feedback\/stats)/.test(
+                url.pathname,
+              ),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'api-public',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // Authenticated customer & staff data: always prefer fresh network, fallback to cache if offline
+            urlPattern: ({ url }) =>
+              /\/api\/v1\/(orders|cart|customer|notifications|barista|kitchen|employee|workforce)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-private',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: ({ request }) => request.destination === 'image',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'images',
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+  resolve: {
+    alias: { '@': path.resolve(__dirname, 'src') },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('laravel-echo') || id.includes('pusher-js')) return 'vendor-realtime';
+          if (id.includes('react-hook-form') || id.includes('@hookform/resolvers') || id.includes('/zod/')) {
+            return 'vendor-forms';
+          }
+          if (id.includes('@tanstack/react-query') || id.includes('/axios/')) return 'vendor-query';
+          if (id.includes('/motion/') || id.includes('framer-motion')) return 'vendor-motion';
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('react-router')) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
+  server: {
+    port: 3000,
+    strictPort: true,
+  },
+  preview: {
+    port: 3000,
+  },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+  },
+});

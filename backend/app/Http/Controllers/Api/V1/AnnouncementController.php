@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Http\Middleware\CacheResponse;
 use App\Models\Announcement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -32,7 +33,32 @@ class AnnouncementController extends BaseController
         }
 
         // Pagination
-        $perPage = $request->get('per_page', 10);
+        $perPage = $request->input('per_page', 10);
+        $announcements = $query->paginate($perPage);
+
+        return $this->sendResponse($announcements, 'Announcements retrieved successfully');
+    }
+
+    /**
+     * Display all announcements including drafts (admin only).
+     */
+    public function adminIndex(Request $request)
+    {
+        $query = Announcement::orderBy('created_at', 'desc');
+
+        if ($request->filled('category')) {
+            $query->where('category', $request->input('category'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%')
+                  ->orWhere('content', 'like', '%' . $search . '%');
+            });
+        }
+
+        $perPage = max(1, min((int) $request->input('per_page', 50), 200));
         $announcements = $query->paginate($perPage);
 
         return $this->sendResponse($announcements, 'Announcements retrieved successfully');
@@ -41,7 +67,7 @@ class AnnouncementController extends BaseController
     /**
      * Display the specified announcement (public).
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $announcement = Announcement::published()->find($id);
 
@@ -74,6 +100,7 @@ class AnnouncementController extends BaseController
         $data['created_by'] = $request->user()->id ?? null;
 
         $announcement = Announcement::create($data);
+        CacheResponse::invalidate();
 
         return $this->sendCreated($announcement, 'Announcement created successfully');
     }
@@ -81,7 +108,7 @@ class AnnouncementController extends BaseController
     /**
      * Update the specified announcement (admin only).
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $announcement = Announcement::find($id);
 
@@ -103,6 +130,7 @@ class AnnouncementController extends BaseController
         }
 
         $announcement->update($request->all());
+        CacheResponse::invalidate();
 
         return $this->sendResponse($announcement, 'Announcement updated successfully');
     }
@@ -110,7 +138,7 @@ class AnnouncementController extends BaseController
     /**
      * Remove the specified announcement (admin only).
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $announcement = Announcement::find($id);
 
@@ -119,6 +147,7 @@ class AnnouncementController extends BaseController
         }
 
         $announcement->delete();
+        CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Announcement deleted successfully');
     }

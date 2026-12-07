@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -13,7 +14,7 @@ class AttendanceController extends BaseController
     /**
      * Get attendance records
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
@@ -53,14 +54,18 @@ class AttendanceController extends BaseController
     /**
      * Clock in
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function clockIn(Request $request)
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->firstOrFail();
+            $employee = Employee::where('user_id', $user->id)->first();
+
+            if (!$employee) {
+                return $this->sendError('Employee profile not found', 404);
+            }
 
             $today = Carbon::today();
 
@@ -97,22 +102,26 @@ class AttendanceController extends BaseController
     /**
      * Clock out
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function clockOut(Request $request)
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->firstOrFail();
+            $employee = Employee::where('user_id', $user->id)->first();
+
+            if (!$employee) {
+                return $this->sendError('Employee profile not found', 404);
+            }
 
             $today = Carbon::today();
 
             $attendance = Attendance::where('employee_id', $employee->id)
                 ->where('date', $today->format('Y-m-d'))
-                ->firstOrFail();
+                ->first();
 
-            if (!$attendance->clock_in) {
+            if (!$attendance || !$attendance->clock_in) {
                 return $this->sendError('Must clock in first', 400);
             }
 
@@ -133,7 +142,7 @@ class AttendanceController extends BaseController
     /**
      * Mark attendance manually (for managers)
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function markAttendance(Request $request)
@@ -175,7 +184,7 @@ class AttendanceController extends BaseController
     /**
      * Get attendance summary
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getSummary(Request $request)
@@ -185,7 +194,7 @@ class AttendanceController extends BaseController
             if (!$request->has('employee_id') && !$request->has('month')) {
                 $today = Carbon::today();
 
-                $attendances = Attendance::whereDate('date', $today)->get();
+                $attendances = Attendance::query()->whereDate('date', $today)->get();
 
                 $summary = [
                     'present_today' => $attendances->where('status', 'present')->count(),
@@ -234,7 +243,7 @@ class AttendanceController extends BaseController
     /**
      * Get authenticated employee's attendance status (today + recent history)
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getMyAttendance(Request $request)
@@ -287,7 +296,7 @@ class AttendanceController extends BaseController
     /**
      * Update attendance record
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -295,9 +304,10 @@ class AttendanceController extends BaseController
     {
         try {
             // Only managers and admins can update attendance records
+            /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$user || !$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 
@@ -319,7 +329,6 @@ class AttendanceController extends BaseController
                 'clock_in' => 'nullable|date_format:H:i',
                 'clock_out' => 'nullable|date_format:H:i',
                 'notes' => 'nullable|string|max:500',
-                'hours_worked' => 'nullable|numeric|min:0|max:24',
             ]);
 
             if ($request->has('employee_id')) {
@@ -348,10 +357,6 @@ class AttendanceController extends BaseController
                 $attendance->notes = $request->input('notes');
             }
 
-            if ($request->has('hours_worked')) {
-                $attendance->hours_worked = $request->input('hours_worked');
-            }
-
             $attendance->save();
 
             $attendance->load('employee.user');
@@ -375,9 +380,10 @@ class AttendanceController extends BaseController
     {
         try {
             // Only managers and admins can delete attendance records
+            /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$user || !$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 

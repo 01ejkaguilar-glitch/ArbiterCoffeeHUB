@@ -34,3 +34,18 @@ Broadcast::channel('employee-{employeeId}', function ($user, $employeeId) {
         || (int) $user->id === (int) $employeeId
         || $user->hasAnyRole(['admin', 'super-admin', 'workforce-manager']);
 });
+
+// Barista order queue channel
+Broadcast::channel('barista-orders', function ($user) {
+    return $user->hasAnyRole(['barista', 'admin', 'super-admin']);
+});
+
+// Kitchen order queue channel
+Broadcast::channel('kitchen-orders', function ($user) {
+    return $user->hasAnyRole(['kitchen-staff', 'admin', 'super-admin']);
+});
+
+// Low-stock inventory alerts channel
+Broadcast::channel('inventory-alerts', function ($user) {
+    return $user->hasAnyRole(['workforce-manager', 'admin', 'super-admin']);
+});

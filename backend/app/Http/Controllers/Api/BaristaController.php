@@ -8,12 +8,14 @@ use App\Models\Order;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Requests\UpdateOrderStatusRequest;
+use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\StoreCoffeeBeanByBaristaRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class BaristaController extends BaseController
 {
+    use CacheTaggingTrait;
     /**
      * Get active orders queue
      *
@@ -23,6 +25,7 @@ class BaristaController extends BaseController
     {
         try {
             $orders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])
+                ->where('order_number', 'NOT LIKE', 'HOLD-%')
                 ->with(['orderItems.product', 'user'])
                 ->orderBy('created_at', 'asc')
                 ->get();
@@ -44,7 +47,7 @@ class BaristaController extends BaseController
     /**
      * Update order status
      *
-     * @param \App\Http\Requests\UpdateOrderStatusRequest $request
+     * @param UpdateOrderStatusRequest $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -59,11 +62,13 @@ class BaristaController extends BaseController
                 'confirmed' => ['preparing', 'cancelled'],
                 'preparing' => ['ready', 'completed', 'cancelled'],
                 'ready'     => ['completed'],
+                'cancellation_requested' => ['cancelled', 'preparing', 'ready'],
                 'completed' => [],
                 'cancelled' => [],
             ];
 
-            if (!in_array($request->input('status'), $validTransitions[$order->status])) {
+            $allowed = $validTransitions[$order->status] ?? [];
+            if (!in_array($request->input('status'), $allowed)) {
                 return $this->sendError('Invalid status transition', 400, [
                     'current_status' => $order->status,
                     'requested_status' => $request->input('status')
@@ -94,11 +99,12 @@ class BaristaController extends BaseController
             }
 
             $order->save();
+            $this->clearTaggedCache(['orders']);
 
             $order->load(['orderItems.product', 'user']);
 
             // Broadcast real-time event and send notification to customer
-            event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), auth()->user()));
+            event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), Auth::user()));
 
             if ($order->user) {
                 $notifType = match ($request->input('status')) {
@@ -120,7 +126,7 @@ class BaristaController extends BaseController
     /**
      * Get completed orders
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getCompletedOrders(Request $request)
@@ -154,7 +160,9 @@ class BaristaController extends BaseController
             $today = now()->startOfDay();
 
             $stats = [
-                'pending_orders' => Order::where('status', 'pending')->count(),
+                'pending_orders' => Order::where('status', 'pending')
+                    ->where('order_number', 'NOT LIKE', 'HOLD-%')
+                    ->count(),
                 'preparing_orders' => Order::where('status', 'preparing')->count(),
                 'completed_today' => Order::where('status', 'completed')
                     ->whereDate('updated_at', $today)
@@ -191,7 +199,7 @@ class BaristaController extends BaseController
     /**
      * Update coffee bean stock
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -217,7 +225,7 @@ class BaristaController extends BaseController
     /**
      * Add a new coffee bean to inventory (barista access)
      *
-     * @param \App\Http\Requests\StoreCoffeeBeanByBaristaRequest $request
+     * @param StoreCoffeeBeanByBaristaRequest $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function addCoffeeBean(StoreCoffeeBeanByBaristaRequest $request)
@@ -276,7 +284,7 @@ class BaristaController extends BaseController
     /**
      * Get barista performance metrics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getPerformance(Request $request)
@@ -422,7 +430,7 @@ class BaristaController extends BaseController
     /**
      * Create a new featured origin
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function createFeaturedOrigin(Request $request)
@@ -468,7 +476,7 @@ class BaristaController extends BaseController
     /**
      * Update a featured origin
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -578,7 +586,7 @@ class BaristaController extends BaseController
     /**
      * Get featured origin by date
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getFeaturedOriginByDate(Request $request)

@@ -30,6 +30,7 @@ deploy_key.pub
 # Frontend
 node_modules/
 frontend/node_modules/
+frontend/dist/
 frontend/build/
 frontend/coverage/
 

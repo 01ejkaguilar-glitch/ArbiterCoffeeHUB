@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GetAllOrdersRequest extends FormRequest
@@ -11,7 +12,8 @@ class GetAllOrdersRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return auth()->check() && auth()->user()->hasRole(['admin', 'super-admin']);
+        $user = $this->user();
+        return $user instanceof User && $user->hasRole(['admin', 'super-admin']);
     }
 
     /**
@@ -22,9 +24,9 @@ class GetAllOrdersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => 'sometimes|string|in:pending,confirmed,preparing,ready,completed,cancelled',
+            'status' => 'sometimes|string|in:pending,confirmed,preparing,ready,completed,cancellation_requested,cancelled',
             'payment_status' => 'sometimes|string|in:pending,paid,failed,refunded',
-            'order_type' => 'sometimes|string|in:takeout,delivery,dine_in',
+            'order_type' => 'sometimes|string|in:dine-in,take-out,delivery',
             'search' => 'sometimes|string|max:255',
             'start_date' => 'sometimes|date',
             'end_date' => 'sometimes|date|after_or_equal:start_date',

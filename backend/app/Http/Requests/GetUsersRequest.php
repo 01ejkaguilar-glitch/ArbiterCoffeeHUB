@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GetUsersRequest extends FormRequest
@@ -11,7 +12,8 @@ class GetUsersRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return auth()->check() && auth()->user()->hasRole(['admin', 'super-admin']);
+        $user = $this->user();
+        return $user instanceof User && $user->hasRole(['admin', 'super-admin']);
     }
 
     /**
@@ -23,7 +25,7 @@ class GetUsersRequest extends FormRequest
     {
         return [
             'status' => 'sometimes|in:active,inactive',
-            'role' => 'sometimes|string|in:customer,barista,manager,admin,super-admin',
+            'role' => 'sometimes|string|in:customer,barista,kitchen-staff,workforce-manager,manager,admin,super-admin',
             'search' => 'sometimes|string|max:255',
             'sort_by' => 'sometimes|string|in:id,name,email,created_at,updated_at',
             'sort_order' => 'sometimes|in:asc,desc',

@@ -1,0 +1,91 @@
+name: CI
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, mbstring, openssl, json
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - name: PHP syntax check
+        run: |
+          php -l routes/web.php
+          php -l routes/api.php
+          php -l app/Http/Controllers/Api/V1/NotificationController.php
+          php -l app/Services/WebPushService.php
+          php -l app/Channels/WebPushChannel.php
+          php -l app/Notifications/OrderStatusNotification.php
+          php -l database/seeders/SystemConfigSeeder.php
+          php -l database/seeders/DatabaseSeeder.php
+          php -l app/Http/Controllers/Api/V1/FeedbackController.php
+          php -l app/Http/Controllers/Api/V1/RecommendationController.php
+          php -l app/Http/Controllers/Api/ReportController.php
+          php -l app/Http/Controllers/Api/AnalyticsController.php
+          php -l app/Http/Controllers/Api/BaristaController.php
+          php -l app/Http/Controllers/Api/KitchenController.php
+          php -l app/Http/Controllers/Api/OrderController.php
+          php -l app/Http/Controllers/Api/PaymentController.php
+          php -l app/Http/Middleware/CacheResponse.php
+          php -l app/Http/Middleware/ThrottleByUser.php
+      - name: Run feature tests
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:ONLk7sP2MDZ2TR8BPIQ6++RkY1nLfG1/y1lFSsnzUhY=
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USERNAME: test
+          DB_PASSWORD: test
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+        run: |
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PushSubscriptionTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PublicApiTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditFixesTest.php
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production PWA build
+        run: npm run build
+      - name: Verify PWA output artifacts
+        run: |
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/push-sw.js
+          test -f dist/offline.html

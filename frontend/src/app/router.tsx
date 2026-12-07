@@ -1,0 +1,207 @@
+import { lazy } from 'react';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
+import { GuestOnly, RequireAuth, RequireRole, useAuth } from '@/context/AuthContext';
+import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
+import { PublicLayout } from '@/components/layout/PublicLayout';
+import { AccountLayout } from '@/components/layout/AccountLayout';
+import { StaffLayout } from '@/components/layout/StaffLayout';
+import { ManagementLayout } from '@/components/layout/ManagementLayout';
+import { RouteErrorFallback } from '@/components/ErrorBoundary';
+import HomePage from '@/pages/HomePage';
+
+// Home is eager for the fastest first paint; all other routes are code-split.
+const MenuPage = lazy(() => import('@/pages/MenuPage'));
+const ProductPage = lazy(() => import('@/pages/ProductPage'));
+const BeansPage = lazy(() => import('@/pages/BeansPage'));
+const AboutPage = lazy(() => import('@/pages/AboutPage'));
+const NewsPage = lazy(() => import('@/pages/NewsPage'));
+const VisitPage = lazy(() => import('@/pages/VisitPage'));
+const ContactPage = lazy(() => import('@/pages/ContactPage'));
+const InquiriesPage = lazy(() => import('@/pages/InquiriesPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+
+// Auth routes
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
+
+// Commerce & Orders
+const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
+const OrdersPage = lazy(() => import('@/pages/OrdersPage'));
+const OrderDetailPage = lazy(() => import('@/pages/OrderDetailPage'));
+
+// Customer Account
+const AccountDashboardPage = lazy(() => import('@/pages/account/AccountDashboardPage'));
+const RewardsPage = lazy(() => import('@/pages/account/RewardsPage'));
+const FavoritesPage = lazy(() => import('@/pages/account/FavoritesPage'));
+const AddressesPage = lazy(() => import('@/pages/account/AddressesPage'));
+const ProfilePage = lazy(() => import('@/pages/account/ProfilePage'));
+const NotificationsPage = lazy(() => import('@/pages/account/NotificationsPage'));
+
+// Staff Ops
+const BaristaConsolePage = lazy(() => import('@/pages/staff/BaristaConsolePage'));
+const PosPage = lazy(() => import('@/pages/staff/PosPage'));
+const KitchenDisplayPage = lazy(() => import('@/pages/staff/KitchenDisplayPage'));
+const EmployeeSelfServicePage = lazy(() => import('@/pages/staff/EmployeeSelfServicePage'));
+
+// Workforce Manager
+const WorkforceOverviewPage = lazy(() => import('@/pages/manage/WorkforceOverviewPage'));
+const ShiftSchedulerPage = lazy(() => import('@/pages/manage/ShiftSchedulerPage'));
+const WorkforceTeamPage = lazy(() => import('@/pages/manage/WorkforceTeamPage'));
+const InventoryPage = lazy(() => import('@/pages/manage/InventoryPage'));
+
+// Admin Console
+const AdminDashboardPage = lazy(() => import('@/pages/manage/AdminDashboardPage'));
+const AdminCatalogPage = lazy(() => import('@/pages/manage/AdminCatalogPage'));
+const AdminOperationsPage = lazy(() => import('@/pages/manage/AdminOperationsPage'));
+const AdminReportsPage = lazy(() => import('@/pages/manage/AdminReportsPage'));
+const AdminSettingsPage = lazy(() => import('@/pages/manage/AdminSettingsPage'));
+
+function StaffIndexRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={defaultStaffPath(user)} replace />;
+}
+
+function ManageIndexRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={defaultManagePath(user)} replace />;
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <PublicLayout />,
+    errorElement: <RouteErrorFallback />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: 'menu', element: <MenuPage /> },
+      { path: 'menu/:id', element: <ProductPage /> },
+      { path: 'beans', element: <BeansPage /> },
+      { path: 'about', element: <AboutPage /> },
+      { path: 'news', element: <NewsPage /> },
+      { path: 'visit', element: <VisitPage /> },
+      { path: 'contact', element: <ContactPage /> },
+      { path: 'inquiries', element: <InquiriesPage /> },
+
+      { path: 'login', element: <GuestOnly><LoginPage /></GuestOnly> },
+      { path: 'register', element: <GuestOnly><RegisterPage /></GuestOnly> },
+      { path: 'forgot-password', element: <GuestOnly><ForgotPasswordPage /></GuestOnly> },
+      { path: 'reset-password', element: <GuestOnly><ResetPasswordPage /></GuestOnly> },
+
+      { path: 'checkout', element: <RequireAuth><CheckoutPage /></RequireAuth> },
+      { path: 'orders', element: <RequireAuth><OrdersPage /></RequireAuth> },
+      { path: 'orders/:id', element: <RequireAuth><OrderDetailPage /></RequireAuth> },
+
+      {
+        path: 'account',
+        element: <RequireAuth><AccountLayout /></RequireAuth>,
+        children: [
+          { index: true, element: <AccountDashboardPage /> },
+          { path: 'rewards', element: <RewardsPage /> },
+          { path: 'favorites', element: <FavoritesPage /> },
+          { path: 'addresses', element: <AddressesPage /> },
+          { path: 'profile', element: <ProfilePage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
+        ],
+      },
+
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    path: 'staff',
+    errorElement: <RouteErrorFallback />,
+    element: (
+      <RequireRole roles={STAFF_ROLES}>
+        <StaffLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <StaffIndexRedirect /> },
+      {
+        path: 'barista',
+        element: (
+          <RequireRole roles={['barista', 'admin', 'super-admin']}>
+            <BaristaConsolePage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'pos',
+        element: (
+          <RequireRole roles={['barista', 'admin', 'super-admin']}>
+            <PosPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'kitchen',
+        element: (
+          <RequireRole roles={['kitchen-staff', 'admin', 'super-admin']}>
+            <KitchenDisplayPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'me',
+        element: <EmployeeSelfServicePage />,
+      },
+    ],
+  },
+  {
+    path: 'manage',
+    errorElement: <RouteErrorFallback />,
+    element: (
+      <RequireRole roles={MANAGER_ROLES}>
+        <ManagementLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <ManageIndexRedirect /> },
+      { path: 'workforce', element: <WorkforceOverviewPage /> },
+      { path: 'workforce/shifts', element: <ShiftSchedulerPage /> },
+      { path: 'workforce/team', element: <WorkforceTeamPage /> },
+      { path: 'workforce/inventory', element: <InventoryPage /> },
+      {
+        path: 'admin',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminDashboardPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/catalog',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminCatalogPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/operations',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminOperationsPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/reports',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminReportsPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/settings',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminSettingsPage />
+          </RequireRole>
+        ),
+      },
+    ],
+  },
+]);

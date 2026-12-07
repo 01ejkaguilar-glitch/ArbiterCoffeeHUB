@@ -1,0 +1,188 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deleteData, getData, patchData, postData, putData, toList } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+import type {
+  Address,
+  AppNotification,
+  CustomerDashboardData,
+  CustomerProfile,
+  FavoriteEntry,
+  Order,
+  OrderStatus,
+  RewardsData,
+} from '@/types/api';
+
+const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'ready'];
+
+export function isActiveOrderStatus(status?: OrderStatus): boolean {
+  return status ? ACTIVE_ORDER_STATUSES.includes(status) : false;
+}
+
+export function useCustomerDashboard() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'dashboard'],
+    queryFn: () => getData<CustomerDashboardData>('/customer/dashboard'),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useCustomerProfile() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'profile'],
+    queryFn: () => getData<CustomerProfile>('/customer/profile'),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useAddresses() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'addresses'],
+    queryFn: async () => toList<Address>(await getData('/customer/addresses')),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useOrders(status?: string, perPage = 50) {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['orders', status ?? 'all', perPage],
+    queryFn: async () =>
+      toList<Order>(
+        await getData('/orders', {
+          per_page: perPage,
+          ...(status && status !== 'all' ? { status } : {}),
+        }),
+      ),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useOrder(id?: string) {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['orders', 'detail', id],
+    queryFn: () => getData<Order>(`/orders/${id}`),
+    enabled: isAuthenticated && Boolean(id),
+    refetchInterval: (query) => {
+      const order = query.state.data;
+      return order && isActiveOrderStatus(order.status) ? 10_000 : false;
+    },
+  });
+}
+
+export function useFavorites() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'favorites'],
+    queryFn: async () => toList<FavoriteEntry>(await getData('/customer/favorites')),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useToggleFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (productId: number) =>
+      postData<{ product_id: number; is_favorited: boolean }>('/customer/favorites/toggle', {
+        product_id: productId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'favorites'] });
+    },
+  });
+}
+
+export function useRemoveFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (productId: number) => deleteData(`/customer/favorites/${productId}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'favorites'] });
+    },
+  });
+}
+
+export function useRewards() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'rewards'],
+    queryFn: () => getData<RewardsData>('/customer/rewards'),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useRedeemReward() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rewardId: number) =>
+      postData<{ reward: { id: number; name: string; points: number }; remaining_points: number }>(
+        `/customer/rewards/${rewardId}/redeem`,
+        {},
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'rewards'] });
+    },
+  });
+}
+
+export function useNotifications() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'notifications'],
+    queryFn: async () => toList<AppNotification>(await getData('/notifications')),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useNotificationActions() {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
+
+  const markRead = useMutation({
+    mutationFn: (id: string) => patchData(`/notifications/${id}/read`, {}),
+    onSuccess: invalidate,
+  });
+
+  const markAllRead = useMutation({
+    mutationFn: () => postData('/notifications/mark-all-read', {}),
+    onSuccess: invalidate,
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteData(`/notifications/${id}`),
+    onSuccess: invalidate,
+  });
+
+  const clearAll = useMutation({
+    mutationFn: () => deleteData('/notifications'),
+    onSuccess: invalidate,
+  });
+
+  return { markRead, markAllRead, remove, clearAll };
+}
+
+export function useAddressMutations() {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['customer', 'addresses'] });
+
+  const create = useMutation({
+    mutationFn: (body: Omit<Address, 'id'>) => postData<Address>('/customer/addresses', body),
+    onSuccess: invalidate,
+  });
+
+  const update = useMutation({
+    mutationFn: ({ id, ...body }: Partial<Address> & { id: number }) =>
+      putData<Address>(`/customer/addresses/${id}`, body),
+    onSuccess: invalidate,
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: number) => deleteData(`/customer/addresses/${id}`),
+    onSuccess: invalidate,
+  });
+
+  return { create, update, remove };
+}

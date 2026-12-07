@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\PushSubscription;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -115,5 +116,84 @@ class NotificationController extends Controller
         $request->user()->notifications()->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Return current user's Web Push subscription status.
+     */
+    public function subscriptionStatus(Request $request): JsonResponse
+    {
+        $count = $request->user()->pushSubscriptions()->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'subscribed' => $count > 0,
+                'count' => $count,
+                'vapid_configured' => (bool) config('services.vapid.public_key'),
+            ],
+        ]);
+    }
+
+    /**
+     * Save or update a browser Web Push subscription for the authenticated user.
+     */
+    public function subscribe(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'endpoint' => 'required|url|max:1000',
+            'keys' => 'required|array',
+            'keys.p256dh' => 'required|string|max:512',
+            'keys.auth' => 'required|string|max:256',
+            'content_encoding' => 'nullable|string|max:32',
+        ]);
+
+        $endpointHash = hash('sha256', $validated['endpoint']);
+
+        $subscription = PushSubscription::updateOrCreate(
+            ['endpoint_hash' => $endpointHash],
+            [
+                'user_id' => $request->user()->id,
+                'endpoint' => $validated['endpoint'],
+                'p256dh' => $validated['keys']['p256dh'],
+                'auth' => $validated['keys']['auth'],
+                'content_encoding' => $validated['content_encoding'] ?? 'aes128gcm',
+                'user_agent' => substr((string) $request->userAgent(), 0, 255) ?: null,
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Push subscription saved.',
+            'data' => [
+                'id' => $subscription->id,
+                'subscribed' => true,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Remove a browser Web Push subscription for the authenticated user.
+     */
+    public function unsubscribe(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'endpoint' => 'required|string|max:1000',
+        ]);
+
+        $endpointHash = hash('sha256', $validated['endpoint']);
+
+        $deleted = $request->user()
+            ->pushSubscriptions()
+            ->where('endpoint_hash', $endpointHash)
+            ->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Push subscription removed.',
+            'data' => [
+                'deleted' => $deleted > 0,
+            ],
+        ]);
     }
 }

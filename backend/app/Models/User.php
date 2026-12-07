@@ -51,7 +51,6 @@ use App\Notifications\ResetPasswordNotification;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereUpdatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User withoutPermission($permissions)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User withoutRole($roles, $guard = null)
- * @mixin \Eloquent
  */
 class User extends Authenticatable
 {
@@ -143,6 +142,30 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the web push subscriptions for the user.
+     */
+    public function pushSubscriptions()
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
+    /**
+     * Get the employee profile for the user.
+     */
+    public function employee()
+    {
+        return $this->hasOne(Employee::class);
+    }
+
+    /**
+     * Route broadcast notifications to the user-notifications channel.
+     */
+    public function receivesBroadcastNotificationsOn(): string
+    {
+        return 'user-notifications-' . $this->id;
+    }
+
+    /**
      * Send the password reset notification.
      *
      * @param  string  $token
@@ -229,15 +252,28 @@ class User extends Authenticatable
     }
 
     /**
-     * Generate a new TOTP secret for two-factor authentication.
+     * Generate a new RFC 4648 Base32 TOTP secret for two-factor authentication.
      *
      * @return string
      */
     public function generateTwoFaSecret(): string
     {
-        // Generate a random 16-byte secret and encode it in base32
-        $secret = random_bytes(16);
-        return strtoupper(str_replace('=', '', base64_encode($secret)));
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+        $bytes = random_bytes(20);
+        $bits = '';
+        foreach (str_split($bytes) as $byte) {
+            $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
+        }
+
+        $secret = '';
+        foreach (str_split($bits, 5) as $chunk) {
+            if (strlen($chunk) < 5) {
+                $chunk = str_pad($chunk, 5, '0', STR_PAD_RIGHT);
+            }
+            $secret .= $alphabet[bindec($chunk)];
+        }
+
+        return $secret;
     }
 
     /**
@@ -269,7 +305,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Verify a TOTP code against the user's secret.
+     * Verify a 6-digit RFC 6238 TOTP code against the user's Base32 secret (±1 time step tolerance).
      *
      * @param  string  $code
      * @return bool
@@ -280,18 +316,68 @@ class User extends Authenticatable
             return false;
         }
 
-        // Require the pragmarx/google2fa-laravel or similar package
-        // For now, we'll implement a basic TOTP verification
-        // In a real implementation, you would use a library like:
-        // return app('pragmarx.google2fa')->verifyKey($this->two_factor_secret, $code);
-
-        // Simple implementation for now (in production, use a proper TOTP library)
-        if (function_exists('hash_equals')) {
-            // This is a simplified version - in reality you'd use a proper TOTP library
-            return hash_equals($this->two_factor_secret, strtoupper($code));
+        $normalizedCode = trim($code);
+        if (!preg_match('/^\d{6}$/', $normalizedCode)) {
+            return false;
         }
 
-        return hash_equals($this->two_factor_secret, strtoupper($code));
+        $secretKey = $this->base32Decode($this->two_factor_secret);
+        if ($secretKey === '') {
+            return false;
+        }
+
+        $timeSlice = (int) floor(time() / 30);
+        for ($offset = -1; $offset <= 1; $offset++) {
+            $calculated = $this->computeTotp($secretKey, $timeSlice + $offset);
+            if (hash_equals($calculated, $normalizedCode)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Decode an RFC 4648 Base32 string into raw binary bytes.
+     */
+    private function base32Decode(string $secret): string
+    {
+        $alphabet = array_flip(str_split('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'));
+        $clean = strtoupper(preg_replace('/[^A-Z2-7]/', '', $secret) ?? '');
+        if ($clean === '') {
+            return '';
+        }
+
+        $bits = '';
+        foreach (str_split($clean) as $char) {
+            if (!isset($alphabet[$char])) {
+                return '';
+            }
+            $bits .= str_pad(decbin($alphabet[$char]), 5, '0', STR_PAD_LEFT);
+        }
+
+        $binary = '';
+        foreach (str_split($bits, 8) as $byteBits) {
+            if (strlen($byteBits) === 8) {
+                $binary .= chr(bindec($byteBits));
+            }
+        }
+
+        return $binary;
+    }
+
+    /**
+     * Compute a 6-digit RFC 6238 TOTP value for a given counter slice.
+     */
+    private function computeTotp(string $secretKey, int $timeSlice): string
+    {
+        $time = pack('N*', 0) . pack('N*', $timeSlice);
+        $hm = hash_hmac('sha1', $time, $secretKey, true);
+        $offset = ord(substr($hm, -1)) & 0x0F;
+        $hashPart = substr($hm, $offset, 4);
+        $value = unpack('N', $hashPart)[1] & 0x7FFFFFFF;
+
+        return str_pad((string) ($value % 1000000), 6, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -333,9 +419,7 @@ class User extends Authenticatable
         }
 
         $hashedCode = hash('sha256', $code);
-        $storedHashedCodes = is_string($this->recovery_codes)
-            ? (json_decode($this->recovery_codes, true) ?: [])
-            : (is_array($this->recovery_codes) ? $this->recovery_codes : []);
+        $storedHashedCodes = is_array($this->recovery_codes) ? $this->recovery_codes : [];
 
         foreach ($storedHashedCodes as $storedHash) {
             if (hash_equals($storedHash, $hashedCode)) {

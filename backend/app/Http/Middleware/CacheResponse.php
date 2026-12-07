@@ -12,7 +12,7 @@ class CacheResponse
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  \Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, int $seconds = 60): Response
     {
@@ -21,8 +21,8 @@ class CacheResponse
             return $next($request);
         }
 
-        // Don't cache authenticated user-specific data
-        if ($request->user()) {
+        // Don't cache authenticated user-specific data (including Sanctum bearer tokens on public routes)
+        if ($request->user() || $request->user('sanctum') || $request->bearerToken()) {
             return $next($request);
         }
 
@@ -96,6 +96,15 @@ class CacheResponse
     }
 
     /**
+     * Bump the shared response cache version so public cached routes immediately
+     * serve fresh data after admin catalog/settings writes.
+     */
+    public static function invalidate(): void
+    {
+        Cache::forever('api_cache_version', ((int) Cache::get('api_cache_version', 1)) + 1);
+    }
+
+    /**
      * Generate a cache key for the request.
      */
     private function getCacheKey(Request $request): string
@@ -104,7 +113,8 @@ class CacheResponse
         $queryParams = $request->query();
 
         ksort($queryParams);
+        $version = (int) Cache::get('api_cache_version', 1);
 
-        return 'api_cache:' . md5($url . serialize($queryParams));
+        return 'api_cache:v' . $version . ':' . md5($url . serialize($queryParams));
     }
 }

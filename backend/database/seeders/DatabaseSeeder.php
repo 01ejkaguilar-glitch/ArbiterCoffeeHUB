@@ -18,6 +18,9 @@ class DatabaseSeeder extends Seeder
     {
         // Seed roles and permissions first
         $this->call(RoleSeeder::class);
+
+        // Seed canonical store operating hours and contact info
+        $this->call(SystemConfigSeeder::class);
         
         // Seed categories, products, coffee beans, and announcements
         $this->call([

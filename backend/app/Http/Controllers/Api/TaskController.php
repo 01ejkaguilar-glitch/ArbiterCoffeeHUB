@@ -13,7 +13,7 @@ class TaskController extends BaseController
     /**
      * Get tasks
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
@@ -64,7 +64,7 @@ class TaskController extends BaseController
     /**
      * Create new task
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function store(Request $request)
@@ -106,7 +106,7 @@ class TaskController extends BaseController
     /**
      * Update task
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -204,7 +204,7 @@ class TaskController extends BaseController
     /**
      * Update own task status (barista / employee self-service)
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -235,6 +235,8 @@ class TaskController extends BaseController
             $task->load(['assignedBy']);
 
             return $this->sendResponse($task, 'Task updated successfully');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to update task', 500, ['error' => $e->getMessage()]);
         }

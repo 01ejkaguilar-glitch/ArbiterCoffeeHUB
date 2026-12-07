@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#006837" />
+  <title>Offline | Arbiter Coffee Hub</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1A1A1A;
+      color: #FFFFFF;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      color: #1A1A1A;
+      border-radius: 24px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 20px;
+      border-radius: 22px;
+      background: #eef8f2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .badge img { width: 56px; height: 56px; }
+    h1 { font-size: 26px; margin-bottom: 10px; color: #1A1A1A; }
+    p { font-size: 15px; line-height: 1.55; color: #555552; }
+    .info {
+      margin: 22px 0;
+      padding: 16px;
+      border-radius: 16px;
+      background: #eef8f2;
+      color: #006837;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .info strong { display: block; color: #1A1A1A; margin-bottom: 4px; }
+    button {
+      width: 100%;
+      height: 48px;
+      border: 0;
+      border-radius: 999px;
+      background: #006837;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #009245; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">
+      <img src="/icons/logo192.png" alt="Arbiter Coffee Hub logo" />
+    </div>
+    <h1>You're offline</h1>
+    <p>Check your internet connection and try again. Cached menu pages will still open while offline.</p>
+    <div class="info">
+      <strong>Arbiter Coffee Hub</strong>
+      Tue–Sun: 9:00 AM – 9:00 PM · Mon: Closed<br />
+      Call: 0977 278 8903
+    </div>
+    <button type="button" onclick="window.location.reload()">Try Again</button>
+  </main>
+</body>
+</html>

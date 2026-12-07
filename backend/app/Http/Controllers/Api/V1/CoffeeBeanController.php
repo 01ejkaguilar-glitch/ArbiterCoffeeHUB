@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Http\Middleware\CacheResponse;
 use App\Models\CoffeeBean;
 use Illuminate\Http\Request;
 use App\Http\Requests\StoreCoffeeBeanRequest;
@@ -58,7 +59,7 @@ class CoffeeBeanController extends BaseController
         $this->applySorting($query, $request, ['id', 'name', 'origin_country', 'region', 'stock_quantity', 'is_featured', 'created_at', 'updated_at']);
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = $request->input('per_page', 15);
         $beans = $query->paginate($perPage);
 
         return $this->sendResponse($beans, 'Coffee beans retrieved successfully');
@@ -70,7 +71,7 @@ class CoffeeBeanController extends BaseController
     public function featured()
     {
         $featuredBeans = CoffeeBean::featured()
-            ->take(2)
+            ->take(3)
             ->get();
 
         return $this->sendResponse($featuredBeans, 'Featured coffee beans retrieved successfully');
@@ -95,6 +96,7 @@ class CoffeeBeanController extends BaseController
         unset($validated['image']);
 
         $bean = CoffeeBean::create($validated);
+        CacheResponse::invalidate();
 
         return $this->sendCreated($bean, 'Coffee bean created successfully');
     }
@@ -102,7 +104,7 @@ class CoffeeBeanController extends BaseController
     /**
      * Display the specified coffee bean.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $bean = CoffeeBean::find($id);
 
@@ -116,7 +118,7 @@ class CoffeeBeanController extends BaseController
     /**
      * Update the specified coffee bean.
      */
-    public function update(UpdateCoffeeBeanRequest $request, $id)
+    public function update(UpdateCoffeeBeanRequest $request, int|string $id)
     {
         $bean = CoffeeBean::find($id);
 
@@ -143,6 +145,7 @@ class CoffeeBeanController extends BaseController
         unset($validated['image']);
 
         $bean->update($validated);
+        CacheResponse::invalidate();
 
         return $this->sendResponse($bean, 'Coffee bean updated successfully');
     }
@@ -150,7 +153,7 @@ class CoffeeBeanController extends BaseController
     /**
      * Remove the specified coffee bean.
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $bean = CoffeeBean::find($id);
 
@@ -159,6 +162,7 @@ class CoffeeBeanController extends BaseController
         }
 
         $bean->delete();
+        CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Coffee bean deleted successfully');
     }

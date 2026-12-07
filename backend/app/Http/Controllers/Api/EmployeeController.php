@@ -13,7 +13,7 @@ class EmployeeController extends BaseController
     /**
      * Get all employees
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
@@ -36,7 +36,8 @@ class EmployeeController extends BaseController
                 $query->where('department', $request->input('department'));
             }
 
-            $employees = $query->orderBy('employee_number', 'asc')->paginate(20);
+            $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
+            $employees = $query->orderBy('employee_number', 'asc')->paginate($perPage);
 
             return $this->sendResponse($employees, 'Employees retrieved successfully');
         } catch (\Exception $e) {
@@ -64,7 +65,7 @@ class EmployeeController extends BaseController
     /**
      * Create new employee
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function store(Request $request)
@@ -135,7 +136,7 @@ class EmployeeController extends BaseController
     /**
      * Update employee
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */

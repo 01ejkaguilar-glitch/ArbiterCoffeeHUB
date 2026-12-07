@@ -1,0 +1,212 @@
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { useCart } from '@/context/CartContext';
+import { useAuth } from '@/context/AuthContext';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { SmartImage } from '@/components/ui/primitives';
+import { assetUrl } from '@/lib/api';
+import { formatPrice } from '@/lib/utils';
+
+export function CartDrawer() {
+  const { cart, isOpen, closeDrawer, updateQuantity, removeItem, clearCart, lastAddedName } = useCart();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDrawer();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, closeDrawer]);
+
+  const handleCheckout = () => {
+    closeDrawer();
+    navigate(isAuthenticated ? '/checkout' : '/login?next=%2Fcheckout');
+  };
+
+  return (
+    <>
+      <AnimatePresence>
+        {lastAddedName && !isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            role="status"
+            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full bg-brand-black px-4 py-2.5 text-sm font-medium text-white shadow-lift lg:bottom-6"
+          >
+            <CheckCircle2 className="size-4 text-brand-green" aria-hidden />
+            <span>Added {lastAddedName}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isOpen && (
+          <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Shopping cart">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={closeDrawer}
+              className="fixed inset-0 bg-brand-black/50 backdrop-blur-xs"
+            />
+
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+              className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-10 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark">
+                    <ShoppingBag className="size-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-xl font-bold">Your Cart</h2>
+                    <p className="text-xs text-ink-500">
+                      {cart.total_items} {cart.total_items === 1 ? 'item' : 'items'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  aria-label="Close cart"
+                  className="flex size-11 items-center justify-center rounded-full text-ink-700 hover:bg-ink-100"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5">
+                {cart.items.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center text-center">
+                    <div className="flex size-16 items-center justify-center rounded-3xl bg-leaf-50 text-brand-green-dark">
+                      <ShoppingBag className="size-8" aria-hidden />
+                    </div>
+                    <h3 className="mt-4 font-display text-xl font-bold">Your cart is empty</h3>
+                    <p className="mt-1.5 max-w-xs text-sm text-ink-500">
+                      Explore our espresso bar, cold brews, and pastries to start your order.
+                    </p>
+                    <ButtonLink to="/menu" className="mt-6" onClick={closeDrawer}>
+                      Browse Menu
+                    </ButtonLink>
+                  </div>
+                ) : (
+                  <ul className="space-y-4">
+                    {cart.items.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex gap-3.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft"
+                      >
+                        <Link
+                          to={`/menu/${item.product_id}`}
+                          onClick={closeDrawer}
+                          className="size-20 shrink-0 overflow-hidden rounded-xl"
+                        >
+                          <SmartImage
+                            src={assetUrl(item.product?.image_url)}
+                            alt={item.product?.name ?? 'Menu item'}
+                            className="h-full w-full"
+                          />
+                        </Link>
+
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex items-start justify-between gap-2">
+                            <Link
+                              to={`/menu/${item.product_id}`}
+                              onClick={closeDrawer}
+                              className="truncate font-display text-base font-bold text-brand-black hover:text-brand-green-dark"
+                            >
+                              {item.product?.name}
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => void removeItem(item.id)}
+                              aria-label={`Remove ${item.product?.name}`}
+                              className="rounded-full p-1 text-ink-300 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </div>
+
+                          {item.special_instructions && (
+                            <p className="mt-0.5 line-clamp-1 text-xs text-ink-500">
+                              Note: {item.special_instructions}
+                            </p>
+                          )}
+
+                          <div className="mt-auto flex items-center justify-between pt-2">
+                            <span className="font-semibold text-brand-green-dark">
+                              {formatPrice(item.unit_price * item.quantity)}
+                            </span>
+
+                            <div className="flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 p-0.5">
+                              <button
+                                type="button"
+                                onClick={() => void updateQuantity(item.id, item.quantity - 1)}
+                                aria-label="Decrease quantity"
+                                className="flex size-8 items-center justify-center rounded-full text-brand-black hover:bg-white"
+                              >
+                                <Minus className="size-3.5" />
+                              </button>
+                              <span className="min-w-6 text-center text-sm font-semibold">{item.quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => void updateQuantity(item.id, item.quantity + 1)}
+                                aria-label="Increase quantity"
+                                className="flex size-8 items-center justify-center rounded-full text-brand-black hover:bg-white"
+                              >
+                                <Plus className="size-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {cart.items.length > 0 && (
+                <div className="pb-safe border-t border-ink-100 bg-ink-50 p-5">
+                  <div className="flex items-center justify-between text-sm text-ink-500">
+                    <span>Subtotal</span>
+                    <span className="text-lg font-bold text-brand-black">{formatPrice(cart.subtotal)}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-500">
+                    Dine-in & take-out are free; Bongabong delivery adds ₱50 at checkout.
+                  </p>
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Button size="lg" className="w-full" onClick={handleCheckout}>
+                      {isAuthenticated ? 'Proceed to Checkout' : 'Sign In to Checkout'}{' '}
+                      <ArrowRight className="size-4" aria-hidden />
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => void clearCart()}
+                      className="min-h-10 text-xs font-semibold text-ink-500 hover:text-red-600"
+                    >
+                      Clear Cart
+                    </button>
+                  </div>
+                </div>
+              )}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

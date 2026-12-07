@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
-use App\Models\ContactMessage;
+use App\Models\Contact;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -44,18 +44,22 @@ class FeedbackController extends BaseController
         $user = Auth::guard('sanctum')->user();
         $messageText = $data['message'] ?: ('Rated ' . $data['rating'] . '/5');
 
+        $feedbackType = $data['type'] ?? 'general';
+        $subject = $data['subject']
+            ?? ('User Feedback (' . $feedbackType . ')' . (isset($data['rating']) ? " - {$data['rating']}/5" : ''));
+
         try {
-            $record = ContactMessage::create([
+            $record = Contact::create([
                 'name' => $user?->name ?? 'Guest User',
                 'email' => $user?->email ?? 'guest@arbitercoffeeshop.com',
-                'inquiry_type' => 'feedback_' . ($data['type'] ?? 'general'),
-                'subject' => $data['subject'] ?? ('User Feedback' . (isset($data['rating']) ? " ({$data['rating']}/5)" : '')),
+                'inquiry_type' => 'feedback',
+                'subject' => $subject,
                 'message' => $messageText,
-                'status' => 'new',
+                'status' => 'pending',
             ]);
 
             return $this->sendCreated($record, 'Thank you for your feedback!');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::info('User feedback recorded to log', ['user_id' => $user?->id, 'feedback' => $data]);
             return $this->sendCreated($data, 'Thank you for your feedback!');
         }
@@ -66,7 +70,7 @@ class FeedbackController extends BaseController
      */
     public function stats()
     {
-        $count = ContactMessage::where('inquiry_type', 'like', 'feedback_%')->count();
+        $count = Contact::where('inquiry_type', 'feedback')->count();
         return $this->sendResponse([
             'total_submissions' => $count,
         ], 'Feedback statistics retrieved');

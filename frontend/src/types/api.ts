@@ -1,0 +1,591 @@
+export interface Category {
+  id: number;
+  name: string;
+  description?: string | null;
+  image_url?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  description?: string | null;
+  price: number | string;
+  image_url?: string | null;
+  category_id?: number | null;
+  category?: { id: number; name: string } | null;
+  stock_quantity?: number | null;
+  is_available: boolean | number;
+  customization_options?: unknown;
+}
+
+export interface Recipe {
+  product_id: number;
+  name: string;
+  brewing_method?: string | null;
+  recommended_water_temp?: string | number | null;
+  recommended_brew_time?: string | number | null;
+  coffee_to_water_ratio?: string | null;
+  grind_size?: string | null;
+  steps: string[];
+}
+
+export interface CoffeeBean {
+  id: number;
+  name: string;
+  origin_country: string;
+  region?: string | null;
+  elevation?: string | null;
+  processing_method?: string | null;
+  variety?: string | null;
+  tasting_notes?: string | null;
+  producer?: string | null;
+  is_featured?: boolean;
+  image_url?: string | null;
+}
+
+export interface Announcement {
+  id: number;
+  title: string;
+  content: string;
+  category: 'promo' | 'event' | 'news' | 'update';
+  featured_image?: string | null;
+  published_at?: string | null;
+  created_at?: string;
+}
+
+export interface TeamMember {
+  id: number;
+  name: string;
+  position: string;
+  bio?: string;
+  photo_url?: string;
+  specialties?: string[];
+}
+
+export interface TimelineEntry {
+  id: number;
+  year: number;
+  title: string;
+  description: string;
+  image_url?: string;
+}
+
+export interface HomepageRecommendations {
+  recommended_products: Product[];
+  recommended_coffee_beans: CoffeeBean[];
+  is_authenticated: boolean;
+}
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  roles: string[];
+  permissions?: string[];
+}
+
+export interface AuthLoginResult {
+  user?: AuthUser;
+  token?: string;
+  requires_2fa?: boolean;
+  temp_token?: string;
+  expires_in?: string;
+}
+
+export interface CartItem {
+  id: number;
+  cart_id?: number;
+  product_id: number;
+  quantity: number;
+  unit_price: number;
+  customizations?: Record<string, unknown> | null;
+  special_instructions?: string | null;
+  product: Product;
+}
+
+export interface CartData {
+  cart_id?: number;
+  items: CartItem[];
+  subtotal: number;
+  total_items: number;
+  total_amount: number;
+}
+
+export interface Address {
+  id: number;
+  type: 'home' | 'work' | 'other';
+  street: string;
+  city: string;
+  province: string;
+  postal_code: string;
+  is_default: boolean;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'completed'
+  | 'cancelled'
+  | 'cancellation_requested';
+
+export type OrderType = 'dine-in' | 'take-out' | 'delivery';
+export type PaymentMethod = 'cash' | 'gcash' | 'card';
+
+export interface OrderItem {
+  id: number;
+  product_id: number;
+  quantity: number;
+  unit_price: number | string;
+  special_instructions?: string | null;
+  product?: Product;
+}
+
+export interface Order {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  order_type: OrderType;
+  subtotal: number | string;
+  delivery_fee: number | string;
+  total_amount: number | string;
+  payment_method: PaymentMethod;
+  payment_status: string;
+  delivery_address_id?: number | null;
+  delivery_address?: Address | null;
+  scheduled_time?: string | null;
+  notes?: string | null;
+  order_items?: OrderItem[];
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CustomerDashboardData {
+  statistics: {
+    total_orders: number;
+    completed_orders: number;
+    active_orders: number;
+    total_spent: number;
+  };
+  recent_orders: Order[];
+  active_order: Order | null;
+  user: {
+    name: string;
+    email: string;
+    member_since: string;
+  };
+}
+
+export interface CustomerProfile {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  birthday?: string | null;
+  address?: string | null;
+  taste_preferences?: Record<string, unknown> | null;
+  profile_picture?: string | null;
+  created_at?: string;
+}
+
+export interface FavoriteEntry {
+  id: number;
+  product: {
+    id: number;
+    name: string;
+    description?: string | null;
+    price: number | string;
+    image_url?: string | null;
+    category_id?: number | null;
+    category_name?: string | null;
+  };
+  added_at?: string;
+}
+
+export interface RewardCatalogItem {
+  id: number;
+  name: string;
+  title?: string;
+  description: string;
+  points: number;
+  cost?: number;
+  image_url?: string | null;
+}
+
+export interface RewardsData {
+  points: number;
+  total_points: number;
+  current_tier: string;
+  tier_benefits: string;
+  tiers: Array<{ name: string; percent: number }>;
+  progress_percentage: number;
+  pointsToNextTier: number;
+  available_rewards: RewardCatalogItem[];
+  points_expiring_soon?: number | null;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  data?: Record<string, unknown>;
+  action?: { label?: string; url?: string } | string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface OrderQueueData {
+  pending_orders: Order[];
+  confirmed_orders: Order[];
+  preparing_orders: Order[];
+  ready_orders: Order[];
+  total_queue: number;
+}
+
+export interface BaristaDashboardStats {
+  pending_orders: number;
+  preparing_orders: number;
+  completed_today: number;
+  total_revenue_today: number | string;
+  average_preparation_time: string;
+}
+
+export interface KitchenDashboardStats {
+  pending_orders: number;
+  preparing_orders: number;
+  completed_today: number;
+  total_food_orders_today: number;
+  average_preparation_time: string;
+}
+
+export interface PosProduct {
+  id: number;
+  name: string;
+  price: number;
+  image_url?: string | null;
+  stock_quantity: number;
+  customization_options?: unknown;
+}
+
+export interface PosCategory {
+  id: number;
+  name: string;
+  products: PosProduct[];
+}
+
+export type PosDiscountType = 'senior' | 'pwd' | 'employee' | 'promo';
+
+export interface PosOrderPayload {
+  items: Array<{
+    product_id: number;
+    quantity: number;
+    special_instructions?: string;
+  }>;
+  order_type: 'dine-in' | 'take-out';
+  payment_method: 'cash' | 'gcash' | 'card';
+  amount_tendered?: number;
+  reference_number?: string;
+  customer_name?: string;
+  discount_type?: PosDiscountType;
+  discount_percent?: number;
+  notes?: string;
+}
+
+export interface PosOrderReceipt {
+  order: {
+    id: number;
+    order_number: string;
+    status: OrderStatus;
+    order_type: 'dine-in' | 'take-out';
+    subtotal: number;
+    discount_amount: number;
+    total_amount: number;
+    payment_method: string;
+    payment_status: string;
+    customer_name?: string | null;
+    barista_name: string;
+    items: Array<{
+      product_name: string;
+      quantity: number;
+      unit_price: number;
+      total: number;
+    }>;
+    created_at: string;
+  };
+  payment: {
+    amount: number;
+    method: string;
+    amount_tendered: number;
+    change: number;
+    reference: string;
+  };
+}
+
+export interface HeldOrder {
+  id: number;
+  order_number: string;
+  customer_name?: string | null;
+  order_type: 'dine-in' | 'take-out';
+  items: Array<{
+    product_id: number;
+    product_name: string;
+    quantity: number;
+    unit_price: number;
+  }>;
+  total_amount: number;
+  created_at: string;
+}
+
+export interface ResumedHeldOrder {
+  order_type: 'dine-in' | 'take-out';
+  customer_name?: string | null;
+  items: Array<{
+    product_id: number;
+    product_name: string;
+    price: number;
+    quantity: number;
+    image_url?: string | null;
+    special_instructions?: string | null;
+  }>;
+}
+
+export interface PosDailySummary {
+  total_orders: number;
+  total_sales: number;
+  my_orders: number;
+  my_sales: number;
+  average_order: number;
+  payment_breakdown: Array<{ method: string; count: number; total: number }>;
+  held_orders: number;
+  voided_orders: number;
+}
+
+export interface PosTransaction {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  order_type: 'dine-in' | 'take-out';
+  total_amount: number;
+  payment_method: string;
+  payment_status: string;
+  item_count: number;
+  created_at: string;
+}
+
+export interface AttendanceRecord {
+  id: number;
+  employee_id: number;
+  date: string;
+  clock_in?: string | null;
+  clock_out?: string | null;
+  status: string;
+  hours_worked?: number | null;
+}
+
+export interface MyAttendanceData {
+  today: AttendanceRecord | null;
+  history: AttendanceRecord[];
+  stats: {
+    present: number;
+    late: number;
+    absent: number;
+    total_hours: number;
+  };
+}
+
+export interface ShiftItem {
+  id: number;
+  employee_id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  role?: string | null;
+  position?: string | null;
+  status?: string | null;
+  notes?: string | null;
+}
+
+export interface StaffTask {
+  id: number;
+  title: string;
+  description?: string | null;
+  status: 'pending' | 'in_progress' | 'completed';
+  priority?: string | null;
+  due_date?: string | null;
+  completed_at?: string | null;
+  assigned_by?: { id: number; name: string } | null;
+}
+
+export interface LeaveRequestItem {
+  id: number;
+  employee_id?: number;
+  type: 'sick' | 'vacation' | 'personal' | 'emergency' | 'bereavement';
+  start_date: string;
+  end_date: string;
+  days_requested?: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  review_notes?: string | null;
+  employee?: { id: number; user?: { id: number; name: string } | null } | null;
+  created_at?: string;
+}
+
+export interface EmployeeRecord {
+  id: number;
+  user_id: number;
+  employee_number?: string;
+  position?: string | null;
+  department?: string | null;
+  hire_date?: string | null;
+  salary?: number | string | null;
+  status?: string | null;
+  user?: { id: number; name: string; email: string; phone?: string | null } | null;
+}
+
+export interface EmployeeStats {
+  total_employees?: number;
+  active_employees?: number;
+  on_leave?: number;
+  [key: string]: unknown;
+}
+
+export interface WorkforceAttendanceEntry extends AttendanceRecord {
+  employee?: { id: number; user?: { id: number; name: string } | null } | null;
+}
+
+export interface WorkforceShiftEntry extends ShiftItem {
+  employee?: { id: number; user?: { id: number; name: string } | null } | null;
+}
+
+export interface WorkforceTaskEntry extends StaffTask {
+  assigned_to?: number | { id: number; user?: { id: number; name: string } | null } | null;
+  assignee?: { id: number; user?: { id: number; name: string } | null } | null;
+}
+
+export interface PerformanceReviewItem {
+  id: number;
+  employee_id: number;
+  review_period_start: string;
+  review_period_end: string;
+  speed_score: number;
+  quality_score: number;
+  attendance_score: number;
+  teamwork_score: number;
+  customer_service_score: number;
+  overall_score?: number;
+  strengths?: string | null;
+  areas_for_improvement?: string | null;
+  goals?: string | null;
+  comments?: string | null;
+  employee?: { id: number; user?: { id: number; name: string } | null } | null;
+  created_at?: string;
+}
+
+export type InventoryItemType = 'bar' | 'kitchen' | 'baking' | 'deli' | 'packaging' | 'cleaning' | 'stationery';
+
+export interface InventoryLog {
+  id: number;
+  inventory_item_id: number;
+  type: 'restock' | 'usage' | 'wastage' | 'adjustment';
+  quantity: number;
+  notes?: string | null;
+  created_at: string;
+  inventory_item?: { id: number; name: string; unit: string } | null;
+  user?: { id: number; name: string } | null;
+}
+
+export interface InventoryItem {
+  id: number;
+  name: string;
+  category?: string | null;
+  source?: string | null;
+  type: InventoryItemType;
+  quantity: number;
+  unit: string;
+  reorder_level: number;
+  cost_per_unit?: number | null;
+  logs?: InventoryLog[];
+}
+
+export interface AdminDashboardOverview {
+  today: { sales: number | string; orders: number; customers: number };
+  this_week: { sales: number | string; orders: number; customers: number };
+  this_month: { sales: number | string; orders: number; customers: number };
+  pending_orders: number;
+  active_employees: number;
+  low_stock_items: number;
+}
+
+export interface AdminDashboardStats {
+  stats: {
+    totalOrders: number;
+    totalUsers: number;
+    totalProducts: number;
+    totalRevenue: number;
+  };
+  recentOrders: Order[];
+}
+
+export interface SalesAnalytics {
+  totalRevenue: number;
+  totalOrders: number;
+  totalCustomers: number;
+  averageOrderValue: number;
+  topProducts: Array<{
+    id?: number;
+    name: string;
+    total_sold?: number;
+    quantity?: number;
+    total_quantity?: number;
+    revenue?: number;
+    total_revenue?: number;
+  }>;
+  daily_sales: Array<{ date: string; sales?: number; total?: number; revenue?: number; orders?: number }>;
+  order_type_breakdown: Array<{ order_type: string; count: number; total: number }>;
+  payment_method_breakdown: Array<{ payment_method: string; count: number; total: number }>;
+}
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  deleted_at?: string | null;
+  roles?: Array<{ id: number; name: string }>;
+  created_at?: string;
+}
+
+export interface ContactRecord {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  inquiry_type: string;
+  subject?: string | null;
+  message: string;
+  status: string;
+  created_at: string;
+}
+
+export interface InquiryRecord {
+  id: number;
+  type: string;
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  status: string;
+  details?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface SystemConfigEntry {
+  id?: number;
+  key: string;
+  value: unknown;
+  type?: string;
+  description?: string | null;
+}

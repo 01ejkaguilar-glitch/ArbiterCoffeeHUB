@@ -7,7 +7,8 @@ Full-stack application organized into separate `backend/` (Laravel API) and `fro
 ```text
 ArbiterCoffeeHUB/
 ├── backend/    # Laravel 12 API & server application
-└── frontend/   # React + CRACO client application
+├── docs/       # Project plans & UI/UX roadmap (frontend_ui_ux_plan.md)
+└── frontend/   # Vite + React + TypeScript PWA client application
 ```
 
 ## Local Development
@@ -23,5 +24,21 @@ php artisan serve
 ```bash
 cd frontend
 npm install
-npm start
+npm run dev
+```
+
+### Production Build (`frontend/`)
+```bash
+cd frontend
+npm run build
+```
+
+### Verification (`frontend/`)
+```bash
+cd frontend
+npm run typecheck
+npm test
+# Optional E2E & Lighthouse checks (after building):
+npx playwright test
+npx @lhci/cli autorun --config=lighthouserc.json
 ```

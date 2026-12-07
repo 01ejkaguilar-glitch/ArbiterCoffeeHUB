@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Events\OrderCreated;
+use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Validator;
 
 class PosController extends BaseController
 {
+    use CacheTaggingTrait;
     /**
      * Get all available products grouped by category for the POS grid.
      */
@@ -178,6 +180,8 @@ class PosController extends BaseController
             if ($paymentMethod === 'cash' && $amountTendered > 0) {
                 $change = round($amountTendered - $totalAmount, 2);
             }
+
+            $this->clearTaggedCache(['orders']);
 
             return $this->sendResponse([
                 'order' => [
@@ -350,7 +354,7 @@ class PosController extends BaseController
     /**
      * Resume a held order (return its data and delete the hold record).
      */
-    public function resumeHeldOrder($id)
+    public function resumeHeldOrder(int|string $id)
     {
         try {
             $order = Order::where('id', $id)
@@ -382,6 +386,7 @@ class PosController extends BaseController
             // Delete the held order so it's no longer listed
             $order->orderItems()->delete();
             $order->forceDelete();
+            $this->clearTaggedCache(['orders']);
 
             return $this->sendResponse($data, 'Held order resumed');
         } catch (\Exception $e) {
@@ -392,7 +397,7 @@ class PosController extends BaseController
     /**
      * Void / cancel a POS order (requires reason).
      */
-    public function voidOrder(Request $request, $id)
+    public function voidOrder(Request $request, int|string $id)
     {
         $validator = Validator::make($request->all(), [
             'reason' => 'required|string|max:255',
@@ -426,6 +431,8 @@ class PosController extends BaseController
                 Payment::where('order_id', $order->id)->update(['status' => 'refunded']);
                 $order->update(['payment_status' => 'refunded']);
             }
+
+            $this->clearTaggedCache(['orders']);
 
             return $this->sendResponse(null, 'Order voided successfully');
         } catch (\Exception $e) {

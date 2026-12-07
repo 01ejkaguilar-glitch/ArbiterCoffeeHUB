@@ -1,0 +1,247 @@
+import { useQuery } from '@tanstack/react-query';
+import { getData, toList } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import type {
+  AdminDashboardOverview,
+  AdminDashboardStats,
+  AdminUser,
+  Announcement,
+  Category,
+  CoffeeBean,
+  ContactRecord,
+  EmployeeRecord,
+  EmployeeStats,
+  InquiryRecord,
+  InventoryItem,
+  InventoryLog,
+  LeaveRequestItem,
+  Order,
+  PerformanceReviewItem,
+  Product,
+  SalesAnalytics,
+  SystemConfigEntry,
+  WorkforceAttendanceEntry,
+  WorkforceShiftEntry,
+  WorkforceTaskEntry,
+} from '@/types/api';
+
+/* ---------- Workforce Manager ---------- */
+
+export function useEmployees() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'employees'],
+    queryFn: async () => toList<EmployeeRecord>(await getData('/workforce/employees', { per_page: 100 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useEmployeeStatistics() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'employees', 'stats'],
+    queryFn: () => getData<EmployeeStats>('/workforce/employees/statistics'),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useWeeklySchedule(weekStart: string) {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'shifts', 'weekly', weekStart],
+    queryFn: () => getData<Record<string, WorkforceShiftEntry[]>>('/workforce/shifts/weekly-schedule', { week_start: weekStart }),
+    enabled: isAuthenticated && Boolean(weekStart),
+  });
+}
+
+export function useWorkforceAttendance() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'attendance'],
+    queryFn: async () => toList<WorkforceAttendanceEntry>(await getData('/workforce/attendance', { per_page: 50 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useAttendanceSummary() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'attendance', 'summary'],
+    queryFn: () => getData<Record<string, number>>('/workforce/attendance/summary'),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useWorkforceLeaveRequests() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'leave-requests'],
+    queryFn: async () => toList<LeaveRequestItem>(await getData('/workforce/leave-requests', { per_page: 50 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useWorkforceTasks() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'tasks'],
+    queryFn: async () => toList<WorkforceTaskEntry>(await getData('/workforce/tasks', { per_page: 50 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function usePerformanceReviews() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'reviews'],
+    queryFn: async () => toList<PerformanceReviewItem>(await getData('/workforce/performance/reviews', { per_page: 50 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useInventoryItems() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'inventory'],
+    queryFn: async () => toList<InventoryItem>(await getData('/workforce/inventory', { per_page: 100 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useLowStockItems() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'inventory', 'low-stock'],
+    queryFn: async () => toList<InventoryItem>(await getData('/workforce/inventory/low-stock/alert')),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useInventoryLogs() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'inventory', 'logs'],
+    queryFn: async () => toList<InventoryLog>(await getData('/workforce/inventory/logs', { per_page: 50 })),
+    enabled: isAuthenticated,
+  });
+}
+
+/* ---------- Admin Console ---------- */
+
+export function useAdminAnalyticsDashboard() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'analytics', 'dashboard'],
+    queryFn: () => getData<AdminDashboardOverview>('/admin/analytics/dashboard'),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminDashboardStats() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'stats'],
+    queryFn: () => getData<AdminDashboardStats>('/admin/dashboard/stats'),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useSalesAnalytics(days = 14) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'sales', days],
+    queryFn: () => getData<SalesAnalytics>('/admin/analytics/sales', { days }),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useCustomerSegments() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'segments'],
+    queryFn: () => getData<Record<string, unknown>>('/admin/analytics/customer-segments'),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminProducts() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'products'],
+    queryFn: async () => toList<Product>(await getData('/admin/products', { per_page: 100 })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminCategories() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'categories'],
+    queryFn: async () => toList<Category>(await getData('/categories')),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useAdminBeans() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'beans'],
+    queryFn: async () => toList<CoffeeBean & { stock_quantity?: number }>(await getData('/coffee-beans', { per_page: 100 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useAdminAnnouncements() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'announcements'],
+    queryFn: async () => toList<Announcement & { is_published?: boolean }>(await getData('/admin/announcements', { per_page: 50 })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminUsers(status: 'active' | 'inactive' = 'active') {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'users', status],
+    queryFn: async () => toList<AdminUser>(await getData('/admin/users', { per_page: 100, status })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminOrders() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'orders'],
+    queryFn: async () => toList<Order>(await getData('/admin/orders', { per_page: 50 })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminContacts() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'contacts'],
+    queryFn: async () => toList<ContactRecord>(await getData('/contacts', { per_page: 50 })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useAdminInquiries() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'inquiries'],
+    queryFn: async () => toList<InquiryRecord>(await getData('/inquiries', { per_page: 50 })),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}
+
+export function useSystemConfigs() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'configs'],
+    queryFn: async () => toList<SystemConfigEntry>(await getData('/admin/system/config')),
+    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+  });
+}

@@ -1,0 +1,250 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { ShieldAlert } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AUTH_EXPIRED_EVENT, AUTH_REFRESHED_EVENT, TOKEN_KEY, getData, postData } from '@/lib/api';
+import { hasAnyRole } from '@/lib/auth';
+import { ButtonLink } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/primitives';
+import type { AuthLoginResult, AuthUser } from '@/types/api';
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  phone?: string;
+}
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<AuthLoginResult>;
+  verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
+  register: (payload: RegisterPayload) => Promise<AuthUser | null>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(localStorage.getItem(TOKEN_KEY)));
+
+  const clearSession = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setUser(null);
+    queryClient.removeQueries({ queryKey: ['customer'] });
+    queryClient.removeQueries({ queryKey: ['orders'] });
+    queryClient.removeQueries({ queryKey: ['cart'] });
+    queryClient.removeQueries({ queryKey: ['recommendations'] });
+  }, [queryClient]);
+
+  const refreshUser = useCallback(async () => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (!activeToken) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+    try {
+      const data = await getData<{ user: AuthUser }>('/auth/user');
+      setUser(data.user);
+      setToken(localStorage.getItem(TOKEN_KEY));
+    } catch {
+      clearSession();
+    } finally {
+      setIsLoading(false);
+    }
+  }, [clearSession]);
+
+  useEffect(() => {
+    void refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      clearSession();
+      setIsLoading(false);
+    };
+    const onRefreshed = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (next) setToken(next);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    window.addEventListener(AUTH_REFRESHED_EVENT, onRefreshed);
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+      window.removeEventListener(AUTH_REFRESHED_EVENT, onRefreshed);
+    };
+  }, [clearSession]);
+
+  const persistAuth = useCallback((nextToken: string, nextUser: AuthUser) => {
+    localStorage.setItem(TOKEN_KEY, nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
+    void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+  }, [queryClient]);
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<AuthLoginResult> => {
+      const res = await postData<AuthLoginResult>('/auth/login', { email, password });
+      const data = res.data;
+      if (data.token && data.user) {
+        persistAuth(data.token, data.user);
+      }
+      return data;
+    },
+    [persistAuth],
+  );
+
+  const verifyTwoFa = useCallback(
+    async (tempToken: string, code: string): Promise<AuthUser | null> => {
+      const res = await postData<AuthLoginResult>('/auth/verify-2fa', { temp_token: tempToken, code });
+      const data = res.data;
+      if (data.token && data.user) {
+        persistAuth(data.token, data.user);
+        return data.user;
+      }
+      return null;
+    },
+    [persistAuth],
+  );
+
+  const register = useCallback(
+    async (payload: RegisterPayload): Promise<AuthUser | null> => {
+      const res = await postData<AuthLoginResult>('/auth/register', payload);
+      const data = res.data;
+      if (data.token && data.user) {
+        persistAuth(data.token, data.user);
+        return data.user;
+      }
+      return null;
+    },
+    [persistAuth],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      if (localStorage.getItem(TOKEN_KEY)) {
+        await postData('/auth/logout', {});
+      }
+    } catch {
+      // Ignore network/token errors during logout
+    } finally {
+      clearSession();
+    }
+  }, [clearSession]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated: Boolean(user && token),
+        isLoading,
+        login,
+        verifyTwoFa,
+        register,
+        logout,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
+
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="container-page space-y-4 pt-32 pb-20">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-44 w-full rounded-3xl" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const next = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+export function GuestOnly({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="container-page pt-32 pb-20">
+        <Skeleton className="mx-auto h-80 max-w-md rounded-3xl" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/account" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+export { hasAnyRole };
+
+export function RequireRole({ roles, children }: { roles: readonly string[]; children: ReactNode }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="container-page space-y-4 pt-24 pb-20">
+        <Skeleton className="h-10 w-52" />
+        <Skeleton className="h-56 w-full rounded-3xl" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const next = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+
+  if (!hasAnyRole(user, roles)) {
+    return (
+      <section className="flex min-h-[75dvh] items-center justify-center bg-brand-black p-6 text-white">
+        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-red-500/20 text-red-400">
+            <ShieldAlert className="size-7" aria-hidden />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-bold">Access Restricted</h1>
+          <p className="mt-2 text-sm text-white/70">
+            Your account ({user?.role ?? 'customer'}) doesn't have permission to view this staff console.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <ButtonLink to="/account" size="sm">Customer Account</ButtonLink>
+            <ButtonLink to="/" variant="light" size="sm">Public Site</ButtonLink>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return <>{children}</>;
+}

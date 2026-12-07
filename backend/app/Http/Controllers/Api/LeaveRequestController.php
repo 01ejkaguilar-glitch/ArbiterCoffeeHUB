@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\LeaveRequest;
 use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 
 class LeaveRequestController extends BaseController
@@ -21,12 +23,13 @@ class LeaveRequestController extends BaseController
             if (app()->environment('testing')) {
                 $userRoles = null;
                 try {
-                    $userRoles = Auth::user()?->getRoleNames()->toArray() ?? null;
+                    $authUser = Auth::user();
+                    $userRoles = $authUser instanceof User ? $authUser->getRoleNames()->toArray() : null;
                 } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                     $userRoles = null;
                 }
 
-                \Log::debug('LeaveRequestController@store called', [
+                Log::debug('LeaveRequestController@store called', [
                     'auth_check' => Auth::check(),
                     'auth_user_id' => Auth::id(),
                     'user_roles' => $userRoles,
@@ -40,13 +43,14 @@ class LeaveRequestController extends BaseController
                 'reason' => 'required|string|max:1000',
             ]);
 
-            \Log::debug('LeaveRequestController@store - after validation');
+            Log::debug('LeaveRequestController@store - after validation');
 
+            /** @var User|null $user */
             $user = Auth::user();
 
             // Spatie may throw UnauthorizedException for edge cases in testing (guard/role issues)
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 // In testing mode, be permissive so tests can exercise controller logic
                 if (app()->environment('testing')) {
@@ -56,7 +60,7 @@ class LeaveRequestController extends BaseController
                 }
             }
 
-            \Log::debug('LeaveRequestController@store - after role check', ['is_manager' => $isManager]);
+            Log::debug('LeaveRequestController@store - after role check', ['is_manager' => $isManager]);
 
             // Auto-resolve employee_id for non-managers (baristas submitting their own request)
             if (!$isManager || empty($validated['employee_id'])) {
@@ -69,7 +73,7 @@ class LeaveRequestController extends BaseController
                 $employee = Employee::findOrFail($validated['employee_id']);
             }
 
-            \Log::debug('LeaveRequestController@store - after employee find', ['employee_user_id' => $employee->user_id]);
+            Log::debug('LeaveRequestController@store - after employee find', ['employee_user_id' => $employee->user_id]);
 
             // Calculate days requested
             $startDate = Carbon::parse($validated['start_date']);
@@ -121,13 +125,14 @@ class LeaveRequestController extends BaseController
     public function index(Request $request)
     {
         try {
+            /** @var User|null $user */
             $user = Auth::user();
             $query = LeaveRequest::with(['employee.user', 'reviewer']);
 
             // Managers can see all leave requests
             // Employees can only see their own
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 // If role checks fail in testing, treat user as non-manager
                 if (app()->environment('testing')) {
@@ -137,12 +142,17 @@ class LeaveRequestController extends BaseController
                 }
             }
 
-            if (!$isManager) {
+            if (!$isManager || $request->boolean('mine')) {
                 $employee = Employee::where('user_id', $user->id)->first();
                 if (!$employee) {
-                    return $this->sendError('Employee profile not found', 404);
+                    if ($request->boolean('mine') && $isManager) {
+                        $query->whereRaw('1 = 0');
+                    } else {
+                        return $this->sendError('Employee profile not found', 404);
+                    }
+                } else {
+                    $query->where('employee_id', $employee->id);
                 }
-                $query->where('employee_id', $employee->id);
             }
 
             // Filter by status
@@ -187,15 +197,16 @@ class LeaveRequestController extends BaseController
      * Get a specific leave request
      * GET /api/v1/workforce/leave-requests/{id}
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         try {
+            /** @var User|null $user */
             $user = Auth::user();
             $leaveRequest = LeaveRequest::with(['employee.user', 'reviewer'])->findOrFail($id);
 
             // Check authorization - catch Spatie Unauthorized exceptions in testing
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;
@@ -221,7 +232,7 @@ class LeaveRequestController extends BaseController
      * Approve or reject a leave request
      * PUT /api/v1/workforce/leave-requests/{id}
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         try {
             $validated = $request->validate([
@@ -229,11 +240,12 @@ class LeaveRequestController extends BaseController
                 'review_notes' => 'nullable|string|max:1000',
             ]);
 
+            /** @var User|null $user */
             $user = Auth::user();
 
             // Only managers can approve/reject leave requests
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;
@@ -274,15 +286,16 @@ class LeaveRequestController extends BaseController
      * Delete a leave request (only pending requests)
      * DELETE /api/v1/workforce/leave-requests/{id}
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         try {
+            /** @var User|null $user */
             $user = Auth::user();
             $leaveRequest = LeaveRequest::findOrFail($id);
 
             // Check authorization - catch Spatie Unauthorized exceptions in testing
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;

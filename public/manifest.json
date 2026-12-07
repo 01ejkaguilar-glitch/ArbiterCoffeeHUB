@@ -45,7 +45,7 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#2E7D32",
+  "theme_color": "#006837",
   "background_color": "#ffffff",
   "categories": ["food", "shopping", "lifestyle"],
   "screenshots": [

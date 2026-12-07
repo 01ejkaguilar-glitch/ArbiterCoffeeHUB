@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\SystemConfig;
+use App\Http\Middleware\CacheResponse;
 use Illuminate\Http\Request;
 
 class SystemConfigController extends BaseController
@@ -43,7 +44,7 @@ class SystemConfigController extends BaseController
     /**
      * Update or create configuration
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function update(Request $request)
@@ -59,9 +60,10 @@ class SystemConfigController extends BaseController
             $config = SystemConfig::setValue(
                 $request->input('key'),
                 $request->input('value'),
-                $request->get('type', 'json'),
-                $request->get('description', '')
+                $request->input('type', 'json'),
+                $request->input('description', '')
             );
+            CacheResponse::invalidate();
 
             return $this->sendResponse($config, 'Configuration updated successfully');
 
@@ -83,6 +85,7 @@ class SystemConfigController extends BaseController
         try {
             $config = SystemConfig::where('key', $key)->firstOrFail();
             $config->delete();
+            CacheResponse::invalidate();
 
             return $this->sendResponse(null, 'Configuration deleted successfully');
         } catch (\Exception $e) {

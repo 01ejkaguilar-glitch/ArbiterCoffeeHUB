@@ -53,7 +53,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Order whereUserId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Order withTrashed(bool $withTrashed = true)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Order withoutTrashed()
- * @mixin \Eloquent
  */
 class Order extends Model
 {
@@ -84,6 +83,7 @@ class Order extends Model
         'subtotal' => 'decimal:2',
         'delivery_fee' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'scheduled_time' => 'datetime',
         'prepared_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
@@ -145,7 +145,7 @@ class Order extends Model
     /**
      * Scope to get pending orders.
      */
-    public function scopePending($query)
+    public function scopePending(\Illuminate\Database\Eloquent\Builder $query)
     {
         return $query->where('status', 'pending');
     }
@@ -153,7 +153,7 @@ class Order extends Model
     /**
      * Scope to get preparing orders.
      */
-    public function scopePreparing($query)
+    public function scopePreparing(\Illuminate\Database\Eloquent\Builder $query)
     {
         return $query->where('status', 'preparing');
     }

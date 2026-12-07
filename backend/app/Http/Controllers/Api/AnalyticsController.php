@@ -20,14 +20,20 @@ class AnalyticsController extends BaseController
     /**
      * Get sales analytics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getSalesAnalytics(Request $request)
     {
         try {
-            $startDate = Carbon::parse($request->get('start_date', now()->startOfMonth()))->startOfDay();
-            $endDate = Carbon::parse($request->get('end_date', now()->endOfMonth()))->endOfDay();
+            if ($request->filled('days') && !$request->filled('start_date')) {
+                $days = max(1, min(365, (int) $request->input('days')));
+                $endDate = Carbon::parse($request->input('end_date', now()))->endOfDay();
+                $startDate = $endDate->copy()->subDays($days - 1)->startOfDay();
+            } else {
+                $startDate = Carbon::parse($request->input('start_date', now()->startOfMonth()))->startOfDay();
+                $endDate = Carbon::parse($request->input('end_date', now()->endOfMonth()))->endOfDay();
+            }
 
             // Overall sales stats
             $totalSales = Order::whereBetween('created_at', [$startDate, $endDate])
@@ -140,14 +146,20 @@ class AnalyticsController extends BaseController
     /**
      * Get customer analytics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getCustomerAnalytics(Request $request)
     {
         try {
-            $startDate = Carbon::parse($request->get('start_date', now()->startOfMonth()))->startOfDay();
-            $endDate = Carbon::parse($request->get('end_date', now()->endOfMonth()))->endOfDay();
+            if ($request->filled('days') && !$request->filled('start_date')) {
+                $days = max(1, min(365, (int) $request->input('days')));
+                $endDate = Carbon::parse($request->input('end_date', now()))->endOfDay();
+                $startDate = $endDate->copy()->subDays($days - 1)->startOfDay();
+            } else {
+                $startDate = Carbon::parse($request->input('start_date', now()->startOfMonth()))->startOfDay();
+                $endDate = Carbon::parse($request->input('end_date', now()->endOfMonth()))->endOfDay();
+            }
 
             $customerScope = fn($q) => $q->whereHas('roles', fn($r) => $r->where('name', 'customer'));
 
@@ -217,14 +229,14 @@ class AnalyticsController extends BaseController
     /**
      * Get performance analytics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getPerformanceAnalytics(Request $request)
     {
         try {
-            $startDate = $request->get('start_date', now()->startOfMonth());
-            $endDate = $request->get('end_date', now()->endOfMonth());
+            $startDate = $request->input('start_date', now()->startOfMonth());
+            $endDate = $request->input('end_date', now()->endOfMonth());
 
             // Employee performance — batch aggregate queries instead of N+1
             $employees = Employee::with('user')->get();
@@ -245,7 +257,7 @@ class AnalyticsController extends BaseController
                 ->groupBy('employee_id')
                 ->pluck('days_count', 'employee_id');
 
-            $employeePerformance = $employees->map(function ($employee) use ($orderCounts, $attendanceCounts) {
+            $employeePerformance = $employees->map(function (Employee $employee) use ($orderCounts, $attendanceCounts) {
                 return array_merge($employee->toArray(), [
                     'orders_processed' => $orderCounts->get($employee->user_id, 0),
                     'days_worked'      => $attendanceCounts->get($employee->id, 0),
@@ -327,7 +339,7 @@ class AnalyticsController extends BaseController
     /**
      * Get barista performance analytics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getBaristaPerformance(Request $request)
@@ -437,7 +449,7 @@ class AnalyticsController extends BaseController
     /**
      * Generate performance report
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     /** @phpstan-ignore-next-line */
@@ -461,7 +473,7 @@ class AnalyticsController extends BaseController
             $endDate = $request->input('end_date');
             $employeeIds = $request->input('employee_ids');
             $reportType = $request->input('report_type');
-            $format = $request->get('format', 'json');
+            $format = $request->input('format', 'json');
 
             $query = Employee::with(['user', 'performanceReviews', 'attendances']);
 
@@ -502,7 +514,7 @@ class AnalyticsController extends BaseController
                 ];
             } elseif ($reportType === 'detailed') {
                 // Detailed report: individual employee breakdown
-                $reportData = $employees->map(function ($employee) use ($startDate, $endDate) {
+                $reportData = $employees->map(function (Employee $employee) use ($startDate, $endDate) {
                     $reviews = $employee->performanceReviews()
                         ->whereBetween('review_date', [$startDate, $endDate])
                         ->get();
@@ -541,7 +553,7 @@ class AnalyticsController extends BaseController
                 });
             } elseif ($reportType === 'comparison') {
                 // Comparison report: compare employees side by side
-                $reportData = $employees->map(function ($employee) use ($startDate, $endDate) {
+                $reportData = $employees->map(function (Employee $employee) use ($startDate, $endDate) {
                     $reviews = $employee->performanceReviews()
                         ->whereBetween('review_date', [$startDate, $endDate])
                         ->get();
@@ -583,7 +595,7 @@ class AnalyticsController extends BaseController
     /**
      * Get inventory analytics
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     /** @phpstan-ignore-next-line */
@@ -678,7 +690,7 @@ class AnalyticsController extends BaseController
     /**
      * Generate inventory forecast
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     /** @phpstan-ignore-next-line */
@@ -698,7 +710,7 @@ class AnalyticsController extends BaseController
             $itemId = $request->input('item_id');
             $item = InventoryItem::with('logs')->findOrFail($itemId);
             $forecastDays = $request->input('forecast_days') ?? 30;
-            $method = $request->get('method', 'simple_average');
+            $method = $request->input('method', 'simple_average');
 
             // Get historical consumption data (last 60 days)
             $historicalLogs = $item->logs()
@@ -812,7 +824,7 @@ class AnalyticsController extends BaseController
     /**
      * Get customer segments
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getCustomerSegments(Request $request)
@@ -902,7 +914,7 @@ class AnalyticsController extends BaseController
     /**
      * Generate customer insights
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     /** @phpstan-ignore-next-line */
@@ -1184,7 +1196,7 @@ class AnalyticsController extends BaseController
             ->avg('total_amount'), 2);
     }
 
-    private function getHistoricalData($metric, $days)
+    private function getHistoricalData(string $metric, int $days): array
     {
         $data = [];
 
@@ -1214,7 +1226,7 @@ class AnalyticsController extends BaseController
         return $data;
     }
 
-    private function calculateTrendSlope($data)
+    private function calculateTrendSlope(array $data): float
     {
         $n = count($data);
         if ($n < 2) return 0;

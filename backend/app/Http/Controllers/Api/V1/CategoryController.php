@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Http\Middleware\CacheResponse;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -38,7 +39,7 @@ class CategoryController extends BaseController
             }
 
             // Include product count
-            if ($request->get('with_products_count', false)) {
+            if ($request->input('with_products_count', false)) {
                 $query->withCount('products');
             }
 
@@ -72,6 +73,7 @@ class CategoryController extends BaseController
 
         // Clear cache after creating
         $this->clearTaggedCache(['categories']);
+        CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
         return $this->sendCreated($category, 'Category created successfully');
@@ -80,7 +82,7 @@ class CategoryController extends BaseController
     /**
      * Display the specified category.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $cacheKey = 'category_' . $id;
 
@@ -98,7 +100,7 @@ class CategoryController extends BaseController
     /**
      * Update the specified category.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $category = Category::find($id);
 
@@ -122,6 +124,7 @@ class CategoryController extends BaseController
 
         // Clear cache after updating
         $this->clearTaggedCache(['categories']);
+        CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
         return $this->sendResponse($category, 'Category updated successfully');
@@ -130,7 +133,7 @@ class CategoryController extends BaseController
     /**
      * Remove the specified category.
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $category = Category::find($id);
 
@@ -142,6 +145,7 @@ class CategoryController extends BaseController
 
         // Clear cache after deleting
         $this->clearTaggedCache(['categories']);
+        CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
         return $this->sendResponse(null, 'Category deleted successfully');

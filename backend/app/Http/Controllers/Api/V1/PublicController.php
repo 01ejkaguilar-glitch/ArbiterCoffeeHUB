@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\CacheResponse;
 use App\Models\SystemConfig;
 use Illuminate\Http\JsonResponse;
 
@@ -188,6 +189,7 @@ class PublicController extends Controller
         usort($items, fn ($a, $b) => $a['order'] <=> $b['order']);
 
         SystemConfig::setValue('team_members', $items, 'json', 'Team members displayed on About page');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($items, 'Team members updated successfully');
     }
@@ -218,6 +220,7 @@ class PublicController extends Controller
         usort($items, fn ($a, $b) => $a['order'] <=> $b['order']);
 
         SystemConfig::setValue('company_timeline', $items, 'json', 'Company journey milestones');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($items, 'Timeline updated successfully');
     }
@@ -247,6 +250,7 @@ class PublicController extends Controller
 
         usort($timeline, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
         SystemConfig::setValue('company_timeline', $timeline, 'json', 'Company journey milestones');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($validated, 'Timeline entry created successfully');
     }
@@ -255,7 +259,7 @@ class PublicController extends Controller
      * Update a single timeline entry by id (admin only)
      * PUT /api/v1/admin/company-timeline/{id}
      */
-    public function updateTimelineEntry(\Illuminate\Http\Request $request, $id): JsonResponse
+    public function updateTimelineEntry(\Illuminate\Http\Request $request, int|string $id): JsonResponse
     {
         $validated = $request->validate([
             'year'        => 'required|integer|min:1900|max:2100',
@@ -283,6 +287,7 @@ class PublicController extends Controller
 
         usort($timeline, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
         SystemConfig::setValue('company_timeline', $timeline, 'json', 'Company journey milestones');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($validated, 'Timeline entry updated successfully');
     }
@@ -291,7 +296,7 @@ class PublicController extends Controller
      * Delete a single timeline entry by id (admin only)
      * DELETE /api/v1/admin/company-timeline/{id}
      */
-    public function deleteTimelineEntry($id): JsonResponse
+    public function deleteTimelineEntry(int|string $id): JsonResponse
     {
         $timeline = SystemConfig::getValue('company_timeline', []);
         $filtered = array_values(array_filter($timeline, fn ($e) => (int)($e['id'] ?? 0) !== (int)$id));
@@ -301,6 +306,7 @@ class PublicController extends Controller
         }
 
         SystemConfig::setValue('company_timeline', $filtered, 'json', 'Company journey milestones');
+        CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Timeline entry deleted successfully');
     }
@@ -333,6 +339,7 @@ class PublicController extends Controller
 
         usort($team, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
         SystemConfig::setValue('team_members', $team, 'json', 'Team members displayed on About page');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($validated, 'Team member created successfully');
     }
@@ -341,7 +348,7 @@ class PublicController extends Controller
      * Update a single team member by id (admin only)
      * PUT /api/v1/admin/team-members/{id}
      */
-    public function updateTeamMember(\Illuminate\Http\Request $request, $id): JsonResponse
+    public function updateTeamMember(\Illuminate\Http\Request $request, int|string $id): JsonResponse
     {
         $validated = $request->validate([
             'name'          => 'required|string|max:120',
@@ -371,6 +378,7 @@ class PublicController extends Controller
 
         usort($team, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
         SystemConfig::setValue('team_members', $team, 'json', 'Team members displayed on About page');
+        CacheResponse::invalidate();
 
         return $this->sendResponse($validated, 'Team member updated successfully');
     }
@@ -379,7 +387,7 @@ class PublicController extends Controller
      * Delete a single team member by id (admin only)
      * DELETE /api/v1/admin/team-members/{id}
      */
-    public function deleteTeamMember($id): JsonResponse
+    public function deleteTeamMember(int|string $id): JsonResponse
     {
         $team     = SystemConfig::getValue('team_members', []);
         $filtered = array_values(array_filter($team, fn ($m) => (int)($m['id'] ?? 0) !== (int)$id));
@@ -389,6 +397,7 @@ class PublicController extends Controller
         }
 
         SystemConfig::setValue('team_members', $filtered, 'json', 'Team members displayed on About page');
+        CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Team member deleted successfully');
     }
@@ -396,7 +405,7 @@ class PublicController extends Controller
     /**
      * Send success response
      */
-    private function sendResponse($data, string $message): JsonResponse
+    private function sendResponse(mixed $data, string $message): JsonResponse
     {
         return response()->json([
             'success' => true,

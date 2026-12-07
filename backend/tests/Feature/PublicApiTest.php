@@ -288,4 +288,29 @@ class PublicApiTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_system_config_seeder_populates_business_info_idempotently()
+    {
+        $this->seed(\Database\Seeders\SystemConfigSeeder::class);
+        $this->seed(\Database\Seeders\SystemConfigSeeder::class);
+
+        $this->assertSame(2, SystemConfig::whereIn('key', ['operating_hours', 'contact_info'])->count());
+
+        $this->getJson('/api/v1/settings/contact-info')
+            ->assertOk()
+            ->assertJsonPath('data.phone', '0977 278 8903')
+            ->assertJsonPath('data.email', 'arbitercoffee.ph@gmail.com')
+            ->assertJsonPath('data.address.city', 'Bongabong')
+            ->assertJsonPath('data.address.province', 'Oriental Mindoro')
+            ->assertJsonPath('data.address.postal_code', '5211')
+            ->assertJsonPath('data.social_media.tiktok', 'https://tiktok.com/@arbitercoffee.ph')
+            ->assertJsonPath('data.map_coordinates.latitude', 12.751724280270828);
+
+        $this->getJson('/api/v1/settings/operating-hours')
+            ->assertOk()
+            ->assertJsonPath('data.monday.is_open', false)
+            ->assertJsonPath('data.tuesday.open', '09:00')
+            ->assertJsonPath('data.tuesday.close', '21:00')
+            ->assertJsonPath('data.tuesday.is_open', true);
+    }
 }

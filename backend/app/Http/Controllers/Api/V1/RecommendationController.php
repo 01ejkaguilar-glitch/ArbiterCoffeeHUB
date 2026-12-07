@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\BaseController;
 use App\Services\RecommendationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class RecommendationController extends BaseController
 {
-    protected $recommendationService;
+    protected RecommendationService $recommendationService;
 
     public function __construct(RecommendationService $recommendationService)
     {
@@ -19,7 +20,7 @@ class RecommendationController extends BaseController
     /**
      * Get product recommendations for authenticated customer
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getProductRecommendations(Request $request)
@@ -34,7 +35,7 @@ class RecommendationController extends BaseController
             }
 
             $customerId = $request->user()->id;
-            $limit = $request->get('limit', 5);
+            $limit = $request->input('limit', 5);
 
             $recommendations = $this->recommendationService->getProductRecommendations($customerId, $limit);
 
@@ -47,7 +48,7 @@ class RecommendationController extends BaseController
     /**
      * Get coffee bean recommendations for authenticated customer
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getCoffeeBeanRecommendations(Request $request)
@@ -62,7 +63,7 @@ class RecommendationController extends BaseController
             }
 
             $customerId = $request->user()->id;
-            $limit = $request->get('limit', 5);
+            $limit = $request->input('limit', 5);
 
             $recommendations = $this->recommendationService->getCoffeeBeanRecommendations($customerId, $limit);
 
@@ -75,7 +76,7 @@ class RecommendationController extends BaseController
     /**
      * Calculate customer affinity score for a specific product
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getCustomerAffinityScore(Request $request)
@@ -90,7 +91,7 @@ class RecommendationController extends BaseController
             }
 
             $customerId = $request->user()->id;
-            $productId = $request->get('product_id');
+            $productId = $request->input('product_id');
 
             $score = $this->recommendationService->calculateCustomerAffinityScore($customerId, $productId);
 
@@ -108,7 +109,7 @@ class RecommendationController extends BaseController
     /**
      * Clear recommendation cache for authenticated customer
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function clearRecommendationCache(Request $request)
@@ -127,7 +128,7 @@ class RecommendationController extends BaseController
      * Get personalized homepage recommendations
      * Combines products and coffee beans for a complete experience
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getHomepageRecommendations(Request $request)
@@ -138,8 +139,37 @@ class RecommendationController extends BaseController
                 // Authenticated user - return personalized recommendations
                 $customerId = $sanctumUser->id;
 
-                $products = $this->recommendationService->getProductRecommendations($customerId, 4);
-                $coffeeBeans = $this->recommendationService->getCoffeeBeanRecommendations($customerId, 3);
+                $products = collect($this->recommendationService->getProductRecommendations($customerId, 4))
+                    ->map(function ($rec) {
+                        if (is_array($rec) && isset($rec['product'])) {
+                            $productData = is_object($rec['product']) && method_exists($rec['product'], 'toArray')
+                                ? $rec['product']->toArray()
+                                : (array) $rec['product'];
+                            return array_merge($productData, [
+                                'score' => $rec['score'] ?? null,
+                                'reasons' => $rec['reasons'] ?? [],
+                            ]);
+                        }
+                        return $rec;
+                    })
+                    ->values()
+                    ->all();
+
+                $coffeeBeans = collect($this->recommendationService->getCoffeeBeanRecommendations($customerId, 3))
+                    ->map(function ($rec) {
+                        if (is_array($rec) && isset($rec['bean'])) {
+                            $beanData = is_object($rec['bean']) && method_exists($rec['bean'], 'toArray')
+                                ? $rec['bean']->toArray()
+                                : (array) $rec['bean'];
+                            return array_merge($beanData, [
+                                'score' => $rec['score'] ?? null,
+                                'reasons' => $rec['reasons'] ?? [],
+                            ]);
+                        }
+                        return $rec;
+                    })
+                    ->values()
+                    ->all();
 
                 return $this->sendResponse([
                     'recommended_products' => $products,
@@ -216,8 +246,8 @@ class RecommendationController extends BaseController
         try {
             // Get products ordered by total orders in the last 30 days
             // Simplified query to avoid MySQL 8.0 GROUP BY issues
-            $productIds = \DB::table('order_items')
-                ->select('product_id', \DB::raw('COUNT(*) as order_count'))
+            $productIds = DB::table('order_items')
+                ->select('product_id', DB::raw('COUNT(*) as order_count'))
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->where('orders.created_at', '>=', now()->subDays(30))
                 ->where('orders.status', '!=', 'cancelled')

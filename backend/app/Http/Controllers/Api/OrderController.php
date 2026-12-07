@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\User;
 use App\Events\OrderCreated;
 use App\Jobs\ProcessOrderNotification;
 use App\Notifications\OrderStatusNotification;
@@ -26,7 +27,7 @@ class OrderController extends BaseController
     /**
      * Create a new order
      *
-     * @param \App\Http\Requests\StoreOrderRequest $request
+     * @param StoreOrderRequest $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function store(StoreOrderRequest $request)
@@ -145,7 +146,7 @@ class OrderController extends BaseController
     /**
      * Get customer's orders
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
@@ -195,8 +196,9 @@ class OrderController extends BaseController
                 }
 
                 // Sort by created_at descending
+                $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
                 return $query->orderBy('created_at', 'desc')
-                    ->paginate(15);
+                    ->paginate($perPage);
             }, ['orders']);
 
             return $this->sendResponse($orders, 'Orders retrieved successfully');
@@ -333,6 +335,10 @@ class OrderController extends BaseController
             // Load relationships
             $newOrder->load(['orderItems.product', 'user']);
 
+            // Dispatch event and notification for reordered order
+            event(new OrderCreated($newOrder));
+            ProcessOrderNotification::dispatch($newOrder, 'created');
+
             // Clear cache for user's orders when reordering
             $this->clearTaggedCache(['orders']);
 
@@ -437,7 +443,7 @@ class OrderController extends BaseController
     /**
      * Send order notification to customer
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -448,6 +454,7 @@ class OrderController extends BaseController
                 'type' => 'required|in:order_created,status_update,order_ready,order_completed,order_cancelled',
             ]);
 
+            /** @var User|null $user */
             $user = Auth::user();
 
             // Allow both customer and staff to send notifications
@@ -455,7 +462,7 @@ class OrderController extends BaseController
             // Staff (barista, manager, admin) can send for any order
             $query = Order::query();
 
-            if (!$user->hasAnyRole(['barista', 'manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$user || !$user->hasAnyRole(['barista', 'manager', 'workforce-manager', 'admin', 'super-admin'])) {
                 $query->where('user_id', $user->id);
             }
 
@@ -488,7 +495,7 @@ class OrderController extends BaseController
     /**
      * Update order details
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -576,11 +583,11 @@ class OrderController extends BaseController
             case '1hour':
                 return now()->addHour();
             case 'tomorrow_morning':
-                return now()->addDay()->setTime(8, 0, 0);
+                return now('Asia/Manila')->addDay()->setTime(8, 0, 0)->utc();
         }
 
         if (preg_match('/^\d{2}:\d{2}$/', $normalized)) {
-            return Carbon::today()->setTimeFromTimeString($normalized);
+            return Carbon::today('Asia/Manila')->setTimeFromTimeString($normalized)->utc();
         }
 
         try {

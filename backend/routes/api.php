@@ -55,19 +55,20 @@ Route::prefix('v1')->group(function () {
     Route::get('/health/cache', [HealthCheckController::class, 'check'])->name('health.cache');
     Route::get('/health/storage', [HealthCheckController::class, 'check'])->name('health.storage');
 
-    // Public routes - Test endpoint
-    Route::get('/test', function () {
-        return response()->json([
-            'success' => true,
-            'message' => 'Arbiter Coffee Hub API v1.0',
-            'timestamp' => now()->toDateTimeString()
-        ]);
-    });
+    // Local/testing diagnostic endpoints
+    if (app()->environment(['local', 'testing'])) {
+        Route::get('/test', function () {
+            return response()->json([
+                'success' => true,
+                'message' => 'Arbiter Coffee Hub API v1.0',
+                'timestamp' => now()->toDateTimeString()
+            ]);
+        });
 
-    // Test workforce route
-    Route::get('/workforce-test', function () {
-        return response()->json(['success' => true, 'message' => 'Workforce test']);
-    });
+        Route::get('/workforce-test', function () {
+            return response()->json(['success' => true, 'message' => 'Workforce test']);
+        });
+    }
 
     // Authentication routes (public) - Enhanced throttling
     Route::prefix('auth')->group(function () {
@@ -154,8 +155,11 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
 
-        // Notification CRUD (authenticated users)
+        // Notification CRUD & Web Push Subscriptions (authenticated users)
         Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/subscription-status', [NotificationController::class, 'subscriptionStatus']);
+        Route::post('/notifications/subscribe', [NotificationController::class, 'subscribe']);
+        Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe']);
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
         Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
         Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
@@ -285,13 +289,13 @@ Route::prefix('v1')->group(function () {
             Route::put('/products/{id}', [ProductController::class, 'update']);
             Route::delete('/products/{id}', [ProductController::class, 'destroy']);
 
-            // Inventory Management (Admin)
+            // Inventory Management (Admin alias — SPA uses canonical /workforce/inventory CRUD)
             Route::get('/admin/inventory', [InventoryController::class, 'index']);
             Route::get('/admin/inventory/low-stock', [InventoryController::class, 'getLowStock']);
             Route::post('/admin/inventory', [InventoryController::class, 'store']);
-            Route::put('/admin/inventory/{id}', [InventoryController::class, 'update']);
-            Route::delete('/admin/inventory/{id}', [InventoryController::class, 'destroy']);
-            Route::post('/admin/inventory/{id}/adjust', [InventoryController::class, 'adjustStock']);
+            Route::put('/admin/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
+            Route::delete('/admin/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
+            Route::post('/admin/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
             Route::get('/admin/inventory/logs', [InventoryController::class, 'getLogs']);
 
             // Category Management
@@ -300,6 +304,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/categories/{id}', [CategoryController::class, 'destroy']);
 
             // Announcement Management
+            Route::get('/admin/announcements', [AnnouncementController::class, 'adminIndex']);
             Route::post('/announcements', [AnnouncementController::class, 'store']);
             Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
             Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
@@ -477,9 +482,9 @@ Route::prefix('v1')->group(function () {
 
                 // Inventory Checklist (read + adjust for baristas)
                 Route::get('/inventory', [InventoryController::class, 'index']);
-                Route::get('/inventory/{id}', [InventoryController::class, 'show']);
-                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock']);
                 Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
+                Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
+                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
 
                 // POS (Point of Sale)
                 Route::prefix('pos')->group(function () {
@@ -519,9 +524,9 @@ Route::prefix('v1')->group(function () {
 
                 // Inventory Checklist (kitchen items)
                 Route::get('/inventory', [InventoryController::class, 'index']);
-                Route::get('/inventory/{id}', [InventoryController::class, 'show']);
-                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock']);
                 Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
+                Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
+                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
             });
         });
 
@@ -534,20 +539,22 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['auth:sanctum', 'role:workforce-manager|admin|super-admin'])->prefix('workforce')->group(function () {
 
-            // Test route
-            Route::get('/test', function () {
-                return response()->json(['success' => true, 'message' => 'Workforce test']);
-            });
+            // Local/testing diagnostic route
+            if (app()->environment(['local', 'testing'])) {
+                Route::get('/test', function () {
+                    return response()->json(['success' => true, 'message' => 'Workforce test']);
+                });
+            }
 
-            // Inventory Management
+            // Inventory Management (canonical manager/admin CRUD surface used by SPA)
             Route::get('/inventory', [InventoryController::class, 'index']);
             Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
             Route::get('/inventory/logs', [InventoryController::class, 'getLogs']);
-            Route::get('/inventory/{id}', [InventoryController::class, 'show']);
+            Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
             Route::post('/inventory', [InventoryController::class, 'store']);
-            Route::put('/inventory/{id}', [InventoryController::class, 'update']);
-            Route::delete('/inventory/{id}', [InventoryController::class, 'destroy']);
-            Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock']);
+            Route::put('/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
+            Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
+            Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
 
             // Employee Management
             Route::get('/employees/statistics', [EmployeeController::class, 'getStatistics']);

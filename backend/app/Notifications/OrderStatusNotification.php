@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Channels\WebPushChannel;
 use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,7 +43,33 @@ class OrderStatusNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database', 'mail'];
+
+        if (
+            config('services.vapid.public_key')
+            && config('services.vapid.private_key')
+            && method_exists($notifiable, 'pushSubscriptions')
+            && $notifiable->pushSubscriptions()->exists()
+        ) {
+            $channels[] = WebPushChannel::class;
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Get the Web Push payload representation of the notification.
+     *
+     * @return array<string, mixed>
+     */
+    public function toWebPush(object $notifiable): array
+    {
+        return [
+            'title' => $this->getSubject(),
+            'body' => $this->getStatusMessage(),
+            'url' => '/orders/' . $this->order->id,
+            'tag' => 'order-' . $this->order->id,
+        ];
     }
 
     /**
@@ -50,7 +77,7 @@ class OrderStatusNotification extends Notification implements ShouldQueue
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $orderUrl = config('app.frontend_url') . '/customer/orders/' . $this->order->id;
+        $orderUrl = config('app.frontend_url') . '/orders/' . $this->order->id;
 
         $message = (new MailMessage)
             ->subject($this->getSubject())

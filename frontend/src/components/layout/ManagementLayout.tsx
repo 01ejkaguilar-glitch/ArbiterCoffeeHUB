@@ -1,0 +1,199 @@
+import { Suspense } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  BarChart3,
+  Boxes,
+  CalendarDays,
+  ClipboardCheck,
+  Coffee,
+  ExternalLink,
+  FileSpreadsheet,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Users,
+  Wifi,
+} from 'lucide-react';
+import { Logo } from '@/components/Logo';
+import { Skeleton } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
+import { useRealtime } from '@/context/RealtimeContext';
+import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import { cn } from '@/lib/utils';
+
+const WORKFORCE_LINKS = [
+  { to: '/manage/workforce', label: 'Overview', Icon: LayoutDashboard, end: true },
+  { to: '/manage/workforce/shifts', label: 'Shift Scheduler', Icon: CalendarDays },
+  { to: '/manage/workforce/team', label: 'Team & Approvals', Icon: Users },
+  { to: '/manage/workforce/inventory', label: 'Inventory', Icon: Boxes },
+];
+
+const ADMIN_LINKS = [
+  { to: '/manage/admin', label: 'Analytics', Icon: BarChart3, end: true },
+  { to: '/manage/admin/catalog', label: 'Catalog CRUD', Icon: ClipboardCheck },
+  { to: '/manage/admin/operations', label: 'Users, Orders & Inbox', Icon: Inbox },
+  { to: '/manage/admin/reports', label: 'Reports & CSV', Icon: FileSpreadsheet },
+  { to: '/manage/admin/settings', label: 'System Settings', Icon: Settings },
+];
+
+function ManageFallback() {
+  return (
+    <div className="space-y-4 p-6">
+      <Skeleton className="h-24 rounded-3xl" />
+      <div className="grid gap-4 md:grid-cols-3">
+        <Skeleton className="h-44 rounded-3xl" />
+        <Skeleton className="h-44 rounded-3xl" />
+        <Skeleton className="h-44 rounded-3xl" />
+      </div>
+    </div>
+  );
+}
+
+export function ManagementLayout() {
+  const { user, logout } = useAuth();
+  const { connected, configured } = useRealtime();
+  const navigate = useNavigate();
+  const isAdmin = hasAnyRole(user, ADMIN_ROLES);
+
+  const allMobileLinks = [...WORKFORCE_LINKS, ...(isAdmin ? ADMIN_LINKS : [])];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
+
+  return (
+    <div className="flex min-h-dvh bg-ink-50 text-brand-black">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white"
+      >
+        Skip to content
+      </a>
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col bg-brand-black text-white lg:flex">
+        <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
+          <Logo variant="white" />
+        </div>
+
+        <div className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
+          <div>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
+            <nav aria-label="Workforce management" className="mt-2 space-y-1">
+              {WORKFORCE_LINKS.map(({ to, label, Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                      isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                    )
+                  }
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden /> {label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+
+          {isAdmin && (
+            <div>
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
+              <nav aria-label="Admin management" className="mt-2 space-y-1">
+                {ADMIN_LINKS.map(({ to, label, Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                        isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                      )
+                    }
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden /> {label}
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2 border-t border-white/10 p-4 text-xs">
+          <div className="flex items-center gap-2 text-white/65">
+            <Wifi className={cn('size-3.5', connected ? 'text-brand-green' : 'text-white/40')} aria-hidden />
+            <span>{configured ? (connected ? 'Reverb Live' : 'Reconnecting...') : 'Polling Mode'}</span>
+          </div>
+          <div className="flex gap-2 pt-1">
+            <Link to="/staff" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
+              <Coffee className="size-3.5" /> Staff
+            </Link>
+            <Link to="/" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
+              <ExternalLink className="size-3.5" /> Site
+            </Link>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="pt-safe sticky top-0 z-30 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <div className="lg:hidden">
+                <Logo showText={false} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-green">
+                  {isAdmin ? 'Admin & Workforce' : 'Workforce Manager'}
+                </p>
+                <p className="text-sm font-semibold text-brand-black">{user?.name}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Link to="/staff" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-200 px-3 text-xs font-semibold text-ink-700 hover:border-brand-green-dark lg:hidden">
+                Staff Ops
+              </Link>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-200 px-3 text-xs font-semibold text-ink-700 hover:border-red-300 hover:text-red-600"
+              >
+                <LogOut className="size-3.5" aria-hidden /> Sign Out
+              </button>
+            </div>
+          </div>
+
+          <nav aria-label="Management mobile navigation" className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-ink-100 px-4 py-2 lg:hidden">
+            {allMobileLinks.map(({ to, label, Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
+                    isActive ? 'bg-brand-green-dark text-white' : 'bg-ink-50 text-ink-700',
+                  )
+                }
+              >
+                <Icon className="size-3.5" aria-hidden /> {label}
+              </NavLink>
+            ))}
+          </nav>
+        </header>
+
+        <main id="main" className="flex-1 p-4 sm:p-6 lg:p-8">
+          <Suspense fallback={<ManageFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}

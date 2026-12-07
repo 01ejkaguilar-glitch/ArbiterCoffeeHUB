@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\ProductCollection;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
+use App\Http\Middleware\CacheResponse;
 use App\Traits\HasCacheKeyGeneration;
 use App\Traits\HasSorting;
 use OpenApi\Attributes as OA;
@@ -112,13 +113,13 @@ class ProductController extends BaseController
             $query = Product::with('category');
 
             // Filter by category
-            $categoryId = $request->get('category_id');
+            $categoryId = $request->input('category_id');
             if ($categoryId !== null && is_numeric($categoryId)) {
                 $query->where('category_id', (int) $categoryId);
             }
 
             // Filter by availability
-            $isAvailable = $request->get('is_available');
+            $isAvailable = $request->input('is_available');
             if ($isAvailable !== null) {
                 $isAvailableValue = filter_var($isAvailable, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
                 if ($isAvailableValue !== null) {
@@ -129,7 +130,7 @@ class ProductController extends BaseController
             }
 
             // Search by name
-            $search = $request->get('search');
+            $search = $request->input('search');
             if ($search !== null) {
                 $query->where('name', 'like', '%' . $search . '%');
             }
@@ -138,7 +139,7 @@ class ProductController extends BaseController
             $this->applySorting($query, $request, ['id', 'name', 'price', 'created_at', 'updated_at', 'is_available', 'category_id']);
 
             // Bounded pagination
-            $perPage = max(1, min((int) $request->get('per_page', 15), 100));
+            $perPage = max(1, min((int) $request->input('per_page', 15), 100));
 
             return $query->paginate($perPage);
         }, ['products']);
@@ -236,7 +237,7 @@ class ProductController extends BaseController
         $this->applySorting($query, $request, ['id', 'name', 'price', 'created_at', 'updated_at', 'is_available', 'category_id']);
 
         // Paginate with a larger default so the admin sees all products
-        $perPage  = max(1, min((int) $request->get('per_page', 100), 200));
+        $perPage  = max(1, min((int) $request->input('per_page', 100), 200));
         $products = $query->paginate($perPage);
 
         return $this->sendResponse($products, 'Products retrieved successfully');
@@ -304,6 +305,7 @@ class ProductController extends BaseController
 
         // Fire ProductCreated event to handle cache clearing
         event(new \App\Events\ProductCreated($product));
+        CacheResponse::invalidate();
 
         return $this->sendCreated(new ProductResource($product), 'Product created successfully');
     }
@@ -348,7 +350,7 @@ class ProductController extends BaseController
      *     )
      * )
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $cacheKey = 'product_' . $id;
 
@@ -420,7 +422,7 @@ class ProductController extends BaseController
      *     )
      * )
      */
-    public function update(UpdateProductRequest $request, $id)
+    public function update(UpdateProductRequest $request, int|string $id)
     {
         $product = Product::find($id);
 
@@ -450,6 +452,7 @@ class ProductController extends BaseController
 
         // Fire ProductUpdated event to handle cache clearing
         event(new \App\Events\ProductUpdated($product));
+        CacheResponse::invalidate();
 
         return $this->sendResponse(new ProductResource($product), 'Product updated successfully');
     }
@@ -495,7 +498,7 @@ class ProductController extends BaseController
      *     )
      * )
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $product = Product::find($id);
 
@@ -509,6 +512,7 @@ class ProductController extends BaseController
 
         // Fire ProductDeleted event to handle cache clearing
         event(new \App\Events\ProductDeleted($product));
+        CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Product deleted successfully');
     }
@@ -558,7 +562,7 @@ class ProductController extends BaseController
      *     )
      * )
      */
-    public function getRecipe($id)
+    public function getRecipe(int|string $id)
     {
         try {
             $product = Product::find($id);

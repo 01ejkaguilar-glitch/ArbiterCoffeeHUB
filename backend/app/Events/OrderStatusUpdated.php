@@ -14,15 +14,15 @@ class OrderStatusUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $order;
-    public $oldStatus;
-    public $newStatus;
-    public $updatedBy;
+    public Order $order;
+    public ?string $oldStatus;
+    public string $newStatus;
+    public mixed $updatedBy;
 
     /**
      * Create a new event instance.
      */
-    public function __construct(Order $order, $oldStatus, $newStatus, $updatedBy = null)
+    public function __construct(Order $order, ?string $oldStatus, string $newStatus, mixed $updatedBy = null)
     {
         $this->order = $order;
         $this->oldStatus = $oldStatus;
@@ -33,15 +33,20 @@ class OrderStatusUpdated implements ShouldBroadcast
     /**
      * Get the channels the event should broadcast on.
      *
-     * @return array<int, \Illuminate\Broadcasting\Channel>
+     * @return array<int, Channel>
      */
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('user-orders-' . $this->order->user_id),
-            new Channel('barista-orders'),
-            new Channel('kitchen-orders'),
+        $channels = [
+            new PrivateChannel('barista-orders'),
+            new PrivateChannel('kitchen-orders'),
         ];
+
+        if ($this->order->user_id) {
+            $channels[] = new PrivateChannel('user-orders-' . $this->order->user_id);
+        }
+
+        return $channels;
     }
 
     /**

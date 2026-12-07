@@ -7,20 +7,24 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
+use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\GetUsersRequest;
 use App\Http\Requests\GetAllOrdersRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 class AdminController extends BaseController
 {
+    use CacheTaggingTrait;
     /**
      * Get all users with pagination and filters
      *
-     * @param \App\Http\Requests\GetUsersRequest $request
+     * @param GetUsersRequest $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getUsers(GetUsersRequest $request)
@@ -99,7 +103,7 @@ class AdminController extends BaseController
     /**
      * Create new user
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function createUser(Request $request)
@@ -133,7 +137,7 @@ class AdminController extends BaseController
     /**
      * Update user
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -190,7 +194,7 @@ class AdminController extends BaseController
             $user = User::findOrFail($id);
 
             // Prevent self-deactivation
-            if ($user->id === auth()->id()) {
+            if ($user->id === Auth::id()) {
                 return $this->sendError('Cannot deactivate your own account', 403);
             }
 
@@ -282,7 +286,7 @@ class AdminController extends BaseController
     /**
      * Get all orders (Admin access)
      *
-     * @param \App\Http\Requests\GetAllOrdersRequest $request
+     * @param GetAllOrdersRequest $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function getAllOrders(GetAllOrdersRequest $request)
@@ -359,7 +363,7 @@ class AdminController extends BaseController
     /**
      * Update order status (Admin access)
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @param int $id
      * @return \Illuminate\Http\JsonResponse
      */
@@ -383,12 +387,12 @@ class AdminController extends BaseController
                 'from' => $oldStatus,
                 'to' => $newStatus,
                 'timestamp' => now()->toIso8601String(),
-                'updated_by' => auth()->user()->name ?? 'Admin'
+                'updated_by' => Auth::user()?->name ?? 'Admin'
             ];
 
             // For now, we'll just log the status change since status_history column doesn't exist
             // You might want to add a status_history column or use a separate table for this
-            \Log::info('Order status changed', $statusHistory);
+            Log::info('Order status changed', $statusHistory);
 
             $order->status = $newStatus;
 
@@ -403,9 +407,10 @@ class AdminController extends BaseController
             }
 
             $order->save();
+            $this->clearTaggedCache(['orders']);
 
             // Broadcast real-time event and send notification to customer
-            event(new OrderStatusUpdated($order, $oldStatus, $newStatus, auth()->user()));
+            event(new OrderStatusUpdated($order, $oldStatus, $newStatus, Auth::user()));
 
             if ($order->user) {
                 $notifType = match ($newStatus) {

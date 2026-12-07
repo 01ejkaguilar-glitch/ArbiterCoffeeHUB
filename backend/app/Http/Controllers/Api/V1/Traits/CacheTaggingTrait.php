@@ -36,6 +36,24 @@ trait CacheTaggingTrait
     }
 
     /**
+     * Resolve a versioned cache key for non-taggable stores so tag invalidation
+     * works consistently on file/database/array cache drivers too.
+     */
+    protected function versionedCacheKey(string $cacheKey, array $tags): string
+    {
+        if (empty($tags)) {
+            return $cacheKey;
+        }
+
+        $versions = [];
+        foreach ($tags as $tag) {
+            $versions[] = $tag . ':' . (int) Cache::get('tag_ver:' . $tag, 1);
+        }
+
+        return $cacheKey . '_v_' . md5(implode('|', $versions));
+    }
+
+    /**
      * Retrieve item from cache with hit/miss tracking.
      *
      * @param string $cacheKey
@@ -47,26 +65,27 @@ trait CacheTaggingTrait
     protected function rememberTagged(string $cacheKey, int $ttl, callable $callback, array $tags = [])
     {
         $useTags = !empty($tags) && $this->supportsCacheTags();
+        $effectiveKey = $useTags ? $cacheKey : $this->versionedCacheKey($cacheKey, $tags);
 
         // Try to get from cache first to track hits/misses
-        if ($useTags && Cache::tags($tags)->has($cacheKey)) {
+        if ($useTags && Cache::tags($tags)->has($effectiveKey)) {
             app(CacheMetricsService::class)->hit();
-            return Cache::tags($tags)->get($cacheKey);
+            return Cache::tags($tags)->get($effectiveKey);
         }
 
-        if (!$useTags && Cache::has($cacheKey)) {
+        if (!$useTags && Cache::has($effectiveKey)) {
             app(CacheMetricsService::class)->hit();
-            return Cache::get($cacheKey);
+            return Cache::get($effectiveKey);
         }
 
         // Cache miss - generate value and store it
         app(CacheMetricsService::class)->miss();
 
         if ($useTags) {
-            return Cache::tags($tags)->remember($cacheKey, $ttl, $callback);
+            return Cache::tags($tags)->remember($effectiveKey, $ttl, $callback);
         }
 
-        return Cache::remember($cacheKey, $ttl, $callback);
+        return Cache::remember($effectiveKey, $ttl, $callback);
     }
 
     /**
@@ -77,8 +96,18 @@ trait CacheTaggingTrait
      */
     protected function clearTaggedCache(array $tags): void
     {
-        if (!empty($tags) && $this->supportsCacheTags()) {
+        if (empty($tags)) {
+            return;
+        }
+
+        if ($this->supportsCacheTags()) {
             Cache::tags($tags)->flush();
+            return;
+        }
+
+        foreach ($tags as $tag) {
+            $versionKey = 'tag_ver:' . $tag;
+            Cache::forever($versionKey, ((int) Cache::get($versionKey, 1)) + 1);
         }
     }
 
@@ -95,6 +124,6 @@ trait CacheTaggingTrait
             return Cache::tags($tags)->has($cacheKey);
         }
 
-        return Cache::has($cacheKey);
+        return Cache::has($this->versionedCacheKey($cacheKey, $tags));
     }
 }
