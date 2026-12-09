@@ -36,6 +36,10 @@ class EnvironmentValidationServiceProvider extends ServiceProvider
             'APP_KEY' => 'required',
         ];
 
+        if ($this->app->environment('staging') && env('DB_CONNECTION') === 'sqlite') {
+            unset($required['DB_HOST'], $required['DB_PORT'], $required['DB_USERNAME'], $required['DB_PASSWORD']);
+        }
+
         $data = [];
         foreach ($required as $key => $rule) {
             $data[$key] = env($key, null);
