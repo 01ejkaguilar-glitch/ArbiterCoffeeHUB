@@ -13,9 +13,9 @@ export function Logo({ variant = 'color', className, showText = true }: { varian
       />
       {showText && (
         <span className="flex flex-col leading-none">
-          <span className={cn('font-display text-lg font-bold', variant === 'white' ? 'text-white' : 'text-brand-black')}>Arbiter</span>
+          <span className={cn('whitespace-nowrap font-display text-lg font-bold', variant === 'white' ? 'text-white' : 'text-brand-black')}>Arbiter Coffee</span>
           <span className={cn('text-[10px] font-semibold uppercase tracking-[0.28em]', variant === 'white' ? 'text-white/70' : 'text-brand-green-dark')}>
-            Coffee Hub
+            HUB
           </span>
         </span>
       )}
