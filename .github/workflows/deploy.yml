@@ -206,7 +206,7 @@ jobs:
             exit 1
           fi
           if [ ! -L public/storage ] && [ ! -d public/storage ]; then
-            "$PHP_BIN" artisan storage:link
+            ln -sfn ../storage/app/public public/storage
           fi
           "$PHP_BIN" artisan migrate --force
           "$PHP_BIN" artisan optimize:clear
