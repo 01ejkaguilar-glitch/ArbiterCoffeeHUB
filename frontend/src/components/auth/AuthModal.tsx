@@ -59,13 +59,26 @@ const forgotSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.'),
 });
 
+const resetSchema = z
+  .object({
+    email: z.string().trim().email('Valid email is required.'),
+    token: z.string().trim().min(1, 'Reset token is required.'),
+    password: strongPasswordSchema,
+    password_confirmation: z.string().min(1, 'Please confirm your password.'),
+  })
+  .refine((d) => d.password === d.password_confirmation, {
+    message: 'Password confirmation does not match.',
+    path: ['password_confirmation'],
+  });
+
 type LoginValues = z.infer<typeof loginSchema>;
 type TwoFaValues = z.infer<typeof twoFaSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
 type ForgotValues = z.infer<typeof forgotSchema>;
+type ResetValues = z.infer<typeof resetSchema>;
 
 function isAuthModalMode(value: string | null): value is AuthModalMode {
-  return value === 'login' || value === 'register' || value === 'forgot';
+  return value === 'login' || value === 'register' || value === 'forgot' || value === 'reset';
 }
 
 export function AuthModal() {
@@ -88,6 +101,7 @@ export function AuthModal() {
 
   const [tempToken, setTempToken] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const loginForm = useForm<LoginValues>({
@@ -110,10 +124,18 @@ export function AuthModal() {
     defaultValues: { email: '' },
   });
 
+  const resetForm = useForm<ResetValues>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { email: '', token: '', password: '', password_confirmation: '' },
+  });
+
   const passwordValue = registerForm.watch('password');
   const checks = checkPasswordStrength(passwordValue);
 
-  // Open modal automatically when navigated to /?auth=login|register|forgot
+  const resetPasswordValue = resetForm.watch('password');
+  const resetChecks = checkPasswordStrength(resetPasswordValue);
+
+  // Open modal automatically when navigated to /?auth=login|register|forgot|reset
   useEffect(() => {
     if (isLoading) return;
     const rawAuth = searchParams.get('auth');
@@ -121,24 +143,32 @@ export function AuthModal() {
 
     const rawNext = searchParams.get('next');
     const parsedNext = safeRedirectPath(rawNext, '') || null;
+    const token = searchParams.get('token') ?? '';
+    const email = searchParams.get('email') ?? '';
 
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('auth');
     nextParams.delete('next');
+    nextParams.delete('token');
+    nextParams.delete('email');
     setSearchParams(nextParams, { replace: true });
 
     if (isAuthenticated) {
       navigate(parsedNext || '/account', { replace: true });
     } else {
+      if (rawAuth === 'reset') {
+        resetForm.reset({ email, token, password: '', password_confirmation: '' });
+      }
       openAuthModal(rawAuth, parsedNext);
     }
-  }, [isAuthenticated, isLoading, navigate, openAuthModal, searchParams, setSearchParams]);
+  }, [isAuthenticated, isLoading, navigate, openAuthModal, resetForm, searchParams, setSearchParams]);
 
   // Reset transient modal state on mode change or close
   useEffect(() => {
     setServerError(null);
     setTempToken(null);
     setForgotSent(false);
+    setResetDone(false);
   }, [authModalMode, authModalOpen]);
 
   // Body scroll lock & Escape handler while open
@@ -162,6 +192,7 @@ export function AuthModal() {
     twoFaForm.reset();
     registerForm.reset();
     forgotForm.reset();
+    resetForm.reset({ email: '', token: '', password: '', password_confirmation: '' });
     closeAuthModal();
     if (target) {
       navigate(target, { replace: true });
@@ -231,13 +262,31 @@ export function AuthModal() {
     }
   };
 
+  const onReset = async (values: ResetValues) => {
+    setServerError(null);
+    try {
+      await postData('/auth/reset-password', values);
+      loginForm.setValue('email', values.email);
+      resetForm.reset({ email: '', token: '', password: '', password_confirmation: '' });
+      setResetDone(true);
+    } catch (err) {
+      const fields = validationErrors(err);
+      for (const [k, v] of Object.entries(fields)) {
+        if (k in values) resetForm.setError(k as keyof ResetValues, { message: v });
+      }
+      if (Object.keys(fields).length === 0) setServerError(errorMessage(err));
+    }
+  };
+
   const heading = tempToken
     ? 'Two-Factor Verification'
     : authModalMode === 'register'
       ? 'Create your account'
       : authModalMode === 'forgot'
         ? 'Reset password'
-        : 'Welcome back';
+        : authModalMode === 'reset'
+          ? 'Set a new password'
+          : 'Welcome back';
 
   const subtitle = tempToken
     ? 'Enter the 6-digit code from your authenticator app.'
@@ -245,9 +294,11 @@ export function AuthModal() {
       ? 'Order ahead, get delivery in Bongabong, and earn rewards.'
       : authModalMode === 'forgot'
         ? "Enter your account email and we'll send a reset link."
-        : 'Sign in to track orders, redeem rewards, and reorder favorites.';
+        : authModalMode === 'reset'
+          ? 'Use 12+ characters with uppercase, lowercase, number, and symbol.'
+          : 'Sign in to track orders, redeem rewards, and reorder favorites.';
 
-  const showModeTabs = !tempToken && authModalMode !== 'forgot';
+  const showModeTabs = !tempToken && authModalMode !== 'forgot' && authModalMode !== 'reset';
 
   return (
     <AnimatePresence>
@@ -433,6 +484,89 @@ export function AuthModal() {
                     </Field>
                     <Button type="submit" size="lg" loading={forgotForm.formState.isSubmitting} className="w-full">
                       <Mail className="size-4" aria-hidden /> Send Reset Link
+                    </Button>
+                  </form>
+                )}
+
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalMode('reset')}
+                    className="text-xs font-medium text-ink-500 hover:text-brand-black"
+                  >
+                    Have a reset token?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalMode('login')}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green-dark hover:text-brand-green"
+                  >
+                    <ArrowLeft className="size-4" aria-hidden /> Back to Sign In
+                  </button>
+                </div>
+              </div>
+            ) : authModalMode === 'reset' ? (
+              <div className="space-y-5">
+                {resetDone ? (
+                  <div className="rounded-2xl bg-leaf-50 p-6 text-center">
+                    <CheckCircle2 className="mx-auto size-10 text-brand-green-dark" />
+                    <p className="mt-3 font-semibold text-brand-black">Password updated</p>
+                    <p className="mt-1 text-sm text-ink-700">You can now sign in with your new password.</p>
+                    <Button type="button" onClick={() => setAuthModalMode('login')} className="mt-5 w-full">
+                      Sign In
+                    </Button>
+                  </div>
+                ) : (
+                  <form onSubmit={resetForm.handleSubmit(onReset)} noValidate className="space-y-4">
+                    <Field label="Email Address" required error={resetForm.formState.errors.email?.message}>
+                      {(p) => <Input {...p} {...resetForm.register('email')} type="email" placeholder="you@example.com" autoComplete="email" />}
+                    </Field>
+                    <Field label="Reset Token" required error={resetForm.formState.errors.token?.message}>
+                      {(p) => <Input {...p} {...resetForm.register('token')} placeholder="Paste the token from your email" />}
+                    </Field>
+                    <Field label="New Password" required error={resetForm.formState.errors.password?.message}>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          {...resetForm.register('password')}
+                          type="password"
+                          placeholder="At least 12 characters"
+                          autoComplete="new-password"
+                        />
+                      )}
+                    </Field>
+
+                    <ul className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl bg-ink-50 p-3 text-xs">
+                      {[
+                        [resetChecks.minLength, '12+ characters'],
+                        [resetChecks.uppercase, 'Uppercase letter'],
+                        [resetChecks.lowercase, 'Lowercase letter'],
+                        [resetChecks.number, 'Number (0–9)'],
+                        [resetChecks.special, 'Special character'],
+                      ].map(([ok, label]) => (
+                        <li
+                          key={String(label)}
+                          className={cn('flex items-center gap-1.5', ok ? 'font-medium text-brand-green-dark' : 'text-ink-500')}
+                        >
+                          <Check className={cn('size-3.5', ok ? 'opacity-100' : 'opacity-30')} aria-hidden />
+                          {label}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <Field label="Confirm Password" required error={resetForm.formState.errors.password_confirmation?.message}>
+                      {(p) => (
+                        <Input
+                          {...p}
+                          {...resetForm.register('password_confirmation')}
+                          type="password"
+                          placeholder="Re-enter password"
+                          autoComplete="new-password"
+                        />
+                      )}
+                    </Field>
+                    <Button type="submit" size="lg" loading={resetForm.formState.isSubmitting} className="w-full">
+                      <KeyRound className="size-4" aria-hidden /> Update Password
                     </Button>
                   </form>
                 )}

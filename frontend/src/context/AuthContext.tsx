@@ -8,7 +8,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/primitives';
 import type { AuthLoginResult, AuthUser } from '@/types/api';
 
-export type AuthModalMode = 'login' | 'register' | 'forgot';
+export type AuthModalMode = 'login' | 'register' | 'forgot' | 'reset';
 
 export interface RegisterPayload {
   name: string;
@@ -211,24 +211,6 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!isAuthenticated) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`);
     return <Navigate to={`/?auth=login&next=${next}`} replace />;
-  }
-
-  return <>{children}</>;
-}
-
-export function GuestOnly({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="container-page pt-32 pb-20">
-        <Skeleton className="mx-auto h-80 max-w-md rounded-3xl" />
-      </div>
-    );
-  }
-
-  if (isAuthenticated) {
-    return <Navigate to="/account" replace />;
   }
 
   return <>{children}</>;
