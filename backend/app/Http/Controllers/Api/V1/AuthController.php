@@ -7,6 +7,7 @@ use App\Http\Requests\RegisterUserRequest;
 use App\Models\CustomerProfile;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\GoogleTokenVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -417,5 +418,148 @@ class AuthController extends BaseController
         }
 
         return $this->sendError(__($status), 400);
+    }
+
+    /**
+     * Publicly expose enabled OAuth providers so the SPA can render sign-in options dynamically.
+     */
+    public function providers()
+    {
+        $googleClientId = trim((string) config('services.google.client_id'));
+        $googleEnabled = $googleClientId !== '';
+
+        return $this->sendResponse([
+            'google' => [
+                'enabled' => $googleEnabled,
+                'client_id' => $googleEnabled ? $googleClientId : null,
+            ],
+        ], 'Authentication providers retrieved successfully');
+    }
+
+    /**
+     * Authenticate or register a user via a Google Identity Services ID token.
+     */
+    public function googleLogin(Request $request, GoogleTokenVerifier $verifier)
+    {
+        $validator = Validator::make($request->all(), [
+            'credential' => ['required', 'string', 'max:4096'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendValidationError($validator->errors()->toArray());
+        }
+
+        if (trim((string) config('services.google.client_id')) === '') {
+            return $this->sendError('Google Sign-In is not configured.', 503);
+        }
+
+        try {
+            $claims = $verifier->verify((string) $request->input('credential'));
+        } catch (\InvalidArgumentException $e) {
+            app(AuditLogService::class)->logAuthEvent(
+                'failed_google_login',
+                $request,
+                null,
+                false
+            );
+
+            return $this->sendError($e->getMessage(), 401);
+        }
+
+        $googleId = $claims['sub'];
+        $email = $claims['email'];
+
+        $user = User::where('google_id', $googleId)->first();
+        if (!$user) {
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        }
+
+        if ($user) {
+            if ($user->isLocked()) {
+                return $this->sendError('Account is temporarily locked due to too many failed login attempts. Please try again later.', 423);
+            }
+
+            if ($user->google_id && $user->google_id !== $googleId) {
+                return $this->sendError('This email is already linked to a different Google account.', 409);
+            }
+
+            if (!$user->google_id) {
+                $user->google_id = $googleId;
+            }
+            if (!$user->email_verified_at) {
+                $user->email_verified_at = now();
+            }
+            if ($user->isDirty()) {
+                $user->save();
+            }
+
+            if ($user->two_factor_enabled && $user->isTwoFaConfirmed()) {
+                $tempToken = $user->createToken('temp_2fa_token', ['2fa_verification'], now()->addMinutes(10))->plainTextToken;
+
+                return $this->sendResponse([
+                    'requires_2fa' => true,
+                    'temp_token' => $tempToken,
+                    'expires_in' => '10 minutes',
+                ], 'Two-factor authentication required', 200);
+            }
+
+            $user->resetFailedLoginAttempts();
+        } else {
+            $user = new User([
+                'name' => $claims['name'],
+                'email' => $email,
+                'google_id' => $googleId,
+                'password' => Hash::make(Str::random(32)),
+            ]);
+            $user->email_verified_at = now();
+            $user->save();
+
+            try {
+                $user->assignRole('customer');
+            } catch (RoleDoesNotExist $e) {
+                Log::warning('Default role "customer" not found — skipping assignRole during Google registration.');
+            }
+
+            app(AuditLogService::class)->logDataChangeEvent(
+                'created',
+                'App\Models\User',
+                $user->id,
+                $request,
+                $user
+            );
+        }
+
+        $roles = $user->getRoleNames();
+        if ($roles->isEmpty()) {
+            try {
+                $user->assignRole('customer');
+                $roles = $user->getRoleNames();
+            } catch (RoleDoesNotExist $e) {
+                Log::warning('Default role "customer" not found — skipping assignRole during Google login.');
+                $roles = collect();
+            }
+        }
+
+        $primaryRole = $roles->first() ?? 'customer';
+        $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;
+
+        app(AuditLogService::class)->logAuthEvent(
+            'google_login',
+            $request,
+            $user,
+            true
+        );
+
+        return $this->sendResponse([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $primaryRole,
+                'roles' => $roles,
+            ],
+            'token' => $token,
+            'expires_in' => '7 days',
+        ], 'Google login successful');
     }
 }

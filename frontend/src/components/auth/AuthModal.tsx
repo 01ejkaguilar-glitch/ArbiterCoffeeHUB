@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { useAuth, type AuthModalMode } from '@/context/AuthContext';
@@ -92,6 +93,7 @@ export function AuthModal() {
     isAuthenticated,
     isLoading,
     login,
+    loginWithGoogle,
     verifyTwoFa,
     register: registerAccount,
   } = useAuth();
@@ -102,6 +104,7 @@ export function AuthModal() {
   const [tempToken, setTempToken] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
   const [resetDone, setResetDone] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const loginForm = useForm<LoginValues>({
@@ -169,6 +172,7 @@ export function AuthModal() {
     setTempToken(null);
     setForgotSent(false);
     setResetDone(false);
+    setGoogleLoading(false);
   }, [authModalMode, authModalOpen]);
 
   // Body scroll lock & Escape handler while open
@@ -216,6 +220,23 @@ export function AuthModal() {
       if (Object.keys(fields).length === 0) {
         setServerError(errorMessage(err, 'Invalid email or password.'));
       }
+    }
+  };
+
+  const onGoogleCredential = async (credential: string) => {
+    setServerError(null);
+    setGoogleLoading(true);
+    try {
+      const result = await loginWithGoogle(credential);
+      if (result.requires_2fa && result.temp_token) {
+        setTempToken(result.temp_token);
+        return;
+      }
+      finishAuthSuccess();
+    } catch (err) {
+      setServerError(errorMessage(err, 'Google Sign-In failed. Please try again.'));
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -466,6 +487,13 @@ export function AuthModal() {
                 <Button type="submit" size="lg" loading={registerForm.formState.isSubmitting} className="w-full">
                   <UserPlus className="size-4" aria-hidden /> Create Account
                 </Button>
+
+                <GoogleSignInButton
+                  mode="register"
+                  loading={googleLoading}
+                  onCredential={onGoogleCredential}
+                  onError={setServerError}
+                />
               </form>
             ) : authModalMode === 'forgot' ? (
               <div className="space-y-5">
@@ -612,6 +640,13 @@ export function AuthModal() {
                 <Button type="submit" size="lg" loading={loginForm.formState.isSubmitting} className="w-full">
                   <Lock className="size-4" aria-hidden /> Sign In <ArrowRight className="size-4" aria-hidden />
                 </Button>
+
+                <GoogleSignInButton
+                  mode="login"
+                  loading={googleLoading}
+                  onCredential={onGoogleCredential}
+                  onError={setServerError}
+                />
               </form>
             )}
           </motion.div>

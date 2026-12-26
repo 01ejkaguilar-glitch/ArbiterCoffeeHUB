@@ -30,6 +30,7 @@ interface AuthContextValue {
   setAuthModalMode: (mode: AuthModalMode) => void;
   closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<AuthLoginResult>;
+  loginWithGoogle: (credential: string) => Promise<AuthLoginResult>;
   verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
@@ -126,6 +127,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistAuth],
   );
 
+  const loginWithGoogle = useCallback(
+    async (credential: string): Promise<AuthLoginResult> => {
+      const res = await postData<AuthLoginResult>('/auth/google', { credential });
+      const data = res.data;
+      if (data.token && data.user) {
+        persistAuth(data.token, data.user);
+      }
+      return data;
+    },
+    [persistAuth],
+  );
+
   const verifyTwoFa = useCallback(
     async (tempToken: string, code: string): Promise<AuthUser | null> => {
       const res = await postData<AuthLoginResult>('/auth/verify-2fa', { temp_token: tempToken, code });
@@ -178,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthModalMode,
         closeAuthModal,
         login,
+        loginWithGoogle,
         verifyTwoFa,
         register,
         logout,

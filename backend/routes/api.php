@@ -72,10 +72,13 @@ Route::prefix('v1')->group(function () {
 
     // Authentication routes (public) - Enhanced throttling
     Route::prefix('auth')->group(function () {
+        Route::get('/providers', [AuthController::class, 'providers']);
         Route::post('/register', [AuthController::class, 'register'])
             ->middleware('throttle.user:5,1'); // 5 attempts per minute per user
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware(['login.lockout', 'throttle.user:5,1']); // 5 attempts per minute per user
+        Route::post('/google', [AuthController::class, 'googleLogin'])
+            ->middleware('throttle.user:10,1'); // 10 attempts per minute per user
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])
             ->middleware('throttle.user:3,1'); // 3 attempts per minute per user
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])

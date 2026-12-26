@@ -30,6 +30,8 @@ api.interceptors.request.use((config) => {
 const AUTH_SKIP_REFRESH = [
   '/auth/login',
   '/auth/register',
+  '/auth/google',
+  '/auth/providers',
   '/auth/verify-2fa',
   '/auth/refresh-token',
   '/auth/forgot-password',

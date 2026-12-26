@@ -84,4 +84,14 @@ return [
         'subject' => env('VAPID_SUBJECT', 'mailto:admin@arbitercoffeeshop.com'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | OAuth / Google Sign-In Services
+    |--------------------------------------------------------------------------
+    */
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
 ];
