@@ -102,6 +102,25 @@ class Order extends Model
     //     });
     // }
 
+    protected static function booted(): void
+    {
+        static::saved(function (Order $order): void {
+            try {
+                $loyalty = app(\App\Services\LoyaltyCardService::class);
+                if ($order->status === 'cancelled') {
+                    $loyalty->revokeStampForOrder($order);
+                } elseif ($order->user_id !== null && ($order->payment_status === 'paid' || $order->status === 'completed')) {
+                    $loyalty->awardStampForOrder($order);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Loyalty stamp sync failed for order.', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
+    }
+
     /**
      * Get the user that owns the order.
      */

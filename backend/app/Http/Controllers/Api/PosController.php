@@ -9,6 +9,9 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Payment;
 use App\Models\Category;
+use App\Models\LoyaltyCard;
+use App\Models\LoyaltyStamp;
+use App\Services\LoyaltyCardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +72,7 @@ class PosController extends BaseController
             'amount_tendered' => 'nullable|numeric|min:0',
             'reference_number' => 'nullable|string|max:100',
             'customer_name' => 'nullable|string|max:100',
+            'loyalty_card_number' => 'nullable|string|max:32',
             'discount_type' => 'nullable|in:senior,pwd,employee,promo',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:500',
@@ -78,10 +82,22 @@ class PosController extends BaseController
             return $this->sendValidationError($validator->errors()->toArray());
         }
 
+        $loyaltyCard = null;
+        $loyaltyCardNumber = trim((string) $request->input('loyalty_card_number', ''));
+        if ($loyaltyCardNumber !== '') {
+            $loyaltyCard = LoyaltyCard::with('user')
+                ->whereRaw('UPPER(card_number) = ?', [strtoupper($loyaltyCardNumber)])
+                ->first();
+            if (!$loyaltyCard || !$loyaltyCard->user) {
+                return $this->sendError('Loyalty card number not found.', 422);
+            }
+        }
+
         try {
             DB::beginTransaction();
 
             $barista = Auth::user();
+            $customerName = $request->input('customer_name') ?: $loyaltyCard?->user?->name;
             $items = $request->input('items');
             $subtotal = 0;
             $orderItems = [];
@@ -126,7 +142,7 @@ class PosController extends BaseController
             $orderNumber = 'POS-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
 
             $order = Order::create([
-                'user_id' => null, // walk-in, no customer account
+                'user_id' => $loyaltyCard?->user_id,
                 'barista_id' => $barista->id,
                 'order_number' => $orderNumber,
                 'status' => 'preparing',
@@ -137,7 +153,7 @@ class PosController extends BaseController
                 'payment_method' => $request->input('payment_method'),
                 'payment_status' => 'pending',
                 'notes' => trim(implode(' | ', array_filter([
-                    $request->input('customer_name') ? 'Customer: ' . $request->input('customer_name') : null,
+                    $customerName ? 'Customer: ' . $customerName : null,
                     $discountType ? "Discount: {$discountType} ({$discountPercent}%)" : null,
                     $request->input('notes'),
                 ]))),
@@ -169,6 +185,48 @@ class PosController extends BaseController
 
             $order->update(['payment_status' => 'paid']);
 
+            $loyaltyReceipt = null;
+            if ($loyaltyCard && $loyaltyCard->user) {
+                $loyaltyService = app(LoyaltyCardService::class);
+                $stampRecord = LoyaltyStamp::where('order_id', $order->id)->first();
+                if (!$stampRecord) {
+                    $stampRecord = $loyaltyService->awardStampForOrder($order, $barista->id);
+                } elseif ($stampRecord->stamped_by === null) {
+                    $stampRecord->stamped_by = $barista->id;
+                    $stampRecord->save();
+                }
+
+                $activeCard = $loyaltyService->getOrCreateActiveCard($loyaltyCard->user, false);
+                $unlockedReward = null;
+                if ($stampRecord && $stampRecord->stamp_number === LoyaltyCard::STARTER_MILESTONE) {
+                    $unlockedReward = 'starter';
+                } elseif ($stampRecord && $stampRecord->stamp_number === LoyaltyCard::COFFEE_MILESTONE) {
+                    $unlockedReward = 'coffee';
+                }
+
+                $stampAwarded = $stampRecord !== null;
+                $currentCount = $stampRecord ? $stampRecord->loyaltyCard->stamps_count : $activeCard->stamps_count;
+                $expiresAt = $stampRecord ? $stampRecord->loyaltyCard->expires_at : $activeCard->expires_at;
+                $displayCardNo = $stampRecord ? $stampRecord->loyaltyCard->card_number : $activeCard->card_number;
+
+                $loyaltyReceipt = [
+                    'card_number' => $displayCardNo,
+                    'customer_name' => $loyaltyCard->user->name,
+                    'stamp_awarded' => $stampAwarded,
+                    'stamps_count' => $currentCount,
+                    'max_stamps' => LoyaltyCard::MAX_STAMPS,
+                    'unlocked_reward' => $unlockedReward,
+                    'expires_at' => $expiresAt?->toIso8601String(),
+                    'message' => $stampAwarded
+                        ? ($unlockedReward === 'coffee'
+                            ? '10th stamp earned! Complimentary Coffee unlocked.'
+                            : ($unlockedReward === 'starter'
+                                ? '5th stamp earned! Complimentary Starter unlocked.'
+                                : "+1 Loyalty Stamp added ({$currentCount}/" . LoyaltyCard::MAX_STAMPS . ').'))
+                        : 'Order below ₱' . number_format(LoyaltyCard::MIN_ORDER_AMOUNT, 0) . ' minimum — no stamp added.',
+                ];
+            }
+
             DB::commit();
 
             // Build response
@@ -194,7 +252,7 @@ class PosController extends BaseController
                     'total_amount' => (float) $order->total_amount,
                     'payment_method' => $order->payment_method,
                     'payment_status' => $order->payment_status,
-                    'customer_name' => $request->input('customer_name'),
+                    'customer_name' => $customerName,
                     'barista_name' => $barista->name,
                     'items' => $order->orderItems->map(function ($oi) {
                         return [
@@ -213,6 +271,7 @@ class PosController extends BaseController
                     'change' => $change,
                     'reference' => $payment->transaction_id,
                 ],
+                'loyalty' => $loyaltyReceipt,
             ], 'Order created successfully', 201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -517,6 +576,50 @@ class PosController extends BaseController
             return $this->sendResponse($transactions, 'Recent transactions loaded');
         } catch (\Exception $e) {
             return $this->sendError('Failed to load transactions: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Look up a customer's 10-stamp loyalty card by card number or email.
+     */
+    public function lookupLoyaltyCard(Request $request, LoyaltyCardService $loyalty)
+    {
+        $query = trim((string) $request->query('q', ''));
+        if ($query === '') {
+            return $this->sendError('Please enter a loyalty card number or customer email.', 422);
+        }
+
+        $result = $loyalty->lookupByIdentifier($query);
+        if (!$result) {
+            return $this->sendError('No loyalty card or customer found for that lookup.', 404);
+        }
+
+        return $this->sendResponse($result, 'Loyalty card found');
+    }
+
+    /**
+     * Mark a customer's unlocked loyalty reward ('starter' or 'coffee') as claimed at the POS.
+     */
+    public function claimLoyaltyReward(Request $request, LoyaltyCardService $loyalty)
+    {
+        $validator = Validator::make($request->all(), [
+            'card_id' => 'required|integer|exists:loyalty_cards,id',
+            'reward_type' => 'required|in:starter,coffee',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendValidationError($validator->errors()->toArray());
+        }
+
+        try {
+            $card = LoyaltyCard::findOrFail((int) $request->input('card_id'));
+            $result = $loyalty->claimReward($card, (string) $request->input('reward_type'), Auth::user());
+
+            return $this->sendResponse($result, 'Loyalty reward claimed');
+        } catch (\InvalidArgumentException $e) {
+            return $this->sendError($e->getMessage(), 422);
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to claim loyalty reward.', 500);
         }
     }
 }

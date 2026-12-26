@@ -15,6 +15,7 @@
     # Serve static crawler-readable legal pages directly (HTTP 200 without redirect)
     RewriteRule ^privacy-policy/?$ /privacy-policy.html [L]
     RewriteRule ^terms-of-service/?$ /terms-of-service.html [L]
+    RewriteRule ^loyalty-terms/?$ /loyalty-terms.html [L]
 
     # Do not rewrite SSL validation or existing files/directories
     RewriteCond %{REQUEST_URI} !^/?\.well-known/
@@ -39,7 +40,7 @@
     </FilesMatch>
 
     # Never cache SPA shell, legal pages, manifest, or PWA service workers so updates apply immediately
-    <FilesMatch "^(index\.html|sw\.js|sw-v\d+\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest|privacy-policy\.html|terms-of-service\.html)$">
+    <FilesMatch "^(index\.html|sw\.js|sw-v\d+\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest|privacy-policy\.html|terms-of-service\.html|loyalty-terms\.html)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
         Header set Pragma "no-cache"
         Header set Expires "0"

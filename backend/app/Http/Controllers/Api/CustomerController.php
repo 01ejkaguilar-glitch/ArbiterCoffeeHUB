@@ -605,233 +605,65 @@ public function getTastePreferences()
     }
 
     /**
-     * Get customer rewards and loyalty points
+     * Get the customer's 10-stamp digital loyalty card summary.
      *
      * @return \Illuminate\Http\JsonResponse
      */
     public function rewards()
     {
-            try {
-                /** @var User $user */
-                $user = Auth::user();
+        try {
+            /** @var User $user */
+            $user = Auth::user();
+            $data = app(\App\Services\LoyaltyCardService::class)->formatCustomerSummary($user);
 
-                // Calculate loyalty points based on order history
-                // 10 points per $1 spent (can be adjusted)
-                $pointsPerDollar = 10;
-                $totalSpent = Order::where('user_id', $user->id)
-                    ->where('payment_status', 'paid')
-                    ->sum('total_amount');
-                $earnedPoints = floor((float) $totalSpent * $pointsPerDollar);
-                $profilePrefs = $user->customerProfile?->taste_preferences ?? [];
-                if (is_string($profilePrefs)) {
-                    $profilePrefs = json_decode($profilePrefs, true) ?? [];
-                }
-                $redeemedPoints = (int) ($profilePrefs['redeemed_points'] ?? 0);
-                $currentPoints = max(0, (int) ($earnedPoints - $redeemedPoints));
-
-                // Define loyalty tiers
-                $tiers = [
-                    ['name' => 'Bronze', 'min' => 0, 'max' => 499, 'percent' => 0],
-                    ['name' => 'Silver', 'min' => 500, 'max' => 1499, 'percent' => 20],
-                    ['name' => 'Gold', 'min' => 1500, 'max' => 2999, 'percent' => 50],
-                    ['name' => 'Platinum', 'min' => 3000, 'max' => null, 'percent' => 80], // No max for highest tier
-                ];
-
-                // Calculate progress to next tier
-                $currentTier = null;
-                $nextTier = null;
-                $pointsToNextTier = 0;
-                $progressPercent = 0;
-
-                foreach ($tiers as $index => $tier) {
-                    $tierMax = $tier['max'] ?? PHP_INT_MAX; // Use large number for unlimited tier
-                    if ($currentPoints >= $tier['min'] && $currentPoints <= $tierMax) {
-                        $currentTier = $tier;
-                        // Check if there's a next tier
-                        if (isset($tiers[$index + 1])) {
-                            $nextTier = $tiers[$index + 1];
-                            $tierRange = $nextTier['min'] - $tier['min'];
-                            $progressInTier = $currentPoints - $tier['min'];
-                            $progressPercent = ($progressInTier / $tierRange) * 100;
-                            $pointsToNextTier = $nextTier['min'] - $currentPoints;
-                        } else {
-                            // Already at highest tier
-                            $progressPercent = 100;
-                            $pointsToNextTier = 0;
-                        }
-                        break;
-                    }
-                }
-
-                // If no tier matched (shouldn't happen with our tiers), default to first tier
-                if (!$currentTier) {
-                    $currentTier = $tiers[0];
-                    $nextTier = $tiers[1] ?? null;
-                    $pointsToNextTier = $nextTier ? ($nextTier['min'] - $currentPoints) : 0;
-                    $progressPercent = 0;
-                }
-
-                // Define available rewards
-                $availableRewards = [
-                    [
-                        'id' => 1,
-                        'name' => 'Free Cookie',
-                        'description' => 'Enjoy a freshly baked cookie on us',
-                        'points' => 100,
-                        'image_url' => null, // Could be added later
-                    ],
-                    [
-                        'id' => 2,
-                        'name' => 'Free Pastry',
-                        'description' => 'Choose any pastry from our display case',
-                        'points' => 250,
-                        'image_url' => null,
-                    ],
-                    [
-                        'id' => 3,
-                        'name' => 'Free Coffee',
-                        'description' => 'Any regular coffee beverage (up to 16oz)',
-                        'points' => 500,
-                        'image_url' => null,
-                    ],
-                    [
-                        'id' => 4,
-                        'name' => 'Free Breakfast Sandwich',
-                        'description' => 'Your choice of breakfast sandwich',
-                        'points' => 1000,
-                        'image_url' => null,
-                    ],
-                    [
-                        'id' => 5,
-                        'name' => 'Free Lunch',
-                        'description' => 'Any sandwich or salad with drink',
-                        'points' => 2000,
-                        'image_url' => null,
-                    ],
-                ];
-
-                // Filter to only show rewards the user can afford
-                $affordableRewards = array_values(array_filter($availableRewards, fn($reward) => $currentPoints >= $reward['points']));
-
-                // Calculate expiring points (simplified: points from orders older than 10 months)
-                // In a real implementation, you'd track points expiration per transaction
-                $expiringPoints = [];
-                $tenMonthsAgo = now()->subMonths(10);
-                $oldOrders = Order::where('user_id', $user->id)
-                    ->where('payment_status', 'paid')
-                    ->where('created_at', '<', $tenMonthsAgo)
-                    ->get();
-
-                if (!$oldOrders->isEmpty()) {
-                    // Group expiring points by month for simplicity
-                    $expiringByMonth = $oldOrders->groupBy(function ($order) {
-                        return $order->created_at->format('Y-m');
-                    })->map(function ($orders, $month) use ($pointsPerDollar) {
-                        $points = floor((float) $orders->sum('total_amount') * $pointsPerDollar);
-                        return [
-                            'points' => $points,
-                            'expiresAt' => now()->addMonths(2)->format('Y-m-01'),
-                        ];
-                    })->toArray();
-
-                    $expiringPoints = array_values($expiringByMonth);
-                }
-
-                $expiringTotal = array_sum(array_column($expiringPoints, 'points'));
-
-                $rewardsData = [
-                    'points' => $currentPoints,
-                    'total_points' => $currentPoints,
-                    'current_tier' => $currentTier['name'],
-                    'tier_benefits' => "Enjoy exclusive {$currentTier['name']} member perks and priority rewards.",
-                    'tiers' => array_map(function ($tier) {
-                        return [
-                            'name' => $tier['name'],
-                            'percent' => ($tier['min'] / 3000) * 100,
-                        ];
-                    }, $tiers),
-                    'progressPercent' => min($progressPercent, 100),
-                    'progress_percentage' => round(min($progressPercent, 100)),
-                    'pointsToNextTier' => max($pointsToNextTier, 0),
-                    'availableRewards' => $affordableRewards,
-                    'available_rewards' => array_map(fn($r) => [
-                        'id' => $r['id'],
-                        'title' => $r['name'],
-                        'name' => $r['name'],
-                        'description' => $r['description'],
-                        'cost' => $r['points'],
-                        'points' => $r['points'],
-                        'image_url' => $r['image_url'],
-                    ], $affordableRewards),
-                    'expiringPoints' => $expiringPoints,
-                    'points_expiring_soon' => $expiringTotal > 0 ? $expiringTotal : null,
-                ];
-
-                return $this->sendResponse($rewardsData, 'Rewards data retrieved successfully');
-            } catch (\Exception $e) {
-                return $this->sendError('Failed to retrieve rewards data', 500, ['error' => $e->getMessage()]);
-            }
+            return $this->sendResponse($data, 'Loyalty card retrieved successfully');
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to retrieve loyalty card', 500, ['error' => $e->getMessage()]);
         }
+    }
 
     /**
-     * Redeem a loyalty reward by ID.
+     * Claim a milestone reward ('starter' on 5th stamp or 'coffee' on 10th stamp).
+     * Accepts legacy numeric IDs (1 => starter, 2 => coffee) as well as string keys.
      */
     public function redeemReward(Request $request, $id)
     {
         try {
             /** @var User $user */
             $user = Auth::user();
-            $catalog = [
-                1 => ['id' => 1, 'name' => 'Free Cookie', 'points' => 100],
-                2 => ['id' => 2, 'name' => 'Free Pastry', 'points' => 250],
-                3 => ['id' => 3, 'name' => 'Free Coffee', 'points' => 500],
-                4 => ['id' => 4, 'name' => 'Free Breakfast Sandwich', 'points' => 1000],
-                5 => ['id' => 5, 'name' => 'Free Lunch', 'points' => 2000],
+            $map = [
+                '1' => 'starter',
+                'starter' => 'starter',
+                '2' => 'coffee',
+                'coffee' => 'coffee',
             ];
 
-            $reward = $catalog[(int) $id] ?? null;
-            if (!$reward) {
-                return $this->sendError('Reward not found', 404);
+            $rewardType = $map[strtolower(trim((string) $id))] ?? null;
+            if ($rewardType === null) {
+                return $this->sendError('Reward not found. Use "starter" or "coffee".', 404);
             }
 
-            $totalSpent = Order::where('user_id', $user->id)
-                ->where('payment_status', 'paid')
-                ->sum('total_amount');
-            $earnedPoints = (int) floor((float) $totalSpent * 10);
+            $loyalty = app(\App\Services\LoyaltyCardService::class);
+            $cardId = $request->input('card_id');
 
-            $profile = $user->customerProfile;
-            $prefs = $profile?->taste_preferences ?? [];
-            if (is_string($prefs)) {
-                $prefs = json_decode($prefs, true) ?? [];
-            }
-            $redeemedPoints = (int) ($prefs['redeemed_points'] ?? 0);
-            $balance = max(0, $earnedPoints - $redeemedPoints);
-
-            if ($balance < $reward['points']) {
-                return $this->sendError('Insufficient loyalty points', 400);
+            if ($cardId !== null && $cardId !== '') {
+                $card = \App\Models\LoyaltyCard::where('id', (int) $cardId)
+                    ->where('user_id', $user->id)
+                    ->first();
+                if (!$card) {
+                    return $this->sendError('Loyalty card not found.', 404);
+                }
+            } else {
+                $card = $loyalty->getOrCreateActiveCard($user, false);
             }
 
-            $prefs['redeemed_points'] = $redeemedPoints + $reward['points'];
-            $history = $prefs['redeemed_rewards'] ?? [];
-            $history[] = [
-                'reward_id' => $reward['id'],
-                'name' => $reward['name'],
-                'points' => $reward['points'],
-                'redeemed_at' => now()->toIso8601String(),
-            ];
-            $prefs['redeemed_rewards'] = $history;
+            $result = $loyalty->claimReward($card, $rewardType, null);
 
-            $user->customerProfile()->updateOrCreate(
-                ['user_id' => $user->id],
-                ['taste_preferences' => $prefs]
-            );
-
-            return $this->sendResponse([
-                'reward' => $reward,
-                'remaining_points' => $balance - $reward['points'],
-            ], 'Reward redeemed successfully');
+            return $this->sendResponse($result, 'Loyalty reward claimed successfully');
+        } catch (\InvalidArgumentException $e) {
+            return $this->sendError($e->getMessage(), 422);
         } catch (\Exception $e) {
-            return $this->sendError('Failed to redeem reward', 500, ['error' => $e->getMessage()]);
+            return $this->sendError('Failed to claim loyalty reward', 500, ['error' => $e->getMessage()]);
         }
     }
 

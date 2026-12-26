@@ -4,11 +4,13 @@ import {
   Banknote,
   CheckCircle2,
   CreditCard,
+  Gift,
   History,
   Minus,
   PauseCircle,
   Play,
   Plus,
+  QrCode,
   Search,
   ShoppingBag,
   Smartphone,
@@ -22,9 +24,16 @@ import { Badge, Skeleton } from '@/components/ui/primitives';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
 import { enqueuePosOrder, flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
-import { errorMessage, postData } from '@/lib/api';
+import { errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
-import type { PosDiscountType, PosOrderPayload, PosOrderReceipt, PosProduct, ResumedHeldOrder } from '@/types/api';
+import type {
+  LoyaltyLookupResult,
+  PosDiscountType,
+  PosOrderPayload,
+  PosOrderReceipt,
+  PosProduct,
+  ResumedHeldOrder,
+} from '@/types/api';
 
 interface TicketItem {
   product_id: number;
@@ -58,6 +67,10 @@ export default function PosPage() {
   const [amountTendered, setAmountTendered] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [notes, setNotes] = useState('');
+  const [loyaltyQuery, setLoyaltyQuery] = useState('');
+  const [attachedLoyalty, setAttachedLoyalty] = useState<LoyaltyLookupResult | null>(null);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyMsg, setLoyaltyMsg] = useState<string | null>(null);
 
   const [modal, setModal] = useState<'none' | 'held' | 'history'>('none');
   const [receipt, setReceipt] = useState<PosOrderReceipt | null>(null);
@@ -126,6 +139,51 @@ export default function PosPage() {
     setAmountTendered('');
     setReferenceNumber('');
     setNotes('');
+    setLoyaltyQuery('');
+    setAttachedLoyalty(null);
+    setLoyaltyMsg(null);
+  };
+
+  const handleLoyaltyLookup = async () => {
+    const q = loyaltyQuery.trim();
+    if (!q) return;
+    setError(null);
+    setLoyaltyMsg(null);
+    setLoyaltyLoading(true);
+    try {
+      const result = await getData<LoyaltyLookupResult>('/barista/pos/loyalty/lookup', { q });
+      setAttachedLoyalty(result);
+      if (!customerName.trim()) {
+        setCustomerName(result.customer.name);
+      }
+      setLoyaltyQuery(result.card.card_number);
+    } catch (err) {
+      setAttachedLoyalty(null);
+      setError(errorMessage(err, 'Loyalty card not found.'));
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  };
+
+  const handleLoyaltyClaim = async (cardId: number, rewardType: 'starter' | 'coffee') => {
+    setError(null);
+    setLoyaltyMsg(null);
+    setLoyaltyLoading(true);
+    try {
+      const res = await postData<{ title: string; claim_code: string }>('/barista/pos/loyalty/claim', {
+        card_id: cardId,
+        reward_type: rewardType,
+      });
+      setLoyaltyMsg(`Claimed ${res.data.title} (${res.data.claim_code}).`);
+      const refreshed = await getData<LoyaltyLookupResult>('/barista/pos/loyalty/lookup', {
+        q: attachedLoyalty?.card.card_number ?? loyaltyQuery.trim(),
+      });
+      setAttachedLoyalty(refreshed);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoyaltyLoading(false);
+    }
   };
 
   const buildPayload = (): PosOrderPayload => ({
@@ -139,6 +197,7 @@ export default function PosPage() {
     ...(paymentMethod === 'cash' && tenderedNum > 0 ? { amount_tendered: tenderedNum } : {}),
     ...(paymentMethod !== 'cash' && referenceNumber.trim() ? { reference_number: referenceNumber.trim() } : {}),
     ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
+    ...(attachedLoyalty ? { loyalty_card_number: attachedLoyalty.card.card_number } : {}),
     ...(discountType !== 'none'
       ? { discount_type: discountType, discount_percent: DISCOUNTS[discountType].percent }
       : {}),
@@ -398,6 +457,102 @@ export default function PosPage() {
             className="mt-3 h-10 rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
           />
 
+          {/* Loyalty Card Lookup */}
+          <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-white/75">
+              <QrCode className="size-3.5 text-brand-green" aria-hidden />
+              <span>Loyalty Card (min ₱600 = 1 stamp)</span>
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="text"
+                value={loyaltyQuery}
+                onChange={(e) => setLoyaltyQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleLoyaltyLookup();
+                  }
+                }}
+                placeholder="Card No. or email"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
+              />
+              {attachedLoyalty ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachedLoyalty(null);
+                    setLoyaltyQuery('');
+                    setLoyaltyMsg(null);
+                  }}
+                  className="h-9 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/75 hover:bg-white/10"
+                >
+                  Clear
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleLoyaltyLookup()}
+                  disabled={loyaltyLoading || !loyaltyQuery.trim()}
+                  className="h-9 rounded-lg bg-brand-green px-3 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {loyaltyLoading ? '...' : 'Find'}
+                </button>
+              )}
+            </div>
+
+            {attachedLoyalty && (
+              <div className="mt-2.5 space-y-2 rounded-xl bg-brand-green-dark/25 p-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-white">{attachedLoyalty.customer.name}</p>
+                    <p className="font-mono text-[11px] text-white/65">{attachedLoyalty.card.card_number}</p>
+                  </div>
+                  <Badge tone="green">
+                    {attachedLoyalty.card.stamps_count}/{attachedLoyalty.card.max_stamps}
+                  </Badge>
+                </div>
+
+                <p className={total >= attachedLoyalty.rules.min_order_amount ? 'font-medium text-brand-green' : 'text-amber-300'}>
+                  {total >= attachedLoyalty.rules.min_order_amount
+                    ? 'Qualifies: +1 stamp on checkout'
+                    : `Add ${formatPrice(Math.max(0, attachedLoyalty.rules.min_order_amount - total))} more for 1 stamp`}
+                </p>
+
+                {loyaltyMsg && <p className="font-medium text-brand-green">{loyaltyMsg}</p>}
+
+                <div className="flex flex-wrap gap-1.5">
+                  {attachedLoyalty.card.milestones
+                    .filter((m) => m.unlocked && !m.claimed)
+                    .map((m) => (
+                      <button
+                        key={m.type}
+                        type="button"
+                        disabled={loyaltyLoading}
+                        onClick={() => void handleLoyaltyClaim(attachedLoyalty.card.id, m.type)}
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
+                      >
+                        <Gift className="size-3" aria-hidden />
+                        Claim {m.type === 'starter' ? 'Starter' : 'Coffee'}
+                      </button>
+                    ))}
+                  {attachedLoyalty.unclaimed_rewards.map((r) => (
+                    <button
+                      key={`${r.card_id}-${r.reward_type}`}
+                      type="button"
+                      disabled={loyaltyLoading}
+                      onClick={() => void handleLoyaltyClaim(r.card_id, r.reward_type)}
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
+                    >
+                      <Gift className="size-3" aria-hidden />
+                      Claim {r.reward_type === 'starter' ? 'Starter' : 'Coffee'} (Prev)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Items */}
           <div className="my-4 max-h-60 flex-1 space-y-2 overflow-y-auto pr-1">
             {ticket.length === 0 ? (
@@ -585,6 +740,24 @@ export default function PosPage() {
                 </div>
               )}
             </div>
+            {receipt.loyalty && (
+              <div
+                className={cn(
+                  'mt-4 rounded-2xl border p-3.5 text-sm',
+                  receipt.loyalty.stamp_awarded
+                    ? 'border-brand-green/35 bg-leaf-50 text-brand-green-dark'
+                    : 'border-ink-200 bg-ink-50 text-ink-600',
+                )}
+              >
+                <p className="font-bold">
+                  {receipt.loyalty.stamp_awarded ? 'Loyalty Stamp Earned!' : 'Loyalty Card Attached'}
+                </p>
+                <p className="mt-0.5 text-xs">{receipt.loyalty.message}</p>
+                <p className="mt-1 font-mono text-[11px] opacity-80">
+                  {receipt.loyalty.card_number} · {receipt.loyalty.stamps_count}/{receipt.loyalty.max_stamps} stamps
+                </p>
+              </div>
+            )}
             <Button className="mt-6 w-full" onClick={() => setReceipt(null)}>New Sale</Button>
           </div>
         </div>

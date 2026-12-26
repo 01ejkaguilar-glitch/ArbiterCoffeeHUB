@@ -7,9 +7,10 @@ import type {
   CustomerDashboardData,
   CustomerProfile,
   FavoriteEntry,
+  LoyaltyCardData,
+  LoyaltyCardSummary,
   Order,
   OrderStatus,
-  RewardsData,
 } from '@/types/api';
 
 const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'ready'];
@@ -109,7 +110,7 @@ export function useRewards() {
   const { isAuthenticated } = useAuth();
   return useQuery({
     queryKey: ['customer', 'rewards'],
-    queryFn: () => getData<RewardsData>('/customer/rewards'),
+    queryFn: () => getData<LoyaltyCardData>('/customer/rewards'),
     enabled: isAuthenticated,
   });
 }
@@ -117,11 +118,14 @@ export function useRewards() {
 export function useRedeemReward() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (rewardId: number) =>
-      postData<{ reward: { id: number; name: string; points: number }; remaining_points: number }>(
-        `/customer/rewards/${rewardId}/redeem`,
-        {},
-      ),
+    mutationFn: ({ rewardType, cardId }: { rewardType: 'starter' | 'coffee'; cardId?: number }) =>
+      postData<{
+        reward_type: 'starter' | 'coffee';
+        title: string;
+        claim_code: string;
+        claimed_at: string;
+        card: LoyaltyCardSummary;
+      }>(`/customer/rewards/${rewardType}/redeem`, cardId ? { card_id: cardId } : {}),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['customer', 'rewards'] });
     },

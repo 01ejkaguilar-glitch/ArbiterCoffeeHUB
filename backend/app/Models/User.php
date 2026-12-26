@@ -143,6 +143,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the loyalty cards for the user.
+     */
+    public function loyaltyCards()
+    {
+        return $this->hasMany(LoyaltyCard::class);
+    }
+
+    /**
      * Get the web push subscriptions for the user.
      */
     public function pushSubscriptions()

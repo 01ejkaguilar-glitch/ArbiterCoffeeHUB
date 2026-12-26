@@ -217,16 +217,91 @@ export interface RewardCatalogItem {
   image_url?: string | null;
 }
 
-export interface RewardsData {
-  points: number;
-  total_points: number;
-  current_tier: string;
-  tier_benefits: string;
-  tiers: Array<{ name: string; percent: number }>;
-  progress_percentage: number;
-  pointsToNextTier: number;
-  available_rewards: RewardCatalogItem[];
-  points_expiring_soon?: number | null;
+export interface LoyaltyStampEntry {
+  id: number;
+  stamp_number: number;
+  order_id: number | null;
+  order_number: string | null;
+  order_amount: number | null;
+  source: string;
+  notes: string | null;
+  stamped_at: string | null;
+}
+
+export interface LoyaltyMilestone {
+  type: 'starter' | 'coffee';
+  stamp_required: number;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  claimed: boolean;
+  claimed_at: string | null;
+  claim_code: string | null;
+}
+
+export interface LoyaltyCardSummary {
+  id: number;
+  card_number: string;
+  status: 'active' | 'completed' | 'expired';
+  stamps_count: number;
+  max_stamps: number;
+  stamps_remaining: number;
+  issued_at: string | null;
+  expires_at: string | null;
+  days_remaining: number | null;
+  is_expiring_soon: boolean;
+  completed_at: string | null;
+  stamps: LoyaltyStampEntry[];
+  milestones: LoyaltyMilestone[];
+}
+
+export interface LoyaltyUnclaimedReward {
+  card_id: number;
+  card_number: string;
+  reward_type: 'starter' | 'coffee';
+  title: string;
+  description: string;
+  expires_at: string | null;
+}
+
+export interface LoyaltyRules {
+  min_order_amount: number;
+  max_stamps: number;
+  max_stamps_per_order: number;
+  validity_months: number;
+  eligible_order_types: string[];
+  starter_milestone: number;
+  coffee_milestone: number;
+  terms_url: string;
+}
+
+export interface LoyaltyCardData {
+  card: LoyaltyCardSummary;
+  unclaimed_rewards: LoyaltyUnclaimedReward[];
+  past_cards: LoyaltyCardSummary[];
+  rules: LoyaltyRules;
+}
+
+export interface LoyaltyLookupResult {
+  customer: {
+    id: number;
+    name: string;
+    email: string;
+  };
+  card: LoyaltyCardSummary;
+  unclaimed_rewards: LoyaltyUnclaimedReward[];
+  rules: LoyaltyRules;
+}
+
+export interface PosReceiptLoyalty {
+  card_number: string;
+  customer_name: string;
+  stamp_awarded: boolean;
+  stamps_count: number;
+  max_stamps: number;
+  unlocked_reward: 'starter' | 'coffee' | null;
+  expires_at: string | null;
+  message: string;
 }
 
 export interface AppNotification {
@@ -292,6 +367,7 @@ export interface PosOrderPayload {
   amount_tendered?: number;
   reference_number?: string;
   customer_name?: string;
+  loyalty_card_number?: string;
   discount_type?: PosDiscountType;
   discount_percent?: number;
   notes?: string;
@@ -325,6 +401,7 @@ export interface PosOrderReceipt {
     change: number;
     reference: string;
   };
+  loyalty?: PosReceiptLoyalty | null;
 }
 
 export interface HeldOrder {

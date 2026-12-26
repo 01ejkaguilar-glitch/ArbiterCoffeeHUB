@@ -509,6 +509,8 @@ Route::prefix('v1')->group(function () {
                     Route::post('/orders/{id}/void', [PosController::class, 'voidOrder']);
                     Route::get('/summary', [PosController::class, 'getDailySummary']);
                     Route::get('/transactions', [PosController::class, 'getRecentTransactions']);
+                    Route::get('/loyalty/lookup', [PosController::class, 'lookupLoyaltyCard']);
+                    Route::post('/loyalty/claim', [PosController::class, 'claimLoyaltyReward']);
                 });
             });
 
