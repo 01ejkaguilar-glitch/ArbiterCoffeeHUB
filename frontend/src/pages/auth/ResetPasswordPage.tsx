@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Logo } from '@/components/Logo';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
+import { useAuth } from '@/context/AuthContext';
 import { errorMessage, postData, validationErrors } from '@/lib/api';
 import { strongPasswordSchema } from '@/lib/auth';
 
@@ -26,6 +27,7 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export default function ResetPasswordPage() {
+  const { openAuthModal } = useAuth();
   const [searchParams] = useSearchParams();
   const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export default function ResetPasswordPage() {
               <CheckCircle2 className="mx-auto size-10 text-brand-green-dark" />
               <p className="mt-3 font-semibold text-brand-black">Password updated</p>
               <p className="mt-1 text-sm text-ink-700">You can now sign in with your new password.</p>
-              <ButtonLink to="/login" className="mt-5 w-full">Sign In</ButtonLink>
+              <Button type="button" onClick={() => openAuthModal('login', '/account')} className="mt-5 w-full">Sign In</Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -101,7 +103,13 @@ export default function ResetPasswordPage() {
           )}
 
           <p className="mt-6 text-center text-sm text-ink-500">
-            <Link to="/login" className="font-semibold text-brand-green-dark hover:text-brand-green">Back to Sign In</Link>
+            <button
+              type="button"
+              onClick={() => openAuthModal('login', '/account')}
+              className="font-semibold text-brand-green-dark hover:text-brand-green"
+            >
+              Back to Sign In
+            </button>
           </p>
         </div>
       </div>

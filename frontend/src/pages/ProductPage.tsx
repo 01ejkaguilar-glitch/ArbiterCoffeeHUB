@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Clock, Coffee, Flame, Heart, MapPin, Minus, Phone, Plus, Scale, ShoppingBag, Sparkles } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ProductCard } from '@/components/Cards';
@@ -41,8 +41,7 @@ function extractCustomizationLabels(raw: unknown): string[] {
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, openAuthModal } = useAuth();
   const { addItem, openDrawer } = useCart();
   const { data: product, isLoading, isError } = useProduct(id);
   const { data: recipe } = useRecipe(id);
@@ -250,7 +249,7 @@ export default function ProductPage() {
                         aria-pressed={isFavorited}
                         onClick={() => {
                           if (!isAuthenticated) {
-                            navigate(`/login?next=${encodeURIComponent(`/menu/${product.id}`)}`);
+                            openAuthModal('login');
                             return;
                           }
                           toggleFav.mutate(product.id);

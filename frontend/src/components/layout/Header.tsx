@@ -5,7 +5,7 @@ import { Bell, Briefcase, Menu, Phone, ShoppingBag, User, X } from 'lucide-react
 import { Logo } from '@/components/Logo';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { SocialLinks } from '@/components/SocialLinks';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { useContactInfo } from '@/lib/queries';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
@@ -28,7 +28,7 @@ export function Header() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, openAuthModal } = useAuth();
   const { cart, openDrawer } = useCart();
   const transparent = pathname === '/' && !scrolled && !open;
 
@@ -153,9 +153,9 @@ export function Header() {
               </ButtonLink>
             </>
           ) : (
-            <ButtonLink to="/login" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden md:inline-flex">
+            <Button type="button" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden md:inline-flex" onClick={() => openAuthModal('login')}>
               Sign In
-            </ButtonLink>
+            </Button>
           )}
 
           <button
@@ -199,9 +199,22 @@ export function Header() {
                 </motion.div>
               ))}
               <div className="mt-6 grid grid-cols-2 gap-3">
-                <ButtonLink to={isAuthenticated ? '/account' : '/login'} size="lg" onClick={() => setOpen(false)}>
-                  {isAuthenticated ? 'My Account' : 'Sign In'}
-                </ButtonLink>
+                {isAuthenticated ? (
+                  <ButtonLink to="/account" size="lg" onClick={() => setOpen(false)}>
+                    My Account
+                  </ButtonLink>
+                ) : (
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={() => {
+                      setOpen(false);
+                      openAuthModal('login');
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                )}
                 <a href={toTelHref(contact.phone)} className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-ink-200 font-semibold">
                   <Phone className="size-4" /> Call
                 </a>

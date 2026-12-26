@@ -11,7 +11,7 @@ import { formatPrice } from '@/lib/utils';
 
 export function CartDrawer() {
   const { cart, isOpen, closeDrawer, updateQuantity, removeItem, clearCart, lastAddedName, cartError, clearCartError } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, openAuthModal } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -29,7 +29,8 @@ export function CartDrawer() {
 
   const handleCheckout = () => {
     closeDrawer();
-    navigate(isAuthenticated ? '/checkout' : '/login?next=%2Fcheckout');
+    if (isAuthenticated) navigate('/checkout');
+    else openAuthModal('login', '/checkout');
   };
 
   return (

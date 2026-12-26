@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 /** Thumb-friendly bottom navigation for phones (hidden on large screens). */
 export function MobileTabBar() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, openAuthModal } = useAuth();
   const { cart, openDrawer } = useCart();
 
   const itemClass = (isActive: boolean) =>
@@ -73,16 +73,29 @@ export function MobileTabBar() {
           </NavLink>
         </li>
         <li>
-          <NavLink to={isAuthenticated ? '/account' : '/login'} className={({ isActive }) => itemClass(isActive)}>
-            {({ isActive }) => (
-              <>
-                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
-                  <User className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
-                </span>
-                {isAuthenticated ? 'Account' : 'Sign In'}
-              </>
-            )}
-          </NavLink>
+          {isAuthenticated ? (
+            <NavLink to="/account" className={({ isActive }) => itemClass(isActive)}>
+              {({ isActive }) => (
+                <>
+                  <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
+                    <User className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                  </span>
+                  Account
+                </>
+              )}
+            </NavLink>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-500 transition-colors hover:text-brand-green-dark"
+            >
+              <span className="flex h-7 w-12 items-center justify-center rounded-full">
+                <User className="size-5" strokeWidth={1.8} aria-hidden />
+              </span>
+              Sign In
+            </button>
+          )}
         </li>
       </ul>
     </nav>

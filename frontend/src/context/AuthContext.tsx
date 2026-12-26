@@ -8,6 +8,8 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/primitives';
 import type { AuthLoginResult, AuthUser } from '@/types/api';
 
+export type AuthModalMode = 'login' | 'register' | 'forgot';
+
 export interface RegisterPayload {
   name: string;
   email: string;
@@ -21,6 +23,12 @@ interface AuthContextValue {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  authModalOpen: boolean;
+  authModalMode: AuthModalMode;
+  authModalNextPath: string | null;
+  openAuthModal: (mode?: AuthModalMode, nextPath?: string | null) => void;
+  setAuthModalMode: (mode: AuthModalMode) => void;
+  closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<AuthLoginResult>;
   verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
@@ -35,6 +43,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [authModalNextPath, setAuthModalNextPath] = useState<string | null>(null);
+
+  const openAuthModal = useCallback((mode: AuthModalMode = 'login', nextPath: string | null = null) => {
+    setAuthModalMode(mode);
+    setAuthModalNextPath(nextPath);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthModalNextPath(null);
+  }, []);
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -149,6 +171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isAuthenticated: Boolean(user && token),
         isLoading,
+        authModalOpen,
+        authModalMode,
+        authModalNextPath,
+        openAuthModal,
+        setAuthModalMode,
+        closeAuthModal,
         login,
         verifyTwoFa,
         register,
@@ -182,7 +210,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!isAuthenticated) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`);
-    return <Navigate to={`/login?next=${next}`} replace />;
+    return <Navigate to={`/?auth=login&next=${next}`} replace />;
   }
 
   return <>{children}</>;
@@ -223,7 +251,7 @@ export function RequireRole({ roles, children }: { roles: readonly string[]; chi
 
   if (!isAuthenticated) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`);
-    return <Navigate to={`/login?next=${next}`} replace />;
+    return <Navigate to={`/?auth=login&next=${next}`} replace />;
   }
 
   if (!hasAnyRole(user, roles)) {

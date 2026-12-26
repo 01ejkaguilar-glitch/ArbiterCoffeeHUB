@@ -1,6 +1,6 @@
 import { lazy } from 'react';
-import { Navigate, createBrowserRouter } from 'react-router-dom';
-import { GuestOnly, RequireAuth, RequireRole, useAuth } from '@/context/AuthContext';
+import { Navigate, createBrowserRouter, useSearchParams } from 'react-router-dom';
+import { GuestOnly, RequireAuth, RequireRole, useAuth, type AuthModalMode } from '@/context/AuthContext';
 import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { AccountLayout } from '@/components/layout/AccountLayout';
@@ -20,10 +20,7 @@ const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const InquiriesPage = lazy(() => import('@/pages/InquiriesPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
-// Auth routes
-const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
-const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
-const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
+// Auth routes (login, register, forgot-password open inside AuthModal)
 const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
 
 // Commerce & Orders
@@ -68,6 +65,14 @@ function ManageIndexRedirect() {
   return <Navigate to={defaultManagePath(user)} replace />;
 }
 
+function AuthRouteRedirect({ mode }: { mode: AuthModalMode }) {
+  const [searchParams] = useSearchParams();
+  const next = searchParams.get('next');
+  const query = new URLSearchParams({ auth: mode });
+  if (next) query.set('next', next);
+  return <Navigate to={`/?${query.toString()}`} replace />;
+}
+
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
@@ -83,9 +88,9 @@ export const router = createBrowserRouter([
       { path: 'contact', element: <ContactPage /> },
       { path: 'inquiries', element: <InquiriesPage /> },
 
-      { path: 'login', element: <GuestOnly><LoginPage /></GuestOnly> },
-      { path: 'register', element: <GuestOnly><RegisterPage /></GuestOnly> },
-      { path: 'forgot-password', element: <GuestOnly><ForgotPasswordPage /></GuestOnly> },
+      { path: 'login', element: <AuthRouteRedirect mode="login" /> },
+      { path: 'register', element: <AuthRouteRedirect mode="register" /> },
+      { path: 'forgot-password', element: <AuthRouteRedirect mode="forgot" /> },
       { path: 'reset-password', element: <GuestOnly><ResetPasswordPage /></GuestOnly> },
 
       { path: 'checkout', element: <RequireAuth><CheckoutPage /></RequireAuth> },

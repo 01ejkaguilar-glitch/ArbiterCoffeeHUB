@@ -4,6 +4,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { MobileTabBar } from './MobileTabBar';
 import { CartDrawer } from '@/components/cart/CartDrawer';
+import { AuthModal } from '@/components/auth/AuthModal';
 import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { LocalBusinessJsonLd } from '@/components/Seo';
 import { Skeleton } from '@/components/ui/primitives';
@@ -45,6 +46,7 @@ export function PublicLayout() {
       <Footer />
       <MobileTabBar />
       <CartDrawer />
+      <AuthModal />
       <PwaPrompts />
     </div>
   );
