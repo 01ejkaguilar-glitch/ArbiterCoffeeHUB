@@ -3,6 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\Order;
+use App\Models\User;
+use App\Notifications\AppAlertNotification;
 use App\Notifications\OrderStatusNotification;
 use Illuminate\Support\Facades\Log;
 
@@ -47,6 +49,34 @@ class ProcessOrderNotification extends BaseJob
             default     => 'status_update',
         };
         $order->user->notify(new OrderStatusNotification($order, $notifType));
+
+        // Notify baristas and kitchen staff about newly placed orders
+        if ($this->notificationType === 'created') {
+            try {
+                $staff = User::whereHas('roles', function ($query) {
+                    $query->whereIn('name', ['barista', 'kitchen-staff']);
+                })->where('id', '!=', $order->user_id)->get();
+
+                $alert = new AppAlertNotification(
+                    title: 'New Order - ' . $order->order_number,
+                    message: ucfirst($order->order_type) . ' order placed (₱' . number_format((float) $order->total_amount, 2) . ').',
+                    type: 'new_order',
+                    actionUrl: '/staff/barista',
+                    actionLabel: 'Open Queue',
+                    tag: 'new-order-' . $order->id,
+                    data: ['order_id' => $order->id, 'order_number' => $order->order_number],
+                );
+
+                foreach ($staff as $member) {
+                    $member->notify($alert);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Failed to dispatch staff new-order alert', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     /**

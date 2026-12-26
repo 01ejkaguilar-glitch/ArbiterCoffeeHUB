@@ -56,7 +56,7 @@ class AdminTest extends TestCase
             ->postJson('/api/v1/admin/users', [
                 'name' => 'New User',
                 'email' => 'newuser@example.com',
-                'password' => 'password123',
+                'password' => 'Password123!',
                 'role' => 'customer',
             ]);
 

@@ -58,5 +58,5 @@ export function LocalBusinessJsonLd() {
     sameAs: [c.social_media.facebook, c.social_media.instagram, c.social_media.tiktok].map(ensureUrl).filter(Boolean),
   };
 
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json).replace(/</g, '\\u003c') }} />;
 }

@@ -23,14 +23,19 @@ return [
 
     'allowed_methods' => ['*'], // Allow all methods
 
-    'allowed_origins' => array_values(array_unique(array_filter(array_merge([
-        'https://arbitercoffeeshop.com',
-        'https://www.arbitercoffeeshop.com',
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
-        'http://localhost:3001',
-        'http://127.0.0.1:3001',
-    ], array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))))))),
+    'allowed_origins' => array_values(array_unique(array_filter(array_merge(
+        [
+            'https://arbitercoffeeshop.com',
+            'https://www.arbitercoffeeshop.com',
+        ],
+        env('APP_ENV', 'production') !== 'production' ? [
+            'http://localhost:3000',
+            'http://127.0.0.1:3000',
+            'http://localhost:3001',
+            'http://127.0.0.1:3001',
+        ] : [],
+        array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', '')))
+    )))),
 
     'allowed_origins_patterns' => [],
 

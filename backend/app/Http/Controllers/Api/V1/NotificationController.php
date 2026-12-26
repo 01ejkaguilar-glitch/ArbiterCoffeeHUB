@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\PushSubscription;
+use App\Services\WebPushService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -194,6 +195,41 @@ class NotificationController extends Controller
             'data' => [
                 'deleted' => $deleted > 0,
             ],
+        ]);
+    }
+
+    /**
+     * Send a test Web Push alert to the authenticated user's subscribed devices.
+     */
+    public function sendTestPush(Request $request, WebPushService $webPush): JsonResponse
+    {
+        if (!$webPush->isConfigured()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Web Push VAPID keys are not configured on the server.',
+            ], 503);
+        }
+
+        if (!$request->user()->pushSubscriptions()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active push subscription found for your account.',
+            ], 422);
+        }
+
+        $stats = $webPush->sendToUser($request->user(), [
+            'title' => 'Arbiter Coffee HUB',
+            'body' => 'Device notifications are active on this browser!',
+            'url' => '/account/notifications',
+            'tag' => 'test-push',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $stats['sent'] > 0
+                ? 'Test notification sent.'
+                : 'Test notification attempted, but no device accepted it.',
+            'data' => $stats,
         ]);
     }
 }

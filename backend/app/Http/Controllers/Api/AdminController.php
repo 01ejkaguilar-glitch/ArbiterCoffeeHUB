@@ -112,9 +112,17 @@ class AdminController extends BaseController
             $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => 'required|email|unique:users,email',
-                'password' => 'required|string|min:8',
+                'password' => ['required', 'string', 'min:12', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
                 'role' => 'required|in:customer,barista,kitchen-staff,workforce-manager,admin,super-admin',
+            ], [
+                'password.regex' => 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.',
             ]);
+
+            /** @var User $actor */
+            $actor = Auth::user();
+            if ($request->input('role') === 'super-admin' && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can assign the super-admin role.');
+            }
 
             $user = User::create([
                 'name' => $request->input('name'),
@@ -147,11 +155,26 @@ class AdminController extends BaseController
             $request->validate([
                 'name' => 'sometimes|string|max:255',
                 'email' => 'sometimes|email|unique:users,email,' . $id,
-                'password' => 'sometimes|string|min:8',
+                'password' => ['sometimes', 'string', 'min:12', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
                 'role' => 'sometimes|in:customer,barista,kitchen-staff,workforce-manager,admin,super-admin',
+            ], [
+                'password.regex' => 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.',
             ]);
 
+            /** @var User $actor */
+            $actor = Auth::user();
             $user = User::findOrFail($id);
+
+            if ($user->hasRole('super-admin') && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can modify a super-admin account.');
+            }
+
+            if ($request->input('role') === 'super-admin' && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can assign the super-admin role.');
+            }
+
+            $passwordChanged = $request->has('password');
+            $previousRoles = $user->getRoleNames()->sort()->values()->all();
 
             // Update basic info
             if ($request->has('name')) {
@@ -162,15 +185,23 @@ class AdminController extends BaseController
                 $user->email = $request->input('email');
             }
 
-            if ($request->has('password')) {
+            if ($passwordChanged) {
                 $user->password = Hash::make($request->input('password'));
             }
 
             $user->save();
 
             // Update role if provided
+            $roleChanged = false;
             if ($request->has('role')) {
-                $user->syncRoles([$request->input('role')]);
+                $newRole = $request->input('role');
+                $user->syncRoles([$newRole]);
+                $roleChanged = $previousRoles !== [$newRole];
+            }
+
+            // Revoke active Sanctum tokens when credentials or role change
+            if ($passwordChanged || ($roleChanged && $user->id !== $actor->id)) {
+                $user->tokens()->delete();
             }
 
             return $this->sendResponse($user->load('roles'), 'User updated successfully');
@@ -191,13 +222,21 @@ class AdminController extends BaseController
     public function deactivateUser($id)
     {
         try {
+            /** @var User $actor */
+            $actor = Auth::user();
             $user = User::findOrFail($id);
 
             // Prevent self-deactivation
-            if ($user->id === Auth::id()) {
+            if ($user->id === $actor->id) {
                 return $this->sendError('Cannot deactivate your own account', 403);
             }
 
+            if ($user->hasRole('super-admin') && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can deactivate a super-admin account.');
+            }
+
+            // Revoke all active Sanctum tokens on deactivation
+            $user->tokens()->delete();
             $user->delete();
 
             return $this->sendResponse(null, 'User deactivated successfully');
@@ -215,7 +254,14 @@ class AdminController extends BaseController
     public function reactivateUser($id)
     {
         try {
+            /** @var User $actor */
+            $actor = Auth::user();
             $user = User::withTrashed()->findOrFail($id);
+
+            if ($user->hasRole('super-admin') && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can reactivate a super-admin account.');
+            }
+
             $user->restore();
 
             return $this->sendResponse($user, 'User reactivated successfully');

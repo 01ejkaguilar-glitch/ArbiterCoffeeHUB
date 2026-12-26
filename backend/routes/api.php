@@ -49,11 +49,8 @@ use Illuminate\Http\Request;
 // API Version 1
 Route::prefix('v1')->group(function () {
 
-    // Health Check Endpoints
-    Route::get('/health', [HealthCheckController::class, 'check']);
-    Route::get('/health/database', [HealthCheckController::class, 'check'])->name('health.database');
-    Route::get('/health/cache', [HealthCheckController::class, 'check'])->name('health.cache');
-    Route::get('/health/storage', [HealthCheckController::class, 'check'])->name('health.storage');
+    // Minimal public health probe (detailed checks & metrics require admin auth)
+    Route::get('/health', [HealthCheckController::class, 'ping']);
 
     // Local/testing diagnostic endpoints
     if (app()->environment(['local', 'testing'])) {
@@ -90,12 +87,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/user', [AuthController::class, 'user']);
         });
 
-        // Refresh token route - uses custom middleware that allows expired tokens
+        // Refresh token route - uses custom middleware that allows recently expired tokens
         Route::post('/refresh-token', [AuthController::class, 'refreshToken'])
-            ->middleware('auth.token-refresh');
+            ->middleware(['auth.token-refresh', 'throttle.user:10,1']);
 
         // 2FA verification route
-        Route::post('/verify-2fa', [AuthController::class, 'verifyTwoFa']);
+        Route::post('/verify-2fa', [AuthController::class, 'verifyTwoFa'])
+            ->middleware('throttle.user:5,1');
 
         // Test-only debug endpoint to inspect headers during PHPUnit runs
         if (app()->environment('testing')) {
@@ -142,14 +140,18 @@ Route::prefix('v1')->group(function () {
     });
 
     // Contact Form (public submission)
-    Route::post('/contact', [ContactController::class, 'store']);
+    Route::post('/contact', [ContactController::class, 'store'])
+        ->middleware('throttle.user:5,1');
 
     // Inquiries (public submission)
-    Route::post('/inquiries/barista-training', [InquiryController::class, 'storeBaristaTraining']);
-    Route::post('/inquiries/arbiter-express', [InquiryController::class, 'storeArbiterExpress']);
+    Route::post('/inquiries/barista-training', [InquiryController::class, 'storeBaristaTraining'])
+        ->middleware('throttle.user:5,1');
+    Route::post('/inquiries/arbiter-express', [InquiryController::class, 'storeArbiterExpress'])
+        ->middleware('throttle.user:5,1');
 
     // Feedback (public/authenticated submission & stats)
-    Route::post('/feedback', [FeedbackController::class, 'store']);
+    Route::post('/feedback', [FeedbackController::class, 'store'])
+        ->middleware('throttle.user:5,1');
     Route::get('/feedback/stats', [FeedbackController::class, 'stats']);
 
     // ==================================================
@@ -163,6 +165,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/notifications/subscription-status', [NotificationController::class, 'subscriptionStatus']);
         Route::post('/notifications/subscribe', [NotificationController::class, 'subscribe']);
         Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe']);
+        Route::post('/notifications/test-push', [NotificationController::class, 'sendTestPush'])
+            ->middleware('throttle.user:3,1');
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
         Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
         Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
@@ -340,6 +344,12 @@ Route::prefix('v1')->group(function () {
             Route::post('/admin/team-members', [PublicController::class, 'createTeamMember']);
             Route::put('/admin/team-members/{id}', [PublicController::class, 'updateTeamMember']);
             Route::delete('/admin/team-members/{id}', [PublicController::class, 'deleteTeamMember']);
+
+            // Detailed Health Checks & Metrics (admin/super-admin only)
+            Route::get('/health/database', [HealthCheckController::class, 'check'])->name('health.database');
+            Route::get('/health/cache', [HealthCheckController::class, 'check'])->name('health.cache');
+            Route::get('/health/storage', [HealthCheckController::class, 'check'])->name('health.storage');
+            Route::get('/metrics', [\App\Http\Controllers\Api\V1\MetricsController::class, 'index']);
         });
 
         // ==================================================
@@ -534,7 +544,8 @@ Route::prefix('v1')->group(function () {
         });
 
         // Order Notifications (accessible by customer, barista, manager, admin)
-        Route::post('/orders/{id}/notifications', [OrderController::class, 'sendNotification']);
+        Route::post('/orders/{id}/notifications', [OrderController::class, 'sendNotification'])
+            ->middleware('throttle.user:5,1');
 
         // ==================================================
         // WORKFORCE MANAGER ROUTES
@@ -665,9 +676,6 @@ Route::prefix('v1')->group(function () {
     
     // Homepage recommendations (public - shows popular for guests, personalized for authenticated users)
     Route::get('/recommendations/homepage', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getHomepageRecommendations']);
-
-    // Metrics endpoint (for Prometheus scraping)
-    Route::get('/metrics', [\App\Http\Controllers\Api\V1\MetricsController::class, 'index']);
 
 });
 

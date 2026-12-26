@@ -8,11 +8,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Log;
 
 class HealthCheckController extends Controller
 {
     /**
-     * Perform comprehensive health check
+     * Minimal public liveness probe (no internal metadata, disk writes, or error text).
+     */
+    public function ping()
+    {
+        return response()->json([
+            'status' => 'ok',
+            'timestamp' => now()->toISOString(),
+        ], 200);
+    }
+
+    /**
+     * Perform comprehensive health check (admin-only)
      */
     public function check(Request $request)
     {
@@ -66,9 +78,10 @@ class HealthCheckController extends Controller
                 'message' => 'Database connection successful'
             ];
         } catch (\Exception $e) {
+            Log::error('Health check database failure', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
-                'message' => 'Database connection failed: ' . $e->getMessage()
+                'message' => config('app.debug') ? 'Database connection failed: ' . $e->getMessage() : 'Database connection failed'
             ];
         }
     }
@@ -97,9 +110,10 @@ class HealthCheckController extends Controller
                 ];
             }
         } catch (\Exception $e) {
+            Log::error('Health check cache failure', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
-                'message' => 'Cache connection failed: ' . $e->getMessage()
+                'message' => config('app.debug') ? 'Cache connection failed: ' . $e->getMessage() : 'Cache connection failed'
             ];
         }
     }
@@ -132,10 +146,11 @@ class HealthCheckController extends Controller
                 ];
             }
         } catch (\Exception $e) {
+            Log::error('Health check storage failure', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
                 'disk' => config('filesystems.default'),
-                'message' => 'Storage connection failed: ' . $e->getMessage()
+                'message' => config('app.debug') ? 'Storage connection failed: ' . $e->getMessage() : 'Storage connection failed'
             ];
         }
     }
@@ -153,9 +168,10 @@ class HealthCheckController extends Controller
                 'message' => 'Queue connection successful'
             ];
         } catch (\Exception $e) {
+            Log::error('Health check queue failure', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
-                'message' => 'Queue connection failed: ' . $e->getMessage()
+                'message' => config('app.debug') ? 'Queue connection failed: ' . $e->getMessage() : 'Queue connection failed'
             ];
         }
     }

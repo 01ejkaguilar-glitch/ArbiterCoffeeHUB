@@ -92,6 +92,25 @@ class TaskController extends BaseController
             // Broadcast TaskAssigned event if task is assigned to an employee
             if ($task->assigned_to) {
                 event(new TaskAssigned($task));
+
+                if ($task->assignedTo?->user) {
+                    try {
+                        $task->assignedTo->user->notify(new \App\Notifications\AppAlertNotification(
+                            title: 'New Task Assigned',
+                            message: $task->title . ' (Priority: ' . ucfirst($task->priority) . ')',
+                            type: 'task_assigned',
+                            actionUrl: '/staff/me',
+                            actionLabel: 'View Tasks',
+                            tag: 'task-' . $task->id,
+                            data: ['task_id' => $task->id],
+                        ));
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Failed to notify employee of assigned task', [
+                            'task_id' => $task->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
             }
 
             return $this->sendResponse($task, 'Task created successfully', 201);

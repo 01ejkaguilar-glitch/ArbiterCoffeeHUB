@@ -44,9 +44,10 @@ class OrderController extends BaseController
 
             $items = $request->input('items', []);
 
-            // Batch-load all products in a single query instead of N+1
-            $productIds = array_column($items, 'product_id');
-            $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+            // Batch-load all products with pessimistic lock in deterministic order
+            $productIds = array_unique(array_column($items, 'product_id'));
+            sort($productIds);
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
 
             foreach ($items as $item) {
                 $product = $products->get($item['product_id']);
@@ -275,9 +276,9 @@ class OrderController extends BaseController
             $totalAmount = 0;
             $orderItems = [];
 
-            // Get all product IDs first to fetch them in one query
-            $productIds = $originalOrder->orderItems->pluck('product_id')->unique()->toArray();
-            $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+            // Get all product IDs first and lock rows in deterministic order
+            $productIds = $originalOrder->orderItems->pluck('product_id')->unique()->sort()->values()->toArray();
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
 
             foreach ($originalOrder->orderItems as $item) {
                 $product = $products->get($item->product_id);
@@ -470,9 +471,15 @@ class OrderController extends BaseController
             // Allow both customer and staff to send notifications
             // Customer can only send for their own orders
             // Staff (barista, manager, admin) can send for any order
+            $isStaff = $user && $user->hasAnyRole(['barista', 'kitchen-staff', 'manager', 'workforce-manager', 'admin', 'super-admin']);
+
+            if (!$isStaff && !in_array($validated['type'], ['order_created', 'order_cancelled'], true)) {
+                return $this->sendForbidden('Only staff members can send this notification type.');
+            }
+
             $query = Order::query();
 
-            if (!$user || !$user->hasAnyRole(['barista', 'manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$isStaff) {
                 $query->where('user_id', $user->id);
             }
 

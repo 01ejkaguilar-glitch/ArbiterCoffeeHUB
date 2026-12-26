@@ -11,11 +11,16 @@ use Symfony\Component\HttpFoundation\Response;
 class TokenRefreshMiddleware
 {
     /**
+     * Maximum number of days after expiration that a token can still be refreshed.
+     */
+    private const MAX_REFRESH_GRACE_DAYS = 7;
+
+    /**
      * Handle an incoming request.
      *
-     * This middleware allows expired tokens to be used for token refresh.
-     * It validates that the token exists and belongs to a user, but doesn't
-     * check expiration dates.
+     * This middleware allows recently expired tokens to be used for token refresh.
+     * It validates that the token exists, falls within the grace window, and belongs
+     * to an active, unlocked user.
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
@@ -47,14 +52,30 @@ class TokenRefreshMiddleware
             ], 403);
         }
 
+        if ($accessToken->expires_at && $accessToken->expires_at->lt(now()->subDays(self::MAX_REFRESH_GRACE_DAYS))) {
+            $accessToken->delete();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Token refresh window has expired. Please sign in again.'
+            ], 401);
+        }
+
         // Get the tokenable (user) associated with the token
         $tokenable = $accessToken->tokenable;
 
-        if (!$tokenable) {
+        if (!$tokenable || (method_exists($tokenable, 'trashed') && $tokenable->trashed())) {
             return response()->json([
                 'success' => false,
                 'message' => 'Token owner not found'
             ], 401);
+        }
+
+        if (method_exists($tokenable, 'isLocked') && $tokenable->isLocked()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Account is temporarily locked due to too many failed login attempts. Please try again later.'
+            ], 423);
         }
 
         // Attach the current access token so currentAccessToken() is populated

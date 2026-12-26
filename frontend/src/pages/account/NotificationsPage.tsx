@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
@@ -7,6 +8,7 @@ import { useNotificationActions, useNotifications } from '@/lib/customerQueries'
 import { cn, formatDate } from '@/lib/utils';
 
 export default function NotificationsPage() {
+  const navigate = useNavigate();
   const { data: items = [], isLoading } = useNotifications();
   const { markRead, markAllRead, remove, clearAll } = useNotificationActions();
 
@@ -53,7 +55,12 @@ export default function NotificationsPage() {
             />
           ) : (
             <ul className="space-y-3">
-              {items.map((n) => (
+              {items.map((n) => {
+                const actionObj = typeof n.action === 'object' && n.action !== null ? n.action : null;
+                const actionUrl = actionObj?.url?.startsWith('/') ? actionObj.url : null;
+                const actionLabel = actionObj?.label || 'View';
+
+                return (
                 <li
                   key={n.id}
                   className={cn(
@@ -65,6 +72,9 @@ export default function NotificationsPage() {
                     type="button"
                     onClick={() => {
                       if (!n.read) markRead.mutate(n.id);
+                      if (actionUrl) {
+                        navigate(actionUrl);
+                      }
                     }}
                     className="flex-1 text-left"
                   >
@@ -73,7 +83,14 @@ export default function NotificationsPage() {
                       <p className="font-semibold text-brand-black">{n.title}</p>
                     </div>
                     <p className="mt-1 text-sm text-ink-700">{n.message}</p>
-                    <p className="mt-1.5 text-xs text-ink-500">{formatDate(n.createdAt)}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+                      <span className="text-ink-500">{formatDate(n.createdAt)}</span>
+                      {actionUrl && (
+                        <span className="font-semibold text-brand-green-dark">
+                          {actionLabel} →
+                        </span>
+                      )}
+                    </div>
                   </button>
                   <button
                     type="button"
@@ -84,7 +101,8 @@ export default function NotificationsPage() {
                     <Trash2 className="size-4" />
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

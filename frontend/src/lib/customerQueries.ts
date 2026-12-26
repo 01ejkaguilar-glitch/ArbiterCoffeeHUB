@@ -134,6 +134,8 @@ export function useNotifications() {
     queryKey: ['customer', 'notifications'],
     queryFn: async () => toList<AppNotification>(await getData('/notifications')),
     enabled: isAuthenticated,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 

@@ -4,6 +4,7 @@ import { ShieldAlert } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_EXPIRED_EVENT, AUTH_REFRESHED_EVENT, TOKEN_KEY, getData, postData } from '@/lib/api';
 import { hasAnyRole } from '@/lib/auth';
+import { detachPushSubscriptionOnLogout } from '@/lib/webPush';
 import { ButtonLink } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/primitives';
 import type { AuthLoginResult, AuthUser } from '@/types/api';
@@ -168,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       if (localStorage.getItem(TOKEN_KEY)) {
+        await detachPushSubscriptionOnLogout();
         await postData('/auth/logout', {});
       }
     } catch {

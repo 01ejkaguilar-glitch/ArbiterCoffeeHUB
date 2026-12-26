@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Channels\WebPushChannel;
 use App\Models\Contact;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,7 +28,24 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
      */
     public function via($notifiable): array
     {
-        return ['mail'];
+        $channels = ['database'];
+
+        $mailer = config('mail.default');
+        $smtpHost = config('mail.mailers.smtp.host');
+        if ($mailer && !($mailer === 'smtp' && (empty($smtpHost) || $smtpHost === 'smtp.example.com'))) {
+            $channels[] = 'mail';
+        }
+
+        if (
+            config('services.vapid.public_key')
+            && config('services.vapid.private_key')
+            && method_exists($notifiable, 'pushSubscriptions')
+            && $notifiable->pushSubscriptions()->exists()
+        ) {
+            $channels[] = WebPushChannel::class;
+        }
+
+        return $channels;
     }
 
     /**
@@ -35,6 +53,8 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
      */
     public function toMail($notifiable): MailMessage
     {
+        $inboxUrl = rtrim((string) config('app.frontend_url'), '/') . '/manage/admin/operations';
+
         return (new MailMessage)
             ->subject('New Contact Form Submission - ' . $this->contact->subject)
             ->greeting('Hello Admin!')
@@ -46,8 +66,43 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
             ->line('**Subject:** ' . $this->contact->subject)
             ->line('**Message:**')
             ->line($this->contact->message)
-            ->action('View in Dashboard', url('/admin/contacts/' . $this->contact->id))
+            ->action('View in Dashboard', $inboxUrl)
             ->line('Please respond to this inquiry as soon as possible.');
+    }
+
+    /**
+     * Get the database representation of the notification.
+     */
+    public function toDatabase($notifiable): array
+    {
+        return [
+            'title' => 'New Contact Message',
+            'message' => $this->contact->name . ': ' . ($this->contact->subject ?: 'Customer inquiry'),
+            'type' => 'contact_submission',
+            'data' => [
+                'contact_id' => $this->contact->id,
+                'name' => $this->contact->name,
+                'email' => $this->contact->email,
+                'subject' => $this->contact->subject,
+            ],
+            'action' => [
+                'label' => 'Open Inbox',
+                'url' => '/manage/admin/operations',
+            ],
+        ];
+    }
+
+    /**
+     * Get the Web Push payload representation of the notification.
+     */
+    public function toWebPush($notifiable): array
+    {
+        return [
+            'title' => 'New Contact Message',
+            'body' => $this->contact->name . ': ' . ($this->contact->subject ?: 'Customer inquiry'),
+            'url' => '/manage/admin/operations',
+            'tag' => 'contact-' . $this->contact->id,
+        ];
     }
 
     /**
@@ -55,11 +110,6 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
      */
     public function toArray($notifiable): array
     {
-        return [
-            'contact_id' => $this->contact->id,
-            'name' => $this->contact->name,
-            'email' => $this->contact->email,
-            'subject' => $this->contact->subject,
-        ];
+        return $this->toDatabase($notifiable);
     }
 }

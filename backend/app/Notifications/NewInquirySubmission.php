@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Channels\WebPushChannel;
 use App\Models\Inquiry;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,7 +28,24 @@ class NewInquirySubmission extends Notification implements ShouldQueue
      */
     public function via($notifiable): array
     {
-        return ['mail'];
+        $channels = ['database'];
+
+        $mailer = config('mail.default');
+        $smtpHost = config('mail.mailers.smtp.host');
+        if ($mailer && !($mailer === 'smtp' && (empty($smtpHost) || $smtpHost === 'smtp.example.com'))) {
+            $channels[] = 'mail';
+        }
+
+        if (
+            config('services.vapid.public_key')
+            && config('services.vapid.private_key')
+            && method_exists($notifiable, 'pushSubscriptions')
+            && $notifiable->pushSubscriptions()->exists()
+        ) {
+            $channels[] = WebPushChannel::class;
+        }
+
+        return $channels;
     }
 
     /**
@@ -63,10 +81,50 @@ class NewInquirySubmission extends Notification implements ShouldQueue
                     ->line('**Special Requests:** ' . ($details['special_requests'] ?? 'None'));
         }
 
-        $message->action('View in Dashboard', url('/admin/inquiries/' . $this->inquiry->id))
+        $inboxUrl = rtrim((string) config('app.frontend_url'), '/') . '/manage/admin/operations';
+        $message->action('View in Dashboard', $inboxUrl)
                 ->line('Please review and respond to this inquiry promptly.');
 
         return $message;
+    }
+
+    /**
+     * Get the database representation of the notification.
+     */
+    public function toDatabase($notifiable): array
+    {
+        $inquiryType = ucfirst(str_replace('_', ' ', $this->inquiry->type));
+
+        return [
+            'title' => 'New ' . $inquiryType . ' Inquiry',
+            'message' => $this->inquiry->full_name . ' submitted a ' . strtolower($inquiryType) . ' inquiry.',
+            'type' => 'inquiry_submission',
+            'data' => [
+                'inquiry_id' => $this->inquiry->id,
+                'type' => $this->inquiry->type,
+                'name' => $this->inquiry->full_name,
+                'email' => $this->inquiry->email,
+            ],
+            'action' => [
+                'label' => 'Open Inbox',
+                'url' => '/manage/admin/operations',
+            ],
+        ];
+    }
+
+    /**
+     * Get the Web Push payload representation of the notification.
+     */
+    public function toWebPush($notifiable): array
+    {
+        $inquiryType = ucfirst(str_replace('_', ' ', $this->inquiry->type));
+
+        return [
+            'title' => 'New ' . $inquiryType . ' Inquiry',
+            'body' => $this->inquiry->full_name . ' submitted a ' . strtolower($inquiryType) . ' inquiry.',
+            'url' => '/manage/admin/operations',
+            'tag' => 'inquiry-' . $this->inquiry->id,
+        ];
     }
 
     /**
@@ -74,11 +132,6 @@ class NewInquirySubmission extends Notification implements ShouldQueue
      */
     public function toArray($notifiable): array
     {
-        return [
-            'inquiry_id' => $this->inquiry->id,
-            'type' => $this->inquiry->type,
-            'name' => $this->inquiry->full_name,
-            'email' => $this->inquiry->email,
-        ];
+        return $this->toDatabase($notifiable);
     }
 }

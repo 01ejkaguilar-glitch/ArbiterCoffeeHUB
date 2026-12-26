@@ -273,6 +273,35 @@ class LeaveRequestController extends BaseController
 
             $leaveRequest->load(['employee.user', 'reviewer']);
 
+            if ($leaveRequest->employee?->user) {
+                try {
+                    $statusLabel = ucfirst($validated['status']);
+                    $msg = sprintf(
+                        'Your %s leave request has been %s.',
+                        $leaveRequest->type,
+                        $validated['status'],
+                    );
+                    if (!empty($validated['review_notes'])) {
+                        $msg .= ' Note: ' . $validated['review_notes'];
+                    }
+
+                    $leaveRequest->employee->user->notify(new \App\Notifications\AppAlertNotification(
+                        title: 'Leave Request ' . $statusLabel,
+                        message: $msg,
+                        type: 'leave_' . $validated['status'],
+                        actionUrl: '/staff/me',
+                        actionLabel: 'View Leave',
+                        tag: 'leave-' . $leaveRequest->id,
+                        data: ['leave_request_id' => $leaveRequest->id, 'status' => $validated['status']],
+                    ));
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to notify employee of leave decision', [
+                        'leave_request_id' => $leaveRequest->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             return $this->sendResponse($leaveRequest, 'Leave request updated successfully');
 
         } catch (\Illuminate\Validation\ValidationException $e) {

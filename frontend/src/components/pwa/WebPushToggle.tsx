@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/Button';
 import {
   fetchPushStatus,
   getBrowserPushSubscription,
+  isIosNonStandalone,
   isPushSupported,
+  sendTestPush,
   subscribeToWebPush,
   unsubscribeFromWebPush,
 } from '@/lib/webPush';
@@ -13,11 +15,13 @@ import { cn } from '@/lib/utils';
 
 export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
   const supported = isPushSupported();
+  const iosNeedsInstall = !supported && isIosNonStandalone();
   const [subscribed, setSubscribed] = useState(false);
   const [otherDeviceSubscribed, setOtherDeviceSubscribed] = useState(false);
   const [vapidConfigured, setVapidConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,6 +69,27 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
     }
   };
 
+  const handleTest = async () => {
+    setError(null);
+    setMessage(null);
+    setTesting(true);
+    try {
+      const stats = await sendTestPush();
+      if (stats.sent > 0) {
+        setMessage(`Test alert sent to ${stats.sent} device${stats.sent === 1 ? '' : 's'}!`);
+      } else if (stats.expired > 0) {
+        setSubscribed(false);
+        setError('Your previous browser subscription expired. Please click Enable Push again.');
+      } else {
+        setError('Test alert could not be delivered. Check browser notification permissions.');
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const isDark = variant === 'dark';
 
   return (
@@ -87,28 +112,43 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
           <div>
             <h3 className="font-display text-lg font-bold">Browser Push Alerts</h3>
             <p className={cn('text-sm', isDark ? 'text-white/65' : 'text-ink-500')}>
-              {!supported
-                ? 'Push notifications are not supported by this browser.'
-                : !vapidConfigured
-                  ? 'Push keys are not configured on the server yet.'
-                  : subscribed
-                    ? 'Active on this device for order updates and shift alerts.'
-                    : otherDeviceSubscribed
-                      ? 'Enabled on another device. Click Enable Push to activate this browser.'
-                      : 'Get notified even when the tab is in the background.'}
+              {iosNeedsInstall
+                ? 'On iPhone/iPad, tap Share → Add to Home Screen first to enable device push alerts.'
+                : !supported
+                  ? 'Push notifications are not supported by this browser.'
+                  : !vapidConfigured
+                    ? 'Push keys are not configured on the server yet.'
+                    : subscribed
+                      ? 'Active on this device for order updates and shift alerts.'
+                      : otherDeviceSubscribed
+                        ? 'Enabled on another device. Click Enable Push to activate this browser.'
+                        : 'Get notified even when the tab is in the background.'}
             </p>
           </div>
         </div>
 
-        <Button
-          size="sm"
-          variant={subscribed ? (isDark ? 'secondary' : 'outline') : 'primary'}
-          disabled={!supported || !vapidConfigured || loading}
-          loading={busy}
-          onClick={() => void handleToggle()}
-        >
-          {subscribed ? 'Disable Push' : 'Enable Push'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {subscribed && vapidConfigured && (
+            <Button
+              size="sm"
+              variant={isDark ? 'outline' : 'secondary'}
+              disabled={busy || testing}
+              loading={testing}
+              onClick={() => void handleTest()}
+            >
+              Test Alert
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={subscribed ? (isDark ? 'secondary' : 'outline') : 'primary'}
+            disabled={!supported || !vapidConfigured || loading || testing}
+            loading={busy}
+            onClick={() => void handleToggle()}
+          >
+            {subscribed ? 'Disable Push' : 'Enable Push'}
+          </Button>
+        </div>
       </div>
 
       {message && (

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class BaseController extends Controller
 {
@@ -43,7 +44,17 @@ class BaseController extends Controller
         ];
 
         if (!empty($errors)) {
-            $response['errors'] = $errors;
+            if ($statusCode >= 500) {
+                Log::error($message, [
+                    'status' => $statusCode,
+                    'errors' => $errors,
+                ]);
+                if (config('app.debug')) {
+                    $response['errors'] = $errors;
+                }
+            } else {
+                $response['errors'] = $errors;
+            }
         }
 
         return response()->json($response, $statusCode);

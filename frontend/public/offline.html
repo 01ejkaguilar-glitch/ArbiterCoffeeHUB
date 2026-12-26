@@ -51,7 +51,10 @@
       line-height: 1.6;
     }
     .info strong { display: block; color: #1A1A1A; margin-bottom: 4px; }
-    button {
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
       height: 48px;
       border: 0;
@@ -60,9 +63,10 @@
       color: #FFFFFF;
       font-size: 15px;
       font-weight: 600;
+      text-decoration: none;
       cursor: pointer;
     }
-    button:hover { background: #009245; }
+    .btn:hover { background: #009245; }
   </style>
 </head>
 <body>
@@ -77,7 +81,7 @@
       Tue–Sun: 9:00 AM – 9:00 PM · Mon: Closed<br />
       Call: 0977 278 8903
     </div>
-    <button type="button" onclick="window.location.reload()">Try Again</button>
+    <a class="btn" href="/">Try Again</a>
   </main>
 </body>
 </html>

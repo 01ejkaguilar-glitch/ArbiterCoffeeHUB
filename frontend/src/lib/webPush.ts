@@ -79,10 +79,43 @@ export async function subscribeToWebPush(): Promise<PushSubscription> {
   return sub;
 }
 
+export interface TestPushResult {
+  sent: number;
+  failed: number;
+  expired: number;
+}
+
+export function isIosNonStandalone(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return isIos && !standalone;
+}
+
+export async function sendTestPush(): Promise<TestPushResult> {
+  const res = await postData<TestPushResult>('/notifications/test-push', {});
+  return res.data;
+}
+
 export async function unsubscribeFromWebPush(): Promise<void> {
   const sub = await getBrowserPushSubscription();
   if (!sub) return;
   const endpoint = sub.endpoint;
   await sub.unsubscribe();
   await postData('/notifications/unsubscribe', { endpoint });
+}
+
+/** Best-effort detach on logout so a shared browser stops receiving the previous user's alerts. */
+export async function detachPushSubscriptionOnLogout(): Promise<void> {
+  try {
+    const sub = await getBrowserPushSubscription();
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    await postData('/notifications/unsubscribe', { endpoint }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  } catch {
+    // Never block logout on push cleanup errors
+  }
 }

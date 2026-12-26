@@ -7,6 +7,7 @@ import { OpenStatusBadge } from '@/components/OpenStatus';
 import { SocialLinks } from '@/components/SocialLinks';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { useContactInfo } from '@/lib/queries';
+import { useNotifications } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
@@ -30,6 +31,8 @@ export function Header() {
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const { isAuthenticated, user, openAuthModal } = useAuth();
   const { cart, openDrawer } = useCart();
+  const { data: notifications = [] } = useNotifications();
+  const unreadCount = notifications.filter((n) => !n.read).length;
   const transparent = pathname === '/' && !scrolled && !open;
 
   useEffect(() => {
@@ -117,6 +120,24 @@ export function Header() {
 
           {isAuthenticated ? (
             <>
+              {isAuthenticated && (
+                <ButtonLink
+                  to="/account/notifications"
+                  variant="outline"
+                  size="lg"
+                  className="mt-3 w-full justify-between"
+                  onClick={() => setOpen(false)}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Bell className="size-4" aria-hidden /> Notifications
+                  </span>
+                  {unreadCount > 0 && (
+                    <span className="inline-flex min-w-6 h-6 items-center justify-center rounded-full bg-brand-green px-1.5 text-xs font-bold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </ButtonLink>
+              )}
               {hasAnyRole(user, MANAGER_ROLES) && (
                 <ButtonLink
                   to={defaultManagePath(user)}
@@ -139,13 +160,18 @@ export function Header() {
               )}
               <NavLink
                 to="/account/notifications"
-                aria-label="Notifications"
+                aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
                 className={cn(
-                  'hidden size-10 items-center justify-center rounded-full transition-colors md:inline-flex',
+                  'relative hidden size-10 items-center justify-center rounded-full transition-colors md:inline-flex',
                   transparent ? 'text-white hover:bg-white/10' : 'text-brand-black hover:bg-ink-100',
                 )}
               >
                 <Bell className="size-5" aria-hidden />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex min-w-5 h-5 items-center justify-center rounded-full bg-brand-green px-1 text-[11px] font-bold text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </NavLink>
               <ButtonLink to="/account" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden md:inline-flex">
                 <User className="size-4" aria-hidden />
@@ -219,6 +245,24 @@ export function Header() {
                   <Phone className="size-4" /> Call
                 </a>
               </div>
+              {isAuthenticated && (
+                <ButtonLink
+                  to="/account/notifications"
+                  variant="outline"
+                  size="lg"
+                  className="mt-3 w-full justify-between"
+                  onClick={() => setOpen(false)}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Bell className="size-4" aria-hidden /> Notifications
+                  </span>
+                  {unreadCount > 0 && (
+                    <span className="inline-flex min-w-6 h-6 items-center justify-center rounded-full bg-brand-green px-1.5 text-xs font-bold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </ButtonLink>
+              )}
               {hasAnyRole(user, MANAGER_ROLES) && (
                 <ButtonLink
                   to={defaultManagePath(user)}

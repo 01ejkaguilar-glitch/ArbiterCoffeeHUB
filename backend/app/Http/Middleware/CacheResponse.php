@@ -38,11 +38,16 @@ class CacheResponse
         $cachedResponse = Cache::get($cacheKey);
 
         if ($cachedResponse) {
-            return response()->json($cachedResponse['data'])
+            $response = response()->json($cachedResponse['data'])
                 ->header('X-Cache', 'HIT')
-                ->header('X-Cache-Key', $cacheKey)
                 ->header('Cache-Control', "public, max-age={$seconds}")
                 ->header('X-Cache-Timestamp', $cachedResponse['timestamp']);
+
+            if (config('app.debug')) {
+                $response->header('X-Cache-Key', $cacheKey);
+            }
+
+            return $response;
         }
 
         // Process request
@@ -65,7 +70,9 @@ class CacheResponse
         }
 
         $response->headers->set('X-Cache', 'MISS');
-        $response->headers->set('X-Cache-Key', $cacheKey);
+        if (config('app.debug')) {
+            $response->headers->set('X-Cache-Key', $cacheKey);
+        }
         $response->headers->set('Cache-Control', "public, max-age={$seconds}");
 
         return $response;

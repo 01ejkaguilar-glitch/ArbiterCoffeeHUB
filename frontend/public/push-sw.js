@@ -21,6 +21,7 @@ self.addEventListener('push', (event) => {
     icon: '/icons/logo192.png',
     badge: '/icons/logo96.png',
     data: { url: payload.url || '/' },
+    ...(payload.tag ? { tag: String(payload.tag), renotify: true } : {}),
   };
 
   event.waitUntil(self.registration.showNotification(payload.title, options));

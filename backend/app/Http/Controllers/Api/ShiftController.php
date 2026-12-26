@@ -133,6 +133,30 @@ class ShiftController extends BaseController
 
             $shift->load('employee.user');
 
+            if ($shift->employee?->user) {
+                try {
+                    $shift->employee->user->notify(new \App\Notifications\AppAlertNotification(
+                        title: 'New Shift Scheduled',
+                        message: sprintf(
+                            'Shift on %s from %s to %s.',
+                            Carbon::parse($shift->date)->format('M j, Y'),
+                            Carbon::parse($shift->start_time)->format('g:i A'),
+                            Carbon::parse($shift->end_time)->format('g:i A'),
+                        ),
+                        type: 'shift_assigned',
+                        actionUrl: '/staff/me',
+                        actionLabel: 'View Shift',
+                        tag: 'shift-' . $shift->id,
+                        data: ['shift_id' => $shift->id],
+                    ));
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Failed to notify employee of new shift', [
+                        'shift_id' => $shift->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             // Clear shift cache when creating new shift
             $this->clearTaggedCache(['shifts']);
 
