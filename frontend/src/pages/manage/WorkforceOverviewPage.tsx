@@ -39,24 +39,21 @@ export default function WorkforceOverviewPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Workforce Overview" path="/manage/workforce" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Workforce Manager</p>
-          <h1 className="font-display text-3xl font-bold">Team & Operations Overview</h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Team & Operations Overview</h1>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/manage/workforce/shifts" size="sm">Weekly Shift Scheduler</ButtonLink>
-          <ButtonLink to="/manage/workforce/inventory" variant="outline" size="sm">Manage Inventory</ButtonLink>
+          <ButtonLink to="/manage/workforce/shifts" size="sm">Shift Scheduler</ButtonLink>
+          <ButtonLink to="/manage/workforce/inventory" variant="outline" size="sm">Inventory</ButtonLink>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {loadingEmp ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl sm:h-28 sm:rounded-3xl" />)
         ) : (
           [
             { label: 'Total Employees', value: String(empStats?.total_employees ?? 0), Icon: Users },
@@ -64,20 +61,20 @@ export default function WorkforceOverviewPage() {
             { label: 'Pending Leave', value: String(pendingLeaves.length), Icon: Clock },
             { label: 'Low Stock Alerts', value: String(lowStock.length), Icon: AlertTriangle },
           ].map(({ label, value, Icon }) => (
-            <div key={label} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">{label}</span>
-                <Icon className="size-4 text-brand-green" aria-hidden />
+            <div key={label} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 sm:text-xs">{label}</span>
+                <Icon className="size-3.5 shrink-0 text-brand-green sm:size-4" aria-hidden />
               </div>
-              <p className="mt-3 font-display text-3xl font-bold text-brand-black">{value}</p>
+              <p className="mt-1.5 font-display text-xl font-bold text-brand-black sm:mt-3 sm:text-3xl">{value}</p>
             </div>
           ))
         )}
       </div>
 
       {attSummary && Object.keys(attSummary).length > 0 && (
-        <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-          <h2 className="font-display text-xl font-bold">Attendance Summary</h2>
+        <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6">
+          <h2 className="font-display text-lg font-bold sm:text-xl">Attendance Summary</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {Object.entries(attSummary).slice(0, 4).map(([k, v]) => (
               <div key={k} className="rounded-2xl bg-ink-50 p-4">

@@ -21,14 +21,11 @@ export default function AdminDashboardPage() {
   const maxDaily = Math.max(1, ...daily.map((d) => Number(d.sales ?? d.total ?? d.revenue ?? 0)));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Admin Analytics" path="/manage/admin" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Admin Console</p>
-          <h1 className="font-display text-3xl font-bold">Sales & Performance Analytics</h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Sales & Performance Analytics</h1>
         <div className="inline-flex rounded-full border border-ink-200 bg-white p-1">
           {[7, 14, 30].map((d) => (
             <button
@@ -36,7 +33,7 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={() => setDays(d)}
               className={cn(
-                'h-9 rounded-full px-4 text-xs font-semibold transition-colors',
+                'h-8 rounded-full px-3 text-xs font-semibold transition-colors sm:h-9 sm:px-4',
                 days === d ? 'bg-brand-green-dark text-white' : 'text-ink-700 hover:bg-ink-50',
               )}
             >
@@ -47,9 +44,9 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {loadingOverview ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl sm:h-28 sm:rounded-3xl" />)
         ) : (
           [
             {
@@ -77,22 +74,22 @@ export default function AdminDashboardPage() {
               Icon: Users,
             },
           ].map(({ label, value, sub, Icon }) => (
-            <div key={label} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">{label}</span>
-                <Icon className="size-4 text-brand-green" aria-hidden />
+            <div key={label} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 sm:text-xs">{label}</span>
+                <Icon className="size-3.5 shrink-0 text-brand-green sm:size-4" aria-hidden />
               </div>
-              <p className="mt-2 font-display text-3xl font-bold text-brand-black">{value}</p>
-              <p className="mt-1 text-xs text-ink-500">{sub}</p>
+              <p className="mt-1.5 font-display text-xl font-bold text-brand-black sm:mt-2 sm:text-3xl">{value}</p>
+              <p className="mt-0.5 text-[11px] text-ink-500 sm:mt-1 sm:text-xs">{sub}</p>
             </div>
           ))
         )}
       </div>
 
       {/* Daily Sales Chart */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+      <section className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl font-bold">Daily Sales ({days} days)</h2>
+          <h2 className="font-display text-lg font-bold sm:text-2xl">Daily Sales ({days} days)</h2>
           <span className="text-sm font-semibold text-brand-green-dark">
             Avg Order: {formatPrice(sales?.averageOrderValue ?? 0)}
           </span>

@@ -57,13 +57,12 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="System Settings" path="/manage/admin/settings" />
 
       <div>
-        <p className="eyebrow">Admin Console</p>
-        <h1 className="font-display text-3xl font-bold">Business Info & System Settings</h1>
-        <p className="mt-1 text-sm text-ink-500">Updates here feed the public Visit Us, Header, and Footer immediately.</p>
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Business Info & System Settings</h1>
+        <p className="mt-1 text-xs text-ink-500 sm:text-sm">Updates here feed the public Visit Us, Header, and Footer immediately.</p>
       </div>
 
       {msg && (

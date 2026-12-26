@@ -139,54 +139,55 @@ export default function BaristaConsolePage() {
   };
 
   return (
-    <div className="container-page space-y-6 py-6">
+    <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-6">
       <Seo title="Barista Console" path="/staff/barista" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-green">Espresso Bar</p>
-          <h1 className="font-display text-3xl font-bold text-white">Barista Console</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <h1 className="font-display text-xl font-bold text-white sm:text-2xl lg:text-3xl">Barista Console</h1>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white hover:bg-white/10 sm:px-4"
           >
-            {soundEnabled ? <Bell className="size-4 text-brand-green" /> : <BellOff className="size-4 text-white/50" />}
-            {soundEnabled ? 'Alerts On' : 'Muted'}
+            {soundEnabled ? <Bell className="size-3.5 text-brand-green" /> : <BellOff className="size-3.5 text-white/50" />}
+            <span>{soundEnabled ? 'Alerts' : 'Muted'}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowBeans((v) => !v)}
             className={cn(
-              'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors',
+              'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:px-4',
               showBeans ? 'border-brand-green bg-brand-green-dark text-white' : 'border-white/15 bg-white/5 text-white hover:bg-white/10',
             )}
           >
-            <Leaf className="size-4" aria-hidden /> Bean Stock ({beans.length})
+            <Leaf className="size-3.5" aria-hidden />
+            <span className="sm:hidden">Beans ({beans.length})</span>
+            <span className="hidden sm:inline">Bean Stock ({beans.length})</span>
           </button>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10"
+            aria-label="Refresh queue"
+            className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white/10 sm:w-auto sm:px-4"
           >
-            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+            <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {[
           ['Pending', stats?.pending_orders ?? newOrders.length],
           ['Preparing', stats?.preparing_orders ?? preparingOrders.length],
           ['Completed Today', stats?.completed_today ?? 0],
           ['Revenue Today', formatPrice(stats?.total_revenue_today ?? 0)],
         ].map(([label, val]) => (
-          <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white/55">{label}</p>
-            <p className="mt-1 font-display text-2xl font-bold text-white">{val}</p>
+          <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55 sm:text-xs">{label}</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-white sm:mt-1 sm:text-2xl">{val}</p>
           </div>
         ))}
       </div>

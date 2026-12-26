@@ -40,6 +40,24 @@ const ADMIN_LINKS = [
   { to: '/manage/admin/settings', label: 'System Settings', Icon: Settings },
 ];
 
+function resolvePageMeta(pathname: string, isAdmin: boolean): { section: string; title: string } {
+  const adminMatch = [...ADMIN_LINKS]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to)));
+  if (adminMatch) {
+    return { section: 'Admin Console', title: adminMatch.label };
+  }
+
+  const wfMatch = [...WORKFORCE_LINKS]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to)));
+  if (wfMatch) {
+    return { section: 'Workforce Manager', title: wfMatch.label };
+  }
+
+  return { section: isAdmin ? 'Admin & Workforce' : 'Workforce Manager', title: 'Dashboard' };
+}
+
 function ManageFallback() {
   return (
     <div className="space-y-4 p-6">
@@ -60,8 +78,7 @@ export function ManagementLayout() {
   const { pathname } = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const isAdmin = hasAnyRole(user, ADMIN_ROLES);
-
-  const allMobileLinks = [...WORKFORCE_LINKS, ...(isAdmin ? ADMIN_LINKS : [])];
+  const activeMeta = resolvePageMeta(pathname, isAdmin);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -173,63 +190,45 @@ export function ManagementLayout() {
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe sticky top-0 z-30 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
-          <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
+          <div className="flex h-14 items-center justify-between gap-3 px-3.5 sm:px-6 lg:h-16 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileNavOpen}
                 aria-controls="management-mobile-sidebar"
-                className="flex size-10 items-center justify-center rounded-full border border-ink-200 text-brand-black hover:bg-ink-50 lg:hidden"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full border border-ink-200 text-brand-black hover:bg-ink-50 lg:hidden"
               >
-                <Menu className="size-5" aria-hidden />
+                <Menu className="size-4.5" aria-hidden />
               </button>
-              <div className="lg:hidden">
+              <div className="shrink-0 lg:hidden">
                 <Logo showText={false} />
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-green">
-                  {isAdmin ? 'Admin & Workforce' : 'Workforce Manager'}
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-green sm:text-xs">
+                  {activeMeta.section}
                 </p>
-                <p className="text-sm font-semibold text-brand-black">{user?.name}</p>
+                <p className="truncate text-sm font-semibold text-brand-black lg:hidden">{activeMeta.title}</p>
+                <p className="hidden truncate text-sm font-semibold text-brand-black lg:block">{user?.name}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link to="/staff" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-200 px-3 text-xs font-semibold text-ink-700 hover:border-brand-green-dark lg:hidden">
-                Staff Ops
-              </Link>
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-200 px-3 text-xs font-semibold text-ink-700 hover:border-red-300 hover:text-red-600"
+                aria-label="Sign out"
+                className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full border border-ink-200 text-xs font-semibold text-ink-700 hover:border-red-300 hover:text-red-600 sm:w-auto sm:px-3"
               >
-                <LogOut className="size-3.5" aria-hidden /> Sign Out
+                <LogOut className="size-4 sm:size-3.5" aria-hidden />
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           </div>
-
-          <nav aria-label="Management mobile navigation" className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-ink-100 px-4 py-2 lg:hidden">
-            {allMobileLinks.map(({ to, label, Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
-                    isActive ? 'bg-brand-green-dark text-white' : 'bg-ink-50 text-ink-700',
-                  )
-                }
-              >
-                <Icon className="size-3.5" aria-hidden /> {label}
-              </NavLink>
-            ))}
-          </nav>
         </header>
 
-        <main id="main" className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main id="main" className="flex-1 p-3.5 sm:p-6 lg:p-8">
           <Suspense fallback={<ManageFallback />}>
             <Outlet />
           </Suspense>

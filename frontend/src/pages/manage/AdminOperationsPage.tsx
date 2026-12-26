@@ -73,13 +73,10 @@ export default function AdminOperationsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Users, Orders & Inbox" path="/manage/admin/operations" />
 
-      <div>
-        <p className="eyebrow">Admin Console</p>
-        <h1 className="font-display text-3xl font-bold">Users, Orders & Customer Inbox</h1>
-      </div>
+      <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Users, Orders & Customer Inbox</h1>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {(

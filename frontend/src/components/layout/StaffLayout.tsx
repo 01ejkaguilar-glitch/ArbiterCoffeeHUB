@@ -12,10 +12,10 @@ import { cn } from '@/lib/utils';
 export const POS_QUEUE_EVENT = 'arbiter:pos-queue-changed';
 
 const STAFF_TABS = [
-  { to: '/staff/barista', label: 'Barista Queue', Icon: Coffee, roles: ['barista', 'admin', 'super-admin'] },
-  { to: '/staff/pos', label: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'] },
-  { to: '/staff/kitchen', label: 'Kitchen KDS', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'] },
-  { to: '/staff/me', label: 'My Shift & Tasks', Icon: Clock, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
+  { to: '/staff/barista', label: 'Barista Queue', mobileLabel: 'Barista', Icon: Coffee, roles: ['barista', 'admin', 'super-admin'] },
+  { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'] },
+  { to: '/staff/kitchen', label: 'Kitchen KDS', mobileLabel: 'Kitchen', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'] },
+  { to: '/staff/me', label: 'My Shift & Tasks', mobileLabel: 'My Shift', Icon: Clock, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
 ] as const;
 
 function StaffFallback() {
@@ -84,10 +84,15 @@ export function StaffLayout() {
         Skip to content
       </a>
       <header className="pt-safe sticky top-0 z-40 border-b border-white/10 bg-brand-black/95 backdrop-blur-xl">
-        <div className="container-page flex h-16 items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <Logo variant="white" />
-            <span className="hidden rounded-full bg-brand-green-dark/40 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-brand-green sm:inline-block">
+        <div className="container-page flex h-14 items-center justify-between gap-2 md:h-16 md:gap-3">
+          <div className="flex items-center gap-2.5 md:gap-4">
+            <div className="sm:hidden">
+              <Logo variant="white" showText={false} />
+            </div>
+            <div className="hidden sm:block">
+              <Logo variant="white" />
+            </div>
+            <span className="rounded-full bg-brand-green-dark/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brand-green sm:text-[11px]">
               Staff Ops
             </span>
           </div>
@@ -112,22 +117,23 @@ export function StaffLayout() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
             {queuedCount > 0 && (
               <button
                 type="button"
                 onClick={() => void syncQueue()}
                 disabled={!online || syncing}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-500/20 px-3 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/30 disabled:opacity-60"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-amber-500/20 px-2.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/30 disabled:opacity-60 md:h-9 md:gap-1.5 md:px-3 md:text-xs"
               >
                 <RefreshCw className={cn('size-3.5', syncing && 'animate-spin')} aria-hidden />
-                {queuedCount} queued
+                {queuedCount}<span className="hidden sm:inline"> queued</span>
               </button>
             )}
 
             <span
+              title={online ? 'Online' : 'Offline'}
               className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold',
+                'inline-flex size-8 items-center justify-center gap-1.5 rounded-full text-xs font-semibold sm:w-auto sm:px-3 md:h-9',
                 online ? 'bg-brand-green/20 text-brand-green' : 'bg-red-500/20 text-red-300',
               )}
             >
@@ -138,7 +144,7 @@ export function StaffLayout() {
             {hasAnyRole(user, MANAGER_ROLES) && (
               <Link
                 to={defaultManagePath(user)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-green px-3 text-xs font-semibold text-white hover:bg-brand-green-dark"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-green px-2.5 text-[11px] font-semibold text-white hover:bg-brand-green-dark md:h-9 md:px-3 md:text-xs"
               >
                 Manage
               </Link>
@@ -146,38 +152,39 @@ export function StaffLayout() {
             <Link
               to="/"
               title="Exit to Public Site"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+              aria-label="Exit to Public Site"
+              className="inline-flex size-8 items-center justify-center gap-1.5 rounded-full border border-white/15 text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white md:h-9 md:w-auto md:px-3"
             >
               <ExternalLink className="size-3.5" aria-hidden />
-              <span className="hidden sm:inline">Public Site</span>
+              <span className="hidden md:inline">Public Site</span>
             </Link>
 
             <button
               type="button"
               onClick={() => void handleLogout()}
               aria-label="Sign out"
-              className="flex size-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10 hover:text-white"
+              className="flex size-8 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10 hover:text-white md:size-9"
             >
-              <LogOut className="size-4" />
+              <LogOut className="size-3.5 md:size-4" />
             </button>
           </div>
         </div>
 
         {/* Mobile / narrow tablet tab strip */}
-        <nav aria-label="Staff workspaces mobile" className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-white/10 px-4 py-2 md:hidden">
-          {visibleTabs.map(({ to, label, Icon }) => (
+        <nav aria-label="Staff workspaces mobile" className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-white/10 px-3 py-1.5 md:hidden">
+          {visibleTabs.map(({ to, mobileLabel, Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
                   isActive ? 'bg-brand-green-dark text-white' : 'bg-white/5 text-white/75',
                 )
               }
             >
               <Icon className="size-3.5" aria-hidden />
-              {label}
+              {mobileLabel}
             </NavLink>
           ))}
         </nav>

@@ -238,13 +238,10 @@ export default function AdminCatalogPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Admin Catalog CRUD" path="/manage/admin/catalog" />
 
-      <div>
-        <p className="eyebrow">Admin Console</p>
-        <h1 className="font-display text-3xl font-bold">Menu, Beans & Announcements</h1>
-      </div>
+      <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Menu, Beans & Announcements</h1>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {(

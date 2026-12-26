@@ -93,14 +93,11 @@ export default function ShiftSchedulerPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Weekly Shift Scheduler" path="/manage/workforce/shifts" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Workforce Manager</p>
-          <h1 className="font-display text-3xl font-bold">Weekly Shift Scheduler</h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Weekly Shift Scheduler</h1>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-full border border-ink-200 bg-white p-1">
             <button

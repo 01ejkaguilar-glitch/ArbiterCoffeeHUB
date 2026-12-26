@@ -106,14 +106,11 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Inventory Management" path="/manage/workforce/inventory" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Workforce Manager</p>
-          <h1 className="font-display text-3xl font-bold">Inventory & Stock Alerts</h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Inventory & Stock Alerts</h1>
         <Button size="sm" onClick={() => setShowAdd((v) => !v)}>
           <Plus className="size-4" aria-hidden /> {showAdd ? 'Cancel' : 'Add Inventory Item'}
         </Button>

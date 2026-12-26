@@ -90,14 +90,11 @@ export default function AdminReportsPage() {
   const stats = (data?.stats ?? data?.summary ?? null) as Record<string, unknown> | null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Reports & CSV Export" path="/manage/admin/reports" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Admin Console</p>
-          <h1 className="font-display text-3xl font-bold">Operational Reports & Export</h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Operational Reports & Export</h1>
         <Button onClick={() => void handleExportCsv()} loading={exporting}>
           <Download className="size-4" aria-hidden /> Export CSV
         </Button>

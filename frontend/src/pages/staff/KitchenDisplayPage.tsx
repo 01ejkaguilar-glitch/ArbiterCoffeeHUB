@@ -80,58 +80,57 @@ export default function KitchenDisplayPage() {
   };
 
   return (
-    <div className="container-page space-y-6 py-6">
+    <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-6">
       <Seo title="Kitchen Display System (KDS)" path="/staff/kitchen" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-green-dark text-white">
-            <ChefHat className="size-6" aria-hidden />
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="hidden size-10 items-center justify-center rounded-2xl bg-brand-green-dark text-white sm:flex">
+            <ChefHat className="size-5" aria-hidden />
           </span>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-green">Kitchen Display</p>
-            <h1 className="font-display text-3xl font-bold text-white">Food Ticket Rail</h1>
-          </div>
+          <h1 className="font-display text-xl font-bold text-white sm:text-2xl lg:text-3xl">Food Ticket Rail</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white hover:bg-white/10 sm:px-4"
           >
-            {soundEnabled ? <Bell className="size-4 text-brand-green" /> : <BellOff className="size-4 text-white/50" />}
-            {soundEnabled ? 'Alerts On' : 'Muted'}
+            {soundEnabled ? <Bell className="size-3.5 text-brand-green" /> : <BellOff className="size-3.5 text-white/50" />}
+            {soundEnabled ? 'Alerts' : 'Muted'}
           </button>
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10"
+            className="hidden h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10 md:inline-flex"
           >
-            {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
             {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           </button>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:bg-white/10"
+            aria-label="Refresh tickets"
+            className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white/10 sm:w-auto sm:px-4"
           >
-            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+            <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         {[
           ['Pending Food', stats?.pending_orders ?? 0],
           ['Preparing', stats?.preparing_orders ?? 0],
           ['Completed Today', stats?.completed_today ?? 0],
           ['Active Rail', allTickets.length],
         ].map(([label, val]) => (
-          <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white/55">{label}</p>
-            <p className="mt-1 font-display text-2xl font-bold text-white">{val}</p>
+          <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55 sm:text-xs">{label}</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-white sm:mt-1 sm:text-2xl">{val}</p>
           </div>
         ))}
       </div>

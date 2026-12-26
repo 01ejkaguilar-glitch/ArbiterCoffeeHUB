@@ -162,13 +162,10 @@ export default function WorkforceTeamPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Team & Approvals" path="/manage/workforce/team" />
 
-      <div>
-        <p className="eyebrow">Workforce Manager</p>
-        <h1 className="font-display text-3xl font-bold">Team, Attendance & Approvals</h1>
-      </div>
+      <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Team, Attendance & Approvals</h1>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {(
