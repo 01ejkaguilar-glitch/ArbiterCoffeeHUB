@@ -104,7 +104,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/.htaccess
-          test -f dist/sw.js
+          test -f dist/sw-v2.js
           test -f dist/push-sw.js
           test -f dist/manifest.webmanifest
 

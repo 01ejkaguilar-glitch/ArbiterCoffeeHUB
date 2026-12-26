@@ -11,6 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
+      filename: 'sw-v2.js',
       includeManifestIcons: false,
       manifest: {
         id: '/',
@@ -43,9 +44,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        importScripts: ['/push-sw.js'],
+        importScripts: ['/push-sw.js?v=2'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['**/assets/arbiterlogo.png'],
+        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js'],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/privacy-policy\/?$/, /^\/terms-of-service\/?$/],

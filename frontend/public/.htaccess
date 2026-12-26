@@ -33,16 +33,15 @@
     Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.arbitercoffeeshop.com wss://api.arbitercoffeeshop.com https://accounts.google.com https://*.ingest.sentry.io; frame-src 'self' https://accounts.google.com https://maps.google.com https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'self'; upgrade-insecure-requests"
 
-    # Never cache SPA shell or PWA service worker / manifest so updates apply immediately
-    <FilesMatch "^(index\.html|sw\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest|privacy-policy\.html|terms-of-service\.html)$">
+    # Cache static hashed assets aggressively (excluding service workers)
+    <FilesMatch "^(?!sw\.js$|sw-v\d+\.js$|push-sw\.js$|registerSW\.js$).*\.(js|css|woff2|png|jpg|jpeg|webp|svg|ico)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+
+    # Never cache SPA shell, legal pages, manifest, or PWA service workers so updates apply immediately
+    <FilesMatch "^(index\.html|sw\.js|sw-v\d+\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest|privacy-policy\.html|terms-of-service\.html)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
         Header set Pragma "no-cache"
         Header set Expires "0"
-    </FilesMatch>
-
-    # Cache static hashed assets aggressively (excluding service workers)
-    <FilesMatch "\.(js|css|woff2|png|jpg|jpeg|webp|svg|ico)$">
-        SetEnvIf Request_URI "/(sw|push-sw|registerSW)\.js$" IS_SW=1
-        Header set Cache-Control "public, max-age=31536000, immutable" env=!IS_SW
     </FilesMatch>
 </IfModule>
