@@ -206,6 +206,23 @@ export function GoogleSignInButton({
     };
   }, [clientId]);
 
+  // Google's popup sets a strict COOP header, so GIS cannot detect `popup.closed`
+  // and `error_callback({ type: 'popup_closed' })` may never fire. When focus returns
+  // to our window without a token callback, reset the spinner so the button is usable.
+  useEffect(() => {
+    if (!popupOpen) return;
+    let timer: number | undefined;
+    const onFocus = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setPopupOpen(false), 1500);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearTimeout(timer);
+    };
+  }, [popupOpen]);
+
   if (!clientId || scriptError) {
     return null;
   }

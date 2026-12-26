@@ -179,6 +179,16 @@ export default function ProfilePage() {
       <form onSubmit={handlePasswordChange} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
         <h2 className="font-display text-2xl font-bold">Change Password</h2>
         <p className="text-sm text-ink-500">Must be 8+ characters with uppercase, lowercase, digit, and symbol.</p>
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={profile?.email ?? ''}
+          readOnly
+          hidden
+          aria-hidden="true"
+          tabIndex={-1}
+        />
 
         {pwMsg && (
           <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
