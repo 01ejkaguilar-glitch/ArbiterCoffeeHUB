@@ -223,11 +223,11 @@ export function AuthModal() {
     }
   };
 
-  const onGoogleCredential = async (credential: string) => {
+  const onGoogleAuth = async (payload: { credential?: string; access_token?: string }) => {
     setServerError(null);
     setGoogleLoading(true);
     try {
-      const result = await loginWithGoogle(credential);
+      const result = await loginWithGoogle(payload);
       if (result.requires_2fa && result.temp_token) {
         setTempToken(result.temp_token);
         return;
@@ -491,7 +491,7 @@ export function AuthModal() {
                 <GoogleSignInButton
                   mode="register"
                   loading={googleLoading}
-                  onCredential={onGoogleCredential}
+                  onAuth={onGoogleAuth}
                   onError={setServerError}
                 />
               </form>
@@ -644,7 +644,7 @@ export function AuthModal() {
                 <GoogleSignInButton
                   mode="login"
                   loading={googleLoading}
-                  onCredential={onGoogleCredential}
+                  onAuth={onGoogleAuth}
                   onError={setServerError}
                 />
               </form>

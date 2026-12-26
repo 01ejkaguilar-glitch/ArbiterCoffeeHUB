@@ -10,53 +10,62 @@ interface AuthProvidersResponse {
   };
 }
 
-interface GoogleCredentialResponse {
-  credential?: string;
+interface GoogleTokenResponse {
+  access_token?: string;
+  error?: string;
+  error_description?: string;
 }
 
-interface GoogleAccountsId {
-  initialize: (config: {
+interface GoogleTokenClientError {
+  type?: 'popup_closed' | 'popup_failed_to_open' | 'unknown' | string;
+  message?: string;
+}
+
+interface GoogleTokenClient {
+  requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+}
+
+interface GoogleOAuth2 {
+  initTokenClient: (config: {
     client_id: string;
-    callback: (response: GoogleCredentialResponse) => void;
-    ux_mode?: 'popup' | 'redirect';
-    auto_select?: boolean;
-    use_fedcm_for_button?: boolean;
-  }) => void;
-  renderButton: (
-    parent: HTMLElement,
-    options: {
-      theme?: 'outline' | 'filled_blue' | 'filled_black';
-      size?: 'large' | 'medium' | 'small';
-      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
-      text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
-      width?: number;
-      logo_alignment?: 'left' | 'center';
-    },
-  ) => void;
+    scope: string;
+    include_granted_scopes?: boolean;
+    callback: (response: GoogleTokenResponse) => void;
+    error_callback?: (error: GoogleTokenClientError) => void;
+  }) => GoogleTokenClient;
 }
 
 declare global {
   interface Window {
     google?: {
       accounts?: {
-        id?: GoogleAccountsId;
+        oauth2?: GoogleOAuth2;
       };
     };
   }
 }
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+const GOOGLE_OAUTH_SCOPES = [
+  'openid',
+  'email',
+  'profile',
+  'https://www.googleapis.com/auth/user.birthday.read',
+  'https://www.googleapis.com/auth/user.phonenumbers.read',
+  'https://www.googleapis.com/auth/user.addresses.read',
+].join(' ');
+
 let gsiScriptPromise: Promise<void> | null = null;
 
 function loadGoogleIdentityScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  if (window.google?.accounts?.id) return Promise.resolve();
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
 
   if (!gsiScriptPromise) {
     gsiScriptPromise = new Promise<void>((resolve, reject) => {
       const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SCRIPT_SRC}"]`);
       if (existing) {
-        if (window.google?.accounts?.id) {
+        if (window.google?.accounts?.oauth2) {
           resolve();
           return;
         }
@@ -84,23 +93,48 @@ function loadGoogleIdentityScript(): Promise<void> {
   return gsiScriptPromise;
 }
 
+function GoogleMark() {
+  return (
+    <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
 export function GoogleSignInButton({
   mode,
   loading = false,
-  onCredential,
+  onAuth,
   onError,
 }: {
   mode: 'login' | 'register';
   loading?: boolean;
-  onCredential: (credential: string) => void;
+  onAuth: (payload: { credential?: string; access_token?: string }) => void;
   onError?: (message: string) => void;
 }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const onCredentialRef = useRef(onCredential);
+  const tokenClientRef = useRef<GoogleTokenClient | null>(null);
+  const onAuthRef = useRef(onAuth);
   const onErrorRef = useRef(onError);
+  const [scriptReady, setScriptReady] = useState(false);
   const [scriptError, setScriptError] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
 
-  onCredentialRef.current = onCredential;
+  onAuthRef.current = onAuth;
   onErrorRef.current = onError;
 
   const { data: providers } = useQuery({
@@ -118,39 +152,47 @@ export function GoogleSignInButton({
     if (!clientId) return;
     let cancelled = false;
     setScriptError(false);
+    setScriptReady(false);
+    tokenClientRef.current = null;
 
     loadGoogleIdentityScript()
       .then(() => {
         if (cancelled) return;
-        const container = containerRef.current;
-        const googleId = window.google?.accounts?.id;
-        if (!container || !googleId) return;
+        const oauth2 = window.google?.accounts?.oauth2;
+        if (!oauth2) {
+          setScriptError(true);
+          return;
+        }
 
-        googleId.initialize({
+        tokenClientRef.current = oauth2.initTokenClient({
           client_id: clientId,
-          ux_mode: 'popup',
-          use_fedcm_for_button: true,
+          scope: GOOGLE_OAUTH_SCOPES,
+          include_granted_scopes: true,
           callback: (response) => {
-            if (response.credential) {
-              onCredentialRef.current(response.credential);
-            } else {
-              onErrorRef.current?.('Google Sign-In did not return a credential.');
+            setPopupOpen(false);
+            if (response.access_token) {
+              onAuthRef.current({ access_token: response.access_token });
+              return;
             }
+            if (response.error === 'access_denied') {
+              onErrorRef.current?.('Google Sign-In was cancelled.');
+              return;
+            }
+            onErrorRef.current?.(response.error_description || 'Google Sign-In failed. Please try again.');
+          },
+          error_callback: (error) => {
+            setPopupOpen(false);
+            if (error?.type === 'popup_closed') {
+              return;
+            }
+            if (error?.type === 'popup_failed_to_open') {
+              onErrorRef.current?.('Popup was blocked by your browser. Please allow popups and try again.');
+              return;
+            }
+            onErrorRef.current?.(error?.message || 'Google Sign-In failed. Please try again.');
           },
         });
-
-        container.innerHTML = '';
-        const measuredWidth = Math.round(container.parentElement?.clientWidth || 320);
-        const buttonWidth = Math.max(220, Math.min(400, measuredWidth));
-
-        googleId.renderButton(container, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'pill',
-          text: mode === 'register' ? 'signup_with' : 'signin_with',
-          width: buttonWidth,
-          logo_alignment: 'left',
-        });
+        setScriptReady(true);
       })
       .catch(() => {
         if (!cancelled) {
@@ -160,12 +202,26 @@ export function GoogleSignInButton({
 
     return () => {
       cancelled = true;
+      tokenClientRef.current = null;
     };
-  }, [clientId, mode]);
+  }, [clientId]);
 
   if (!clientId || scriptError) {
     return null;
   }
+
+  const busy = loading || popupOpen;
+
+  const handleClick = () => {
+    if (!tokenClientRef.current || busy) return;
+    setPopupOpen(true);
+    try {
+      tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
+    } catch {
+      setPopupOpen(false);
+      onErrorRef.current?.('Unable to open Google Sign-In. Please try again.');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -174,17 +230,19 @@ export function GoogleSignInButton({
         <span className="absolute bg-white px-3 text-xs font-medium text-ink-500">or continue with</span>
       </div>
 
-      <div className="relative flex min-h-11 w-full items-center justify-center">
-        <div
-          ref={containerRef}
-          className={loading ? 'pointer-events-none opacity-50' : 'flex w-full justify-center'}
-        />
-        {loading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="size-5 animate-spin text-brand-green-dark" aria-label="Signing in with Google" />
-          </div>
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={!scriptReady || busy}
+        className="flex min-h-11 w-full items-center justify-center gap-3 rounded-full border border-ink-200 bg-white px-5 text-sm font-semibold text-ink-800 shadow-sm transition-colors hover:border-ink-300 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {busy ? (
+          <Loader2 className="size-5 animate-spin text-brand-green-dark" aria-label="Signing in with Google" />
+        ) : (
+          <GoogleMark />
         )}
-      </div>
+        <span>{mode === 'register' ? 'Sign up with Google' : 'Sign in with Google'}</span>
+      </button>
     </div>
   );
 }

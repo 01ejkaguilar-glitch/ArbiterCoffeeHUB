@@ -441,12 +441,13 @@ class AuthController extends BaseController
     }
 
     /**
-     * Authenticate or register a user via a Google Identity Services ID token.
+     * Authenticate or register a user via a Google Identity Services ID token or OAuth2 access token.
      */
     public function googleLogin(Request $request, GoogleTokenVerifier $verifier)
     {
         $validator = Validator::make($request->all(), [
-            'credential' => ['required', 'string', 'max:4096'],
+            'credential' => ['nullable', 'required_without:access_token', 'string', 'max:4096'],
+            'access_token' => ['nullable', 'required_without:credential', 'string', 'max:4096'],
         ]);
 
         if ($validator->fails()) {
@@ -458,7 +459,19 @@ class AuthController extends BaseController
         }
 
         try {
-            $claims = $verifier->verify((string) $request->input('credential'));
+            $accessToken = trim((string) $request->input('access_token'));
+            if ($accessToken !== '') {
+                $claims = $verifier->verifyAccessTokenAndFetchProfile($accessToken);
+            } else {
+                $claims = array_merge(
+                    [
+                        'phone' => null,
+                        'birthday' => null,
+                        'address' => null,
+                    ],
+                    $verifier->verify((string) $request->input('credential'))
+                );
+            }
         } catch (\InvalidArgumentException $e) {
             app(AuditLogService::class)->logAuthEvent(
                 'failed_google_login',
@@ -506,6 +519,17 @@ class AuthController extends BaseController
                 && (empty($profile->profile_picture) || str_starts_with($profile->profile_picture, 'https://'))
             ) {
                 $profile->profile_picture = $claims['picture'];
+            }
+            if (empty(trim((string) $profile->phone)) && !empty($claims['phone'])) {
+                $profile->phone = $claims['phone'];
+            }
+            if ($profile->birthday === null && !empty($claims['birthday'])) {
+                $profile->birthday = $claims['birthday'];
+            }
+            if (empty(trim((string) $profile->address)) && !empty($claims['address'])) {
+                $profile->address = $claims['address'];
+            }
+            if ($profile->isDirty()) {
                 $profile->save();
             }
 
@@ -530,9 +554,16 @@ class AuthController extends BaseController
             $user->email_verified_at = now();
             $user->save();
 
+            $initialProfile = array_filter([
+                'profile_picture' => $claims['picture'] ?? null,
+                'phone' => $claims['phone'] ?? null,
+                'birthday' => $claims['birthday'] ?? null,
+                'address' => $claims['address'] ?? null,
+            ], static fn ($value) => $value !== null && $value !== '');
+
             $profile = CustomerProfile::firstOrCreate(
                 ['user_id' => $user->id],
-                $claims['picture'] !== null ? ['profile_picture' => $claims['picture']] : []
+                $initialProfile
             );
 
             try {

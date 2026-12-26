@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\GoogleTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use Tests\TestCase;
 use Tests\TestHelpers;
@@ -340,6 +341,197 @@ class GoogleAuthTest extends TestCase
                 $this->assertTrue(true);
             }
         }
+    }
+
+    public function test_google_login_with_access_token_fetches_and_saves_people_profile_fields(): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => self::TEST_CLIENT_ID,
+                'sub' => 'google-sub-people-1',
+                'email' => 'people.new@example.com',
+                'email_verified' => 'true',
+                'expires_in' => '3599',
+            ]),
+            'https://people.googleapis.com/v1/people/me*' => Http::response([
+                'names' => [
+                    ['displayName' => 'Maria Santos', 'metadata' => ['primary' => true]],
+                ],
+                'photos' => [
+                    ['url' => 'https://lh3.googleusercontent.com/a/maria-photo', 'metadata' => ['primary' => true]],
+                ],
+                'birthdays' => [
+                    ['date' => ['month' => 5, 'day' => 14], 'metadata' => ['primary' => true, 'source' => ['type' => 'PROFILE']]],
+                    ['date' => ['year' => 1995, 'month' => 5, 'day' => 14], 'metadata' => ['source' => ['type' => 'ACCOUNT']]],
+                ],
+                'phoneNumbers' => [
+                    ['canonicalForm' => '+639171234567', 'value' => '0917 123 4567', 'metadata' => ['primary' => true]],
+                ],
+                'addresses' => [
+                    [
+                        'formattedValue' => "123 Rizal St\nBongabong, Oriental Mindoro\nPhilippines",
+                        'metadata' => ['primary' => true],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', ['access_token' => 'ya29.valid-test-token'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.email', 'people.new@example.com')
+            ->assertJsonPath('data.user.name', 'Maria Santos')
+            ->assertJsonPath('data.user.profile_picture', 'https://lh3.googleusercontent.com/a/maria-photo');
+
+        $user = User::where('email', 'people.new@example.com')->firstOrFail();
+        $profile = $user->customerProfile()->firstOrFail();
+        $this->assertSame('+639171234567', $profile->phone);
+        $this->assertSame('1995-05-14', $profile->birthday?->format('Y-m-d'));
+        $this->assertSame('123 Rizal St, Bongabong, Oriental Mindoro, Philippines', $profile->address);
+        $this->assertSame('https://lh3.googleusercontent.com/a/maria-photo', $profile->profile_picture);
+    }
+
+    public function test_google_login_with_access_token_does_not_overwrite_existing_profile_fields(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'existing.people@example.com',
+            'google_id' => 'google-sub-people-2',
+        ]);
+        $user->assignRole('customer');
+        $user->customerProfile()->create([
+            'profile_picture' => '/storage/profiles/custom-avatar.png',
+            'phone' => '09998887777',
+            'birthday' => '1990-01-20',
+            'address' => '',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => self::TEST_CLIENT_ID,
+                'sub' => 'google-sub-people-2',
+                'email' => 'existing.people@example.com',
+                'email_verified' => true,
+                'expires_in' => 3599,
+            ]),
+            'https://people.googleapis.com/v1/people/me*' => Http::response([
+                'names' => [['displayName' => 'Existing People', 'metadata' => ['primary' => true]]],
+                'photos' => [['url' => 'https://lh3.googleusercontent.com/a/new-google-photo', 'metadata' => ['primary' => true]]],
+                'birthdays' => [['date' => ['year' => 1998, 'month' => 9, 'day' => 9], 'metadata' => ['primary' => true]]],
+                'phoneNumbers' => [['canonicalForm' => '+639170001111', 'metadata' => ['primary' => true]]],
+                'addresses' => [['formattedValue' => '456 Mabini St, Bongabong', 'metadata' => ['primary' => true]]],
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', ['access_token' => 'ya29.existing-token'])
+            ->assertOk()
+            ->assertJsonPath('data.user.profile_picture', '/storage/profiles/custom-avatar.png');
+
+        $profile = $user->customerProfile()->firstOrFail();
+        $this->assertSame('/storage/profiles/custom-avatar.png', $profile->profile_picture);
+        $this->assertSame('09998887777', $profile->phone);
+        $this->assertSame('1990-01-20', $profile->birthday?->format('Y-m-d'));
+        $this->assertSame('456 Mabini St, Bongabong', $profile->address);
+    }
+
+    public function test_google_login_with_access_token_rejects_mismatched_audience(): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => 'some-other-client-id.apps.googleusercontent.com',
+                'sub' => 'google-sub-bad-aud',
+                'email' => 'bad.aud@example.com',
+                'email_verified' => 'true',
+                'expires_in' => '3599',
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', ['access_token' => 'ya29.confused-deputy'])
+            ->assertStatus(401)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_google_login_with_access_token_falls_back_to_userinfo_when_people_api_fails(): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => self::TEST_CLIENT_ID,
+                'sub' => 'google-sub-fallback',
+                'email' => 'fallback@example.com',
+                'email_verified' => 'true',
+                'expires_in' => '3599',
+            ]),
+            'https://people.googleapis.com/v1/people/me*' => Http::response([
+                'error' => ['status' => 'PERMISSION_DENIED', 'message' => 'SERVICE_DISABLED'],
+            ], 403),
+            'https://openidconnect.googleapis.com/v1/userinfo*' => Http::response([
+                'name' => 'Fallback User',
+                'picture' => 'https://lh3.googleusercontent.com/a/fallback-pic',
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', ['access_token' => 'ya29.fallback-token'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.name', 'Fallback User')
+            ->assertJsonPath('data.user.profile_picture', 'https://lh3.googleusercontent.com/a/fallback-pic');
+
+        $user = User::where('email', 'fallback@example.com')->firstOrFail();
+        $profile = $user->customerProfile()->firstOrFail();
+        $this->assertNull($profile->phone);
+        $this->assertNull($profile->birthday);
+        $this->assertNull($profile->address);
+    }
+
+    public function test_people_api_extractors_handle_partial_birthdays_phones_and_multiline_addresses(): void
+    {
+        $verifier = new GoogleTokenVerifier();
+
+        // Skips yearless PROFILE birthday in favor of complete ACCOUNT birthday
+        $birthday = $verifier->extractBirthday([
+            'birthdays' => [
+                ['date' => ['month' => 2, 'day' => 10], 'metadata' => ['primary' => true, 'source' => ['type' => 'PROFILE']]],
+                ['date' => ['year' => 2001, 'month' => 2, 'day' => 30], 'metadata' => ['source' => ['type' => 'ACCOUNT']]],
+                ['date' => ['year' => 1997, 'month' => 11, 'day' => 3], 'metadata' => ['source' => ['type' => 'ACCOUNT']]],
+            ],
+        ]);
+        $this->assertSame('1997-11-03', $birthday);
+
+        // Prefers canonicalForm and caps > 20 char numbers cleanly
+        $phone = $verifier->extractPhoneNumber([
+            'phoneNumbers' => [
+                ['value' => '0917 000 0000', 'metadata' => ['primary' => false]],
+                ['canonicalForm' => '+63 917 123 4567 ext 999', 'value' => '+63 917 123 4567', 'metadata' => ['primary' => true]],
+            ],
+        ]);
+        $this->assertSame('+639171234567999', $phone);
+        $this->assertLessThanOrEqual(20, strlen($phone));
+
+        // Rejects too-short phone numbers
+        $this->assertNull($verifier->extractPhoneNumber([
+            'phoneNumbers' => [['value' => '123-45', 'metadata' => ['primary' => true]]],
+        ]));
+
+        // Converts multiline address into normalized single line
+        $address = $verifier->extractAddress([
+            'addresses' => [
+                ['formattedValue' => "Blk 4 Lot 2,\n\nPoblacion,\r\nBongabong, , Oriental Mindoro," , 'metadata' => ['primary' => true]],
+            ],
+        ]);
+        $this->assertSame('Blk 4 Lot 2, Poblacion, Bongabong, Oriental Mindoro', $address);
+
+        // Joins structured address fields when formattedValue is absent
+        $structured = $verifier->extractAddress([
+            'addresses' => [
+                [
+                    'streetAddress' => '100 Main Rd',
+                    'city' => 'Bongabong',
+                    'region' => 'Oriental Mindoro',
+                    'postalCode' => '5211',
+                    'country' => 'Philippines',
+                ],
+            ],
+        ]);
+        $this->assertSame('100 Main Rd, Bongabong, Oriental Mindoro, 5211, Philippines', $structured);
     }
 
     /**

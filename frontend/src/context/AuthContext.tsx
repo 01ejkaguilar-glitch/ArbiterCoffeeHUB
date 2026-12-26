@@ -31,7 +31,7 @@ interface AuthContextValue {
   setAuthModalMode: (mode: AuthModalMode) => void;
   closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<AuthLoginResult>;
-  loginWithGoogle: (credential: string) => Promise<AuthLoginResult>;
+  loginWithGoogle: (payload: string | { credential?: string; access_token?: string }) => Promise<AuthLoginResult>;
   verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
@@ -114,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(nextToken);
     setUser(nextUser);
     void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+    void queryClient.invalidateQueries({ queryKey: ['customer'] });
   }, [queryClient]);
 
   const login = useCallback(
@@ -129,8 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const loginWithGoogle = useCallback(
-    async (credential: string): Promise<AuthLoginResult> => {
-      const res = await postData<AuthLoginResult>('/auth/google', { credential });
+    async (payload: string | { credential?: string; access_token?: string }): Promise<AuthLoginResult> => {
+      const body = typeof payload === 'string' ? { credential: payload } : payload;
+      const res = await postData<AuthLoginResult>('/auth/google', body);
       const data = res.data;
       if (data.token && data.user) {
         persistAuth(data.token, data.user);

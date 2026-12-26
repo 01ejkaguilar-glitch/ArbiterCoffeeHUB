@@ -4,12 +4,16 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 class GoogleTokenVerifier
 {
     private const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
     private const JWKS_CACHE_KEY = 'google_oauth_jwks';
+    private const TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
+    private const PEOPLE_ME_URL = 'https://people.googleapis.com/v1/people/me';
+    private const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
     private const ALLOWED_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
     private const CLOCK_SKEW_SECONDS = 60;
 
@@ -81,6 +85,362 @@ class GoogleTokenVerifier
             'name' => $name,
             'picture' => $this->sanitizePicture($payload['picture'] ?? null),
         ];
+    }
+
+    /**
+     * Verify a Google OAuth2 access token via tokeninfo and fetch extended profile fields from Google People API.
+     *
+     * Falls back to the OpenID Connect userinfo endpoint for name/picture if People API is unavailable.
+     *
+     * @return array{sub: string, email: string, name: string, picture: string|null, phone: string|null, birthday: string|null, address: string|null}
+     *
+     * @throws InvalidArgumentException
+     */
+    public function verifyAccessTokenAndFetchProfile(string $accessToken, ?string $expectedClientId = null): array
+    {
+        $clientId = trim((string) ($expectedClientId ?? config('services.google.client_id')));
+        if ($clientId === '') {
+            throw new InvalidArgumentException('Google Sign-In is not configured.');
+        }
+
+        $token = trim($accessToken);
+        if ($token === '') {
+            throw new InvalidArgumentException('Google access token is required.');
+        }
+
+        $tokenInfoResponse = Http::timeout(10)->get(self::TOKENINFO_URL, [
+            'access_token' => $token,
+        ]);
+
+        $tokenInfo = $tokenInfoResponse->json();
+        if (!$tokenInfoResponse->successful() || !is_array($tokenInfo)) {
+            throw new InvalidArgumentException('Invalid or expired Google access token.');
+        }
+
+        $audience = $tokenInfo['aud'] ?? $tokenInfo['azp'] ?? null;
+        if (!is_string($audience) || !hash_equals($clientId, $audience)) {
+            throw new InvalidArgumentException('Google access token audience does not match.');
+        }
+
+        $expiresIn = $tokenInfo['expires_in'] ?? null;
+        if (!is_numeric($expiresIn) || (int) $expiresIn <= 0) {
+            throw new InvalidArgumentException('Google access token has expired.');
+        }
+
+        $sub = $tokenInfo['sub'] ?? null;
+        if (!is_string($sub) || trim($sub) === '') {
+            throw new InvalidArgumentException('Google access token is missing subject.');
+        }
+
+        $rawEmail = $tokenInfo['email'] ?? null;
+        if (!is_string($rawEmail) || trim($rawEmail) === '') {
+            throw new InvalidArgumentException('Google access token is missing email.');
+        }
+
+        $emailVerified = $tokenInfo['email_verified'] ?? false;
+        if ($emailVerified !== true && $emailVerified !== 'true') {
+            throw new InvalidArgumentException('Google email address must be verified.');
+        }
+
+        $email = strtolower(trim($rawEmail));
+        $name = '';
+        $picture = null;
+        $phone = null;
+        $birthday = null;
+        $address = null;
+        $peopleLoaded = false;
+
+        try {
+            $peopleResponse = Http::withToken($token)->timeout(10)->get(self::PEOPLE_ME_URL, [
+                'personFields' => 'names,emailAddresses,photos,birthdays,phoneNumbers,addresses',
+            ]);
+
+            $person = $peopleResponse->json();
+            if ($peopleResponse->successful() && is_array($person)) {
+                $name = $this->extractPrimaryName($person);
+                $picture = $this->sanitizePicture($this->extractPrimaryPhoto($person));
+                $birthday = $this->extractBirthday($person);
+                $phone = $this->extractPhoneNumber($person);
+                $address = $this->extractAddress($person);
+                $peopleLoaded = true;
+            } else {
+                Log::warning('Google People API request returned non-success status; falling back to userinfo.', [
+                    'status' => $peopleResponse->status(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Google People API request failed; falling back to userinfo.', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        if (!$peopleLoaded || $name === '' || $picture === null) {
+            try {
+                $userinfoResponse = Http::withToken($token)->timeout(10)->get(self::USERINFO_URL);
+                $userinfo = $userinfoResponse->json();
+                if ($userinfoResponse->successful() && is_array($userinfo)) {
+                    if ($name === '') {
+                        $candidate = trim((string) ($userinfo['name'] ?? ''));
+                        if ($candidate === '') {
+                            $candidate = trim((string) (($userinfo['given_name'] ?? '') . ' ' . ($userinfo['family_name'] ?? '')));
+                        }
+                        $name = $candidate;
+                    }
+                    if ($picture === null) {
+                        $picture = $this->sanitizePicture($userinfo['picture'] ?? null);
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Google userinfo fallback request failed.', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($name === '') {
+            $name = strstr($email, '@', true) ?: 'Arbiter Guest';
+        }
+
+        return [
+            'sub' => trim($sub),
+            'email' => $email,
+            'name' => $name,
+            'picture' => $picture,
+            'phone' => $phone,
+            'birthday' => $birthday,
+            'address' => $address,
+        ];
+    }
+
+    /**
+     * Extract primary display name from a Google People API person resource.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public function extractPrimaryName(array $person): string
+    {
+        $names = $person['names'] ?? null;
+        if (!is_array($names)) {
+            return '';
+        }
+
+        $fallback = '';
+        foreach ($names as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $value = trim((string) ($entry['displayName'] ?? ''));
+            if ($value === '') {
+                $value = trim((string) (($entry['givenName'] ?? '') . ' ' . ($entry['familyName'] ?? '')));
+            }
+
+            if ($value === '') {
+                continue;
+            }
+
+            if (($entry['metadata']['primary'] ?? false) === true) {
+                return $value;
+            }
+
+            if ($fallback === '') {
+                $fallback = $value;
+            }
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * Extract primary non-default photo URL from a Google People API person resource.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public function extractPrimaryPhoto(array $person): ?string
+    {
+        $photos = $person['photos'] ?? null;
+        if (!is_array($photos)) {
+            return null;
+        }
+
+        $fallback = null;
+        foreach ($photos as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            if (($entry['metadata']['default'] ?? false) === true || ($entry['default'] ?? false) === true) {
+                continue;
+            }
+
+            $url = isset($entry['url']) && is_string($entry['url']) ? trim($entry['url']) : '';
+            if ($url === '') {
+                continue;
+            }
+
+            if (($entry['metadata']['primary'] ?? false) === true) {
+                return $url;
+            }
+
+            if ($fallback === null) {
+                $fallback = $url;
+            }
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * Extract a complete YYYY-MM-DD birthday from a Google People API person resource.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public function extractBirthday(array $person): ?string
+    {
+        $birthdays = $person['birthdays'] ?? null;
+        if (!is_array($birthdays)) {
+            return null;
+        }
+
+        $currentYear = (int) date('Y');
+        $primaryDate = null;
+        $accountDate = null;
+        $firstValidDate = null;
+
+        foreach ($birthdays as $entry) {
+            if (!is_array($entry) || !isset($entry['date']) || !is_array($entry['date'])) {
+                continue;
+            }
+
+            $date = $entry['date'];
+            $year = $date['year'] ?? null;
+            $month = $date['month'] ?? null;
+            $day = $date['day'] ?? null;
+
+            if (!is_int($year) || !is_int($month) || !is_int($day)) {
+                continue;
+            }
+
+            if ($year < 1900 || $year > $currentYear || !checkdate($month, $day, $year)) {
+                continue;
+            }
+
+            $formatted = sprintf('%04d-%02d-%02d', $year, $month, $day);
+
+            if (($entry['metadata']['primary'] ?? false) === true && $primaryDate === null) {
+                $primaryDate = $formatted;
+            } elseif (($entry['metadata']['source']['type'] ?? null) === 'ACCOUNT' && $accountDate === null) {
+                $accountDate = $formatted;
+            } elseif ($firstValidDate === null) {
+                $firstValidDate = $formatted;
+            }
+        }
+
+        return $primaryDate ?? $accountDate ?? $firstValidDate;
+    }
+
+    /**
+     * Extract a normalized phone number (<= 20 chars, >= 7 digits) from a Google People API person resource.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public function extractPhoneNumber(array $person): ?string
+    {
+        $phones = $person['phoneNumbers'] ?? null;
+        if (!is_array($phones)) {
+            return null;
+        }
+
+        $fallback = null;
+        foreach ($phones as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $raw = $entry['canonicalForm'] ?? $entry['value'] ?? null;
+            if (!is_string($raw)) {
+                continue;
+            }
+
+            $clean = trim(preg_replace('/\s+/', ' ', $raw) ?? '');
+            if ($clean === '') {
+                continue;
+            }
+
+            if (strlen($clean) > 20) {
+                $clean = substr(preg_replace('/[^+0-9]/', '', $clean) ?? '', 0, 20);
+            }
+
+            if (preg_match_all('/\d/', $clean) < 7) {
+                continue;
+            }
+
+            if (($entry['metadata']['primary'] ?? false) === true) {
+                return $clean;
+            }
+
+            if ($fallback === null) {
+                $fallback = $clean;
+            }
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * Extract a single-line delivery address (<= 500 chars) from a Google People API person resource.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public function extractAddress(array $person): ?string
+    {
+        $addresses = $person['addresses'] ?? null;
+        if (!is_array($addresses)) {
+            return null;
+        }
+
+        $fallback = null;
+        foreach ($addresses as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $raw = '';
+            if (isset($entry['formattedValue']) && is_string($entry['formattedValue'])) {
+                $raw = $entry['formattedValue'];
+            } else {
+                $parts = [];
+                foreach (['streetAddress', 'extendedAddress', 'city', 'region', 'postalCode', 'country'] as $field) {
+                    $part = isset($entry[$field]) && is_string($entry[$field]) ? trim($entry[$field]) : '';
+                    if ($part !== '') {
+                        $parts[] = $part;
+                    }
+                }
+                $raw = implode(', ', $parts);
+            }
+
+            $normalized = preg_replace('/\r?\n+/', ', ', $raw) ?? '';
+            $normalized = preg_replace('/\s*,\s*/', ', ', $normalized) ?? '';
+            $normalized = preg_replace('/(?:,\s*){2,}/', ', ', $normalized) ?? '';
+            $normalized = preg_replace('/\s+/', ' ', $normalized) ?? '';
+            $normalized = trim($normalized, " \t\n\r\0\x0B,");
+
+            if ($normalized === '') {
+                continue;
+            }
+
+            $normalized = mb_substr($normalized, 0, 500);
+
+            if (($entry['metadata']['primary'] ?? false) === true) {
+                return $normalized;
+            }
+
+            if ($fallback === null) {
+                $fallback = $normalized;
+            }
+        }
+
+        return $fallback;
     }
 
     /**
