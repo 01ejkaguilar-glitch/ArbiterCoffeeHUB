@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN_ROLES, MANAGER_ROLES, PASSWORD_REGEX, STAFF_ROLES, checkPasswordStrength, defaultManagePath, defaultStaffPath, hasAnyRole, safeRedirectPath } from './auth';
 
 describe('password strength', () => {
-  it('accepts strong 12+ char passwords matching backend RegisterUserRequest', () => {
+  it('accepts strong 8+ char passwords matching backend RegisterUserRequest', () => {
+    expect(PASSWORD_REGEX.test('Arb@2026')).toBe(true);
     expect(PASSWORD_REGEX.test('Arbiter@2026!')).toBe(true);
-    expect(checkPasswordStrength('Arbiter@2026!')).toEqual({
+    expect(checkPasswordStrength('Arb@2026')).toEqual({
       minLength: true,
       lowercase: true,
       uppercase: true,

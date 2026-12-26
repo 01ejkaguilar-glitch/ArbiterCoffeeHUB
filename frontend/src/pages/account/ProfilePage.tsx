@@ -91,7 +91,7 @@ export default function ProfilePage() {
     setPwErr(null);
 
     if (!PASSWORD_REGEX.test(newPassword)) {
-      setPwErr('New password must be 12+ characters with uppercase, lowercase, number, and symbol.');
+      setPwErr('New password must be 8+ characters with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -178,7 +178,7 @@ export default function ProfilePage() {
 
       <form onSubmit={handlePasswordChange} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
         <h2 className="font-display text-2xl font-bold">Change Password</h2>
-        <p className="text-sm text-ink-500">Must be 12+ characters with uppercase, lowercase, digit, and symbol.</p>
+        <p className="text-sm text-ink-500">Must be 8+ characters with uppercase, lowercase, digit, and symbol.</p>
 
         {pwMsg && (
           <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">

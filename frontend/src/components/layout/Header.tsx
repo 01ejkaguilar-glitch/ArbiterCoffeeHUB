@@ -120,24 +120,6 @@ export function Header() {
 
           {isAuthenticated ? (
             <>
-              {isAuthenticated && (
-                <ButtonLink
-                  to="/account/notifications"
-                  variant="outline"
-                  size="lg"
-                  className="mt-3 w-full justify-between"
-                  onClick={() => setOpen(false)}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Bell className="size-4" aria-hidden /> Notifications
-                  </span>
-                  {unreadCount > 0 && (
-                    <span className="inline-flex min-w-6 h-6 items-center justify-center rounded-full bg-brand-green px-1.5 text-xs font-bold text-white">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </ButtonLink>
-              )}
               {hasAnyRole(user, MANAGER_ROLES) && (
                 <ButtonLink
                   to={defaultManagePath(user)}

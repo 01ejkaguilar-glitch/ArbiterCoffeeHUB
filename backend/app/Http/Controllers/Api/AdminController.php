@@ -112,7 +112,7 @@ class AdminController extends BaseController
             $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => 'required|email|unique:users,email',
-                'password' => ['required', 'string', 'min:12', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
+                'password' => ['required', 'string', 'min:8', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
                 'role' => 'required|in:customer,barista,kitchen-staff,workforce-manager,admin,super-admin',
             ], [
                 'password.regex' => 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.',
@@ -155,7 +155,7 @@ class AdminController extends BaseController
             $request->validate([
                 'name' => 'sometimes|string|max:255',
                 'email' => 'sometimes|email|unique:users,email,' . $id,
-                'password' => ['sometimes', 'string', 'min:12', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
+                'password' => ['sometimes', 'string', 'min:8', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
                 'role' => 'sometimes|in:customer,barista,kitchen-staff,workforce-manager,admin,super-admin',
             ], [
                 'password.regex' => 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.',

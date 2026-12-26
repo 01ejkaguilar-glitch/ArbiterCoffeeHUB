@@ -220,4 +220,23 @@ class SecurityHardeningTest extends TestCase
         $res->assertOk();
         $this->assertNull($res->headers->get('X-Cache-Key'));
     }
+
+    public function test_register_accepts_8_character_strong_password_and_rejects_7_character(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Too Short',
+            'email' => 'short7@example.com',
+            'password' => 'Pass12!',
+            'password_confirmation' => 'Pass12!',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Valid Eight',
+            'email' => 'valid8@example.com',
+            'password' => 'Pass123!',
+            'password_confirmation' => 'Pass123!',
+        ])->assertStatus(201)
+            ->assertJsonPath('success', true);
+    }
 }

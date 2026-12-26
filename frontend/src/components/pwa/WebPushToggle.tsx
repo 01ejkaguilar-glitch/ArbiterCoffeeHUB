@@ -35,7 +35,7 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
         ]);
         if (!active) return;
         setVapidConfigured(status.vapid_configured);
-        setSubscribed(Boolean(browserSub));
+        setSubscribed(Boolean(browserSub) && status.subscribed);
         setOtherDeviceSubscribed(!browserSub && status.subscribed);
       } catch {
         // Ignore initial status failure when offline
@@ -84,7 +84,13 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
         setError('Test alert could not be delivered. Check browser notification permissions.');
       }
     } catch (err) {
-      setError(errorMessage(err));
+      const statusCode = (err as { response?: { status?: number } })?.response?.status;
+      if (statusCode === 422) {
+        setSubscribed(false);
+        setError('This browser is not registered to your account yet. Click Enable Push to activate it.');
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setTesting(false);
     }

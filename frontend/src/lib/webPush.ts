@@ -58,12 +58,23 @@ export async function subscribeToWebPush(): Promise<PushSubscription> {
   }
 
   const reg = await navigator.serviceWorker.ready;
-  const existing = await reg.pushManager.getSubscription();
+  const appServerKey = urlBase64ToUint8Array(publicKey);
+  let existing = await reg.pushManager.getSubscription();
+  if (existing?.options?.applicationServerKey) {
+    const existingBytes = new Uint8Array(existing.options.applicationServerKey);
+    const sameKey =
+      existingBytes.length === appServerKey.length &&
+      existingBytes.every((b, i) => b === appServerKey[i]);
+    if (!sameKey) {
+      await existing.unsubscribe().catch(() => {});
+      existing = null;
+    }
+  }
   const sub =
     existing ??
     (await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
+      applicationServerKey: appServerKey,
     }));
 
   const json = sub.toJSON();

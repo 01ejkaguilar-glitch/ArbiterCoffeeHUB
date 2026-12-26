@@ -316,7 +316,7 @@ export function AuthModal() {
       : authModalMode === 'forgot'
         ? "Enter your account email and we'll send a reset link."
         : authModalMode === 'reset'
-          ? 'Use 12+ characters with uppercase, lowercase, number, and symbol.'
+          ? 'Use 8+ characters with uppercase, lowercase, number, and symbol.'
           : 'Sign in to track orders, redeem rewards, and reorder favorites.';
 
   const showModeTabs = !tempToken && authModalMode !== 'forgot' && authModalMode !== 'reset';
@@ -448,7 +448,7 @@ export function AuthModal() {
                       {...p}
                       {...registerForm.register('password')}
                       type="password"
-                      placeholder="At least 12 characters"
+                      placeholder="At least 8 characters"
                       autoComplete="new-password"
                     />
                   )}
@@ -456,7 +456,7 @@ export function AuthModal() {
 
                 <ul className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl bg-ink-50 p-3 text-xs">
                   {[
-                    [checks.minLength, '12+ characters'],
+                    [checks.minLength, '8+ characters'],
                     [checks.uppercase, 'Uppercase letter'],
                     [checks.lowercase, 'Lowercase letter'],
                     [checks.number, 'Number (0–9)'],
@@ -558,7 +558,7 @@ export function AuthModal() {
                           {...p}
                           {...resetForm.register('password')}
                           type="password"
-                          placeholder="At least 12 characters"
+                          placeholder="At least 8 characters"
                           autoComplete="new-password"
                         />
                       )}
@@ -566,7 +566,7 @@ export function AuthModal() {
 
                     <ul className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl bg-ink-50 p-3 text-xs">
                       {[
-                        [resetChecks.minLength, '12+ characters'],
+                        [resetChecks.minLength, '8+ characters'],
                         [resetChecks.uppercase, 'Uppercase letter'],
                         [resetChecks.lowercase, 'Lowercase letter'],
                         [resetChecks.number, 'Number (0–9)'],
