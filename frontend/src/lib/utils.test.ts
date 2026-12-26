@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ensureUrl } from '@/config/brand';
 import { toList } from './api';
-import { excerpt, formatDateTime, formatPrice } from './utils';
+import { NOTIFICATION_SOUND_KEY, excerpt, formatDateTime, formatPrice, isNotificationSoundEnabled, setNotificationSoundEnabled } from './utils';
 
 describe('toList', () => {
   it('handles raw arrays and nested Laravel paginators', () => {
@@ -41,5 +41,37 @@ describe('ensureUrl', () => {
     expect(ensureUrl('instagram.com/arbitercoffee.ph')).toBe('https://instagram.com/arbitercoffee.ph');
     expect(ensureUrl('https://tiktok.com/@arbitercoffee.ph')).toBe('https://tiktok.com/@arbitercoffee.ph');
     expect(ensureUrl(undefined)).toBeUndefined();
+  });
+});
+
+describe('notification sound preference', () => {
+  it('defaults to true when window/localStorage is unavailable and persists toggle when stubbed', () => {
+    expect(isNotificationSoundEnabled()).toBe(true);
+
+    const store = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+    };
+    try {
+      expect(isNotificationSoundEnabled()).toBe(true);
+      setNotificationSoundEnabled(false);
+      expect(store.get(NOTIFICATION_SOUND_KEY)).toBe('false');
+      expect(isNotificationSoundEnabled()).toBe(false);
+      setNotificationSoundEnabled(true);
+      expect(store.get(NOTIFICATION_SOUND_KEY)).toBe('true');
+      expect(isNotificationSoundEnabled()).toBe(true);
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = prevWindow;
+      }
+    }
   });
 });

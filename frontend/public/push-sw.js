@@ -20,11 +20,21 @@ self.addEventListener('push', (event) => {
     body: payload.body,
     icon: '/icons/logo192.png',
     badge: '/icons/logo96.png',
+    vibrate: [200, 100, 200],
     data: { url: payload.url || '/' },
     ...(payload.tag ? { tag: String(payload.tag), renotify: true } : {}),
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'ARBITER_PUSH_RECEIVED', payload });
+        }
+      }),
+    ]),
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

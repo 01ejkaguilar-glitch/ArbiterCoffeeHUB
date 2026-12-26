@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, CheckCircle2 } from 'lucide-react';
+import { Bell, BellOff, CheckCircle2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import {
   fetchPushStatus,
@@ -11,7 +11,7 @@ import {
   unsubscribeFromWebPush,
 } from '@/lib/webPush';
 import { errorMessage } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, isNotificationSoundEnabled, playChime, setNotificationSoundEnabled } from '@/lib/utils';
 
 export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
   const supported = isPushSupported();
@@ -22,6 +22,7 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +97,19 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
     }
   };
 
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setNotificationSoundEnabled(next);
+    setSoundEnabled(next);
+    setError(null);
+    if (next) {
+      playChime(true);
+      setMessage('In-app notification bell turned on.');
+    } else {
+      setMessage('In-app notification bell muted.');
+    }
+  };
+
   const isDark = variant === 'dark';
 
   return (
@@ -134,6 +148,16 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleToggleSound}
+            aria-pressed={soundEnabled}
+            className={isDark ? 'text-white/80 hover:bg-white/10 hover:text-white' : undefined}
+          >
+            {soundEnabled ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+            {soundEnabled ? 'Sound On' : 'Muted'}
+          </Button>
           {subscribed && vapidConfigured && (
             <Button
               size="sm"

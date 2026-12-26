@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Bell, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/lib/customerQueries';
 import { MANAGER_ROLES, hasAnyRole } from '@/lib/auth';
 import { createEchoClient, isReverbConfigured } from '@/lib/realtime';
 import { playChime } from '@/lib/utils';
@@ -29,14 +30,66 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [connected, setConnected] = useState(false);
   const [toast, setToast] = useState<LiveToast | null>(null);
+  const lastChimeAtRef = useRef(0);
+  const seenNotifIdsRef = useRef<Set<string> | null>(null);
 
-  const pushToast = (title: string, body: string, tone: 'info' | 'warning' = 'info') => {
+  const { data: polledNotifications, isFetched: notificationsFetched } = useNotifications();
+
+  const pushToast = useCallback((title: string, body: string, tone: 'info' | 'warning' = 'info') => {
     const id = Date.now();
     setToast({ id, title, body, tone });
     window.setTimeout(() => {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 5000);
-  };
+  }, []);
+
+  const ringBell = useCallback(() => {
+    const now = Date.now();
+    if (now - lastChimeAtRef.current < 2000) return;
+    lastChimeAtRef.current = now;
+    playChime();
+  }, []);
+
+  // Listen for Service Worker push broadcasts while the app is open
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'ARBITER_PUSH_RECEIVED') return;
+      const payload = (event.data.payload ?? {}) as { title?: string; body?: string };
+      ringBell();
+      pushToast(payload.title ?? 'Arbiter Coffee HUB', payload.body ?? 'You have a new update.');
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff'] });
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [pushToast, queryClient, ringBell]);
+
+  // Ring bell & show toast when foreground polling detects newly arrived unread notifications
+  useEffect(() => {
+    if (!isAuthenticated) {
+      seenNotifIdsRef.current = null;
+      return;
+    }
+    if (!notificationsFetched || !polledNotifications) return;
+
+    if (seenNotifIdsRef.current === null) {
+      seenNotifIdsRef.current = new Set(polledNotifications.map((n) => n.id));
+      return;
+    }
+
+    const unseenUnread = polledNotifications.filter((n) => !seenNotifIdsRef.current!.has(n.id) && !n.read);
+    for (const n of polledNotifications) {
+      seenNotifIdsRef.current.add(n.id);
+    }
+
+    if (unseenUnread.length > 0) {
+      ringBell();
+      const newest = unseenUnread[0];
+      pushToast(newest.title, newest.message);
+    }
+  }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, ringBell]);
 
   useEffect(() => {
     if (!isAuthenticated || !user || !token) {

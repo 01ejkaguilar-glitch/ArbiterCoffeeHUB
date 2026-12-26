@@ -39,21 +39,78 @@ export function elapsedMinutes(iso: string, nowMs: number = Date.now()): number 
   return Math.max(0, Math.floor(ms / 60_000));
 }
 
-export function playChime() {
+export const NOTIFICATION_SOUND_KEY = 'arbiter.notification_sound';
+
+export function isNotificationSoundEnabled(): boolean {
   try {
-    const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    return window.localStorage.getItem(NOTIFICATION_SOUND_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setNotificationSoundEnabled(enabled: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(NOTIFICATION_SOUND_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage quota/privacy restrictions
+  }
+}
+
+/** Plays a pleasant two-tone service bell chime via Web Audio API. */
+export function playChime(force = false): void {
+  if (!force && !isNotificationSoundEnabled()) return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
+
     const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const scheduleTone = (freq: number, startOffset: number, duration: number, peakGain: number) => {
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(freq * 2, now + startOffset);
+
+      gain.gain.setValueAtTime(0.0001, now + startOffset);
+      gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+
+      overtoneGain.gain.setValueAtTime(0.0001, now + startOffset);
+      overtoneGain.gain.linearRampToValueAtTime(peakGain * 0.2, now + startOffset + 0.01);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration * 0.65);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      gain.connect(ctx.destination);
+      overtoneGain.connect(ctx.destination);
+
+      osc.start(now + startOffset);
+      overtone.start(now + startOffset);
+      osc.stop(now + startOffset + duration + 0.02);
+      overtone.stop(now + startOffset + duration + 0.02);
+    };
+
+    // Two-tone service bell (C6 -> E6)
+    scheduleTone(1046.5, 0, 0.42, 0.14);
+    scheduleTone(1318.5, 0.12, 0.52, 0.12);
+
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 850);
   } catch {
     // Ignore autoplay / WebAudio restrictions
   }
