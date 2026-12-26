@@ -428,14 +428,14 @@ export function AuthModal() {
                 </button>
               </form>
             ) : authModalMode === 'register' ? (
-              <form onSubmit={registerForm.handleSubmit(onRegister)} noValidate className="space-y-4">
+              <form key="register-form" onSubmit={registerForm.handleSubmit(onRegister)} noValidate className="space-y-4">
                 <Field label="Full Name" required error={registerForm.formState.errors.name?.message}>
                   {(p) => <Input {...p} {...registerForm.register('name')} placeholder="Juan Dela Cruz" autoComplete="name" />}
                 </Field>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Email Address" required error={registerForm.formState.errors.email?.message}>
-                    {(p) => <Input {...p} {...registerForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
+                    {(p) => <Input {...p} {...registerForm.register('email')} type="text" inputMode="email" placeholder="you@example.com" autoComplete="username" />}
                   </Field>
                   <Field label="Mobile Number" hint="Optional (09XXXXXXXXX)" error={registerForm.formState.errors.phone?.message}>
                     {(p) => <Input {...p} {...registerForm.register('phone')} type="tel" placeholder="0977 278 8903" autoComplete="tel" />}
@@ -507,7 +507,7 @@ export function AuthModal() {
                     </p>
                   </div>
                 ) : (
-                  <form onSubmit={forgotForm.handleSubmit(onForgot)} noValidate className="space-y-4">
+                  <form key="forgot-form" onSubmit={forgotForm.handleSubmit(onForgot)} noValidate className="space-y-4">
                     <Field label="Email Address" required error={forgotForm.formState.errors.email?.message}>
                       {(p) => <Input {...p} {...forgotForm.register('email')} type="email" placeholder="you@example.com" autoComplete="email" />}
                     </Field>
@@ -546,9 +546,9 @@ export function AuthModal() {
                     </Button>
                   </div>
                 ) : (
-                  <form onSubmit={resetForm.handleSubmit(onReset)} noValidate className="space-y-4">
+                  <form key="reset-form" onSubmit={resetForm.handleSubmit(onReset)} noValidate className="space-y-4">
                     <Field label="Email Address" required error={resetForm.formState.errors.email?.message}>
-                      {(p) => <Input {...p} {...resetForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
+                      {(p) => <Input {...p} {...resetForm.register('email')} type="text" inputMode="email" placeholder="you@example.com" autoComplete="username" />}
                     </Field>
                     <Field label="Reset Token" required error={resetForm.formState.errors.token?.message}>
                       {(p) => <Input {...p} {...resetForm.register('token')} placeholder="Paste the token from your email" />}
@@ -611,9 +611,9 @@ export function AuthModal() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={loginForm.handleSubmit(onLogin)} noValidate className="space-y-4">
+              <form key="login-form" onSubmit={loginForm.handleSubmit(onLogin)} noValidate className="space-y-4">
                 <Field label="Email Address" required error={loginForm.formState.errors.email?.message}>
-                  {(p) => <Input {...p} {...loginForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
+                  {(p) => <Input {...p} {...loginForm.register('email')} type="text" inputMode="email" placeholder="you@example.com" autoComplete="username" />}
                 </Field>
 
                 <Field label="Password" required error={loginForm.formState.errors.password?.message}>
