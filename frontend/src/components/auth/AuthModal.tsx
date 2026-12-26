@@ -435,7 +435,7 @@ export function AuthModal() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Email Address" required error={registerForm.formState.errors.email?.message}>
-                    {(p) => <Input {...p} {...registerForm.register('email')} type="email" placeholder="you@example.com" autoComplete="email" />}
+                    {(p) => <Input {...p} {...registerForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
                   </Field>
                   <Field label="Mobile Number" hint="Optional (09XXXXXXXXX)" error={registerForm.formState.errors.phone?.message}>
                     {(p) => <Input {...p} {...registerForm.register('phone')} type="tel" placeholder="0977 278 8903" autoComplete="tel" />}
@@ -547,7 +547,7 @@ export function AuthModal() {
                 ) : (
                   <form onSubmit={resetForm.handleSubmit(onReset)} noValidate className="space-y-4">
                     <Field label="Email Address" required error={resetForm.formState.errors.email?.message}>
-                      {(p) => <Input {...p} {...resetForm.register('email')} type="email" placeholder="you@example.com" autoComplete="email" />}
+                      {(p) => <Input {...p} {...resetForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
                     </Field>
                     <Field label="Reset Token" required error={resetForm.formState.errors.token?.message}>
                       {(p) => <Input {...p} {...resetForm.register('token')} placeholder="Paste the token from your email" />}
@@ -612,7 +612,7 @@ export function AuthModal() {
             ) : (
               <form onSubmit={loginForm.handleSubmit(onLogin)} noValidate className="space-y-4">
                 <Field label="Email Address" required error={loginForm.formState.errors.email?.message}>
-                  {(p) => <Input {...p} {...loginForm.register('email')} type="email" placeholder="you@example.com" autoComplete="email" />}
+                  {(p) => <Input {...p} {...loginForm.register('email')} type="email" placeholder="you@example.com" autoComplete="username" />}
                 </Field>
 
                 <Field label="Password" required error={loginForm.formState.errors.password?.message}>
