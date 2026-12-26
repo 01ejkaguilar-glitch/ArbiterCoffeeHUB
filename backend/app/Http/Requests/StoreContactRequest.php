@@ -22,7 +22,7 @@ class StoreContactRequest extends FormRequest
         return [
             'name' => 'required|string|max:255|min:2',
             'email' => 'required|string|email|max:255',
-            'phone' => 'nullable|string|regex:/^(\+63|0)[0-9]{10}$/',
+            'phone' => ['nullable', 'string', 'regex:/^(\+63|0)[0-9]{10}$/'],
             'subject' => 'nullable|string|max:255|min:5',
             'message' => 'required|string|max:2000|min:10',
             'inquiry_type' => 'required|in:general,catering,training,feedback',

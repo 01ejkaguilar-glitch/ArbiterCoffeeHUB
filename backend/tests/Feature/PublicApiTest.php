@@ -313,4 +313,38 @@ class PublicApiTest extends TestCase
             ->assertJsonPath('data.tuesday.close', '21:00')
             ->assertJsonPath('data.tuesday.is_open', true);
     }
+
+    public function test_contact_form_accepts_valid_ph_phone_and_rejects_invalid_with_422()
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+
+        $validResponse = $this->postJson('/api/v1/contact', [
+            'name' => 'Juan Dela Cruz',
+            'email' => 'juan@example.com',
+            'phone' => '09772788903',
+            'subject' => 'Catering Inquiry',
+            'message' => 'Hello, I would like to inquire about coffee catering.',
+            'inquiry_type' => 'catering',
+        ]);
+
+        $validResponse->assertStatus(201)
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('contacts', [
+            'email' => 'juan@example.com',
+            'phone' => '09772788903',
+        ]);
+
+        $invalidResponse = $this->postJson('/api/v1/contact', [
+            'name' => 'Juan Dela Cruz',
+            'email' => 'juan2@example.com',
+            'phone' => '12345',
+            'subject' => 'Catering Inquiry',
+            'message' => 'Hello, I would like to inquire about coffee catering.',
+            'inquiry_type' => 'catering',
+        ]);
+
+        $invalidResponse->assertStatus(422)
+            ->assertJsonValidationErrors(['phone']);
+    }
 }

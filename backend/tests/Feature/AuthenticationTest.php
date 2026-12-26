@@ -165,4 +165,71 @@ class AuthenticationTest extends TestCase
             'token' => hash('sha256', $newToken),
         ]);
     }
+
+    /**
+     * Test user registration succeeds with a valid local PH phone number (09...)
+     */
+    public function test_user_can_register_with_local_ph_phone(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Local Phone User',
+            'email' => 'localphone@example.com',
+            'phone' => '09772788903',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('success', true);
+
+        $user = User::where('email', 'localphone@example.com')->firstOrFail();
+        $this->assertDatabaseHas('customer_profiles', [
+            'user_id' => $user->id,
+            'phone' => '09772788903',
+        ]);
+    }
+
+    /**
+     * Test user registration succeeds with a valid +63 PH phone number
+     */
+    public function test_user_can_register_with_international_ph_phone(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Intl Phone User',
+            'email' => 'intlphone@example.com',
+            'phone' => '+639772788903',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('success', true);
+
+        $user = User::where('email', 'intlphone@example.com')->firstOrFail();
+        $this->assertDatabaseHas('customer_profiles', [
+            'user_id' => $user->id,
+            'phone' => '+639772788903',
+        ]);
+    }
+
+    /**
+     * Test user registration returns 422 (not 500) with an invalid phone number
+     */
+    public function test_register_rejects_invalid_phone_with_422(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Invalid Phone User',
+            'email' => 'invalidphone@example.com',
+            'phone' => '12345',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['phone']);
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'invalidphone@example.com',
+        ]);
+    }
 }
