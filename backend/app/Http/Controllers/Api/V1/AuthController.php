@@ -68,6 +68,7 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $roles[0],
                 'roles' => $roles,
+                'profile_picture' => $user->customerProfile?->profile_picture,
             ],
             'token' => $token,
             'expires_in' => '7 days'
@@ -150,7 +151,8 @@ class AuthController extends BaseController
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $primaryRole,
-                    'roles' => $roles
+                    'roles' => $roles,
+                    'profile_picture' => $user->customerProfile?->profile_picture,
                 ],
                 'token' => $token,
                 'expires_in' => '7 days'
@@ -283,7 +285,8 @@ class AuthController extends BaseController
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $primaryRole,
-                'roles' => $roles
+                'roles' => $roles,
+                'profile_picture' => $user->customerProfile?->profile_picture,
             ],
             'token' => $token,
             'expires_in' => '7 days'
@@ -306,7 +309,8 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $primaryRole,
                 'roles' => $roles,
-                'permissions' => $user->getAllPermissions()->pluck('name')
+                'permissions' => $user->getAllPermissions()->pluck('name'),
+                'profile_picture' => $user->customerProfile?->profile_picture,
             ]
         ]);
     }
@@ -489,8 +493,20 @@ class AuthController extends BaseController
             if (!$user->email_verified_at) {
                 $user->email_verified_at = now();
             }
+            if (trim((string) $user->name) === '' || $user->name === 'Arbiter Guest') {
+                $user->name = $claims['name'];
+            }
             if ($user->isDirty()) {
                 $user->save();
+            }
+
+            $profile = CustomerProfile::firstOrCreate(['user_id' => $user->id]);
+            if (
+                $claims['picture'] !== null
+                && (empty($profile->profile_picture) || str_starts_with($profile->profile_picture, 'https://'))
+            ) {
+                $profile->profile_picture = $claims['picture'];
+                $profile->save();
             }
 
             if ($user->two_factor_enabled && $user->isTwoFaConfirmed()) {
@@ -513,6 +529,11 @@ class AuthController extends BaseController
             ]);
             $user->email_verified_at = now();
             $user->save();
+
+            $profile = CustomerProfile::firstOrCreate(
+                ['user_id' => $user->id],
+                $claims['picture'] !== null ? ['profile_picture' => $claims['picture']] : []
+            );
 
             try {
                 $user->assignRole('customer');
@@ -557,6 +578,7 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $primaryRole,
                 'roles' => $roles,
+                'profile_picture' => $profile->profile_picture,
             ],
             'token' => $token,
             'expires_in' => '7 days',

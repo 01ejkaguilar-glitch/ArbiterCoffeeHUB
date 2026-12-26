@@ -85,6 +85,7 @@ export interface AuthUser {
   role: string;
   roles: string[];
   permissions?: string[];
+  profile_picture?: string | null;
 }
 
 export interface AuthLoginResult {

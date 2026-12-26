@@ -1,6 +1,7 @@
 import { Award, Bell, Briefcase, Heart, LayoutDashboard, LogOut, MapPin, Receipt, UserCog } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { assetUrl } from '@/lib/api';
 import { MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +18,7 @@ const ACCOUNT_LINKS = [
 export function AccountLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const avatar = assetUrl(user?.profile_picture);
 
   const handleLogout = async () => {
     await logout();
@@ -27,10 +29,19 @@ export function AccountLayout() {
     <div className="bg-ink-50 pt-24 pb-24 lg:pt-28">
       <div className="container-page">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-brand-green-dark p-6 text-white shadow-soft sm:p-8">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Customer Account</p>
-            <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Hello, {user?.name ?? 'Coffee Lover'}</h1>
-            <p className="mt-1 text-sm text-white/75">{user?.email}</p>
+          <div className="flex items-center gap-4">
+            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 font-display text-xl font-bold text-white ring-2 ring-white/25 sm:size-16">
+              {avatar ? (
+                <img src={avatar} alt={user?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+              ) : (
+                (user?.name?.[0] ?? 'A').toUpperCase()
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Customer Account</p>
+              <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Hello, {user?.name ?? 'Coffee Lover'}</h1>
+              <p className="mt-1 text-sm text-white/75">{user?.email}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {hasAnyRole(user, MANAGER_ROLES) && (

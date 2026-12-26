@@ -97,14 +97,92 @@ class GoogleAuthTest extends TestCase
             ->assertJsonPath('data.user.email', 'new.google@example.com')
             ->assertJsonPath('data.user.name', 'Google New User')
             ->assertJsonPath('data.user.role', 'customer')
+            ->assertJsonPath('data.user.profile_picture', 'https://example.com/photo.jpg')
             ->assertJsonStructure([
-                'data' => ['user' => ['id', 'name', 'email', 'role', 'roles'], 'token', 'expires_in'],
+                'data' => ['user' => ['id', 'name', 'email', 'role', 'roles', 'profile_picture'], 'token', 'expires_in'],
             ]);
 
         $user = User::where('email', 'new.google@example.com')->firstOrFail();
         $this->assertSame('google-sub-1001', $user->google_id);
         $this->assertNotNull($user->email_verified_at);
         $this->assertTrue($user->hasRole('customer'));
+        $this->assertDatabaseHas('customer_profiles', [
+            'user_id' => $user->id,
+            'profile_picture' => 'https://example.com/photo.jpg',
+        ]);
+    }
+
+    public function test_google_login_syncs_avatar_for_existing_user_and_returns_in_auth_user(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'avatar@example.com',
+            'google_id' => 'google-sub-avatar',
+        ]);
+        $user->assignRole('customer');
+
+        $this->bindFakeVerifier([
+            'sub' => 'google-sub-avatar',
+            'email' => 'avatar@example.com',
+            'name' => 'Avatar User',
+            'picture' => 'https://lh3.googleusercontent.com/a/sample-avatar',
+        ]);
+
+        $loginRes = $this->postJson('/api/v1/auth/google', ['credential' => 'valid-token'])
+            ->assertOk()
+            ->assertJsonPath('data.user.profile_picture', 'https://lh3.googleusercontent.com/a/sample-avatar');
+
+        $token = $loginRes->json('data.token');
+
+        $this->assertDatabaseHas('customer_profiles', [
+            'user_id' => $user->id,
+            'profile_picture' => 'https://lh3.googleusercontent.com/a/sample-avatar',
+        ]);
+
+        $this->withHeaders(['Authorization' => 'Bearer ' . $token])
+            ->getJson('/api/v1/auth/user')
+            ->assertOk()
+            ->assertJsonPath('data.user.profile_picture', 'https://lh3.googleusercontent.com/a/sample-avatar');
+    }
+
+    public function test_google_login_preserves_custom_uploaded_profile_picture(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'custompic@example.com',
+            'google_id' => 'google-sub-custompic',
+        ]);
+        $user->assignRole('customer');
+        $user->customerProfile()->create([
+            'profile_picture' => '/storage/profiles/custom.jpg',
+        ]);
+
+        $this->bindFakeVerifier([
+            'sub' => 'google-sub-custompic',
+            'email' => 'custompic@example.com',
+            'name' => 'Custom Pic User',
+            'picture' => 'https://lh3.googleusercontent.com/a/google-pic',
+        ]);
+
+        $this->postJson('/api/v1/auth/google', ['credential' => 'valid-token'])
+            ->assertOk()
+            ->assertJsonPath('data.user.profile_picture', '/storage/profiles/custom.jpg');
+
+        $this->assertDatabaseHas('customer_profiles', [
+            'user_id' => $user->id,
+            'profile_picture' => '/storage/profiles/custom.jpg',
+        ]);
+    }
+
+    public function test_verifier_sanitize_picture_validates_https_and_length(): void
+    {
+        $verifier = new GoogleTokenVerifier();
+
+        $valid = 'https://lh3.googleusercontent.com/a/example-photo=s96-c';
+        $this->assertSame($valid, $verifier->sanitizePicture($valid));
+        $this->assertNull($verifier->sanitizePicture('http://lh3.googleusercontent.com/a/insecure'));
+        $this->assertNull($verifier->sanitizePicture('javascript:alert(1)'));
+        $this->assertNull($verifier->sanitizePicture('https://lh3.googleusercontent.com/' . str_repeat('a', 240)));
+        $this->assertNull($verifier->sanitizePicture(null));
+        $this->assertNull($verifier->sanitizePicture(''));
     }
 
     public function test_google_login_links_existing_user_by_email_case_insensitive(): void

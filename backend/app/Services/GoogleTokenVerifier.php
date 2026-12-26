@@ -69,6 +69,9 @@ class GoogleTokenVerifier
         $email = strtolower(trim((string) $payload['email']));
         $name = trim((string) ($payload['name'] ?? ''));
         if ($name === '') {
+            $name = trim((string) (($payload['given_name'] ?? '') . ' ' . ($payload['family_name'] ?? '')));
+        }
+        if ($name === '') {
             $name = strstr($email, '@', true) ?: 'Arbiter Guest';
         }
 
@@ -76,8 +79,29 @@ class GoogleTokenVerifier
             'sub' => (string) $payload['sub'],
             'email' => $email,
             'name' => $name,
-            'picture' => isset($payload['picture']) && is_string($payload['picture']) ? $payload['picture'] : null,
+            'picture' => $this->sanitizePicture($payload['picture'] ?? null),
         ];
+    }
+
+    /**
+     * Allow only https:// avatar URLs that fit in customer_profiles.profile_picture (VARCHAR 255).
+     */
+    public function sanitizePicture(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        $url = trim($raw);
+        if ($url === '' || strlen($url) > 255 || !str_starts_with($url, 'https://')) {
+            return null;
+        }
+
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        return $url;
     }
 
     /**

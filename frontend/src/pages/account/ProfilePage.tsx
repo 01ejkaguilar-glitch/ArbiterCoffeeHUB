@@ -74,6 +74,7 @@ export default function ProfilePage() {
       await api.post('/customer/profile/picture', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      await refreshUser();
       await queryClient.invalidateQueries({ queryKey: ['customer', 'profile'] });
       setProfileMsg('Profile photo updated.');
     } catch (err) {
@@ -131,7 +132,7 @@ export default function ProfilePage() {
         <div className="flex flex-wrap items-center gap-5 border-b border-ink-100 pb-6">
           <div className="relative flex size-20 items-center justify-center overflow-hidden rounded-full bg-leaf-50 font-display text-2xl font-bold text-brand-green-dark">
             {avatar ? (
-              <img src={avatar} alt={profile?.name ?? 'Profile'} className="h-full w-full object-cover" />
+              <img src={avatar} alt={profile?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
             ) : (
               (profile?.name?.[0] ?? 'A').toUpperCase()
             )}

@@ -20,6 +20,7 @@ interface GoogleAccountsId {
     callback: (response: GoogleCredentialResponse) => void;
     ux_mode?: 'popup' | 'redirect';
     auto_select?: boolean;
+    use_fedcm_for_button?: boolean;
   }) => void;
   renderButton: (
     parent: HTMLElement,
@@ -128,6 +129,7 @@ export function GoogleSignInButton({
         googleId.initialize({
           client_id: clientId,
           ux_mode: 'popup',
+          use_fedcm_for_button: true,
           callback: (response) => {
             if (response.credential) {
               onCredentialRef.current(response.credential);
