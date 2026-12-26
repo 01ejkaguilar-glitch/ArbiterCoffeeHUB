@@ -20,7 +20,8 @@ const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const InquiriesPage = lazy(() => import('@/pages/InquiriesPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
-// Auth routes (all auth flows open inside AuthModal)
+// Auth routes (all auth flows open inside AuthModal; Google redirect lands on GoogleCallbackPage)
+const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage'));
 
 // Commerce & Orders
 const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
       { path: 'register', element: <AuthRouteRedirect mode="register" /> },
       { path: 'forgot-password', element: <AuthRouteRedirect mode="forgot" /> },
       { path: 'reset-password', element: <AuthRouteRedirect mode="reset" /> },
+      { path: 'auth/google/callback', element: <GoogleCallbackPage /> },
 
       { path: 'checkout', element: <RequireAuth><CheckoutPage /></RequireAuth> },
       { path: 'orders', element: <RequireAuth><OrdersPage /></RequireAuth> },

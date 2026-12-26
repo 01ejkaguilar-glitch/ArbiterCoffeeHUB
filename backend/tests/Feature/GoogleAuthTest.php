@@ -27,7 +27,11 @@ class GoogleAuthTest extends TestCase
     {
         parent::setUp();
         $this->setupRolesAndPermissions();
-        config(['services.google.client_id' => self::TEST_CLIENT_ID]);
+        config([
+            'services.google.client_id' => self::TEST_CLIENT_ID,
+            'services.google.client_secret' => null,
+            'services.google.redirect_uris' => ['https://arbitercoffeeshop.com/auth/google/callback'],
+        ]);
     }
 
     public function test_providers_endpoint_reports_disabled_when_client_id_unset(): void
@@ -532,6 +536,120 @@ class GoogleAuthTest extends TestCase
             ],
         ]);
         $this->assertSame('100 Main Rd, Bongabong, Oriental Mindoro, 5211, Philippines', $structured);
+    }
+
+    public function test_providers_endpoint_reports_redirect_mode_when_client_secret_configured(): void
+    {
+        $this->getJson('/api/v1/auth/providers')
+            ->assertOk()
+            ->assertJsonPath('data.google.mode', 'popup')
+            ->assertJsonPath('data.google.redirect_uri', null);
+
+        config(['services.google.client_secret' => 'test-google-secret']);
+
+        $this->getJson('/api/v1/auth/providers')
+            ->assertOk()
+            ->assertJsonPath('data.google.mode', 'redirect')
+            ->assertJsonPath('data.google.redirect_uri', 'https://arbitercoffeeshop.com/auth/google/callback');
+    }
+
+    public function test_google_login_with_authorization_code_returns_503_when_client_secret_missing(): void
+    {
+        config(['services.google.client_secret' => null]);
+
+        $this->postJson('/api/v1/auth/google', [
+            'code' => '4/test-auth-code',
+            'redirect_uri' => 'https://arbitercoffeeshop.com/auth/google/callback',
+        ])
+            ->assertStatus(503)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_google_login_with_authorization_code_rejects_unlisted_redirect_uri(): void
+    {
+        config(['services.google.client_secret' => 'test-google-secret']);
+
+        $this->postJson('/api/v1/auth/google', [
+            'code' => '4/test-auth-code',
+            'redirect_uri' => 'https://evil.example.com/callback',
+        ])
+            ->assertStatus(401)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_google_login_with_authorization_code_exchanges_code_and_saves_people_profile(): void
+    {
+        config(['services.google.client_secret' => 'test-google-secret']);
+
+        $verifierString = str_repeat('a', 43);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.code-exchange-token',
+                'expires_in' => 3599,
+                'token_type' => 'Bearer',
+            ]),
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => self::TEST_CLIENT_ID,
+                'sub' => 'google-sub-redirect-1',
+                'email' => 'redirect.user@example.com',
+                'email_verified' => 'true',
+                'expires_in' => '3599',
+            ]),
+            'https://people.googleapis.com/v1/people/me*' => Http::response([
+                'names' => [['displayName' => 'Redirect User', 'metadata' => ['primary' => true]]],
+                'photos' => [['url' => 'https://lh3.googleusercontent.com/a/redirect-photo', 'metadata' => ['primary' => true]]],
+                'birthdays' => [['date' => ['year' => 1996, 'month' => 7, 'day' => 21], 'metadata' => ['primary' => true]]],
+                'phoneNumbers' => [['canonicalForm' => '+639181234567', 'metadata' => ['primary' => true]]],
+                'addresses' => [['formattedValue' => "Poblacion\nBongabong, Oriental Mindoro", 'metadata' => ['primary' => true]]],
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', [
+            'code' => '4/valid-auth-code',
+            'redirect_uri' => 'https://arbitercoffeeshop.com/auth/google/callback',
+            'code_verifier' => $verifierString,
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.email', 'redirect.user@example.com')
+            ->assertJsonPath('data.user.name', 'Redirect User')
+            ->assertJsonPath('data.user.profile_picture', 'https://lh3.googleusercontent.com/a/redirect-photo');
+
+        Http::assertSent(function ($request) use ($verifierString) {
+            return $request->url() === 'https://oauth2.googleapis.com/token'
+                && $request['code'] === '4/valid-auth-code'
+                && $request['redirect_uri'] === 'https://arbitercoffeeshop.com/auth/google/callback'
+                && $request['code_verifier'] === $verifierString
+                && $request['client_secret'] === 'test-google-secret'
+                && $request['grant_type'] === 'authorization_code';
+        });
+
+        $user = User::where('email', 'redirect.user@example.com')->firstOrFail();
+        $profile = $user->customerProfile()->firstOrFail();
+        $this->assertSame('+639181234567', $profile->phone);
+        $this->assertSame('1996-07-21', $profile->birthday?->format('Y-m-d'));
+        $this->assertSame('Poblacion, Bongabong, Oriental Mindoro', $profile->address);
+        $this->assertSame('https://lh3.googleusercontent.com/a/redirect-photo', $profile->profile_picture);
+    }
+
+    public function test_google_login_with_authorization_code_returns_401_on_invalid_grant(): void
+    {
+        config(['services.google.client_secret' => 'test-google-secret']);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'error' => 'invalid_grant',
+                'error_description' => 'Bad Request',
+            ], 400),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', [
+            'code' => '4/expired-auth-code',
+            'redirect_uri' => 'https://arbitercoffeeshop.com/auth/google/callback',
+        ])
+            ->assertStatus(401)
+            ->assertJsonPath('success', false);
     }
 
     /**

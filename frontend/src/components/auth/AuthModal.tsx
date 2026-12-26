@@ -491,6 +491,7 @@ export function AuthModal() {
                 <GoogleSignInButton
                   mode="register"
                   loading={googleLoading}
+                  nextPath={authModalNextPath}
                   onAuth={onGoogleAuth}
                   onError={setServerError}
                 />
@@ -644,6 +645,7 @@ export function AuthModal() {
                 <GoogleSignInButton
                   mode="login"
                   loading={googleLoading}
+                  nextPath={authModalNextPath}
                   onAuth={onGoogleAuth}
                   onError={setServerError}
                 />

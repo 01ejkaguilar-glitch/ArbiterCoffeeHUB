@@ -430,24 +430,43 @@ class AuthController extends BaseController
     public function providers()
     {
         $googleClientId = trim((string) config('services.google.client_id'));
+        $googleClientSecret = trim((string) config('services.google.client_secret'));
+        $redirectUris = config('services.google.redirect_uris', []);
+        $primaryRedirectUri = '';
+        if (is_array($redirectUris)) {
+            foreach ($redirectUris as $uri) {
+                $candidate = trim((string) $uri);
+                if ($candidate !== '') {
+                    $primaryRedirectUri = $candidate;
+                    break;
+                }
+            }
+        }
+
         $googleEnabled = $googleClientId !== '';
+        $redirectMode = $googleEnabled && $googleClientSecret !== '' && $primaryRedirectUri !== '';
 
         return $this->sendResponse([
             'google' => [
                 'enabled' => $googleEnabled,
                 'client_id' => $googleEnabled ? $googleClientId : null,
+                'mode' => $redirectMode ? 'redirect' : 'popup',
+                'redirect_uri' => $redirectMode ? $primaryRedirectUri : null,
             ],
         ], 'Authentication providers retrieved successfully');
     }
 
     /**
-     * Authenticate or register a user via a Google Identity Services ID token or OAuth2 access token.
+     * Authenticate or register a user via a Google OAuth2 authorization code, access token, or GIS ID token.
      */
     public function googleLogin(Request $request, GoogleTokenVerifier $verifier)
     {
         $validator = Validator::make($request->all(), [
-            'credential' => ['nullable', 'required_without:access_token', 'string', 'max:4096'],
-            'access_token' => ['nullable', 'required_without:credential', 'string', 'max:4096'],
+            'code' => ['nullable', 'required_without_all:credential,access_token', 'string', 'max:2048'],
+            'redirect_uri' => ['nullable', 'required_with:code', 'url', 'max:500'],
+            'code_verifier' => ['nullable', 'string', 'min:43', 'max:128'],
+            'credential' => ['nullable', 'required_without_all:code,access_token', 'string', 'max:4096'],
+            'access_token' => ['nullable', 'required_without_all:code,credential', 'string', 'max:4096'],
         ]);
 
         if ($validator->fails()) {
@@ -458,19 +477,33 @@ class AuthController extends BaseController
             return $this->sendError('Google Sign-In is not configured.', 503);
         }
 
+        $authCode = trim((string) $request->input('code'));
+        if ($authCode !== '' && trim((string) config('services.google.client_secret')) === '') {
+            return $this->sendError('Google redirect sign-in is not configured.', 503);
+        }
+
         try {
-            $accessToken = trim((string) $request->input('access_token'));
-            if ($accessToken !== '') {
-                $claims = $verifier->verifyAccessTokenAndFetchProfile($accessToken);
-            } else {
-                $claims = array_merge(
-                    [
-                        'phone' => null,
-                        'birthday' => null,
-                        'address' => null,
-                    ],
-                    $verifier->verify((string) $request->input('credential'))
+            if ($authCode !== '') {
+                $codeVerifier = trim((string) $request->input('code_verifier'));
+                $claims = $verifier->exchangeAuthorizationCodeAndFetchProfile(
+                    $authCode,
+                    (string) $request->input('redirect_uri'),
+                    $codeVerifier !== '' ? $codeVerifier : null
                 );
+            } else {
+                $accessToken = trim((string) $request->input('access_token'));
+                if ($accessToken !== '') {
+                    $claims = $verifier->verifyAccessTokenAndFetchProfile($accessToken);
+                } else {
+                    $claims = array_merge(
+                        [
+                            'phone' => null,
+                            'birthday' => null,
+                            'address' => null,
+                        ],
+                        $verifier->verify((string) $request->input('credential'))
+                    );
+                }
             }
         } catch (\InvalidArgumentException $e) {
             app(AuditLogService::class)->logAuthEvent(

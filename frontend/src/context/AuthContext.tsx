@@ -19,6 +19,16 @@ export interface RegisterPayload {
   phone?: string;
 }
 
+export type GoogleLoginPayload =
+  | string
+  | {
+      credential?: string;
+      access_token?: string;
+      code?: string;
+      code_verifier?: string;
+      redirect_uri?: string;
+    };
+
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
@@ -31,7 +41,7 @@ interface AuthContextValue {
   setAuthModalMode: (mode: AuthModalMode) => void;
   closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<AuthLoginResult>;
-  loginWithGoogle: (payload: string | { credential?: string; access_token?: string }) => Promise<AuthLoginResult>;
+  loginWithGoogle: (payload: GoogleLoginPayload) => Promise<AuthLoginResult>;
   verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
@@ -130,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const loginWithGoogle = useCallback(
-    async (payload: string | { credential?: string; access_token?: string }): Promise<AuthLoginResult> => {
+    async (payload: GoogleLoginPayload): Promise<AuthLoginResult> => {
       const body = typeof payload === 'string' ? { credential: payload } : payload;
       const res = await postData<AuthLoginResult>('/auth/google', body);
       const data = res.data;

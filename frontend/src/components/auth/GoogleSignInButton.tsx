@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { getData } from '@/lib/api';
+import { GOOGLE_OAUTH_SCOPES, buildGoogleRedirectUrl } from '@/lib/googleOAuth';
 
 interface AuthProvidersResponse {
   google?: {
     enabled: boolean;
     client_id: string | null;
+    mode?: 'redirect' | 'popup';
+    redirect_uri?: string | null;
   };
 }
 
@@ -46,14 +49,6 @@ declare global {
 }
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
-const GOOGLE_OAUTH_SCOPES = [
-  'openid',
-  'email',
-  'profile',
-  'https://www.googleapis.com/auth/user.birthday.read',
-  'https://www.googleapis.com/auth/user.phonenumbers.read',
-  'https://www.googleapis.com/auth/user.addresses.read',
-].join(' ');
 
 let gsiScriptPromise: Promise<void> | null = null;
 
@@ -119,11 +114,13 @@ function GoogleMark() {
 export function GoogleSignInButton({
   mode,
   loading = false,
+  nextPath = null,
   onAuth,
   onError,
 }: {
   mode: 'login' | 'register';
   loading?: boolean;
+  nextPath?: string | null;
   onAuth: (payload: { credential?: string; access_token?: string }) => void;
   onError?: (message: string) => void;
 }) {
@@ -133,11 +130,12 @@ export function GoogleSignInButton({
   const [scriptReady, setScriptReady] = useState(false);
   const [scriptError, setScriptError] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   onAuthRef.current = onAuth;
   onErrorRef.current = onError;
 
-  const { data: providers } = useQuery({
+  const { data: providers, isFetched } = useQuery({
     queryKey: ['auth', 'providers'],
     queryFn: () => getData<AuthProvidersResponse>('/auth/providers'),
     staleTime: 10 * 60_000,
@@ -147,9 +145,12 @@ export function GoogleSignInButton({
   const envClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '';
   const apiClientId = providers?.google?.enabled ? (providers.google.client_id?.trim() || '') : '';
   const clientId = apiClientId || envClientId;
+  const authMode: 'redirect' | 'popup' = providers?.google?.mode === 'redirect' ? 'redirect' : 'popup';
 
+  // Only load Google Identity Services popup script when falling back to popup mode.
+  // In redirect mode we navigate straight to Google's OAuth endpoint (zero COOP warnings).
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || !isFetched || authMode === 'redirect') return;
     let cancelled = false;
     setScriptError(false);
     setScriptReady(false);
@@ -204,7 +205,7 @@ export function GoogleSignInButton({
       cancelled = true;
       tokenClientRef.current = null;
     };
-  }, [clientId]);
+  }, [clientId, isFetched, authMode]);
 
   // Google's popup sets a strict COOP header, so GIS cannot detect `popup.closed`
   // and `error_callback({ type: 'popup_closed' })` may never fire. When focus returns
@@ -223,14 +224,30 @@ export function GoogleSignInButton({
     };
   }, [popupOpen]);
 
-  if (!clientId || scriptError) {
+  if (!clientId || (authMode === 'popup' && scriptError)) {
     return null;
   }
 
-  const busy = loading || popupOpen;
+  const ready = authMode === 'redirect' ? isFetched : scriptReady;
+  const busy = loading || popupOpen || redirecting;
 
-  const handleClick = () => {
-    if (!tokenClientRef.current || busy) return;
+  const handleClick = async () => {
+    if (busy || !ready) return;
+
+    if (authMode === 'redirect') {
+      setRedirecting(true);
+      try {
+        const redirectUri = `${window.location.origin}/auth/google/callback`;
+        const url = await buildGoogleRedirectUrl({ clientId, redirectUri, nextPath });
+        window.location.assign(url);
+      } catch {
+        setRedirecting(false);
+        onErrorRef.current?.('Unable to start Google Sign-In. Please try again.');
+      }
+      return;
+    }
+
+    if (!tokenClientRef.current) return;
     setPopupOpen(true);
     try {
       tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
@@ -249,8 +266,10 @@ export function GoogleSignInButton({
 
       <button
         type="button"
-        onClick={handleClick}
-        disabled={!scriptReady || busy}
+        onClick={() => {
+          void handleClick();
+        }}
+        disabled={!ready || busy}
         className="flex min-h-11 w-full items-center justify-center gap-3 rounded-full border border-ink-200 bg-white px-5 text-sm font-semibold text-ink-800 shadow-sm transition-colors hover:border-ink-300 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {busy ? (

@@ -92,6 +92,15 @@ return [
 
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        // Allowed OAuth redirect URIs for the authorization-code (full-page redirect) flow.
+        'redirect_uris' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env(
+                'GOOGLE_REDIRECT_URIS',
+                rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/') . '/auth/google/callback'
+            ))
+        ))),
     ],
 
 ];

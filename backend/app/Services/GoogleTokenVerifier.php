@@ -11,6 +11,7 @@ class GoogleTokenVerifier
 {
     private const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
     private const JWKS_CACHE_KEY = 'google_oauth_jwks';
+    private const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
     private const TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
     private const PEOPLE_ME_URL = 'https://people.googleapis.com/v1/people/me';
     private const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
@@ -143,22 +144,160 @@ class GoogleTokenVerifier
         }
 
         $email = strtolower(trim($rawEmail));
-        $name = '';
-        $picture = null;
+        $profile = $this->fetchPeopleProfile($token, $email);
+
+        return [
+            'sub' => trim($sub),
+            'email' => $email,
+            'name' => $profile['name'],
+            'picture' => $profile['picture'],
+            'phone' => $profile['phone'],
+            'birthday' => $profile['birthday'],
+            'address' => $profile['address'],
+        ];
+    }
+
+    /**
+     * Exchange a Google OAuth2 authorization code (with optional PKCE verifier) and fetch profile details.
+     *
+     * @param  list<string>|null  $allowedRedirectUris
+     * @return array{sub: string, email: string, name: string, picture: string|null, phone: string|null, birthday: string|null, address: string|null}
+     *
+     * @throws InvalidArgumentException
+     */
+    public function exchangeAuthorizationCodeAndFetchProfile(
+        string $code,
+        string $redirectUri,
+        ?string $codeVerifier = null,
+        ?string $expectedClientId = null,
+        ?string $expectedClientSecret = null,
+        ?array $allowedRedirectUris = null
+    ): array {
+        $clientId = trim((string) ($expectedClientId ?? config('services.google.client_id')));
+        $clientSecret = trim((string) ($expectedClientSecret ?? config('services.google.client_secret')));
+        $allowedUris = $allowedRedirectUris ?? config('services.google.redirect_uris', []);
+
+        if ($clientId === '' || $clientSecret === '') {
+            throw new InvalidArgumentException('Google redirect sign-in is not configured.');
+        }
+
+        $trimmedCode = trim($code);
+        if ($trimmedCode === '') {
+            throw new InvalidArgumentException('Google authorization code is required.');
+        }
+
+        $normalizedRedirectUri = rtrim(trim($redirectUri), '/');
+        $normalizedAllowed = array_map(
+            static fn ($uri): string => rtrim(trim((string) $uri), '/'),
+            is_array($allowedUris) ? $allowedUris : []
+        );
+
+        if ($normalizedRedirectUri === '' || !in_array($normalizedRedirectUri, $normalizedAllowed, true)) {
+            throw new InvalidArgumentException('Google redirect URI is not allowed.');
+        }
+
+        $formParams = [
+            'code' => $trimmedCode,
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+            'redirect_uri' => trim($redirectUri),
+            'grant_type' => 'authorization_code',
+        ];
+
+        $trimmedVerifier = trim((string) ($codeVerifier ?? ''));
+        if ($trimmedVerifier !== '') {
+            $formParams['code_verifier'] = $trimmedVerifier;
+        }
+
+        $tokenResponse = Http::asForm()->timeout(10)->post(self::TOKEN_ENDPOINT, $formParams);
+        $tokenData = $tokenResponse->json();
+
+        if (!$tokenResponse->successful() || !is_array($tokenData)) {
+            Log::warning('Google OAuth token exchange failed.', [
+                'status' => $tokenResponse->status(),
+                'error' => is_array($tokenData) ? ($tokenData['error'] ?? null) : null,
+            ]);
+            throw new InvalidArgumentException('Invalid or expired Google authorization code.');
+        }
+
+        $idToken = isset($tokenData['id_token']) && is_string($tokenData['id_token'])
+            ? trim($tokenData['id_token'])
+            : '';
+        $accessToken = isset($tokenData['access_token']) && is_string($tokenData['access_token'])
+            ? trim($tokenData['access_token'])
+            : '';
+
+        if ($idToken !== '') {
+            $idClaims = $this->verify($idToken, $clientId);
+
+            if ($accessToken !== '') {
+                $profile = $this->fetchPeopleProfile(
+                    $accessToken,
+                    $idClaims['email'],
+                    $idClaims['name'],
+                    $idClaims['picture']
+                );
+            } else {
+                $profile = [
+                    'name' => $idClaims['name'],
+                    'picture' => $idClaims['picture'],
+                    'phone' => null,
+                    'birthday' => null,
+                    'address' => null,
+                ];
+            }
+
+            return [
+                'sub' => $idClaims['sub'],
+                'email' => $idClaims['email'],
+                'name' => $profile['name'],
+                'picture' => $profile['picture'],
+                'phone' => $profile['phone'],
+                'birthday' => $profile['birthday'],
+                'address' => $profile['address'],
+            ];
+        }
+
+        if ($accessToken !== '') {
+            return $this->verifyAccessTokenAndFetchProfile($accessToken, $clientId);
+        }
+
+        throw new InvalidArgumentException('Google token response was missing required tokens.');
+    }
+
+    /**
+     * Fetch profile details from Google People API, falling back to OIDC userinfo for name/picture.
+     *
+     * @return array{name: string, picture: string|null, phone: string|null, birthday: string|null, address: string|null}
+     */
+    private function fetchPeopleProfile(
+        string $accessToken,
+        string $email,
+        string $fallbackName = '',
+        ?string $fallbackPicture = null
+    ): array {
+        $name = $fallbackName;
+        $picture = $fallbackPicture;
         $phone = null;
         $birthday = null;
         $address = null;
         $peopleLoaded = false;
 
         try {
-            $peopleResponse = Http::withToken($token)->timeout(10)->get(self::PEOPLE_ME_URL, [
+            $peopleResponse = Http::withToken($accessToken)->timeout(10)->get(self::PEOPLE_ME_URL, [
                 'personFields' => 'names,emailAddresses,photos,birthdays,phoneNumbers,addresses',
             ]);
 
             $person = $peopleResponse->json();
             if ($peopleResponse->successful() && is_array($person)) {
-                $name = $this->extractPrimaryName($person);
-                $picture = $this->sanitizePicture($this->extractPrimaryPhoto($person));
+                $extractedName = $this->extractPrimaryName($person);
+                if ($extractedName !== '') {
+                    $name = $extractedName;
+                }
+                $extractedPicture = $this->sanitizePicture($this->extractPrimaryPhoto($person));
+                if ($extractedPicture !== null) {
+                    $picture = $extractedPicture;
+                }
                 $birthday = $this->extractBirthday($person);
                 $phone = $this->extractPhoneNumber($person);
                 $address = $this->extractAddress($person);
@@ -176,7 +315,7 @@ class GoogleTokenVerifier
 
         if (!$peopleLoaded || $name === '' || $picture === null) {
             try {
-                $userinfoResponse = Http::withToken($token)->timeout(10)->get(self::USERINFO_URL);
+                $userinfoResponse = Http::withToken($accessToken)->timeout(10)->get(self::USERINFO_URL);
                 $userinfo = $userinfoResponse->json();
                 if ($userinfoResponse->successful() && is_array($userinfo)) {
                     if ($name === '') {
@@ -202,8 +341,6 @@ class GoogleTokenVerifier
         }
 
         return [
-            'sub' => trim($sub),
-            'email' => $email,
             'name' => $name,
             'picture' => $picture,
             'phone' => $phone,
