@@ -271,7 +271,7 @@ class AnalyticsController extends BaseController
                 ->count();
             $attendanceRate = $totalScheduledDays > 0 ? ($presentDays / $totalScheduledDays) * 100 : 0;
 
-            // Average order completion time (mock data - would need actual tracking)
+            // Average order completion time from completed orders
             $avgCompletionTime = DB::table('orders')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->whereNotNull('completed_at')

@@ -167,19 +167,31 @@ class BaristaController extends BaseController
         try {
             $today = now()->startOfDay();
 
+            $completedTodayOrders = Order::where('status', 'completed')
+                ->whereDate('updated_at', $today)
+                ->get();
+
+            $prepMinutes = [];
+            foreach ($completedTodayOrders as $order) {
+                $finishedAt = $order->prepared_at ?? $order->completed_at;
+                if ($finishedAt && $order->created_at) {
+                    $prepMinutes[] = max(0, (int) round(abs($order->created_at->diffInMinutes($finishedAt))));
+                }
+            }
+            $avgPrepLabel = count($prepMinutes) > 0
+                ? round(array_sum($prepMinutes) / count($prepMinutes)) . ' min'
+                : 'No data yet';
+
             $stats = [
                 'pending_orders' => Order::where('status', 'pending')
                     ->where('order_number', 'NOT LIKE', 'HOLD-%')
                     ->count(),
                 'preparing_orders' => Order::where('status', 'preparing')->count(),
-                'completed_today' => Order::where('status', 'completed')
-                    ->whereDate('updated_at', $today)
-                    ->count(),
-                'total_revenue_today' => Order::where('status', 'completed')
+                'completed_today' => $completedTodayOrders->count(),
+                'total_revenue_today' => $completedTodayOrders
                     ->where('payment_status', 'paid')
-                    ->whereDate('updated_at', $today)
                     ->sum('total_amount'),
-                'average_preparation_time' => '15 minutes', // TODO: Calculate from actual data
+                'average_preparation_time' => $avgPrepLabel,
             ];
 
             return $this->sendResponse($stats, 'Dashboard statistics retrieved successfully');
@@ -327,11 +339,38 @@ class BaristaController extends BaseController
                 $avgPrepTime = count($prepTimes) > 0 ? array_sum($prepTimes) / count($prepTimes) : 0;
             }
 
+            $baristaUser = Auth::user();
+            $customerRating = null;
+            $employeeId = $baristaUser?->employee?->id;
+            if ($employeeId) {
+                $avgReview = \App\Models\PerformanceReview::where('employee_id', $employeeId)
+                    ->whereNotNull('overall_rating')
+                    ->avg('overall_rating');
+                if ($avgReview !== null) {
+                    $customerRating = round((float) $avgReview, 1);
+                }
+            }
+
+            if ($customerRating === null) {
+                $feedbackRows = \App\Models\Contact::where('inquiry_type', 'feedback')
+                    ->get(['subject', 'message']);
+                $ratings = [];
+                foreach ($feedbackRows as $row) {
+                    $text = ($row->subject ?? '') . ' ' . ($row->message ?? '');
+                    if (preg_match('/\b([1-5])\/5\b/', $text, $matches) === 1) {
+                        $ratings[] = (int) $matches[1];
+                    }
+                }
+                if (count($ratings) > 0) {
+                    $customerRating = round(array_sum($ratings) / count($ratings), 1);
+                }
+            }
+
             $stats = [
                 'orders_completed' => $completedOrders->count(),
                 'total_orders' => $totalOrders,
                 'avg_preparation_time' => round($avgPrepTime, 1), // in minutes
-                'customer_ratings' => 4.5, // TODO: Implement rating system
+                'customer_ratings' => $customerRating,
                 'period' => $period,
             ];
 

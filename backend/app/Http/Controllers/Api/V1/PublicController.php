@@ -47,7 +47,6 @@ class PublicController extends Controller
             'social_media' => [
                 'facebook' => 'https://www.facebook.com/profile.php?id=100085413528378',
                 'instagram' => 'https://instagram.com/arbitercoffee.ph',
-                'twitter' => 'https://twitter.com/arbitercoffee',
                 'tiktok' => 'https://tiktok.com/@arbitercoffee.ph',
             ],
             'map_coordinates' => [
@@ -65,35 +64,10 @@ class PublicController extends Controller
      */
     public function getTeamMembers(): JsonResponse
     {
-        $teamMembers = SystemConfig::getValue('team_members', [
-            [
-                'id' => 1,
-                'name' => 'Juan Dela Cruz',
-                'position' => 'Head Barista',
-                'bio' => 'Passionate coffee enthusiast with 10+ years of experience in specialty coffee.',
-                'photo_url' => '/images/team/juan.jpg',
-                'specialties' => ['Espresso', 'Latte Art', 'Coffee Tasting'],
-                'order' => 1,
-            ],
-            [
-                'id' => 2,
-                'name' => 'Maria Santos',
-                'position' => 'Coffee Roaster',
-                'bio' => 'Expert in coffee roasting with a focus on single-origin beans.',
-                'photo_url' => '/images/team/maria.jpg',
-                'specialties' => ['Coffee Roasting', 'Bean Selection', 'Quality Control'],
-                'order' => 2,
-            ],
-            [
-                'id' => 3,
-                'name' => 'Carlos Reyes',
-                'position' => 'Customer Experience Manager',
-                'bio' => 'Dedicated to creating memorable coffee experiences for every customer.',
-                'photo_url' => '/images/team/carlos.jpg',
-                'specialties' => ['Customer Service', 'Coffee Education', 'Event Management'],
-                'order' => 3,
-            ],
-        ]);
+        $teamMembers = SystemConfig::getValue('team_members', []);
+        if (!is_array($teamMembers)) {
+            $teamMembers = [];
+        }
 
         // Sort by order
         usort($teamMembers, function ($a, $b) {
@@ -109,48 +83,10 @@ class PublicController extends Controller
      */
     public function getCompanyTimeline(): JsonResponse
     {
-        $timeline = SystemConfig::getValue('company_timeline', [
-            [
-                'id' => 1,
-                'year' => 2023,
-                'title' => 'The Beginning',
-                'description' => 'Arbiter Coffee Hub opened its doors in April 2023 with a vision to bring specialty coffee to the Philippines.',
-                'image_url' => '/images/timeline/2023.jpg',
-                'order' => 1,
-            ],
-            [
-                'id' => 2,
-                'year' => 2023,
-                'title' => 'Building the Menu',
-                'description' => 'Curated our signature drinks and food offerings, sourcing quality beans from local and international roasters.',
-                'image_url' => '/images/timeline/2023b.jpg',
-                'order' => 2,
-            ],
-            [
-                'id' => 3,
-                'year' => 2024,
-                'title' => 'Going Digital',
-                'description' => 'Launched our online ordering platform, making it easier for customers to enjoy Arbiter Coffee anywhere.',
-                'image_url' => '/images/timeline/2024.jpg',
-                'order' => 3,
-            ],
-            [
-                'id' => 4,
-                'year' => 2025,
-                'title' => 'Growing Community',
-                'description' => 'Expanded our team, introduced loyalty rewards, and built a community of coffee lovers around the brand.',
-                'image_url' => '/images/timeline/2025.jpg',
-                'order' => 4,
-            ],
-            [
-                'id' => 5,
-                'year' => 2026,
-                'title' => 'What\'s Next',
-                'description' => 'Continuing to grow — new products, new experiences, and an even stronger coffee community.',
-                'image_url' => '/images/timeline/2026.jpg',
-                'order' => 5,
-            ],
-        ]);
+        $timeline = SystemConfig::getValue('company_timeline', []);
+        if (!is_array($timeline)) {
+            $timeline = [];
+        }
 
         // Sort by order (chronological)
         usort($timeline, function ($a, $b) {

@@ -91,7 +91,7 @@ class PublicApiTest extends TestCase
                     'phone',
                     'email',
                     'address' => ['street', 'city', 'province', 'postal_code', 'country'],
-                    'social_media' => ['facebook', 'instagram', 'twitter'],
+                    'social_media' => ['facebook', 'instagram', 'tiktok'],
                     'map_coordinates' => ['latitude', 'longitude'],
                 ],
                 'message',
@@ -146,39 +146,17 @@ class PublicApiTest extends TestCase
     }
 
     /**
-     * Test getting team members with default values
+     * Test getting team members returns empty array when not configured (no mock data)
      */
     public function test_get_team_members_returns_default_values()
     {
         $response = $this->getJson('/api/v1/team-members');
 
         $response->assertStatus(200)
-            ->assertJsonStructure([
-                'success',
-                'data' => [
-                    '*' => [
-                        'id',
-                        'name',
-                        'position',
-                        'bio',
-                        'photo_url',
-                        'specialties',
-                        'order',
-                    ],
-                ],
-                'message',
-            ])
             ->assertJson([
                 'success' => true,
+                'data' => [],
             ]);
-
-        // Check that team members are sorted by order
-        $data = $response->json('data');
-        $this->assertGreaterThan(0, count($data));
-        
-        for ($i = 0; $i < count($data) - 1; $i++) {
-            $this->assertLessThanOrEqual($data[$i + 1]['order'], $data[$i]['order']);
-        }
     }
 
     /**
@@ -213,38 +191,17 @@ class PublicApiTest extends TestCase
     }
 
     /**
-     * Test getting company timeline with default values
+     * Test getting company timeline returns empty array when not configured (no mock data)
      */
     public function test_get_company_timeline_returns_default_values()
     {
         $response = $this->getJson('/api/v1/company-timeline');
 
         $response->assertStatus(200)
-            ->assertJsonStructure([
-                'success',
-                'data' => [
-                    '*' => [
-                        'id',
-                        'year',
-                        'title',
-                        'description',
-                        'image_url',
-                        'order',
-                    ],
-                ],
-                'message',
-            ])
             ->assertJson([
                 'success' => true,
+                'data' => [],
             ]);
-
-        // Check that timeline is sorted by order (chronological)
-        $data = $response->json('data');
-        $this->assertGreaterThan(0, count($data));
-        
-        for ($i = 0; $i < count($data) - 1; $i++) {
-            $this->assertLessThanOrEqual($data[$i + 1]['order'], $data[$i]['order']);
-        }
     }
 
     /**

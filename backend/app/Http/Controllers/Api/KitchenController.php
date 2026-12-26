@@ -45,12 +45,29 @@ class KitchenController extends BaseController
                 ", [$today->toDateString(), $today->toDateString()])
                 ->first();
 
+            $completedFoodToday = Order::whereIn('id', $foodOrderIds)
+                ->where('order_number', 'NOT LIKE', 'HOLD-%')
+                ->where('status', 'completed')
+                ->whereDate('updated_at', $today)
+                ->get(['created_at', 'prepared_at', 'completed_at']);
+
+            $prepMinutes = [];
+            foreach ($completedFoodToday as $order) {
+                $finishedAt = $order->prepared_at ?? $order->completed_at;
+                if ($finishedAt && $order->created_at) {
+                    $prepMinutes[] = max(0, (int) round(abs($order->created_at->diffInMinutes($finishedAt))));
+                }
+            }
+            $avgPrepLabel = count($prepMinutes) > 0
+                ? round(array_sum($prepMinutes) / count($prepMinutes)) . ' min'
+                : 'No data yet';
+
             $stats = [
                 'pending_orders' => (int) ($counts->pending_orders ?? 0),
                 'preparing_orders' => (int) ($counts->preparing_orders ?? 0),
                 'completed_today' => (int) ($counts->completed_today ?? 0),
                 'total_food_orders_today' => (int) ($counts->total_food_orders_today ?? 0),
-                'average_preparation_time' => '20 minutes',
+                'average_preparation_time' => $avgPrepLabel,
             ];
 
             return $this->sendResponse($stats, 'Kitchen dashboard statistics retrieved successfully');

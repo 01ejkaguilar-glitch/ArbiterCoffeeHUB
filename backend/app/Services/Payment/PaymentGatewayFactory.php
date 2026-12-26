@@ -18,9 +18,13 @@ class PaymentGatewayFactory
     {
         $g = strtolower($gateway);
 
-        // If running tests or PayPal SDK is missing, use the Null gateway for PayPal
-        if ($g === 'paypal' && (app()->environment('testing') || !class_exists(\PayPalCheckoutSdk\Core\SandboxEnvironment::class))) {
+        // Only use the mock Null gateway inside automated tests
+        if ($g === 'paypal' && app()->environment('testing')) {
             return new NullPaymentGateway();
+        }
+
+        if ($g === 'paypal' && !class_exists(\PayPalCheckoutSdk\Core\SandboxEnvironment::class)) {
+            throw new InvalidArgumentException('PayPal payment gateway is not available.');
         }
 
         return match($g) {

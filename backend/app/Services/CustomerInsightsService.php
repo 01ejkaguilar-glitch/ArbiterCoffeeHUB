@@ -434,8 +434,28 @@ class CustomerInsightsService
         $totalProducts = Product::where('is_available', true)->count();
         $diversityScore = ($uniqueProducts / max(1, $totalProducts)) * 100;
         
-        // 5. Interaction Level (10%) - placeholder, can be enhanced
-        $interactionScore = 50; // Default middle score
+        // 5. Interaction Level (10%) - computed from real engagement activity
+        $interactionScore = 0;
+        $hasTasteProfile = $user->tasteProfile()->exists()
+            || !empty($user->customerProfile?->taste_preferences);
+        if ($hasTasteProfile) {
+            $interactionScore += 25;
+        }
+        $favoritesCount = DB::table('product_favorites')->where('user_id', $customerId)->count();
+        $interactionScore += min(25, $favoritesCount * 5);
+
+        $stampsCount = DB::table('loyalty_stamps')
+            ->join('loyalty_cards', 'loyalty_stamps.loyalty_card_id', '=', 'loyalty_cards.id')
+            ->where('loyalty_cards.user_id', $customerId)
+            ->count();
+        $interactionScore += min(25, $stampsCount * 5);
+
+        $hasContactInteraction = DB::table('contacts')
+            ->whereRaw('LOWER(email) = ?', [strtolower((string) $user->email)])
+            ->exists();
+        if ($hasContactInteraction) {
+            $interactionScore += 25;
+        }
         
         // Calculate weighted CEI
         $cei = ($frequencyScore * 0.30) +

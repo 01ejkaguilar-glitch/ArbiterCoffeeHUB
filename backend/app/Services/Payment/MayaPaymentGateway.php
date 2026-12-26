@@ -34,7 +34,7 @@ class MayaPaymentGateway implements PaymentGatewayInterface
                 ],
                 'buyer' => [
                     'contact' => [
-                        'email' => $data['customer_email'] ?? 'customer@example.com',
+                        'email' => $data['customer_email'] ?? config('mail.from.address', 'arbitercoffee.ph@gmail.com'),
                     ],
                 ],
                 'redirectUrl' => [

@@ -126,13 +126,23 @@ class SystemConfigController extends BaseController
     {
         try {
             $contactInfo = SystemConfig::getValue('contact_info', [
-                'phone' => '+63 123 456 7890',
-                'email' => 'info@arbitercoffeeshop.com',
-                'address' => 'Arbiter Coffee Hub, Main Street, City',
+                'phone' => '0977 278 8903',
+                'email' => 'arbitercoffee.ph@gmail.com',
+                'address' => [
+                    'street' => 'Behind House, 146 Bagong Bayan 2',
+                    'city' => 'Bongabong',
+                    'province' => 'Oriental Mindoro',
+                    'postal_code' => '5211',
+                    'country' => 'Philippines',
+                ],
                 'social_media' => [
-                    'facebook' => 'https://facebook.com/arbitercoffee',
-                    'instagram' => 'https://instagram.com/arbitercoffee',
-                    'twitter' => 'https://twitter.com/arbitercoffee',
+                    'facebook' => 'https://www.facebook.com/profile.php?id=100085413528378',
+                    'instagram' => 'https://instagram.com/arbitercoffee.ph',
+                    'tiktok' => 'https://tiktok.com/@arbitercoffee.ph',
+                ],
+                'map_coordinates' => [
+                    'latitude' => 12.751724280270828,
+                    'longitude' => 121.48253475276138,
                 ],
             ]);
 
@@ -150,16 +160,9 @@ class SystemConfigController extends BaseController
     public function getTeamMembers()
     {
         try {
-            $team = SystemConfig::getValue('team_members', [
-                [
-                    'name' => 'John Doe',
-                    'position' => 'Master Barista',
-                    'bio' => 'With 10 years of experience...',
-                    'image' => '/images/team/john.jpg',
-                ],
-            ]);
+            $team = SystemConfig::getValue('team_members', []);
 
-            return $this->sendResponse($team, 'Team members retrieved successfully');
+            return $this->sendResponse(is_array($team) ? $team : [], 'Team members retrieved successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve team members', 500, ['error' => $e->getMessage()]);
         }
@@ -173,15 +176,9 @@ class SystemConfigController extends BaseController
     public function getCompanyTimeline()
     {
         try {
-            $timeline = SystemConfig::getValue('company_timeline', [
-                [
-                    'year' => '2020',
-                    'title' => 'Founded',
-                    'description' => 'Arbiter Coffee Hub was established...',
-                ],
-            ]);
+            $timeline = SystemConfig::getValue('company_timeline', []);
 
-            return $this->sendResponse($timeline, 'Company timeline retrieved successfully');
+            return $this->sendResponse(is_array($timeline) ? $timeline : [], 'Company timeline retrieved successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve company timeline', 500, ['error' => $e->getMessage()]);
         }
