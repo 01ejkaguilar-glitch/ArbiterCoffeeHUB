@@ -30,7 +30,9 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+        run: |
+          mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public/products
+          composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Run backend feature tests
         working-directory: backend
