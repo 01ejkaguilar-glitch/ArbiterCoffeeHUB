@@ -78,7 +78,12 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col items-center justify-between gap-3 py-6 pb-24 text-sm text-white/50 sm:flex-row lg:pb-6">
           <p>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</p>
-          <p>Made with ☕ in Oriental Mindoro</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a href="/privacy-policy" className="transition-colors hover:text-white">Privacy Policy</a>
+            <a href="/terms-of-service" className="transition-colors hover:text-white">Terms of Service</a>
+            <span className="hidden sm:inline" aria-hidden>·</span>
+            <span>Made with ☕ in Oriental Mindoro</span>
+          </div>
         </div>
       </div>
     </footer>

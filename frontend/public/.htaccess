@@ -12,6 +12,10 @@
     # Block hidden dotfiles (e.g. .env, .git) except .well-known
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
+    # Serve static crawler-readable legal pages directly (HTTP 200 without redirect)
+    RewriteRule ^privacy-policy/?$ /privacy-policy.html [L]
+    RewriteRule ^terms-of-service/?$ /terms-of-service.html [L]
+
     # Do not rewrite SSL validation or existing files/directories
     RewriteCond %{REQUEST_URI} !^/?\.well-known/
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -30,7 +34,7 @@
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.arbitercoffeeshop.com wss://api.arbitercoffeeshop.com https://accounts.google.com https://*.ingest.sentry.io; frame-src 'self' https://accounts.google.com https://maps.google.com https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'self'; upgrade-insecure-requests"
 
     # Never cache SPA shell or PWA service worker / manifest so updates apply immediately
-    <FilesMatch "^(index\.html|sw\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest)$">
+    <FilesMatch "^(index\.html|sw\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest|privacy-policy\.html|terms-of-service\.html)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
         Header set Pragma "no-cache"
         Header set Expires "0"
