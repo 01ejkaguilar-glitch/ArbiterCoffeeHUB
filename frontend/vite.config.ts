@@ -11,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'icons/*.png', 'assets/*.png', 'assets/*.svg', 'offline.html', 'push-sw.js'],
+      includeManifestIcons: false,
       manifest: {
         id: '/',
         name: 'Arbiter Coffee Hub',
@@ -46,6 +46,7 @@ export default defineConfig({
         importScripts: ['/push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         globIgnores: ['**/assets/arbiterlogo.png'],
+        dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
