@@ -1,0 +1,42 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Force HTTPS
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Block direct access to backend files via the main domain (public_html/api)
+    RewriteCond %{HTTP_HOST} ^(www\.)?arbitercoffeeshop\.com$ [NC]
+    RewriteRule ^api(/|$) - [F,L]
+
+    # Block hidden dotfiles (e.g. .env, .git) except .well-known
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # Do not rewrite SSL validation or existing files/directories
+    RewriteCond %{REQUEST_URI} !^/?\.well-known/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # SPA fallback to React Router entry point
+    RewriteRule ^ /index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Security headers
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    # Never cache SPA shell or PWA service worker / manifest so updates apply immediately
+    <FilesMatch "^(index\.html|sw\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </FilesMatch>
+
+    # Cache static hashed assets aggressively (excluding service workers)
+    <FilesMatch "\.(js|css|woff2|png|jpg|jpeg|webp|svg|ico)$">
+        SetEnvIf Request_URI "/(sw|push-sw|registerSW)\.js$" IS_SW=1
+        Header set Cache-Control "public, max-age=31536000, immutable" env=!IS_SW
+    </FilesMatch>
+</IfModule>

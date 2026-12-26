@@ -1,0 +1,212 @@
+name: Deploy to Hostinger
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Skip verification tests before deploying
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, mbstring, openssl, json, fileinfo, gd
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Run backend feature tests
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:ONLk7sP2MDZ2TR8BPIQ6++RkY1nLfG1/y1lFSsnzUhY=
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USERNAME: test
+          DB_PASSWORD: test
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+        run: |
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PushSubscriptionTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PublicApiTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditFixesTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ProductImageUploadTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/OrderAndCartFlowTest.php
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend typecheck and unit tests
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm test
+
+  deploy-frontend:
+    needs: verify
+    if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build production PWA
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.arbitercoffeeshop.com/api/v1' }}
+          VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY || '' }}
+          VITE_REVERB_HOST: ${{ vars.VITE_REVERB_HOST || '' }}
+          VITE_REVERB_PORT: ${{ vars.VITE_REVERB_PORT || '443' }}
+          VITE_REVERB_SCHEME: ${{ vars.VITE_REVERB_SCHEME || 'https' }}
+        run: npm run build
+
+      - name: Verify frontend build artifacts
+        working-directory: frontend
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+          test -f dist/sw.js
+          test -f dist/push-sw.js
+          test -f dist/manifest.webmanifest
+
+      - name: Configure SSH deploy key
+        env:
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HOSTINGER_SSH_KEY" > ~/.ssh/hostinger_deploy
+          chmod 600 ~/.ssh/hostinger_deploy
+
+      - name: Deploy frontend to Hostinger
+        env:
+          HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
+          HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
+          HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
+          HOSTINGER_FRONTEND_PATH: ${{ secrets.HOSTINGER_FRONTEND_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$HOSTINGER_HOST"
+          test -n "$HOSTINGER_USER"
+          test -n "$HOSTINGER_FRONTEND_PATH"
+          rsync -avz --delete \
+            --exclude='.well-known/' \
+            --exclude='api/' \
+            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new" \
+            frontend/dist/ \
+            "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_FRONTEND_PATH}/"
+
+  deploy-backend:
+    needs: verify
+    if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, openssl, json, fileinfo, gd
+
+      - name: Install production backend dependencies
+        working-directory: backend
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      - name: Configure SSH deploy key
+        env:
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HOSTINGER_SSH_KEY" > ~/.ssh/hostinger_deploy
+          chmod 600 ~/.ssh/hostinger_deploy
+
+      - name: Deploy backend to Hostinger
+        env:
+          HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
+          HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
+          HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
+          HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$HOSTINGER_HOST"
+          test -n "$HOSTINGER_USER"
+          test -n "$HOSTINGER_BACKEND_PATH"
+          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new \
+            "${HOSTINGER_USER}@${HOSTINGER_HOST}" "mkdir -p '${HOSTINGER_BACKEND_PATH}'"
+          rsync -avz --delete \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='storage/' \
+            --exclude='bootstrap/cache/*.php' \
+            --exclude='database/*.sqlite' \
+            --exclude='tests/' \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='public/storage' \
+            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new" \
+            backend/ \
+            "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_BACKEND_PATH}/"
+
+      - name: Run remote post-deploy Artisan commands
+        env:
+          HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
+          HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
+          HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
+          HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
+          HOSTINGER_PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN || 'php' }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new \
+            "${HOSTINGER_USER}@${HOSTINGER_HOST}" bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
+          set -euo pipefail
+          APP_DIR="$1"
+          PHP_BIN="$2"
+          cd "$APP_DIR"
+          mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public/products bootstrap/cache
+          if [ ! -f .env ]; then
+            echo "ERROR: Missing ${APP_DIR}/.env on Hostinger. Create it before running post-deploy commands."
+            exit 1
+          fi
+          if [ ! -L public/storage ] && [ ! -d public/storage ]; then
+            "$PHP_BIN" artisan storage:link
+          fi
+          "$PHP_BIN" artisan migrate --force
+          "$PHP_BIN" artisan optimize:clear
+          "$PHP_BIN" artisan optimize
+          EOF
