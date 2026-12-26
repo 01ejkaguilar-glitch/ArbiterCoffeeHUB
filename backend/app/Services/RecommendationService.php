@@ -277,7 +277,7 @@ class RecommendationService
             $keywords = ['coffee', 'beverage'];
         }
 
-        $recommendations = Product::where('is_available', true)
+        $matchedProducts = Product::where('is_available', true)
             ->where(function ($query) use ($keywords) {
                 foreach ($keywords as $keyword) {
                     $query->orWhere('name', 'like', "%{$keyword}%")
@@ -285,7 +285,16 @@ class RecommendationService
                 }
             })
             ->limit($limit)
-            ->get()
+            ->get();
+
+        if ($matchedProducts->isEmpty()) {
+            $matchedProducts = Product::where('is_available', true)
+                ->orderByDesc('created_at')
+                ->limit($limit)
+                ->get();
+        }
+
+        $recommendations = $matchedProducts
             ->map(function ($product) use ($hour) {
                 return [
                     'product' => $product,

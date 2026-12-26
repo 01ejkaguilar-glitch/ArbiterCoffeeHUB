@@ -22,7 +22,9 @@ jobs:
           php-version: '8.2'
           extensions: pdo_sqlite, mbstring, openssl, json
       - name: Install Composer dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+        run: |
+          mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public/products
+          composer install --no-interaction --prefer-dist --optimize-autoloader
       - name: PHP syntax check
         run: |
           php -l routes/web.php
