@@ -25,7 +25,7 @@ export function OpenStatusBadge({ variant = 'light', showDetail = true, classNam
 
   return (
     <span
-      className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset', styles[variant], className)}
+      className={cn('inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset', styles[variant], className)}
       aria-live="polite"
     >
       <span className="relative flex size-2">

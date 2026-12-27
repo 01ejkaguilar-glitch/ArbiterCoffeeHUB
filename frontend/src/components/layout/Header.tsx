@@ -1,19 +1,23 @@
-import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Award,
   Bell,
   Briefcase,
+  ChevronDown,
   Coffee,
   Home,
   Info,
   LayoutDashboard,
   Leaf,
+  LogOut,
   Mail,
   MapPin,
   Menu,
   Newspaper,
   Phone,
+  Receipt,
   ShoppingBag,
   User,
   X,
@@ -53,9 +57,12 @@ const NAV_ICONS: Record<string, typeof Home> = {
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
-  const { isAuthenticated, user, openAuthModal } = useAuth();
+  const { isAuthenticated, user, openAuthModal, logout } = useAuth();
   const { cart, openDrawer } = useCart();
   const { data: notifications = [] } = useNotifications();
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -68,7 +75,34 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+    setAccountMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [accountMenuOpen]);
+
+  const handleDesktopLogout = async () => {
+    setAccountMenuOpen(false);
+    await logout();
+    navigate('/', { replace: true });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -92,11 +126,13 @@ export function Header() {
           transparent ? 'bg-transparent' : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
         )}
       >
-      <div className="container-page flex h-16 items-center justify-between gap-4 lg:h-20">
-        <Logo variant={transparent ? 'white' : 'color'} />
+      <div className="container-page flex h-16 items-center justify-between gap-3 lg:h-20 xl:gap-4">
+        <div className="shrink-0">
+          <Logo variant={transparent ? 'white' : 'color'} />
+        </div>
 
         <nav aria-label="Primary" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-0.5 xl:gap-1">
             {NAV_LINKS.map((l) => (
               <li key={l.to}>
                 <NavLink
@@ -104,7 +140,7 @@ export function Header() {
                   end={l.end}
                   className={({ isActive }) =>
                     cn(
-                      'relative rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                      'relative inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-colors xl:px-3.5',
                       transparent ? 'text-white/85 hover:text-white' : 'text-ink-700 hover:text-brand-green-dark',
                       isActive && (transparent ? 'text-white' : 'text-brand-green-dark'),
                     )
@@ -114,7 +150,7 @@ export function Header() {
                     <>
                       {l.label}
                       {isActive && (
-                        <motion.span layoutId="nav-underline" className={cn('absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full', transparent ? 'bg-white' : 'bg-brand-green')} />
+                        <motion.span layoutId="nav-underline" className={cn('absolute inset-x-2.5 -bottom-0.5 h-0.5 rounded-full xl:inset-x-3', transparent ? 'bg-white' : 'bg-brand-green')} />
                       )}
                     </>
                   )}
@@ -124,7 +160,7 @@ export function Header() {
           </ul>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
           <OpenStatusBadge variant={transparent ? 'glass' : 'light'} showDetail={false} className="hidden xl:inline-flex" />
 
           <button
@@ -132,13 +168,13 @@ export function Header() {
             onClick={openDrawer}
             aria-label={`Open cart (${cart.total_items} items)`}
             className={cn(
-              'relative hidden size-10 items-center justify-center rounded-full transition-colors lg:inline-flex',
+              'relative hidden size-10 shrink-0 items-center justify-center rounded-full transition-colors lg:inline-flex',
               transparent ? 'text-white hover:bg-white/10' : 'text-brand-black hover:bg-ink-100',
             )}
           >
             <ShoppingBag className="size-5" aria-hidden />
             {cart.total_items > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex min-w-5 h-5 items-center justify-center rounded-full bg-brand-green px-1 text-[11px] font-bold text-white">
+              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1 text-[11px] font-bold text-white">
                 {cart.total_items > 99 ? '99+' : cart.total_items}
               </span>
             )}
@@ -146,48 +182,127 @@ export function Header() {
 
           {isAuthenticated ? (
             <>
-              {hasAnyRole(user, MANAGER_ROLES) && (
-                <ButtonLink
-                  to={defaultManagePath(user)}
-                  size="sm"
-                  variant={transparent ? 'light' : 'outline'}
-                  className="hidden md:inline-flex"
-                >
-                  Manage
-                </ButtonLink>
-              )}
-              {hasAnyRole(user, STAFF_ROLES) && (
-                <ButtonLink
-                  to={defaultStaffPath(user)}
-                  size="sm"
-                  variant={transparent ? 'light' : 'outline'}
-                  className="hidden md:inline-flex"
-                >
-                  <Briefcase className="size-4" aria-hidden /> Staff Ops
-                </ButtonLink>
-              )}
               <NavLink
                 to="/account/notifications"
                 aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
                 className={cn(
-                  'relative hidden size-10 items-center justify-center rounded-full transition-colors md:inline-flex',
+                  'relative hidden size-10 shrink-0 items-center justify-center rounded-full transition-colors md:inline-flex',
                   transparent ? 'text-white hover:bg-white/10' : 'text-brand-black hover:bg-ink-100',
                 )}
               >
                 <Bell className="size-5" aria-hidden />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 flex min-w-5 h-5 items-center justify-center rounded-full bg-brand-green px-1 text-[11px] font-bold text-white">
+                  <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1 text-[11px] font-bold text-white">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </NavLink>
-              <ButtonLink to="/account" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden md:inline-flex">
-                <User className="size-4" aria-hidden />
-                <span className="max-w-24 truncate">{user?.name.split(' ')[0] ?? 'Account'}</span>
-              </ButtonLink>
+
+              <div ref={accountMenuRef} className="relative hidden md:block">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  className={cn(
+                    'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold shadow-soft transition-colors',
+                    transparent
+                      ? 'bg-white text-brand-green-dark hover:bg-leaf-50'
+                      : 'bg-brand-green-dark text-white hover:bg-brand-green',
+                  )}
+                >
+                  <User className="size-4 shrink-0" aria-hidden />
+                  <span className="max-w-24 truncate">{user?.name.split(' ')[0] ?? 'Account'}</span>
+                  <ChevronDown
+                    className={cn('size-3.5 shrink-0 transition-transform', accountMenuOpen && 'rotate-180')}
+                    aria-hidden
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {accountMenuOpen && (
+                    <motion.div
+                      role="menu"
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute right-0 mt-2 w-60 rounded-2xl border border-ink-100 bg-white p-2 text-brand-black shadow-lift"
+                    >
+                      <div className="border-b border-ink-100 px-3 py-2">
+                        <p className="truncate text-sm font-bold text-brand-black">{user?.name}</p>
+                        <p className="truncate text-xs text-ink-500">{user?.email}</p>
+                      </div>
+
+                      <div className="py-1">
+                        <Link
+                          to="/account"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-leaf-50 hover:text-brand-green-dark"
+                        >
+                          <User className="size-4 text-brand-green-dark" aria-hidden /> My Account
+                        </Link>
+                        <Link
+                          to="/orders"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-leaf-50 hover:text-brand-green-dark"
+                        >
+                          <Receipt className="size-4 text-brand-green-dark" aria-hidden /> My Orders
+                        </Link>
+                        <Link
+                          to="/account/rewards"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-leaf-50 hover:text-brand-green-dark"
+                        >
+                          <Award className="size-4 text-brand-green-dark" aria-hidden /> Loyalty Card
+                        </Link>
+                      </div>
+
+                      {(hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                        <div className="border-t border-ink-100 py-1">
+                          {hasAnyRole(user, MANAGER_ROLES) && (
+                            <Link
+                              to={defaultManagePath(user)}
+                              role="menuitem"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-brand-green-dark transition-colors hover:bg-leaf-50"
+                            >
+                              <LayoutDashboard className="size-4" aria-hidden /> Management Console
+                            </Link>
+                          )}
+                          {hasAnyRole(user, STAFF_ROLES) && (
+                            <Link
+                              to={defaultStaffPath(user)}
+                              role="menuitem"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-brand-black transition-colors hover:bg-ink-100"
+                            >
+                              <Briefcase className="size-4" aria-hidden /> Staff Operations
+                            </Link>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="border-t border-ink-100 pt-1">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void handleDesktopLogout()}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                        >
+                          <LogOut className="size-4" aria-hidden /> Sign Out
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </>
           ) : (
-            <Button type="button" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden md:inline-flex" onClick={() => openAuthModal('login')}>
+            <Button type="button" size="sm" variant={transparent ? 'light' : 'primary'} className="hidden whitespace-nowrap md:inline-flex" onClick={() => openAuthModal('login')}>
               Sign In
             </Button>
           )}
