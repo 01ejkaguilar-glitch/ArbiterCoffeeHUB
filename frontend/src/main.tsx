@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { RealtimeProvider } from '@/context/RealtimeContext';
+import { ImpersonationBanner } from '@/components/system/ImpersonationBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initGlobalErrorHandlers } from '@/lib/monitoring';
 import { router } from '@/app/router';
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
           <RealtimeProvider>
             <CartProvider>
               <RouterProvider router={router} />
+              <ImpersonationBanner />
             </CartProvider>
           </RealtimeProvider>
         </AuthProvider>

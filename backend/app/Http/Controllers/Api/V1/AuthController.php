@@ -187,15 +187,35 @@ class AuthController extends BaseController
     public function logout(Request $request)
     {
         $user = $request->user();
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+        $tokenName = (string) ($token->name ?? '');
+        $token?->delete();
 
-        // Log logout for audit
-        app(AuditLogService::class)->logAuthEvent(
-            'logout',
-            $request,
-            $user,
-            true
-        );
+        if (str_starts_with($tokenName, 'impersonation:')) {
+            $parts = explode(':', $tokenName, 3);
+            app(AuditLogService::class)->record(
+                'security',
+                'impersonation_ended',
+                "Ended audited View As session for {$user->email}",
+                $request,
+                $user,
+                User::class,
+                $user->id,
+                [
+                    'actor_id' => isset($parts[1]) ? (int) $parts[1] : null,
+                    'reason' => $parts[2] ?? '',
+                ],
+                'info'
+            );
+        } else {
+            // Log logout for audit
+            app(AuditLogService::class)->logAuthEvent(
+                'logout',
+                $request,
+                $user,
+                true
+            );
+        }
 
         return $this->sendResponse(null, 'Logged out successfully');
     }
@@ -307,8 +327,21 @@ class AuthController extends BaseController
         $roles = $user->getRoleNames();
         $primaryRole = $roles->first() ?? 'customer';
 
+        $impersonation = null;
+        $token = $user->currentAccessToken();
+        $tokenName = (string) ($token->name ?? '');
+        if (str_starts_with($tokenName, 'impersonation:')) {
+            $parts = explode(':', $tokenName, 3);
+            $impersonation = [
+                'active' => true,
+                'actor_id' => isset($parts[1]) ? (int) $parts[1] : null,
+                'reason' => $parts[2] ?? '',
+                'expires_at' => $token->expires_at?->toISOString(),
+            ];
+        }
+
         return $this->sendResponse([
-            'user' => [
+            'user' => array_filter([
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
@@ -316,7 +349,8 @@ class AuthController extends BaseController
                 'roles' => $roles,
                 'permissions' => $user->getAllPermissions()->pluck('name'),
                 'profile_picture' => $user->customerProfile?->profile_picture,
-            ]
+                'impersonation' => $impersonation,
+            ], static fn ($v) => $v !== null),
         ]);
     }
 

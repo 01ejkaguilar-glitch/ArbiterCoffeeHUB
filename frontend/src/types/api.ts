@@ -78,6 +78,13 @@ export interface HomepageRecommendations {
   is_authenticated: boolean;
 }
 
+export interface AuthUserImpersonation {
+  active: boolean;
+  actor_id: number | null;
+  reason: string;
+  expires_at?: string | null;
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -86,6 +93,7 @@ export interface AuthUser {
   roles: string[];
   permissions?: string[];
   profile_picture?: string | null;
+  impersonation?: AuthUserImpersonation | null;
 }
 
 export interface AuthLoginResult {
@@ -919,4 +927,66 @@ export interface SystemStorageSummary {
   orphan_bytes: number;
   folders: SystemStorageFolder[];
   orphans: SystemStorageOrphan[];
+}
+
+/* ---------- System Administrator (Phase 3 — Advanced) ---------- */
+
+export interface SystemSecurityOverview {
+  auth_heatmap_7d: Array<{ date: string; succeeded: number; failed: number }>;
+  top_failed_ips: Array<{ ip_address: string; count: number }>;
+  top_targeted_emails: Array<{ email: string; count: number }>;
+  locked_accounts: Array<{
+    id: number;
+    name: string;
+    email: string;
+    failed_login_attempts: number;
+    locked_until: string | null;
+  }>;
+  fraud_alerts: {
+    cancelled_orders_30d: number;
+    cancelled_amount_30d: number;
+    stamp_threshold_cancellations: Array<{
+      id: number;
+      order_number: string;
+      order_type: string;
+      total_amount: number;
+      customer_email: string | null;
+      created_at: string | null;
+    }>;
+    staff_void_leaders: Array<{
+      user_id: number;
+      name: string;
+      email: string;
+      void_count: number;
+      void_amount: number;
+    }>;
+    rapid_stamp_cards: Array<{
+      loyalty_card_id: number;
+      card_number: string;
+      user_email: string;
+      stamp_day: string;
+      stamp_count: number;
+    }>;
+  };
+}
+
+export interface SystemPrivacyUser {
+  id: number;
+  name: string;
+  email: string;
+  roles: string[];
+  orders_count: number;
+  loyalty_cards_count: number;
+  is_deleted: boolean;
+  is_anonymized: boolean;
+  is_super_admin: boolean;
+  created_at: string | null;
+}
+
+export interface SystemBackupFile {
+  filename: string;
+  size_bytes: number;
+  created_at: string | null;
+  table_count?: number;
+  row_count?: number;
 }

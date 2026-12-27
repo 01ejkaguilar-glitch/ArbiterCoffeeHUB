@@ -545,6 +545,10 @@ public function getTastePreferences()
         try {
             /** @var User $user */
             $user = Auth::user();
+            $currentToken = $user->currentAccessToken();
+            if ($currentToken && str_starts_with((string) $currentToken->name, 'impersonation:')) {
+                return $this->sendForbidden('Password cannot be changed during an impersonation session.');
+            }
 
             if (!Hash::check($request->validated('current_password'), $user->password)) {
                 return $this->sendError('Current password is incorrect', 400);
@@ -581,6 +585,10 @@ public function getTastePreferences()
         try {
             /** @var User $user */
             $user = Auth::user();
+            $currentToken = $user->currentAccessToken();
+            if ($currentToken && str_starts_with((string) $currentToken->name, 'impersonation:')) {
+                return $this->sendForbidden('Account cannot be deactivated during an impersonation session.');
+            }
 
             // Verify password
             if (!Hash::check($request->validated('password'), $user->password)) {

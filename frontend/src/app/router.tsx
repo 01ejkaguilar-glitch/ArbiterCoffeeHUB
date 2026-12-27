@@ -67,6 +67,9 @@ const SystemControlsPage = lazy(() => import('@/pages/system/SystemControlsPage'
 const SystemRbacPage = lazy(() => import('@/pages/system/SystemRbacPage'));
 const SystemIntegrationsPage = lazy(() => import('@/pages/system/SystemIntegrationsPage'));
 const SystemDiagnosticsPage = lazy(() => import('@/pages/system/SystemDiagnosticsPage'));
+const SystemSecurityPage = lazy(() => import('@/pages/system/SystemSecurityPage'));
+const SystemPrivacyPage = lazy(() => import('@/pages/system/SystemPrivacyPage'));
+const SystemBackupsPage = lazy(() => import('@/pages/system/SystemBackupsPage'));
 
 function StaffIndexRedirect() {
   const { user } = useAuth();
@@ -269,6 +272,9 @@ export const router = createBrowserRouter([
       { path: 'rbac', element: <SystemRbacPage /> },
       { path: 'integrations', element: <SystemIntegrationsPage /> },
       { path: 'diagnostics', element: <SystemDiagnosticsPage /> },
+      { path: 'security', element: <SystemSecurityPage /> },
+      { path: 'privacy', element: <SystemPrivacyPage /> },
+      { path: 'backups', element: <SystemBackupsPage /> },
     ],
   },
 ]);

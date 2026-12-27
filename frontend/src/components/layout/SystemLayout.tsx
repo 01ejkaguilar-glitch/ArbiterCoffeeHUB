@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   Coffee,
+  DatabaseBackup,
   ExternalLink,
+  FileLock2,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -12,6 +14,7 @@ import {
   PlugZap,
   ScrollText,
   Shield,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Terminal,
@@ -30,6 +33,9 @@ const SYSTEM_LINKS = [
   { to: '/system/rbac', label: 'Roles & Permissions', pageTitle: 'RBAC Role & Permission Matrix', Icon: Shield },
   { to: '/system/integrations', label: 'Integrations', pageTitle: 'Integrations Status & Test Bench', Icon: PlugZap },
   { to: '/system/diagnostics', label: 'Logs, Jobs & Storage', pageTitle: 'Logs, Failed Jobs & Storage Hygiene', Icon: Terminal },
+  { to: '/system/security', label: 'Security & Fraud', pageTitle: 'Security & Fraud Anomaly Center', Icon: ShieldAlert },
+  { to: '/system/privacy', label: 'Privacy & View-As', pageTitle: 'RA 10173 Privacy & Audited View-As', Icon: FileLock2 },
+  { to: '/system/backups', label: 'Database Backups', pageTitle: 'On-Demand Database Snapshots', Icon: DatabaseBackup },
 ];
 
 function resolveMeta(pathname: string): { title: string } {

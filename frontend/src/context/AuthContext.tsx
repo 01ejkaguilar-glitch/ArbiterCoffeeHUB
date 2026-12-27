@@ -46,7 +46,11 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  startImpersonation: (nextToken: string, nextUser: AuthUser) => void;
+  exitImpersonation: () => Promise<void>;
 }
+
+const IMPERSONATOR_TOKEN_KEY = 'arbiter.impersonator.token';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -72,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
     setToken(null);
     setUser(null);
     queryClient.removeQueries({ queryKey: ['customer'] });
@@ -178,6 +183,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistAuth],
   );
 
+  const startImpersonation = useCallback((nextToken: string, nextUser: AuthUser) => {
+    const current = localStorage.getItem(TOKEN_KEY);
+    if (current && !sessionStorage.getItem(IMPERSONATOR_TOKEN_KEY)) {
+      sessionStorage.setItem(IMPERSONATOR_TOKEN_KEY, current);
+    }
+    localStorage.setItem(TOKEN_KEY, nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
+    queryClient.clear();
+  }, [queryClient]);
+
+  const exitImpersonation = useCallback(async () => {
+    const savedAdminToken = sessionStorage.getItem(IMPERSONATOR_TOKEN_KEY);
+    try {
+      if (localStorage.getItem(TOKEN_KEY)) {
+        await postData('/auth/logout', {});
+      }
+    } catch {
+      // Token may already be expired; still restore admin session
+    } finally {
+      sessionStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
+      queryClient.clear();
+      if (savedAdminToken) {
+        localStorage.setItem(TOKEN_KEY, savedAdminToken);
+        setToken(savedAdminToken);
+        try {
+          const data = await getData<{ user: AuthUser }>('/auth/user');
+          setUser(data.user);
+        } catch {
+          clearSession();
+        }
+      } else {
+        clearSession();
+      }
+    }
+  }, [clearSession, queryClient]);
+
   const logout = useCallback(async () => {
     try {
       if (localStorage.getItem(TOKEN_KEY)) {
@@ -210,6 +252,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refreshUser,
+        startImpersonation,
+        exitImpersonation,
       }}
     >
       {children}

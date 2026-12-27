@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\PublicController;
 use App\Http\Controllers\Api\V1\HealthCheckController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\SystemAdminController;
+use App\Http\Controllers\Api\V1\SystemAdvancedController;
 use App\Http\Controllers\Api\V1\SystemControlController;
 use App\Http\Controllers\Api\V1\FeaturedOriginController;
 use App\Http\Controllers\Api\CustomerController;
@@ -208,6 +209,21 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/storage', [SystemControlController::class, 'storageSummary']);
             Route::post('/storage/cleanup-orphans', [SystemControlController::class, 'cleanupOrphans']);
+
+            // Phase 3 — Advanced: Impersonation, Security/Fraud Center, RA 10173 Privacy, Backups
+            Route::post('/impersonate/{userId}', [SystemAdvancedController::class, 'impersonate'])->whereNumber('userId');
+
+            Route::get('/security', [SystemAdvancedController::class, 'securityOverview']);
+            Route::post('/security/users/{userId}/unlock', [SystemAdvancedController::class, 'unlockAccount'])->whereNumber('userId');
+
+            Route::get('/privacy/users', [SystemAdvancedController::class, 'privacyUsers']);
+            Route::get('/privacy/users/{userId}/export', [SystemAdvancedController::class, 'exportUserData'])->whereNumber('userId');
+            Route::post('/privacy/users/{userId}/anonymize', [SystemAdvancedController::class, 'anonymizeUser'])->whereNumber('userId');
+
+            Route::get('/backups', [SystemAdvancedController::class, 'listBackups']);
+            Route::post('/backups', [SystemAdvancedController::class, 'createBackup']);
+            Route::get('/backups/{filename}/download', [SystemAdvancedController::class, 'downloadBackup']);
+            Route::delete('/backups/{filename}', [SystemAdvancedController::class, 'deleteBackup']);
         });
 
         // Admin & Management Routes

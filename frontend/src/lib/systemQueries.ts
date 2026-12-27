@@ -1,19 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteData, getData, postData, putData } from '@/lib/api';
+import { api, deleteData, getData, postData, putData } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import type {
   ActiveSessionEntry,
   AuditLogEntry,
+  AuthUser,
   PaginatedResponse,
   PublicPlatformStatus,
+  SystemBackupFile,
   SystemFailedJobsResponse,
   SystemFeatureFlag,
   SystemIntegrationsStatus,
   SystemLogsResponse,
   SystemOverview,
+  SystemPrivacyUser,
   SystemRbacMatrix,
   SystemRbacPermission,
+  SystemSecurityOverview,
   SystemStorageSummary,
 } from '@/types/api';
 
@@ -286,5 +290,103 @@ export function useSystemControlMutations() {
     retryAllFailedJobs,
     deleteFailedJob,
     cleanupOrphans,
+  };
+}
+
+/* ---------- Phase 3 — Advanced Queries & Mutations ---------- */
+
+export function useSystemSecurity() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'security'],
+    queryFn: () => getData<SystemSecurityOverview>('/system/security'),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useSystemPrivacyUsers(filters: { search?: string; include_deleted?: boolean; page?: number }) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'privacy-users', filters],
+    queryFn: () =>
+      getData<PaginatedResponse<SystemPrivacyUser>>('/system/privacy/users', {
+        ...(filters.search?.trim() ? { search: filters.search.trim() } : {}),
+        ...(filters.include_deleted ? { include_deleted: 1 } : {}),
+        page: filters.page ?? 1,
+        per_page: 20,
+      }),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export function useSystemBackups() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'backups'],
+    queryFn: () => getData<SystemBackupFile[]>('/system/backups'),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export async function downloadSystemBackupBlob(filename: string): Promise<void> {
+  const res = await api.get<Blob>(`/system/backups/${encodeURIComponent(filename)}/download`, {
+    responseType: 'blob',
+  });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function useSystemAdvancedMutations() {
+  const queryClient = useQueryClient();
+
+  const invalidateSystem = () => {
+    void queryClient.invalidateQueries({ queryKey: ['system'] });
+  };
+
+  const impersonate = useMutation({
+    mutationFn: ({ userId, reason }: { userId: number; reason: string }) =>
+      postData<{ token: string; expires_at: string; user: AuthUser }>(`/system/impersonate/${userId}`, { reason }),
+  });
+
+  const unlockAccount = useMutation({
+    mutationFn: (userId: number) => postData(`/system/security/users/${userId}/unlock`),
+    onSuccess: invalidateSystem,
+  });
+
+  const exportUserData = useMutation({
+    mutationFn: (userId: number) => getData<Record<string, unknown>>(`/system/privacy/users/${userId}/export`),
+    onSuccess: invalidateSystem,
+  });
+
+  const anonymizeUser = useMutation({
+    mutationFn: ({ userId, confirmation, reason }: { userId: number; confirmation: string; reason: string }) =>
+      postData(`/system/privacy/users/${userId}/anonymize`, { confirmation, reason }),
+    onSuccess: invalidateSystem,
+  });
+
+  const createBackup = useMutation({
+    mutationFn: () => postData<SystemBackupFile>('/system/backups'),
+    onSuccess: invalidateSystem,
+  });
+
+  const deleteBackup = useMutation({
+    mutationFn: (filename: string) => deleteData(`/system/backups/${encodeURIComponent(filename)}`),
+    onSuccess: invalidateSystem,
+  });
+
+  return {
+    impersonate,
+    unlockAccount,
+    exportUserData,
+    anonymizeUser,
+    createBackup,
+    deleteBackup,
   };
 }
