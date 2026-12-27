@@ -83,10 +83,10 @@ export function BeanCard({ bean }: { bean: CoffeeBean }) {
     <article className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
       <div className="relative aspect-[16/10] overflow-hidden">
         <SmartImage src={assetUrl(bean.image_url)} alt={bean.name} kind="bean" label={bean.origin_country} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-        {bean.is_featured && <Badge tone="light" className="absolute top-4 left-4">★ Featured</Badge>}
+        {bean.is_featured && <Badge tone="dark" className="absolute top-4 left-4 bg-brand-black/85 backdrop-blur-xs">★ Featured</Badge>}
       </div>
       <div className="flex flex-1 flex-col p-6">
-        <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green-dark">
           <MapPin className="size-4" aria-hidden />
           {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
         </p>

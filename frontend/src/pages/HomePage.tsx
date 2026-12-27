@@ -58,10 +58,10 @@ function Hero() {
           </div>
 
           <h1 className="mt-5 text-4xl leading-[1.05] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">
-            Coffee worth <span className="italic text-brand-green">judging</span> for.
+            Coffee worth <span className="italic text-emerald-400">judging</span> for.
           </h1>
 
-          <p className="mt-5 max-w-xl text-base text-white/75 sm:mt-6 sm:text-xl">
+          <p className="mt-5 max-w-xl text-base text-white/85 sm:mt-6 sm:text-xl">
             Hand-crafted espresso, single-origin brews and good food in the heart of Bongabong. Dine in, take out, or have it delivered to your door.
           </p>
 
@@ -88,7 +88,7 @@ function Hero() {
               <div key={l}>
                 <dt className="sr-only">{l}</dt>
                 <dd className="font-display text-2xl font-bold text-white tabular-nums sm:text-3xl">{n}</dd>
-                <dd className="mt-1 text-xs text-white/60 sm:text-sm">{l}</dd>
+                <dd className="mt-1 text-xs text-white/80 sm:text-sm">{l}</dd>
               </div>
             ))}
           </dl>
@@ -131,6 +131,7 @@ function ServiceModes() {
   return (
     <section className="relative z-10 -mt-12">
       <div className="container-page">
+        <h2 className="sr-only">How to order</h2>
         <div className="grid gap-3 rounded-3xl bg-white p-3.5 shadow-lift ring-1 ring-ink-100 sm:gap-4 sm:p-6 md:grid-cols-3">
           {modes.map(({ Icon, title, text }) => (
             <div key={title} className="flex gap-3.5 rounded-2xl p-3.5 transition-colors hover:bg-leaf-50 sm:gap-4 sm:p-4">
@@ -276,7 +277,7 @@ function Story() {
             <GraduationCap className="size-6 shrink-0 text-emerald-300" />
             <p className="text-sm">
               <strong className="block">Barista training</strong>
-              <span className="text-xs text-white/65">Now accepting students</span>
+              <span className="text-xs text-white/80">Now accepting students</span>
             </p>
           </div>
         </div>
@@ -377,7 +378,7 @@ function VisitCta() {
           <div aria-hidden className="absolute -top-20 -right-20 size-80 rounded-full bg-brand-green opacity-40 blur-3xl" />
           <div className="relative grid gap-8 p-6 sm:gap-10 sm:p-12 lg:grid-cols-2 lg:p-16">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Come say hi</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/85">Come say hi</p>
               <h2 className="mt-3 text-3xl font-bold sm:text-4xl lg:text-5xl">
                 Your next favorite cup is waiting.
               </h2>
@@ -419,7 +420,7 @@ function VisitCta() {
             <div className="flex flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-brand-black/25 p-6 backdrop-blur sm:gap-8 sm:p-8">
               <div>
                 <h3 className="font-display text-2xl font-bold">Follow the brew</h3>
-                <p className="mt-2 text-sm text-white/75 sm:text-base">
+                <p className="mt-2 text-sm text-white/85 sm:text-base">
                   New drinks, promos and behind-the-bar moments — follow @arbitercoffee.ph.
                 </p>
               </div>

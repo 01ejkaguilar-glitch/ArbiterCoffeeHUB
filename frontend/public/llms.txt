@@ -1,0 +1,39 @@
+# Arbiter Coffee Shop
+
+> Specialty coffee shop in Bongabong, Oriental Mindoro, Philippines offering dine-in, take-out, local delivery, barista training, event catering (Arbiter Express), and a 10-stamp physical and digital loyalty card. Open Tuesday–Sunday, 9:00 AM–9:00 PM (closed Mondays).
+
+## Main Pages
+
+- [Home](https://arbitercoffeeshop.com/): Café overview, service modes (dine-in, take-out, delivery), digital loyalty card promo, featured menu, origins, and latest news.
+- [Menu](https://arbitercoffeeshop.com/menu): Full menu of espresso drinks, single-origin brews, non-coffee beverages, pastries, and food with prices in PHP.
+- [Our Beans](https://arbitercoffeeshop.com/beans): Featured coffee bean origins, regions, processing methods, elevations, varieties, and tasting notes.
+- [About](https://arbitercoffeeshop.com/about): The Arbiter Coffee Shop story, standards, team, and company timeline.
+- [News & Promos](https://arbitercoffeeshop.com/news): Latest shop announcements, seasonal releases, promos, and events.
+- [Visit Us](https://arbitercoffeeshop.com/visit): Store location in Bongabong, Oriental Mindoro, operating hours, directions, and amenities.
+- [Contact](https://arbitercoffeeshop.com/contact): Phone, email, social media links, and contact message form.
+- [Training & Catering Inquiries](https://arbitercoffeeshop.com/inquiries): Barista training applications, Arbiter Express event catering requests, and customer feedback.
+
+## Loyalty & Legal
+
+- [Loyalty Card Terms & Conditions](https://arbitercoffeeshop.com/loyalty-terms): Official rules for the 10-stamp loyalty card (₱600 minimum single receipt for 1 stamp, 5th stamp free Starter, 10th stamp free Coffee, 6-month validity, dine-in and take-out only).
+- [Privacy Policy](https://arbitercoffeeshop.com/privacy-policy): Data protection and Google Sign-In Limited Use disclosures under the Philippine Data Privacy Act (RA 10173).
+- [Terms of Service](https://arbitercoffeeshop.com/terms-of-service): Terms governing website, PWA, online ordering, accounts, and loyalty program usage.
+
+## Public API
+
+Read-only public JSON API hosted at `https://api.arbitercoffeeshop.com/api/v1`:
+
+- `GET /products`: Public product catalog and availability.
+- `GET /categories`: Menu categories.
+- `GET /coffee-beans`: Single-origin coffee beans list.
+- `GET /announcements`: Published news, events, and promos.
+- `GET /settings/public`: Public site settings.
+- `GET /settings/operating-hours`: Weekly operating schedule.
+- `GET /settings/contact-info`: Address, phone, email, map coordinates, and social media links.
+
+## Contact
+
+- Address: Bongabong, Oriental Mindoro 5211, Philippines
+- Phone: 0977 278 8903
+- Email: arbitercoffee.ph@gmail.com
+- Instagram: @arbitercoffee.ph

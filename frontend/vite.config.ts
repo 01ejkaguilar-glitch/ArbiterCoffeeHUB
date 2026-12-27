@@ -84,6 +84,7 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/api\//,
           /^\/sitemap\.xml$/,
+          /^\/llms\.txt$/,
           /^\/privacy-policy\/?$/,
           /^\/terms-of-service\/?$/,
           /^\/loyalty-terms\/?$/,

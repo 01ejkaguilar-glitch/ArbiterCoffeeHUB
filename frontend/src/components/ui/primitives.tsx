@@ -50,7 +50,7 @@ export function SmartImage({
         role="img"
         aria-label={alt}
         className={cn(
-          'relative flex items-center justify-center overflow-hidden bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green text-white',
+          'relative flex items-center justify-center overflow-hidden bg-linear-to-br from-brand-green-dark via-[#005a2f] to-[#004d28] text-white',
           className,
         )}
       >
@@ -64,7 +64,7 @@ export function SmartImage({
         </svg>
         <div className="relative flex flex-col items-center gap-2 px-4 text-center">
           <Icon className="size-10 opacity-90" strokeWidth={1.5} aria-hidden />
-          {label && <span className="font-display text-sm italic opacity-80">{label}</span>}
+          {label && <span className="font-display text-sm italic opacity-95">{label}</span>}
         </div>
       </div>
     );
