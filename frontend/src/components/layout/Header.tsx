@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
   Bell,
@@ -71,9 +70,12 @@ export function Header() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
+    const rafId = window.requestAnimationFrame(onScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -151,7 +153,7 @@ export function Header() {
                     <>
                       {l.label}
                       {isActive && (
-                        <motion.span layoutId="nav-underline" className={cn('absolute inset-x-2.5 -bottom-0.5 h-0.5 rounded-full xl:inset-x-3', transparent ? 'bg-white' : 'bg-brand-green')} />
+                        <span className={cn('absolute inset-x-2.5 -bottom-0.5 h-0.5 rounded-full transition-colors xl:inset-x-3', transparent ? 'bg-white' : 'bg-brand-green')} />
                       )}
                     </>
                   )}
@@ -220,16 +222,11 @@ export function Header() {
                   />
                 </button>
 
-                <AnimatePresence>
-                  {accountMenuOpen && (
-                    <motion.div
-                      role="menu"
-                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                      transition={{ duration: 0.14 }}
-                      className="absolute right-0 mt-2 w-60 rounded-2xl border border-ink-100 bg-white p-2 text-brand-black shadow-lift"
-                    >
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 animate-fade-up rounded-2xl border border-ink-100 bg-white p-2 text-brand-black shadow-lift"
+                  >
                       <div className="border-b border-ink-100 px-3 py-2">
                         <p className="truncate text-sm font-bold text-brand-black">{user?.name}</p>
                         <p className="truncate text-xs text-ink-500">{user?.email}</p>
@@ -307,9 +304,8 @@ export function Header() {
                           <LogOut className="size-4" aria-hidden /> Sign Out
                         </button>
                       </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                  </div>
+                )}
               </div>
             </>
           ) : (
@@ -332,28 +328,17 @@ export function Header() {
       </div>
       </header>
 
-      <AnimatePresence>
-        {open && (
-          <>
-            <motion.div
-              key="mobile-menu-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              onClick={() => setOpen(false)}
-              className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] z-40 bg-brand-black/35 backdrop-blur-[2px] lg:hidden"
-              aria-hidden
-            />
-            <motion.div
-              key="mobile-menu-card"
-              id="mobile-menu"
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="fixed inset-x-3 top-[calc(4.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] overflow-y-auto rounded-3xl border border-ink-100 bg-white p-4 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] lg:hidden"
-            >
+      {open && (
+        <>
+          <div
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] z-40 bg-brand-black/35 backdrop-blur-[2px] transition-opacity lg:hidden"
+            aria-hidden
+          />
+          <div
+            id="mobile-menu"
+            className="fixed inset-x-3 top-[calc(4.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] animate-fade-up overflow-y-auto rounded-3xl border border-ink-100 bg-white p-4 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] lg:hidden"
+          >
               <nav aria-label="Mobile" className="space-y-3">
                 {/* Top row: status + compact Call pill */}
                 <div className="flex items-center justify-between gap-2">
@@ -493,10 +478,9 @@ export function Header() {
                   <span className="truncate text-xs text-ink-500">Follow us</span>
                 </div>
               </nav>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+          </div>
+        </>
+      )}
     </>
   );
 }

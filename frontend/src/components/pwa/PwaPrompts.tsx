@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { Download, RefreshCw, Share, WifiOff, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/Button';
@@ -102,58 +101,51 @@ export function PwaPrompts() {
 
   return (
     <>
-      <AnimatePresence>
-        {!online && (
-          <motion.div
-            initial={{ y: -40, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -40, opacity: 0 }}
-            role="status"
-            className="fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] z-50 flex items-center justify-center gap-2 bg-brand-black px-4 py-2 text-sm text-white lg:top-20"
-          >
-            <WifiOff className="size-4" aria-hidden /> You're offline — showing saved menu and info.
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {!online && (
+        <div
+          role="status"
+          className="fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] z-50 flex animate-fade-up items-center justify-center gap-2 bg-brand-black px-4 py-2 text-sm text-white lg:top-20"
+        >
+          <WifiOff className="size-4" aria-hidden /> You're offline — showing saved menu and info.
+        </div>
+      )}
 
-      <AnimatePresence>
-        {needRefresh ? (
-          <motion.div key="update" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} role="alert" className={`${toast} bg-brand-black text-white`}>
-            <div className="flex items-center gap-3">
-              <RefreshCw className="size-5 shrink-0 text-brand-green" aria-hidden />
-              <p className="flex-1 text-sm">A new version of Arbiter Coffee is available.</p>
-              <Button size="sm" onClick={() => updateServiceWorker(true)}>Refresh</Button>
-              <button type="button" onClick={() => setNeedRefresh(false)} aria-label="Dismiss" className="rounded-full p-1 text-white/60 hover:text-white">
-                <X className="size-4" />
-              </button>
+      {needRefresh ? (
+        <div role="alert" className={`${toast} animate-fade-up bg-brand-black text-white`}>
+          <div className="flex items-center gap-3">
+            <RefreshCw className="size-5 shrink-0 text-brand-green" aria-hidden />
+            <p className="flex-1 text-sm">A new version of Arbiter Coffee is available.</p>
+            <Button size="sm" onClick={() => updateServiceWorker(true)}>Refresh</Button>
+            <button type="button" onClick={() => setNeedRefresh(false)} aria-label="Dismiss" className="rounded-full p-1 text-white/60 hover:text-white">
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : show ? (
+        <div role="dialog" aria-label="Install app" className={`${toast} animate-fade-up border border-ink-100 bg-white`}>
+          <div className="flex items-start gap-3">
+            <img src="/icons/mark-color.png" alt="" className="size-12 rounded-xl bg-leaf-50 object-contain p-1.5" />
+            <div className="flex-1">
+              <p className="font-semibold">Get the Arbiter Coffee app</p>
+              {ios ? (
+                <p className="mt-1 text-sm text-ink-500">
+                  Tap <Share className="inline size-4 align-text-bottom" aria-label="Share" /> then <strong>Add to Home Screen</strong>.
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-ink-500">Faster ordering, works offline, one tap from your home screen.</p>
+              )}
+              {!ios && (
+                <Button size="sm" className="mt-3" onClick={install}>
+                  <Download className="size-4" aria-hidden /> Install
+                </Button>
+              )}
             </div>
-          </motion.div>
-        ) : show ? (
-          <motion.div key="install" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} role="dialog" aria-label="Install app" className={`${toast} border border-ink-100 bg-white`}>
-            <div className="flex items-start gap-3">
-              <img src="/icons/mark-color.png" alt="" className="size-12 rounded-xl bg-leaf-50 object-contain p-1.5" />
-              <div className="flex-1">
-                <p className="font-semibold">Get the Arbiter Coffee app</p>
-                {ios ? (
-                  <p className="mt-1 text-sm text-ink-500">
-                    Tap <Share className="inline size-4 align-text-bottom" aria-label="Share" /> then <strong>Add to Home Screen</strong>.
-                  </p>
-                ) : (
-                  <p className="mt-1 text-sm text-ink-500">Faster ordering, works offline, one tap from your home screen.</p>
-                )}
-                {!ios && (
-                  <Button size="sm" className="mt-3" onClick={install}>
-                    <Download className="size-4" aria-hidden /> Install
-                  </Button>
-                )}
-              </div>
-              <button type="button" onClick={dismiss} aria-label="Dismiss" className="rounded-full p-1 text-ink-500 hover:bg-ink-100">
-                <X className="size-4" />
-              </button>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            <button type="button" onClick={dismiss} aria-label="Dismiss" className="rounded-full p-1 text-ink-500 hover:bg-ink-100">
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

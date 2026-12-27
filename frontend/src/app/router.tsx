@@ -1,14 +1,32 @@
-import { lazy } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, createBrowserRouter, useSearchParams } from 'react-router-dom';
 import { RequireAuth, RequireRole, useAuth, type AuthModalMode } from '@/context/AuthContext';
 import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
 import { PublicLayout } from '@/components/layout/PublicLayout';
-import { AccountLayout } from '@/components/layout/AccountLayout';
-import { StaffLayout } from '@/components/layout/StaffLayout';
-import { ManagementLayout } from '@/components/layout/ManagementLayout';
-import { SystemLayout } from '@/components/layout/SystemLayout';
 import { RouteErrorFallback } from '@/components/ErrorBoundary';
+import { Skeleton } from '@/components/ui/primitives';
 import HomePage from '@/pages/HomePage';
+
+// Protected layouts are code-split so public visitors never download staff/admin/system shells or motion.
+const AccountLayout = lazy(() => import('@/components/layout/AccountLayout').then((m) => ({ default: m.AccountLayout })));
+const StaffLayout = lazy(() => import('@/components/layout/StaffLayout').then((m) => ({ default: m.StaffLayout })));
+const ManagementLayout = lazy(() => import('@/components/layout/ManagementLayout').then((m) => ({ default: m.ManagementLayout })));
+const SystemLayout = lazy(() => import('@/components/layout/SystemLayout').then((m) => ({ default: m.SystemLayout })));
+
+function LazyShell({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page space-y-4 pt-24 pb-16" aria-busy="true" aria-label="Loading workspace">
+          <Skeleton className="h-10 w-56" />
+          <Skeleton className="h-64 rounded-3xl" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 // Home is eager for the fastest first paint; all other routes are code-split.
 const MenuPage = lazy(() => import('@/pages/MenuPage'));
@@ -126,7 +144,7 @@ export const router = createBrowserRouter([
 
       {
         path: 'account',
-        element: <RequireAuth><AccountLayout /></RequireAuth>,
+        element: <RequireAuth><LazyShell><AccountLayout /></LazyShell></RequireAuth>,
         children: [
           { index: true, element: <AccountDashboardPage /> },
           { path: 'rewards', element: <RewardsPage /> },
@@ -145,7 +163,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     element: (
       <RequireRole roles={STAFF_ROLES}>
-        <StaffLayout />
+        <LazyShell><StaffLayout /></LazyShell>
       </RequireRole>
     ),
     children: [
@@ -185,7 +203,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     element: (
       <RequireRole roles={MANAGER_ROLES}>
-        <ManagementLayout />
+        <LazyShell><ManagementLayout /></LazyShell>
       </RequireRole>
     ),
     children: [
@@ -261,7 +279,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     element: (
       <RequireRole roles={SUPER_ADMIN_ROLES}>
-        <SystemLayout />
+        <LazyShell><SystemLayout /></LazyShell>
       </RequireRole>
     ),
     children: [

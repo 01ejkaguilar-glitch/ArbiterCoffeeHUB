@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
@@ -33,13 +32,6 @@ import { summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
 import { excerpt, formatDate } from '@/lib/utils';
 
-const fadeUp = {
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-80px' },
-  transition: { duration: 0.5, ease: 'easeOut' },
-} as const;
-
 function Hero() {
   return (
     <section className="relative isolate overflow-hidden bg-brand-black text-white">
@@ -57,43 +49,23 @@ function Hero() {
 
       <div className="container-page grid min-h-[88svh] items-center gap-10 pt-24 pb-24 sm:min-h-svh sm:gap-12 sm:pt-28 lg:grid-cols-12 lg:pt-32">
         <div className="lg:col-span-7">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="flex flex-wrap items-center gap-2.5"
-          >
+          <div className="flex flex-wrap items-center gap-2.5">
             <OpenStatusBadge variant="glass" />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-semibold text-white/85 backdrop-blur-xs">
               <Sparkles className="size-3.5 text-emerald-300" aria-hidden />
               Bongabong, Oriental Mindoro
             </span>
-          </motion.div>
+          </div>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="mt-5 text-4xl leading-[1.05] font-bold sm:mt-6 sm:text-6xl lg:text-7xl"
-          >
+          <h1 className="mt-5 text-4xl leading-[1.05] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">
             Coffee worth <span className="italic text-brand-green">judging</span> for.
-          </motion.h1>
+          </h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="mt-5 max-w-xl text-base text-white/75 sm:mt-6 sm:text-xl"
-          >
+          <p className="mt-5 max-w-xl text-base text-white/75 sm:mt-6 sm:text-xl">
             Hand-crafted espresso, single-origin brews and good food in the heart of Bongabong. Dine in, take out, or have it delivered to your door.
-          </motion.p>
+          </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row"
-          >
+          <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row">
             <ButtonLink to="/menu" size="lg">
               Explore the Menu <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
@@ -105,14 +77,9 @@ function Hero() {
             >
               <MapPin className="size-4" aria-hidden /> Visit Us
             </ButtonLink>
-          </motion.div>
+          </div>
 
-          <motion.dl
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6 sm:mt-12 sm:gap-6 sm:pt-8"
-          >
+          <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6 sm:mt-12 sm:gap-6 sm:pt-8">
             {[
               ['6', 'Days a week'],
               ['12h', 'Daily service'],
@@ -124,15 +91,10 @@ function Hero() {
                 <dd className="mt-1 text-xs text-white/60 sm:text-sm">{l}</dd>
               </div>
             ))}
-          </motion.dl>
+          </dl>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="relative hidden lg:col-span-5 lg:block"
-        >
+        <div className="relative hidden lg:col-span-5 lg:block">
           <div className="relative mx-auto aspect-4/5 max-w-md">
             <div className="absolute inset-0 rotate-3 rounded-[2.5rem] bg-brand-green/30" />
             <SmartImage
@@ -154,7 +116,7 @@ function Hero() {
               <span className="text-sm font-semibold">Freshly brewed</span>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -191,10 +153,7 @@ function LoyaltyBanner() {
   return (
     <section className="pt-10 sm:pt-14">
       <div className="container-page">
-        <motion.div
-          {...fadeUp}
-          className="relative overflow-hidden rounded-3xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-5 shadow-soft sm:p-8"
-        >
+        <div className="relative overflow-hidden rounded-3xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-5 shadow-soft sm:p-8">
           <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
             <div className="flex items-start gap-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-green-dark text-white shadow-soft sm:size-14">
@@ -224,7 +183,7 @@ function LoyaltyBanner() {
               </ButtonLink>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -257,15 +216,13 @@ function SignatureMenu() {
           </div>
         ) : items.length ? (
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-            {items.map((p, i) => (
-              <motion.div
+            {items.map((p) => (
+              <div
                 key={p.id}
-                {...fadeUp}
-                transition={{ ...fadeUp.transition, delay: i * 0.04 }}
                 className="w-[70vw] max-w-xs shrink-0 snap-start sm:w-auto sm:max-w-none"
               >
                 <ProductCard product={p} />
-              </motion.div>
+              </div>
             ))}
           </div>
         ) : (
@@ -299,11 +256,7 @@ function FeaturedBeans() {
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {isLoading
             ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-96 rounded-3xl" />)
-            : data.slice(0, 3).map((b) => (
-                <motion.div key={b.id} {...fadeUp}>
-                  <BeanCard bean={b} />
-                </motion.div>
-              ))}
+            : data.slice(0, 3).map((b) => <BeanCard key={b.id} bean={b} />)}
         </div>
       </div>
     </section>
@@ -314,7 +267,7 @@ function Story() {
   return (
     <section className="section overflow-hidden">
       <div className="container-page grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-        <motion.div {...fadeUp} className="relative pb-6">
+        <div className="relative pb-6">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <SmartImage alt="Barista at work (photo coming soon)" label="Our baristas" className="aspect-3/4 rounded-3xl shadow-soft" />
             <SmartImage alt="Coffee beans (photo coming soon)" kind="bean" label="Our beans" className="mt-8 aspect-3/4 rounded-3xl shadow-soft sm:mt-12" />
@@ -326,9 +279,9 @@ function Story() {
               <span className="text-xs text-white/65">Now accepting students</span>
             </p>
           </div>
-        </motion.div>
+        </div>
 
-        <motion.div {...fadeUp}>
+        <div>
           <p className="eyebrow mb-3">Our story</p>
           <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">
             A local café with specialty standards.
@@ -358,7 +311,7 @@ function Story() {
               Training & events <ArrowRight className="size-4" />
             </ButtonLink>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -381,9 +334,8 @@ function LatestNews() {
         />
         <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
           {data.map((a) => (
-            <motion.article
+            <article
               key={a.id}
-              {...fadeUp}
               className="group overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift"
             >
               <Link to="/news" className="block">
@@ -407,7 +359,7 @@ function LatestNews() {
                   <p className="mt-2 text-sm text-ink-500">{excerpt(a.content, 120)}</p>
                 </div>
               </Link>
-            </motion.article>
+            </article>
           ))}
         </div>
       </div>

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Bell, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
@@ -183,35 +182,30 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   return (
     <RealtimeContext.Provider value={{ connected, configured: isReverbConfigured() }}>
       {children}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            role="status"
-            className="fixed right-4 bottom-20 z-50 flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl bg-brand-black p-4 text-white shadow-lift ring-1 ring-white/15 lg:bottom-6"
+      {toast && (
+        <div
+          role="status"
+          className="fixed right-4 bottom-20 z-50 flex w-80 max-w-[calc(100vw-2rem)] animate-fade-up items-start gap-3 rounded-2xl bg-brand-black p-4 text-white shadow-lift ring-1 ring-white/15 lg:bottom-6"
+        >
+          {toast.tone === 'warning' ? (
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-400" aria-hidden />
+          ) : (
+            <Bell className="mt-0.5 size-5 shrink-0 text-brand-green" aria-hidden />
+          )}
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold">{toast.title}</p>
+            <p className="mt-0.5 text-white/75">{toast.body}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="rounded-full p-1 text-white/60 hover:text-white"
           >
-            {toast.tone === 'warning' ? (
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-400" aria-hidden />
-            ) : (
-              <Bell className="mt-0.5 size-5 shrink-0 text-brand-green" aria-hidden />
-            )}
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="font-semibold">{toast.title}</p>
-              <p className="mt-0.5 text-white/75">{toast.body}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="Dismiss notification"
-              className="rounded-full p-1 text-white/60 hover:text-white"
-            >
-              <X className="size-4" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
     </RealtimeContext.Provider>
   );
 }

@@ -1,16 +1,20 @@
-import { Suspense, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { MobileTabBar } from './MobileTabBar';
-import { CartDrawer } from '@/components/cart/CartDrawer';
-import { AuthModal } from '@/components/auth/AuthModal';
 import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { LocalBusinessJsonLd } from '@/components/Seo';
 import { Skeleton } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
+import { useCart } from '@/context/CartContext';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { cn } from '@/lib/utils';
+
+// Lazy-load heavy interactive overlays (zod, react-hook-form, motion) only when opened.
+const CartDrawer = lazy(() => import('@/components/cart/CartDrawer').then((m) => ({ default: m.CartDrawer })));
+const AuthModal = lazy(() => import('@/components/auth/AuthModal').then((m) => ({ default: m.AuthModal })));
 
 const BANNER_STYLES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -46,10 +50,38 @@ function MaintenanceBanner() {
 
 function ScrollToTop() {
   const { pathname } = useLocation();
+  const didMountRef = useRef(false);
   useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [pathname]);
   return null;
+}
+
+function DeferredOverlays() {
+  const { authModalOpen } = useAuth();
+  const { isOpen, lastAddedName, cartError } = useCart();
+  const [searchParams] = useSearchParams();
+  const shouldMountAuth = authModalOpen || searchParams.has('auth');
+  const shouldMountCart = isOpen || Boolean(lastAddedName) || Boolean(cartError);
+
+  return (
+    <>
+      {shouldMountCart && (
+        <Suspense fallback={null}>
+          <CartDrawer />
+        </Suspense>
+      )}
+      {shouldMountAuth && (
+        <Suspense fallback={null}>
+          <AuthModal />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 function PageFallback() {
@@ -81,8 +113,7 @@ export function PublicLayout() {
       </main>
       <Footer />
       <MobileTabBar />
-      <CartDrawer />
-      <AuthModal />
+      <DeferredOverlays />
       <PwaPrompts />
     </div>
   );
