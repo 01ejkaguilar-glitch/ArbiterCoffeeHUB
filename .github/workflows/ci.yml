@@ -16,11 +16,11 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_sqlite, mbstring, openssl, json
+          extensions: pdo_sqlite, mbstring, openssl, json, fileinfo, gd
       - name: Install Composer dependencies
         run: |
           mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public/products
@@ -64,6 +64,11 @@ jobs:
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PushSubscriptionTest.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PublicApiTest.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditFixesTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ProductImageUploadTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/OrderAndCartFlowTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/SecurityHardeningTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/LoyaltyCardTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/GoogleAuthTest.php
 
   frontend:
     runs-on: ubuntu-latest
@@ -71,8 +76,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -89,6 +94,6 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/manifest.webmanifest
-          test -f dist/sw.js
+          test -f dist/sw-v2.js
           test -f dist/push-sw.js
           test -f dist/offline.html
