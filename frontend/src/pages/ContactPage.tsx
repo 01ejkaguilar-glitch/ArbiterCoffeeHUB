@@ -7,13 +7,20 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { SocialLinks } from '@/components/SocialLinks';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 import { useContactInfo } from '@/lib/queries';
 import { DEFAULT_CONTACT, formatAddress, mapsDirectionsUrl, toTelHref } from '@/config/brand';
 import { errorMessage, postData, validationErrors } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 const PH_PHONE_REGEX = /^(\+63|0)[0-9]{10}$/;
+
+const TOPICS: Array<{ id: 'general' | 'catering' | 'training' | 'feedback'; label: string }> = [
+  { id: 'general', label: 'General' },
+  { id: 'catering', label: 'Catering' },
+  { id: 'training', label: 'Training' },
+  { id: 'feedback', label: 'Feedback' },
+];
 
 const contactSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(255),
@@ -87,11 +94,11 @@ function QuickFeedbackCard() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:p-8">
+    <form onSubmit={handleSubmit} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8">
       <h3 className="font-display text-xl font-bold">Quick Feedback</h3>
       <p className="mt-1 text-sm text-ink-500">How was your recent visit or order?</p>
 
-      <div className="mt-4 flex items-center gap-1.5" role="group" aria-label="Star rating">
+      <div className="mt-4 flex items-center gap-1" role="group" aria-label="Star rating">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
@@ -99,16 +106,19 @@ function QuickFeedbackCard() {
             onClick={() => setRating(star)}
             aria-label={`Rate ${star} out of 5`}
             aria-pressed={rating === star}
-            className="flex size-11 items-center justify-center rounded-full transition-transform hover:scale-110"
+            className="flex size-11 items-center justify-center rounded-full transition-transform hover:scale-110 active:scale-95"
           >
             <Star
               className={cn(
-                'size-6 transition-colors',
-                star <= rating ? 'fill-brand-green text-brand-green' : 'text-ink-300',
+                'size-7 transition-colors',
+                star <= rating ? 'fill-amber-400 text-amber-400' : 'text-ink-300',
               )}
             />
           </button>
         ))}
+        {rating > 0 && (
+          <span className="ml-2 text-xs font-semibold text-ink-500 tabular-nums">{rating}/5</span>
+        )}
       </div>
 
       <Textarea
@@ -139,6 +149,8 @@ export default function ContactPage() {
     register,
     handleSubmit,
     setError,
+    setValue,
+    watch,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ContactFormValues>({
@@ -152,6 +164,8 @@ export default function ContactPage() {
       message: '',
     },
   });
+
+  const activeTopic = watch('inquiry_type');
 
   const onSubmit = async (values: ContactFormValues) => {
     setServerError(null);
@@ -195,11 +209,11 @@ export default function ContactPage() {
         description="Have a question about our beans, delivery area, or upcoming workshops? Drop us a line."
       />
 
-      <section className="section">
-        <div className="container-page grid gap-10 lg:grid-cols-12">
+      <section className="section pt-8 sm:pt-12">
+        <div className="container-page grid gap-6 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
             {submitted ? (
-              <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-8 sm:p-10">
+              <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
                 <CheckCircle2 className="size-12 text-brand-green-dark" aria-hidden />
                 <h2 className="mt-4 font-display text-3xl font-bold text-brand-black">Message received!</h2>
                 <p className="mt-3 text-ink-700">
@@ -213,7 +227,7 @@ export default function ContactPage() {
               <form
                 onSubmit={handleSubmit(onSubmit)}
                 noValidate
-                className="space-y-5 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:p-8"
+                className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
               >
                 <div>
                   <h2 className="font-display text-2xl font-bold">Send us a message</h2>
@@ -221,12 +235,33 @@ export default function ContactPage() {
                 </div>
 
                 {serverError && (
-                  <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     {serverError}
                   </div>
                 )}
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">Topic</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {TOPICS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setValue('inquiry_type', t.id, { shouldValidate: true })}
+                        className={cn(
+                          'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                          activeTopic === t.id
+                            ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                            : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
+                        )}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                   <Field label="Your Name" required error={errors.name?.message}>
                     {(p) => <Input {...p} {...register('name')} placeholder="Juan Dela Cruz" autoComplete="name" />}
                   </Field>
@@ -235,25 +270,14 @@ export default function ContactPage() {
                   </Field>
                 </div>
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                   <Field label="Mobile Number" hint="Optional (e.g. 09772788903)" error={errors.phone?.message}>
                     {(p) => <Input {...p} {...register('phone')} type="tel" placeholder="0977 278 8903" autoComplete="tel" />}
                   </Field>
-                  <Field label="Topic" required error={errors.inquiry_type?.message}>
-                    {(p) => (
-                      <Select {...p} {...register('inquiry_type')}>
-                        <option value="general">General Question</option>
-                        <option value="catering">Events & Catering</option>
-                        <option value="training">Barista Training</option>
-                        <option value="feedback">Feedback</option>
-                      </Select>
-                    )}
+                  <Field label="Subject" hint="Optional (min 5 chars)" error={errors.subject?.message}>
+                    {(p) => <Input {...p} {...register('subject')} placeholder="Delivery inquiry or question" />}
                   </Field>
                 </div>
-
-                <Field label="Subject" hint="Optional (min 5 characters if provided)" error={errors.subject?.message}>
-                  {(p) => <Input {...p} {...register('subject')} placeholder="Delivery inquiry or question" />}
-                </Field>
 
                 <Field label="Message" required error={errors.message?.message}>
                   {(p) => <Textarea {...p} {...register('message')} placeholder="How can we help you today?" />}
@@ -266,30 +290,41 @@ export default function ContactPage() {
             )}
           </div>
 
-          <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-3xl bg-brand-black p-6 text-white shadow-soft sm:p-8">
+          <div className="space-y-5 lg:col-span-5 lg:space-y-6">
+            <div className="rounded-3xl bg-linear-to-br from-brand-black to-[#0d2417] p-5 text-white shadow-soft sm:p-8">
               <h2 className="font-display text-2xl font-bold">Direct Contact</h2>
-              <ul className="mt-6 space-y-4 text-sm text-white/80">
+              <ul className="mt-5 space-y-3 text-sm text-white/85">
                 <li>
-                  <a href={mapsDirectionsUrl(contact.map_coordinates)} target="_blank" rel="noopener noreferrer" className="flex gap-3 hover:text-white">
-                    <MapPin className="mt-0.5 size-5 shrink-0 text-brand-green" aria-hidden />
+                  <a
+                    href={mapsDirectionsUrl(contact.map_coordinates)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex gap-3 rounded-xl bg-white/6 p-3 transition-colors hover:bg-white/12"
+                  >
+                    <MapPin className="mt-0.5 size-5 shrink-0 text-emerald-300" aria-hidden />
                     <span>{formatAddress(contact.address)}</span>
                   </a>
                 </li>
                 <li>
-                  <a href={toTelHref(contact.phone)} className="flex items-center gap-3 hover:text-white">
-                    <Phone className="size-5 shrink-0 text-brand-green" aria-hidden />
+                  <a
+                    href={toTelHref(contact.phone)}
+                    className="flex items-center gap-3 rounded-xl bg-white/6 p-3 transition-colors hover:bg-white/12"
+                  >
+                    <Phone className="size-5 shrink-0 text-emerald-300" aria-hidden />
                     {contact.phone}
                   </a>
                 </li>
                 <li>
-                  <a href={`mailto:${contact.email}`} className="flex items-center gap-3 break-all hover:text-white">
-                    <Mail className="size-5 shrink-0 text-brand-green" aria-hidden />
+                  <a
+                    href={`mailto:${contact.email}`}
+                    className="flex items-center gap-3 rounded-xl bg-white/6 p-3 break-all transition-colors hover:bg-white/12"
+                  >
+                    <Mail className="size-5 shrink-0 text-emerald-300" aria-hidden />
                     {contact.email}
                   </a>
                 </li>
               </ul>
-              <div className="mt-6 border-t border-white/10 pt-6">
+              <div className="mt-6 border-t border-white/10 pt-5">
                 <SocialLinks social={contact.social_media} />
               </div>
             </div>

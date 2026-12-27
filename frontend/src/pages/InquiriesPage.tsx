@@ -3,13 +3,27 @@ import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, GraduationCap, Send, Truck } from 'lucide-react';
+import { CheckCircle2, Coffee, GraduationCap, Send, Sparkles, Truck, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { errorMessage, postData, validationErrors } from '@/lib/api';
 import { cn } from '@/lib/utils';
+
+const EXPERIENCE_LEVELS = [
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'home_brewer', label: 'Home Brewer' },
+  { value: 'intermediate', label: 'Working Barista' },
+  { value: 'advanced', label: 'Café Owner' },
+] as const;
+
+const SCHEDULES = [
+  { value: 'weekday_morning', label: 'Weekday AM' },
+  { value: 'weekday_afternoon', label: 'Weekday PM' },
+  { value: 'weekend', label: 'Weekend' },
+  { value: 'flexible', label: 'Flexible' },
+] as const;
 
 const trainingSchema = z.object({
   full_name: z.string().trim().min(2, 'Full name is required.').max(255),
@@ -46,6 +60,8 @@ function BaristaTrainingForm() {
     register,
     handleSubmit,
     setError,
+    setValue,
+    watch,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<TrainingValues>({
@@ -60,6 +76,9 @@ function BaristaTrainingForm() {
       motivation: '',
     },
   });
+
+  const exp = watch('experience_level');
+  const sched = watch('preferred_schedule');
 
   const onSubmit = async (values: TrainingValues) => {
     setServerError(null);
@@ -78,7 +97,7 @@ function BaristaTrainingForm() {
 
   if (done) {
     return (
-      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-8 sm:p-10">
+      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
         <CheckCircle2 className="size-12 text-brand-green-dark" />
         <h2 className="mt-4 font-display text-3xl font-bold">Training inquiry submitted!</h2>
         <p className="mt-3 text-ink-700">
@@ -90,47 +109,80 @@ function BaristaTrainingForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:p-8">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
+    >
       <div>
         <h2 className="font-display text-2xl font-bold">Barista Training Inquiry</h2>
         <p className="mt-1 text-sm text-ink-500">Hands-on espresso extraction, milk steaming, latte art, and café workflow.</p>
       </div>
 
-      {serverError && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{serverError}</div>}
+      {serverError && (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {serverError}
+        </div>
+      )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
         <Field label="Full Name" required error={errors.full_name?.message}>
           {(p) => <Input {...p} {...register('full_name')} placeholder="Maria Santos" />}
         </Field>
         <Field label="Email Address" required error={errors.email?.message}>
           {(p) => <Input {...p} {...register('email')} type="email" placeholder="you@example.com" />}
         </Field>
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-3">
         <Field label="Phone Number" required error={errors.phone?.message}>
           {(p) => <Input {...p} {...register('phone')} type="tel" placeholder="0977 278 8903" />}
         </Field>
-        <Field label="Experience Level" required error={errors.experience_level?.message}>
-          {(p) => (
-            <Select {...p} {...register('experience_level')}>
-              <option value="beginner">Beginner (No experience)</option>
-              <option value="home_brewer">Home Brewer</option>
-              <option value="intermediate">Working Barista</option>
-              <option value="advanced">Advanced / Café Owner</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Preferred Schedule" required error={errors.preferred_schedule?.message}>
-          {(p) => (
-            <Select {...p} {...register('preferred_schedule')}>
-              <option value="weekday_morning">Weekday Morning</option>
-              <option value="weekday_afternoon">Weekday Afternoon</option>
-              <option value="weekend">Weekend</option>
-              <option value="flexible">Flexible</option>
-            </Select>
-          )}
-        </Field>
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">Experience Level *</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {EXPERIENCE_LEVELS.map((lv) => (
+            <button
+              key={lv.value}
+              type="button"
+              onClick={() => setValue('experience_level', lv.value, { shouldValidate: true })}
+              className={cn(
+                'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                exp === lv.value
+                  ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                  : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
+              )}
+            >
+              {lv.label}
+            </button>
+          ))}
+        </div>
+        {errors.experience_level?.message && (
+          <p className="mt-1 text-xs text-red-600">{errors.experience_level.message}</p>
+        )}
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">Preferred Schedule *</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {SCHEDULES.map((sc) => (
+            <button
+              key={sc.value}
+              type="button"
+              onClick={() => setValue('preferred_schedule', sc.value, { shouldValidate: true })}
+              className={cn(
+                'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                sched === sc.value
+                  ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                  : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
+              )}
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+        {errors.preferred_schedule?.message && (
+          <p className="mt-1 text-xs text-red-600">{errors.preferred_schedule.message}</p>
+        )}
       </div>
 
       <Field label="Coffee Background" hint="Optional" error={errors.background?.message}>
@@ -141,7 +193,7 @@ function BaristaTrainingForm() {
         {(p) => <Textarea {...p} {...register('motivation')} placeholder="What skills would you like to master?" className="min-h-24" />}
       </Field>
 
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" loading={isSubmitting} className="w-full sm:w-auto">
         <Send className="size-4" aria-hidden /> Submit Training Inquiry
       </Button>
     </form>
@@ -192,7 +244,7 @@ function ArbiterExpressForm() {
 
   if (done) {
     return (
-      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-8 sm:p-10">
+      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
         <CheckCircle2 className="size-12 text-brand-green-dark" />
         <h2 className="mt-4 font-display text-3xl font-bold">Arbiter Express inquiry received!</h2>
         <p className="mt-3 text-ink-700">
@@ -204,15 +256,23 @@ function ArbiterExpressForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:p-8">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
+    >
       <div>
         <h2 className="font-display text-2xl font-bold">Arbiter Express — Mobile Coffee Bar</h2>
         <p className="mt-1 text-sm text-ink-500">Bring specialty coffee and baristas to weddings, corporate events, and celebrations.</p>
       </div>
 
-      {serverError && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{serverError}</div>}
+      {serverError && (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {serverError}
+        </div>
+      )}
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
         <Field label="Full Name" required error={errors.full_name?.message}>
           {(p) => <Input {...p} {...register('full_name')} placeholder="Carlos Reyes" />}
         </Field>
@@ -224,7 +284,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
         <Field label="Event Date" required error={errors.event_date?.message}>
           {(p) => <Input {...p} {...register('event_date')} type="date" />}
         </Field>
@@ -236,7 +296,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
         <Field label="Event Location" required error={errors.location?.message}>
           {(p) => <Input {...p} {...register('location')} placeholder="Bongabong / Oriental Mindoro venue" />}
         </Field>
@@ -252,7 +312,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
         <Field label="Menu Preferences" hint="Optional" error={errors.menu_preferences?.message}>
           {(p) => <Input {...p} {...register('menu_preferences')} placeholder="Iced Spanish Latte, Matcha, Americano..." />}
         </Field>
@@ -265,7 +325,7 @@ function ArbiterExpressForm() {
         {(p) => <Textarea {...p} {...register('special_requests')} placeholder="Custom cup sleeves, dairy-free milk options, setup notes..." className="min-h-24" />}
       </Field>
 
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" loading={isSubmitting} className="w-full sm:w-auto">
         <Send className="size-4" aria-hidden /> Request Event Quote
       </Button>
     </form>
@@ -293,14 +353,14 @@ export default function InquiriesPage() {
         title="Training & Arbiter Express"
         description="Learn specialty coffee craft with our baristas or bring the Arbiter experience straight to your event."
       >
-        <div className="mt-8 inline-flex rounded-full bg-white/15 p-1 backdrop-blur" role="tablist" aria-label="Inquiry type">
+        <div className="mt-7 inline-flex w-full rounded-full bg-white/15 p-1 backdrop-blur sm:mt-8 sm:w-auto" role="tablist" aria-label="Inquiry type">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'training'}
             onClick={() => setTab('training')}
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors',
+              'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
               tab === 'training' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
@@ -312,7 +372,7 @@ export default function InquiriesPage() {
             aria-selected={tab === 'express'}
             onClick={() => setTab('express')}
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors',
+              'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
               tab === 'express' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
@@ -321,8 +381,34 @@ export default function InquiriesPage() {
         </div>
       </PageHero>
 
-      <section className="section">
-        <div className="container-page max-w-4xl">
+      <section className="section pt-8 sm:pt-12">
+        <div className="container-page max-w-4xl space-y-5">
+          {/* Quick Highlights Strip */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {(tab === 'training'
+              ? [
+                  { Icon: Coffee, title: 'Hands-on Bar Time', sub: 'Espresso, steaming & pour-over' },
+                  { Icon: Users, title: 'Small Batches', sub: 'Guided coaching with baristas' },
+                  { Icon: Sparkles, title: 'Certificate Ready', sub: 'Café workflow fundamentals' },
+                ]
+              : [
+                  { Icon: Truck, title: 'Full Mobile Setup', sub: 'We bring the bar to your venue' },
+                  { Icon: Coffee, title: 'Custom Drink Menu', sub: 'Hot, iced & non-coffee picks' },
+                  { Icon: Users, title: 'Any Event Size', sub: 'Weddings, corporate & parties' },
+                ]
+            ).map(({ Icon, title, sub }) => (
+              <div key={title} className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-brand-black">{title}</p>
+                  <p className="text-xs text-ink-500">{sub}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
           {tab === 'training' ? <BaristaTrainingForm /> : <ArbiterExpressForm />}
         </div>
       </section>

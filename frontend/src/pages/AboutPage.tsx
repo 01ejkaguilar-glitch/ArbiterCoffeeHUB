@@ -1,4 +1,4 @@
-import { Award, Coffee, Users } from 'lucide-react';
+import { Award, Coffee, MapPin, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { ButtonLink } from '@/components/ui/Button';
@@ -40,7 +40,15 @@ export default function AboutPage() {
         eyebrow="Our Story"
         title="Specialty coffee in Oriental Mindoro"
         description="Arbiter Coffee Shop was founded on a simple promise: thoughtful sourcing, careful brewing, and warm hospitality right here in Bongabong."
-      />
+      >
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Badge tone="light">
+            <MapPin className="size-3.5" aria-hidden /> Bongabong, Oriental Mindoro
+          </Badge>
+          <Badge tone="light">Dine-in · Take-out · Delivery</Badge>
+          <Badge tone="light">Barista Training & Mobile Bar</Badge>
+        </div>
+      </PageHero>
 
       <section className="section">
         <div className="container-page">
@@ -49,14 +57,17 @@ export default function AboutPage() {
             title="Our craft & values"
             align="center"
           />
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
             {VALUES.map(({ Icon, title, text }) => (
-              <div key={title} className="rounded-3xl border border-ink-100 bg-white p-8 shadow-soft">
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
+              <div
+                key={title}
+                className="group rounded-3xl border border-ink-100 bg-white p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:p-8"
+              >
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark transition-colors group-hover:bg-brand-green-dark group-hover:text-white">
                   <Icon className="size-6" aria-hidden />
                 </span>
                 <h3 className="mt-5 font-display text-2xl font-bold">{title}</h3>
-                <p className="mt-3 text-ink-500">{text}</p>
+                <p className="mt-2.5 text-sm leading-relaxed text-ink-500 sm:text-base">{text}</p>
               </div>
             ))}
           </div>
@@ -73,27 +84,41 @@ export default function AboutPage() {
             />
 
             {loadingTimeline ? (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-3xl" />)}
-              </div>
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {timeline.map((entry) => (
-                  <article key={entry.id} className="flex flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
-                    <SmartImage
-                      src={assetUrl(entry.image_url)}
-                      alt={entry.title}
-                      label={String(entry.year)}
-                      className="aspect-[16/9] w-full"
-                    />
-                    <div className="flex flex-1 flex-col p-6">
-                      <Badge tone="green" className="self-start">{entry.year}</Badge>
-                      <h3 className="mt-3 font-display text-xl font-bold">{entry.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-500">{entry.description}</p>
-                    </div>
-                  </article>
+              <div className="space-y-4">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-44 rounded-3xl" />
                 ))}
               </div>
+            ) : (
+              <ol className="relative space-y-6 border-l-2 border-brand-green/25 pl-6 sm:space-y-8 sm:pl-9">
+                {timeline.map((entry) => (
+                  <li key={entry.id} className="relative">
+                    <span
+                      aria-hidden
+                      className="absolute top-6 -left-[33px] flex size-4 items-center justify-center rounded-full border-2 border-white bg-brand-green-dark shadow-xs sm:-left-[45px] sm:size-5"
+                    />
+                    <article className="grid overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft md:grid-cols-12">
+                      <div className="md:col-span-5 lg:col-span-4">
+                        <SmartImage
+                          src={assetUrl(entry.image_url)}
+                          alt={entry.title}
+                          label={String(entry.year)}
+                          className="aspect-[16/9] h-full w-full md:aspect-auto"
+                        />
+                      </div>
+                      <div className="flex flex-col justify-center p-5 sm:p-7 md:col-span-7 lg:col-span-8">
+                        <Badge tone="green" className="self-start tabular-nums">
+                          {entry.year}
+                        </Badge>
+                        <h3 className="mt-3 font-display text-xl font-bold sm:text-2xl">{entry.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-ink-500 sm:text-base">
+                          {entry.description}
+                        </p>
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
         </section>
@@ -109,27 +134,36 @@ export default function AboutPage() {
             />
 
             {loadingTeam ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-96 rounded-3xl" />)}
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-96 rounded-3xl" />
+                ))}
               </div>
             ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
                 {team.map((member) => (
-                  <article key={member.id} className="flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft">
-                    <SmartImage
-                      src={assetUrl(member.photo_url)}
-                      alt={member.name}
-                      label={member.position}
-                      className="aspect-[4/3] w-full"
-                    />
-                    <div className="flex flex-1 flex-col p-6">
+                  <article
+                    key={member.id}
+                    className="group flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-lift"
+                  >
+                    <div className="overflow-hidden">
+                      <SmartImage
+                        src={assetUrl(member.photo_url)}
+                        alt={member.name}
+                        label={member.position}
+                        className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-5 sm:p-6">
                       <p className="eyebrow text-[11px]">{member.position}</p>
                       <h3 className="mt-1.5 font-display text-2xl font-bold">{member.name}</h3>
-                      {member.bio && <p className="mt-3 text-sm text-ink-500">{member.bio}</p>}
+                      {member.bio && <p className="mt-2.5 text-sm leading-relaxed text-ink-500">{member.bio}</p>}
                       {member.specialties && member.specialties.length > 0 && (
-                        <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                        <div className="mt-auto flex flex-wrap gap-1.5 pt-5">
                           {member.specialties.map((spec) => (
-                            <Badge key={spec} tone="green">{spec}</Badge>
+                            <Badge key={spec} tone="green">
+                              {spec}
+                            </Badge>
                           ))}
                         </div>
                       )}
@@ -143,9 +177,13 @@ export default function AboutPage() {
       )}
 
       <section className="section bg-ink-50">
-        <div className="container-page flex flex-wrap items-center justify-center gap-4">
-          <ButtonLink to="/visit" size="lg">Visit Us in Bongabong</ButtonLink>
-          <ButtonLink to="/inquiries" variant="outline" size="lg">Train or Book Arbiter Express</ButtonLink>
+        <div className="container-page flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+          <ButtonLink to="/visit" size="lg" className="w-full sm:w-auto">
+            Visit Us in Bongabong
+          </ButtonLink>
+          <ButtonLink to="/inquiries" variant="outline" size="lg" className="w-full sm:w-auto">
+            Train or Book Arbiter Express
+          </ButtonLink>
         </div>
       </section>
     </>

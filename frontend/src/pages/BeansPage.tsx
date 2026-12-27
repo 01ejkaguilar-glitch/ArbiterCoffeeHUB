@@ -4,7 +4,7 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { BeanCard } from '@/components/Cards';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { EmptyState, Skeleton } from '@/components/ui/primitives';
+import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useCoffeeBeans } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -13,12 +13,14 @@ export default function BeansPage() {
   const [search, setSearch] = useState('');
   const [origin, setOrigin] = useState<string>('all');
 
-  const origins = useMemo(() => {
-    const set = new Set<string>();
+  const originCounts = useMemo(() => {
+    const map = new Map<string, number>();
     for (const b of beans) {
-      if (b.origin_country) set.add(b.origin_country);
+      if (b.origin_country) {
+        map.set(b.origin_country, (map.get(b.origin_country) ?? 0) + 1);
+      }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [beans]);
 
   const filtered = useMemo(() => {
@@ -45,75 +47,107 @@ export default function BeansPage() {
         title="Beans with a story"
         description="From Philippine highlands to celebrated global origins — discover the roasts behind your cup."
       >
-        <div className="relative mt-8 max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by origin, tasting note, or process..."
-            aria-label="Search coffee beans"
-            className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-white/70 hover:bg-white/15 hover:text-white"
-            >
-              <X className="size-4" />
-            </button>
+        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center">
+          <div className="relative max-w-md flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by origin, tasting note, or process..."
+              aria-label="Search coffee beans"
+              className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:text-base"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-white/70 hover:bg-white/15 hover:text-white"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          {!isLoading && beans.length > 0 && (
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">
+              <Leaf className="size-3.5 text-emerald-300" aria-hidden />
+              {beans.length} {beans.length === 1 ? 'origin' : 'origins & blends'}
+            </span>
           )}
         </div>
       </PageHero>
 
-      <section className="section">
+      <section className="section pt-8 sm:pt-12">
         <div className="container-page">
-          {origins.length > 0 && (
-            <div className="no-scrollbar mb-8 flex items-center gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Filter by origin country">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={origin === 'all'}
-                onClick={() => setOrigin('all')}
-                className={cn(
-                  'min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
-                  origin === 'all'
-                    ? 'bg-brand-green-dark text-white shadow-soft'
-                    : 'bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
-                )}
-              >
-                All Origins
-              </button>
-              {origins.map((country) => (
+          {originCounts.length > 0 && (
+            <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by origin country">
                 <button
-                  key={country}
                   type="button"
                   role="tab"
-                  aria-selected={origin === country}
-                  onClick={() => setOrigin(country)}
+                  aria-selected={origin === 'all'}
+                  onClick={() => setOrigin('all')}
                   className={cn(
-                    'min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
-                    origin === country
-                      ? 'bg-brand-green-dark text-white shadow-soft'
-                      : 'bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
+                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                    origin === 'all'
+                      ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
+                      : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
                   )}
                 >
-                  {country}
+                  All Origins
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                      origin === 'all' ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
+                    )}
+                  >
+                    {beans.length}
+                  </span>
                 </button>
-              ))}
+                {originCounts.map(([country, count]) => (
+                  <button
+                    key={country}
+                    type="button"
+                    role="tab"
+                    aria-selected={origin === country}
+                    onClick={() => setOrigin(country)}
+                    className={cn(
+                      'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                      origin === country
+                        ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
+                        : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
+                    )}
+                  >
+                    {country}
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                        origin === country ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {!isLoading && (
+                <Badge tone="muted" className="w-fit shrink-0 tabular-nums">
+                  Showing {filtered.length} of {beans.length}
+                </Badge>
+              )}
             </div>
           )}
 
           {isLoading ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-96 rounded-3xl" />
               ))}
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {filtered.map((bean) => (
                 <BeanCard key={bean.id} bean={bean} />
               ))}
@@ -137,19 +171,21 @@ export default function BeansPage() {
             />
           )}
 
-          <div className="mt-16 flex flex-col items-start justify-between gap-6 rounded-3xl bg-brand-black p-8 text-white sm:flex-row sm:items-center sm:p-10">
+          <div className="mt-14 flex flex-col items-start justify-between gap-6 rounded-3xl bg-linear-to-br from-brand-black via-brand-black to-brand-green-dark p-6 text-white shadow-soft sm:mt-16 sm:flex-row sm:items-center sm:p-10">
             <div>
-              <p className="eyebrow text-brand-green">Learn the craft</p>
-              <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Want to learn how we dial in these beans?</h2>
-              <p className="mt-2 max-w-xl text-white/70">
+              <p className="eyebrow text-emerald-300">Learn the craft</p>
+              <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
+                Want to learn how we dial in these beans?
+              </h2>
+              <p className="mt-2 max-w-xl text-sm text-white/75 sm:text-base">
                 Join our hands-on barista training sessions or explore drinks brewed from these origins.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink to="/inquiries?tab=training">
+            <div className="flex w-full flex-wrap gap-3 sm:w-auto sm:shrink-0">
+              <ButtonLink to="/inquiries?tab=training" className="flex-1 sm:flex-initial">
                 Barista Training <ArrowRight className="size-4" aria-hidden />
               </ButtonLink>
-              <ButtonLink to="/menu" variant="light">
+              <ButtonLink to="/menu" variant="light" className="flex-1 sm:flex-initial">
                 View Menu
               </ButtonLink>
             </div>

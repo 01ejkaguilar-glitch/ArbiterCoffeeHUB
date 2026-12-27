@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, AlertTriangle, Bike, Banknote, Clock, MapPin, Plus, ShoppingBag, Smartphone, Store } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Banknote,
+  Bike,
+  Briefcase,
+  Check,
+  ChevronDown,
+  Clock,
+  Copy,
+  Home,
+  MapPin,
+  Plus,
+  ShoppingBag,
+  Smartphone,
+  Store,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { useOpenStatus } from '@/components/OpenStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 import { EmptyState, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
@@ -20,6 +36,14 @@ const ORDER_TYPES: Array<{ value: OrderType; label: string; desc: string; Icon: 
   { value: 'take-out', label: 'Take-out', desc: 'Pick up at counter', Icon: ShoppingBag },
   { value: 'delivery', label: 'Delivery', desc: '+₱50 in Bongabong', Icon: Bike },
 ];
+
+const ADDR_TYPES: Array<{ id: 'home' | 'work' | 'other'; label: string; Icon: typeof Home }> = [
+  { id: 'home', label: 'Home', Icon: Home },
+  { id: 'work', label: 'Work', Icon: Briefcase },
+  { id: 'other', label: 'Other', Icon: MapPin },
+];
+
+const GCASH_NUMBER = '0977 278 8903';
 
 export default function CheckoutPage() {
   const { cart, clearCart } = useCart();
@@ -48,7 +72,9 @@ export default function CheckoutPage() {
   const [customTime, setCustomTime] = useState('09:30');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [gcashRef, setGcashRef] = useState('');
+  const [copiedGcash, setCopiedGcash] = useState(false);
   const [notes, setNotes] = useState('');
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +94,17 @@ export default function CheckoutPage() {
 
   const deliveryFee = orderType === 'delivery' ? 50 : 0;
   const total = cart.subtotal + deliveryFee;
+  const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
+
+  const handleCopyGcash = async () => {
+    try {
+      await navigator.clipboard.writeText(GCASH_NUMBER.replace(/\s+/g, ''));
+      setCopiedGcash(true);
+      window.setTimeout(() => setCopiedGcash(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,12 +202,71 @@ export default function CheckoutPage() {
   return (
     <>
       <Seo title="Checkout" path="/checkout" />
-      <PageHero eyebrow="Order Online" title="Checkout" description="Confirm how you'd like your order prepared and paid." />
+      <PageHero eyebrow="Order Online" title="Checkout" description="Confirm how you'd like your order prepared and paid.">
+        <div className="mt-6 flex flex-wrap items-center gap-2 text-xs font-semibold text-white/85">
+          {['1. Order Type', '2. Timing', '3. Payment'].map((step, i) => (
+            <span key={step} className="inline-flex items-center gap-2">
+              <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">{step}</span>
+              {i < 2 && <span className="text-white/40">→</span>}
+            </span>
+          ))}
+        </div>
+      </PageHero>
 
-      <section className="section">
+      <section className="section pb-28 lg:pb-20">
         <div className="container-page">
-          <form onSubmit={handlePlaceOrder} className="grid gap-8 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-7">
+          {/* Collapsible Mobile Order Summary */}
+          <div className="mb-5 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileSummaryOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+              aria-expanded={mobileSummaryOpen}
+            >
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="size-4 text-brand-green-dark" aria-hidden />
+                <span className="text-sm font-semibold text-brand-black">
+                  Order Summary ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+                </span>
+                <ChevronDown
+                  className={cn('size-4 text-ink-400 transition-transform', mobileSummaryOpen && 'rotate-180')}
+                  aria-hidden
+                />
+              </div>
+              <span className="font-display text-lg font-bold text-brand-green-dark tabular-nums">
+                {formatPrice(total)}
+              </span>
+            </button>
+            {mobileSummaryOpen && (
+              <div className="border-t border-ink-100 px-4 pb-4">
+                <ul className="divide-y divide-ink-100">
+                  {cart.items.map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <span className="truncate text-ink-700">
+                        <strong className="text-brand-black">{item.quantity}×</strong> {item.product?.name}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {formatPrice(item.unit_price * item.quantity)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <dl className="mt-2 space-y-1 border-t border-ink-100 pt-2.5 text-xs">
+                  <div className="flex justify-between text-ink-500">
+                    <dt>Subtotal</dt>
+                    <dd className="tabular-nums">{formatPrice(cart.subtotal)}</dd>
+                  </div>
+                  <div className="flex justify-between text-ink-500">
+                    <dt>Delivery Fee</dt>
+                    <dd className="tabular-nums">{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </div>
+
+          <form id="checkout-form" onSubmit={handlePlaceOrder} className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+            <div className="space-y-5 lg:col-span-7 lg:space-y-6">
               {!onlineOrderingEnabled && (
                 <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
@@ -181,15 +277,15 @@ export default function CheckoutPage() {
                 </div>
               )}
               {error && (
-                <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                   {error}
                 </div>
               )}
 
               {/* Order Type */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
                 <h2 className="font-display text-xl font-bold">1. How would you like your order?</h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
                   {ORDER_TYPES.map(({ value, label, desc, Icon }) => {
                     const disabled = value === 'delivery' && !deliveryEnabled;
                     const active = orderType === value;
@@ -200,23 +296,25 @@ export default function CheckoutPage() {
                         disabled={disabled}
                         onClick={() => setOrderType(value)}
                         className={cn(
-                          'flex flex-col items-start rounded-2xl border p-4 text-left transition-all',
+                          'flex flex-col items-start rounded-2xl border p-3 text-left transition-all sm:p-4',
                           disabled && 'cursor-not-allowed opacity-55',
                           active
                             ? 'border-brand-green-dark bg-leaf-50 ring-2 ring-brand-green-dark/20'
                             : 'border-ink-200 hover:border-brand-green-dark',
                         )}
                       >
-                        <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex w-full items-center justify-between gap-1">
                           <Icon className={cn('size-5', active ? 'text-brand-green-dark' : 'text-ink-500')} aria-hidden />
                           {disabled && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                              Paused
+                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
+                              Off
                             </span>
                           )}
                         </div>
-                        <span className="mt-2.5 font-semibold text-brand-black">{label}</span>
-                        <span className="text-xs text-ink-500">{disabled ? 'Temporarily unavailable' : desc}</span>
+                        <span className="mt-2 text-sm font-semibold text-brand-black sm:text-base">{label}</span>
+                        <span className="hidden text-xs text-ink-500 sm:block">
+                          {disabled ? 'Temporarily unavailable' : desc}
+                        </span>
                       </button>
                     );
                   })}
@@ -225,8 +323,8 @@ export default function CheckoutPage() {
 
               {/* Delivery Address */}
               {orderType === 'delivery' && (
-                <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="font-display text-xl font-bold">Delivery Address (Bongabong)</h2>
                     <Button type="button" variant="outline" size="sm" onClick={() => setShowNewAddress((v) => !v)}>
                       <Plus className="size-4" aria-hidden /> {showNewAddress ? 'Cancel' : 'Add Address'}
@@ -252,11 +350,11 @@ export default function CheckoutPage() {
                             )}
                           >
                             <MapPin className="mt-0.5 size-5 shrink-0 text-brand-green-dark" aria-hidden />
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-xs font-semibold uppercase tracking-wider text-brand-green">
                                 {addr.type} {addr.is_default && '· Default'}
                               </p>
-                              <p className="mt-0.5 font-medium text-brand-black">
+                              <p className="mt-0.5 text-sm font-medium text-brand-black">
                                 {addr.street}, {addr.city}, {addr.postal_code} {addr.province}
                               </p>
                             </div>
@@ -271,31 +369,33 @@ export default function CheckoutPage() {
                   {(showNewAddress || (!loadingAddresses && addresses.length === 0)) && (
                     <div className="mt-5 space-y-3 rounded-2xl border border-ink-100 bg-ink-50 p-4">
                       {addressError && <p className="text-sm text-red-600">{addressError}</p>}
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Field label="Label">
-                          {(p) => (
-                            <Select
-                              {...p}
-                              value={newAddress.type}
-                              onChange={(e) => setNewAddress((a) => ({ ...a, type: e.target.value as 'home' | 'work' | 'other' }))}
-                            >
-                              <option value="home">Home</option>
-                              <option value="work">Work</option>
-                              <option value="other">Other</option>
-                            </Select>
-                          )}
-                        </Field>
-                        <Field label="Street / Barangay" required>
-                          {(p) => (
-                            <Input
-                              {...p}
-                              value={newAddress.street}
-                              onChange={(e) => setNewAddress((a) => ({ ...a, street: e.target.value }))}
-                              placeholder="146 Bagong Bayan 2"
-                            />
-                          )}
-                        </Field>
+                      <div className="grid grid-cols-3 gap-2">
+                        {ADDR_TYPES.map(({ id, label, Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setNewAddress((a) => ({ ...a, type: id }))}
+                            className={cn(
+                              'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors',
+                              newAddress.type === id
+                                ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                                : 'border-ink-200 bg-white text-ink-700',
+                            )}
+                          >
+                            <Icon className="size-3.5" aria-hidden /> {label}
+                          </button>
+                        ))}
                       </div>
+                      <Field label="Street / Barangay" required>
+                        {(p) => (
+                          <Input
+                            {...p}
+                            value={newAddress.street}
+                            onChange={(e) => setNewAddress((a) => ({ ...a, street: e.target.value }))}
+                            placeholder="146 Bagong Bayan 2"
+                          />
+                        )}
+                      </Field>
                       <div className="grid gap-3 sm:grid-cols-3">
                         <Field label="Municipality / City" required>
                           {(p) => (
@@ -334,7 +434,7 @@ export default function CheckoutPage() {
               )}
 
               {/* Timing */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
                 <div className="flex items-center gap-2">
                   <Clock className="size-5 text-brand-green-dark" aria-hidden />
                   <h2 className="font-display text-xl font-bold">2. Timing</h2>
@@ -357,10 +457,10 @@ export default function CheckoutPage() {
                       type="button"
                       onClick={() => setPickupPreset(opt.id)}
                       className={cn(
-                        'min-h-10 rounded-full px-4 text-sm font-semibold transition-colors',
+                        'min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors sm:text-sm',
                         pickupPreset === opt.id
-                          ? 'bg-brand-green-dark text-white'
-                          : 'bg-ink-50 text-ink-700 hover:bg-leaf-50',
+                          ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                          : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
                       )}
                     >
                       {opt.label}
@@ -377,7 +477,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* Payment Method */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
                 <h2 className="font-display text-xl font-bold">3. Payment Method</h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <button
@@ -390,7 +490,7 @@ export default function CheckoutPage() {
                         : 'border-ink-200 hover:border-brand-green-dark',
                     )}
                   >
-                    <Banknote className="size-5 text-brand-green-dark" aria-hidden />
+                    <Banknote className="size-5 shrink-0 text-brand-green-dark" aria-hidden />
                     <div>
                       <p className="font-semibold">Cash</p>
                       <p className="text-xs text-ink-500">Pay at counter or on delivery</p>
@@ -406,7 +506,7 @@ export default function CheckoutPage() {
                         : 'border-ink-200 hover:border-brand-green-dark',
                     )}
                   >
-                    <Smartphone className="size-5 text-brand-green-dark" aria-hidden />
+                    <Smartphone className="size-5 shrink-0 text-brand-green-dark" aria-hidden />
                     <div>
                       <p className="font-semibold">GCash</p>
                       <p className="text-xs text-ink-500">Enter your GCash reference</p>
@@ -415,8 +515,22 @@ export default function CheckoutPage() {
                 </div>
 
                 {paymentMethod === 'gcash' && (
-                  <div className="mt-4">
-                    <Field label="GCash Reference Number" required hint="Send payment to 0977 278 8903 and enter the reference number.">
+                  <div className="mt-4 space-y-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Send GCash to</p>
+                        <p className="font-mono text-base font-bold text-brand-black">{GCASH_NUMBER}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyGcash()}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-sky-200 bg-white px-3 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                      >
+                        {copiedGcash ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                        {copiedGcash ? 'Copied' : 'Copy #'}
+                      </button>
+                    </div>
+                    <Field label="GCash Reference Number" required>
                       {(p) => (
                         <Input
                           {...p}
@@ -447,10 +561,15 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Order Summary */}
-            <div className="lg:col-span-5">
+            {/* Desktop Order Summary */}
+            <div className="hidden lg:col-span-5 lg:block">
               <div className="sticky top-28 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-                <h2 className="font-display text-2xl font-bold">Order Summary</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-2xl font-bold">Order Summary</h2>
+                  <span className="rounded-full bg-leaf-50 px-2.5 py-0.5 text-xs font-bold text-brand-green-dark tabular-nums">
+                    {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                  </span>
+                </div>
                 <ul className="mt-5 divide-y divide-ink-100">
                   {cart.items.map((item) => (
                     <li key={item.id} className="flex items-center gap-3 py-3">
@@ -458,14 +577,16 @@ export default function CheckoutPage() {
                         <SmartImage src={assetUrl(item.product?.image_url)} alt={item.product?.name ?? ''} className="h-full w-full" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-brand-black">
+                        <p className="truncate text-sm font-semibold text-brand-black">
                           {item.quantity}× {item.product?.name}
                         </p>
                         {item.special_instructions && (
                           <p className="truncate text-xs text-ink-500">{item.special_instructions}</p>
                         )}
                       </div>
-                      <span className="font-semibold">{formatPrice(item.unit_price * item.quantity)}</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">
+                        {formatPrice(item.unit_price * item.quantity)}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -473,21 +594,23 @@ export default function CheckoutPage() {
                 <dl className="mt-5 space-y-2 border-t border-ink-100 pt-4 text-sm">
                   <div className="flex justify-between text-ink-500">
                     <dt>Subtotal</dt>
-                    <dd>{formatPrice(cart.subtotal)}</dd>
+                    <dd className="tabular-nums">{formatPrice(cart.subtotal)}</dd>
                   </div>
                   <div className="flex justify-between text-ink-500">
                     <dt>Delivery Fee</dt>
-                    <dd>{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</dd>
+                    <dd className="tabular-nums">{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</dd>
                   </div>
                   <div className="flex justify-between border-t border-ink-100 pt-3 text-lg font-bold text-brand-black">
                     <dt>Total</dt>
-                    <dd className="text-brand-green-dark">{formatPrice(total)}</dd>
+                    <dd className="text-brand-green-dark tabular-nums">{formatPrice(total)}</dd>
                   </div>
                 </dl>
 
                 <Button type="submit" size="lg" loading={submitting} disabled={!onlineOrderingEnabled} className="mt-6 w-full">
                   {onlineOrderingEnabled ? (
-                    <>Place Order · {formatPrice(total)} <ArrowRight className="size-4" aria-hidden /></>
+                    <>
+                      Place Order · {formatPrice(total)} <ArrowRight className="size-4" aria-hidden />
+                    </>
                   ) : (
                     'Online Ordering Paused'
                   )}
@@ -497,6 +620,36 @@ export default function CheckoutPage() {
           </form>
         </div>
       </section>
+
+      {/* Sticky Mobile Place Order Bar */}
+      <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-ink-100 bg-white/95 px-4 py-3 shadow-lift backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-ink-500">
+              {itemCount} {itemCount === 1 ? 'item' : 'items'} · {orderType}
+            </p>
+            <p className="font-display text-lg font-bold text-brand-green-dark tabular-nums">
+              {formatPrice(total)}
+            </p>
+          </div>
+          <Button
+            type="submit"
+            form="checkout-form"
+            size="md"
+            loading={submitting}
+            disabled={!onlineOrderingEnabled}
+            className="ml-auto shrink-0"
+          >
+            {onlineOrderingEnabled ? (
+              <>
+                Place Order <ArrowRight className="size-4" aria-hidden />
+              </>
+            ) : (
+              'Paused'
+            )}
+          </Button>
+        </div>
+      </div>
     </>
   );
 }

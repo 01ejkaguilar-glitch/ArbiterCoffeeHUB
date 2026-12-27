@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Coffee, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Check, Coffee, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { OpenStatusBadge } from '@/components/OpenStatus';
@@ -11,6 +11,12 @@ import { useCategories, useProducts } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 type SortOption = 'name-asc' | 'price-asc' | 'price-desc';
+
+const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
+  { value: 'name-asc', label: 'A–Z' },
+  { value: 'price-asc', label: 'Price ↑' },
+  { value: 'price-desc', label: 'Price ↓' },
+];
 
 export default function MenuPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,7 +53,7 @@ export default function MenuPage() {
   };
 
   const filtered = useMemo(() => {
-    let list = availableOnly ? products.filter((p) => Boolean(p.is_available)) : [...products];
+    const list = availableOnly ? products.filter((p) => Boolean(p.is_available)) : [...products];
     if (sort === 'name-asc') {
       list.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sort === 'price-asc') {
@@ -57,6 +63,14 @@ export default function MenuPage() {
     }
     return list;
   }, [products, availableOnly, sort]);
+
+  const activeFilterCount =
+    (selectedCategory !== undefined ? 1 : 0) +
+    (search.trim() ? 1 : 0) +
+    (availableOnly ? 1 : 0) +
+    (sort !== 'name-asc' ? 1 : 0);
+
+  const selectedCategoryName = categories.find((c) => c.id === selectedCategory)?.name;
 
   const clearFilters = () => {
     setSearch('');
@@ -79,7 +93,7 @@ export default function MenuPage() {
         title="Our Menu"
         description="Handcrafted espresso, cold brews, non-coffee favorites, and bites made fresh to order."
       >
-        <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center sm:gap-4">
           <div className="relative max-w-md flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" aria-hidden />
             <input
@@ -88,7 +102,7 @@ export default function MenuPage() {
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search drinks, pastries, beans..."
               aria-label="Search menu"
-              className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none"
+              className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:text-base"
             />
             {search && (
               <button
@@ -106,24 +120,24 @@ export default function MenuPage() {
       </PageHero>
 
       <div className="sticky top-16 z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-20">
-        <div className="container-page py-3">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1" role="tablist" aria-label="Menu categories">
+        <div className="container-page py-2.5 sm:py-3">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5" role="tablist" aria-label="Menu categories">
             <button
               type="button"
               role="tab"
               aria-selected={selectedCategory === undefined}
               onClick={() => handleCategoryChange(undefined)}
               className={cn(
-                'min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
+                'min-h-10 shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                 selectedCategory === undefined
-                  ? 'bg-brand-green-dark text-white shadow-soft'
-                  : 'bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
+                  ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
+                  : 'border-ink-100 bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
               )}
             >
               All Items
             </button>
             {loadingCats
-              ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-11 w-24 shrink-0 rounded-full" />)
+              ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-24 shrink-0 rounded-full sm:h-11" />)
               : categories.map((cat) => {
                   const active = selectedCategory === cat.id;
                   return (
@@ -134,10 +148,10 @@ export default function MenuPage() {
                       aria-selected={active}
                       onClick={() => handleCategoryChange(cat.id)}
                       className={cn(
-                        'min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
+                        'min-h-10 shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                         active
-                          ? 'bg-brand-green-dark text-white shadow-soft'
-                          : 'bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
+                          ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
+                          : 'border-ink-100 bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
                       )}
                     >
                       {cat.name}
@@ -148,51 +162,80 @@ export default function MenuPage() {
         </div>
       </div>
 
-      <section className="section pt-8 sm:pt-10">
+      <section className="section pt-6 sm:pt-10">
         <div className="container-page">
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
+          {/* Toolbar */}
+          <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Badge tone="green">Dine-in · Take-out · Delivery</Badge>
-              <span className="text-sm text-ink-500">
+              <span className="text-xs font-medium text-ink-500 tabular-nums sm:text-sm">
                 {loadingProducts ? 'Loading menu...' : `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`}
               </span>
+              {selectedCategoryName && (
+                <button
+                  type="button"
+                  onClick={() => handleCategoryChange(undefined)}
+                  className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-ink-200"
+                >
+                  {selectedCategoryName} <X className="size-3" aria-hidden />
+                </button>
+              )}
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-semibold text-brand-green-dark underline-offset-2 hover:underline"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-ink-200 px-4 text-sm font-medium text-ink-700 select-none hover:border-brand-green-dark">
-                <input
-                  type="checkbox"
-                  checked={availableOnly}
-                  onChange={(e) => setAvailableOnly(e.target.checked)}
-                  className="size-4 accent-brand-green-dark"
-                />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                aria-pressed={availableOnly}
+                onClick={() => setAvailableOnly((v) => !v)}
+                className={cn(
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors sm:text-sm',
+                  availableOnly
+                    ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark'
+                    : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green-dark',
+                )}
+              >
+                {availableOnly && <Check className="size-3.5" aria-hidden />}
                 Available only
-              </label>
+              </button>
 
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="size-4 text-ink-500" aria-hidden />
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortOption)}
-                  aria-label="Sort menu items"
-                  className="h-11 rounded-full border border-ink-200 bg-white px-4 text-sm font-medium text-brand-black focus:border-brand-green-dark focus:outline-none"
-                >
-                  <option value="name-asc">Name: A to Z</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                </select>
+              <div className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 p-1">
+                <SlidersHorizontal className="mr-1 ml-2 size-3.5 text-ink-400" aria-hidden />
+                {SORT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSort(opt.value)}
+                    className={cn(
+                      'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                      sort === opt.value
+                        ? 'bg-white text-brand-black shadow-xs'
+                        : 'text-ink-500 hover:text-brand-black',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
 
           {loadingProducts ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <Skeleton key={i} className="aspect-3/4 rounded-3xl" />
               ))}
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
