@@ -1,13 +1,15 @@
 @import 'tailwindcss';
 
-/* ---------- Brand fonts (self-hosted) ---------- */
-@font-face { font-family: 'Inter'; src: url('/fonts/inter/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/inter/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/inter/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/inter/Inter-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/fonts/playfair-display/PlayfairDisplay-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/fonts/playfair-display/PlayfairDisplay-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/fonts/playfair-display/PlayfairDisplay-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+/* ---------- Brand fonts (self-hosted, subsetted v2) ---------- */
+@font-face { font-family: 'Inter'; src: url('/fonts/v2/inter/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/v2/inter/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/v2/inter/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/v2/inter/Inter-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Inter Fallback'; src: local('Arial'); ascent-override: 90.20%; descent-override: 22.48%; line-gap-override: 0.00%; size-adjust: 107.40%; }
+@font-face { font-family: 'Playfair Display Fallback'; src: local('Georgia'); ascent-override: 96.42%; descent-override: 22.40%; line-gap-override: 0.00%; size-adjust: 112.22%; }
 
 /* ---------- Design tokens ---------- */
 @theme {
@@ -29,8 +31,8 @@
   --color-leaf-50: #eef8f2;
   --color-leaf-100: #d7efe0;
 
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Playfair Display', ui-serif, Georgia, serif;
+  --font-sans: 'Inter', 'Inter Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Playfair Display', 'Playfair Display Fallback', ui-serif, Georgia, serif;
 
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
