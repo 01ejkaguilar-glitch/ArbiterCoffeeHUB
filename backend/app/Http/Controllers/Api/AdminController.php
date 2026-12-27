@@ -173,6 +173,10 @@ class AdminController extends BaseController
                 return $this->sendForbidden('Only a super-admin can assign the super-admin role.');
             }
 
+            if ($request->has('role') && $user->id === $actor->id && !$user->hasRole($request->input('role'))) {
+                return $this->sendForbidden('You cannot change your own role.');
+            }
+
             $passwordChanged = $request->has('password');
             $previousRoles = $user->getRoleNames()->sort()->values()->all();
 

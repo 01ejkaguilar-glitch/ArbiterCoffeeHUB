@@ -239,4 +239,36 @@ class SecurityHardeningTest extends TestCase
         ])->assertStatus(201)
             ->assertJsonPath('success', true);
     }
+
+    public function test_admin_can_update_user_role_and_revokes_tokens(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+        $customer->createToken('web');
+        $this->assertSame(1, $customer->tokens()->count());
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/users/{$customer->id}", ['role' => 'barista'])
+            ->assertOk();
+
+        $fresh = $customer->fresh();
+        $this->assertTrue($fresh->hasRole('barista'));
+        $this->assertFalse($fresh->hasRole('customer'));
+        $this->assertSame(0, $fresh->tokens()->count());
+    }
+
+    public function test_admin_cannot_change_own_role(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/users/{$admin->id}", ['role' => 'customer'])
+            ->assertStatus(403);
+
+        $this->assertTrue($admin->fresh()->hasRole('admin'));
+    }
 }
