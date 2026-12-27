@@ -1,5 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellOff, Check, Coffee, Leaf, Minus, Plus, RefreshCw, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
+import {
+  Bell,
+  BellOff,
+  Check,
+  CheckCircle2,
+  Clock,
+  Coffee,
+  Leaf,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Badge, Skeleton } from '@/components/ui/primitives';
@@ -14,97 +29,198 @@ import { cn, elapsedMinutes, formatPrice, playChime } from '@/lib/utils';
 import { errorMessage } from '@/lib/api';
 import type { Order, OrderStatus } from '@/types/api';
 
+type TypeFilter = 'all' | 'dine-in' | 'take-out' | 'delivery';
+const TYPE_FILTERS: readonly TypeFilter[] = ['all', 'dine-in', 'take-out', 'delivery'];
+
 function TicketCard({
   order,
   nowMs,
   busy,
+  checkedItems,
+  onToggleItem,
   onTransition,
 }: {
   order: Order;
   nowMs: number;
   busy: boolean;
+  checkedItems: Record<string, boolean>;
+  onToggleItem: (key: string) => void;
   onTransition: (id: number, status: OrderStatus) => void;
 }) {
   const mins = elapsedMinutes(order.created_at, nowMs);
-  const ageColor = mins > 15 ? 'bg-red-500/20 text-red-300' : mins > 8 ? 'bg-amber-500/20 text-amber-300' : 'bg-brand-green/20 text-brand-green';
+  const urgency = mins > 15 ? 'critical' : mins > 8 ? 'warn' : 'ok';
+  const ageClasses =
+    urgency === 'critical'
+      ? 'animate-pulse bg-red-500/25 text-red-200 ring-1 ring-red-400/40'
+      : urgency === 'warn'
+        ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/30'
+        : 'bg-brand-green/20 text-brand-green ring-1 ring-brand-green/30';
+  const stripColor =
+    urgency === 'critical' ? 'bg-red-500' : urgency === 'warn' ? 'bg-amber-400' : 'bg-brand-green';
+
+  const items = order.order_items ?? [];
+  const checkedCount = items.reduce(
+    (sum, item) => sum + (checkedItems[`${order.id}-${item.id}`] ? 1 : 0),
+    0,
+  );
+  const pct = items.length > 0 ? Math.round((checkedCount / items.length) * 100) : 0;
 
   return (
-    <article className="flex flex-col rounded-2xl border border-white/10 bg-white/5 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-display text-lg font-bold text-white">{order.order_number}</p>
-          <p className="text-xs text-white/60 capitalize">
-            {order.order_type} · {order.payment_method}
-          </p>
-        </div>
-        <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', ageColor)}>
-          {mins}m
-        </span>
-      </div>
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.06] shadow-soft"
+    >
+      <div className={cn('h-1 w-full', stripColor)} aria-hidden />
 
-      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3 text-sm">
-        {(order.order_items ?? []).map((item) => (
-          <li key={item.id} className="text-white/90">
-            <span className="font-bold text-brand-green">{item.quantity}×</span>{' '}
-            {item.product?.name ?? `Item #${item.product_id}`}
-            {item.special_instructions && (
-              <p className="ml-5 text-xs text-amber-300">Note: {item.special_instructions}</p>
+      <div className="p-3.5 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-display text-base font-bold text-white sm:text-lg">
+              {order.order_number}
+            </p>
+            <p className="truncate text-[11px] capitalize text-white/60">
+              {order.user?.name ? `${order.user.name} · ` : ''}
+              {order.order_type} · {order.payment_method}
+            </p>
+          </div>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums',
+              ageClasses,
             )}
-          </li>
-        ))}
-      </ul>
+          >
+            <Clock className="size-3" aria-hidden />
+            {mins}m
+          </span>
+        </div>
 
-      {order.notes && (
-        <p className="mt-2 rounded-xl bg-white/5 px-3 py-1.5 text-xs text-white/75">{order.notes}</p>
-      )}
+        {/* Checklist progress */}
+        {items.length > 0 && (
+          <div className="mt-2.5 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-white/50">
+              <span>Checklist</span>
+              <span className={cn('tabular-nums', checkedCount === items.length && 'text-brand-green')}>
+                {checkedCount}/{items.length} ready
+              </span>
+            </div>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-brand-green transition-all duration-200"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        )}
 
-      <div className="mt-4 flex flex-wrap gap-2 pt-1">
-        {(order.status === 'pending' || order.status === 'confirmed') && (
-          <Button
-            size="sm"
-            loading={busy}
-            className="flex-1"
-            onClick={() => onTransition(order.id, 'preparing')}
-          >
-            <Coffee className="size-3.5" aria-hidden /> Start Brewing
-          </Button>
+        {/* Tap-to-check drink items */}
+        <ul className="mt-2.5 space-y-1.5">
+          {items.map((item) => {
+            const key = `${order.id}-${item.id}`;
+            const isChecked = Boolean(checkedItems[key]);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onToggleItem(key)}
+                  aria-pressed={isChecked}
+                  className={cn(
+                    'flex w-full items-start gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors sm:text-sm',
+                    isChecked
+                      ? 'border-brand-green/35 bg-brand-green-dark/25 text-white/60 line-through'
+                      : 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-md border transition-colors',
+                      isChecked
+                        ? 'border-brand-green bg-brand-green text-white'
+                        : 'border-white/30 bg-transparent',
+                    )}
+                    aria-hidden
+                  >
+                    {isChecked && <Check className="size-3" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium">
+                      <span className={cn('font-bold tabular-nums', isChecked ? 'text-brand-green/70' : 'text-brand-green')}>
+                        {item.quantity}×
+                      </span>{' '}
+                      {item.product?.name ?? `Item #${item.product_id}`}
+                    </p>
+                    {item.special_instructions && (
+                      <p className="mt-0.5 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 no-underline">
+                        Note: {item.special_instructions}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {order.notes && (
+          <p className="mt-2.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">
+            {order.notes}
+          </p>
         )}
-        {order.status === 'preparing' && (
-          <Button
-            size="sm"
-            loading={busy}
-            className="flex-1"
-            onClick={() => onTransition(order.id, 'ready')}
-          >
-            <Sparkles className="size-3.5" aria-hidden /> Mark Ready
-          </Button>
-        )}
-        {order.status === 'ready' && (
-          <Button
-            size="sm"
-            variant="light"
-            loading={busy}
-            className="flex-1"
-            onClick={() => onTransition(order.id, 'completed')}
-          >
-            <Check className="size-3.5" aria-hidden /> Complete
-          </Button>
-        )}
+
+        <div className="mt-3 pt-1">
+          {(order.status === 'pending' || order.status === 'confirmed') && (
+            <Button
+              size="sm"
+              loading={busy}
+              className="h-9 w-full text-xs sm:h-10 sm:text-sm"
+              onClick={() => onTransition(order.id, 'preparing')}
+            >
+              <Coffee className="size-3.5" aria-hidden /> Start Brewing
+            </Button>
+          )}
+          {order.status === 'preparing' && (
+            <Button
+              size="sm"
+              loading={busy}
+              className="h-9 w-full text-xs sm:h-10 sm:text-sm"
+              onClick={() => onTransition(order.id, 'ready')}
+            >
+              <Sparkles className="size-3.5" aria-hidden /> Mark Ready
+            </Button>
+          )}
+          {order.status === 'ready' && (
+            <Button
+              size="sm"
+              variant="light"
+              loading={busy}
+              className="h-9 w-full text-xs sm:h-10 sm:text-sm"
+              onClick={() => onTransition(order.id, 'completed')}
+            >
+              <Check className="size-3.5" aria-hidden /> Complete
+            </Button>
+          )}
+        </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
 export default function BaristaConsolePage() {
   const { data: stats } = useBaristaDashboard();
-  const { data: queue, isLoading, refetch, isFetching } = useBaristaQueue();
+  const { data: queue, isLoading, refetch, isFetching, dataUpdatedAt } = useBaristaQueue();
   const updateStatus = useUpdateBaristaOrderStatus();
   const { data: beans = [] } = useBaristaBeans();
   const updateBeanStock = useUpdateBeanStock();
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [showBeans, setShowBeans] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [search, setSearch] = useState('');
   const [mobileCol, setMobileCol] = useState<'new' | 'preparing' | 'ready'>('new');
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [actionError, setActionError] = useState<string | null>(null);
   const prevPendingRef = useRef<number | null>(null);
@@ -114,177 +230,394 @@ export default function BaristaConsolePage() {
     return () => window.clearInterval(t);
   }, []);
 
-  const newOrders = useMemo(
+  const rawNewOrders = useMemo(
     () => [...(queue?.pending_orders ?? []), ...(queue?.confirmed_orders ?? [])],
     [queue],
   );
-  const preparingOrders = queue?.preparing_orders ?? [];
-  const readyOrders = queue?.ready_orders ?? [];
+  const rawPreparingOrders = queue?.preparing_orders ?? [];
+  const rawReadyOrders = queue?.ready_orders ?? [];
+  const allActiveOrders = useMemo(
+    () => [...rawNewOrders, ...rawPreparingOrders, ...rawReadyOrders],
+    [rawNewOrders, rawPreparingOrders, rawReadyOrders],
+  );
+
+  const lowBeanCount = useMemo(
+    () => beans.filter((b) => (b.stock_quantity ?? 0) < 10).length,
+    [beans],
+  );
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<TypeFilter, number> = {
+      all: allActiveOrders.length,
+      'dine-in': 0,
+      'take-out': 0,
+      delivery: 0,
+    };
+    for (const o of allActiveOrders) {
+      const t = String(o.order_type).toLowerCase() as TypeFilter;
+      if (t in counts) counts[t] += 1;
+    }
+    return counts;
+  }, [allActiveOrders]);
+
+  const filterList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (list: Order[]) =>
+      list.filter((o) => {
+        if (typeFilter !== 'all' && String(o.order_type).toLowerCase() !== typeFilter) return false;
+        if (!q) return true;
+        const orderMatch = o.order_number.toLowerCase().includes(q);
+        const customerMatch = (o.user?.name ?? '').toLowerCase().includes(q);
+        const itemMatch = (o.order_items ?? []).some((i) =>
+          (i.product?.name ?? '').toLowerCase().includes(q),
+        );
+        return orderMatch || customerMatch || itemMatch;
+      });
+  }, [typeFilter, search]);
+
+  const newOrders = useMemo(() => filterList(rawNewOrders), [filterList, rawNewOrders]);
+  const preparingOrders = useMemo(() => filterList(rawPreparingOrders), [filterList, rawPreparingOrders]);
+  const readyOrders = useMemo(() => filterList(rawReadyOrders), [filterList, rawReadyOrders]);
 
   useEffect(() => {
-    const count = newOrders.length;
+    const count = rawNewOrders.length;
     if (prevPendingRef.current !== null && count > prevPendingRef.current && soundEnabled) {
       playChime();
     }
     prevPendingRef.current = count;
-  }, [newOrders.length, soundEnabled]);
+  }, [rawNewOrders.length, soundEnabled]);
+
+  const toggleItem = (key: string) => {
+    setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleTransition = async (id: number, status: OrderStatus) => {
     setActionError(null);
+    setBusyId(id);
     try {
       await updateStatus.mutateAsync({ id, status });
     } catch (err) {
       setActionError(errorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   };
 
+  const updatedLabel = useMemo(() => {
+    if (!dataUpdatedAt) return '';
+    return new Intl.DateTimeFormat('en-PH', {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(dataUpdatedAt));
+  }, [dataUpdatedAt]);
+
   return (
-    <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-6">
+    <div className="container-page min-w-0 space-y-3 py-3 sm:space-y-5 sm:py-6">
       <Seo title="Barista Console" path="/staff/barista" />
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-        <h1 className="font-display text-xl font-bold text-white sm:text-2xl lg:text-3xl">Barista Console</h1>
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      {/* Compact Header & Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-brand-green" aria-hidden />
+          <h1 className="truncate font-display text-lg font-bold text-white sm:text-2xl">
+            Barista Console
+          </h1>
+          <span className="hidden rounded-full border border-brand-green/30 bg-brand-green/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brand-green sm:inline-flex">
+            Live · 10s
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white hover:bg-white/10 sm:px-4"
+            aria-label={soundEnabled ? 'Mute sound alerts' : 'Enable sound alerts'}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold text-white hover:bg-white/10 sm:h-9 sm:px-3.5"
           >
-            {soundEnabled ? <Bell className="size-3.5 text-brand-green" /> : <BellOff className="size-3.5 text-white/50" />}
-            <span>{soundEnabled ? 'Alerts' : 'Muted'}</span>
+            {soundEnabled ? (
+              <Bell className="size-3.5 text-brand-green" aria-hidden />
+            ) : (
+              <BellOff className="size-3.5 text-white/50" aria-hidden />
+            )}
+            <span className="hidden sm:inline">{soundEnabled ? 'Alerts' : 'Muted'}</span>
           </button>
+
           <button
             type="button"
             onClick={() => setShowBeans((v) => !v)}
             className={cn(
-              'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:px-4',
-              showBeans ? 'border-brand-green bg-brand-green-dark text-white' : 'border-white/15 bg-white/5 text-white hover:bg-white/10',
+              'relative inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors sm:h-9 sm:px-3.5',
+              showBeans
+                ? 'border-brand-green bg-brand-green-dark text-white'
+                : 'border-white/15 bg-white/5 text-white hover:bg-white/10',
             )}
           >
             <Leaf className="size-3.5" aria-hidden />
-            <span className="sm:hidden">Beans ({beans.length})</span>
-            <span className="hidden sm:inline">Bean Stock ({beans.length})</span>
+            <span>Beans ({beans.length})</span>
+            {lowBeanCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-400 ring-2 ring-brand-black"
+                aria-label={`${lowBeanCount} low stock beans`}
+              />
+            )}
           </button>
+
           <button
             type="button"
             onClick={() => void refetch()}
             aria-label="Refresh queue"
-            className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white/10 sm:w-auto sm:px-4"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold text-white hover:bg-white/10 sm:h-9 sm:px-3.5"
           >
-            <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden />
-            <span className="hidden sm:inline">Refresh</span>
+            <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin text-brand-green')} aria-hidden />
+            {updatedLabel && (
+              <span className="hidden font-normal tabular-nums text-white/60 sm:inline">{updatedLabel}</span>
+            )}
           </button>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        {[
-          ['Pending', stats?.pending_orders ?? newOrders.length],
-          ['Preparing', stats?.preparing_orders ?? preparingOrders.length],
-          ['Completed Today', stats?.completed_today ?? 0],
-          ['Revenue Today', formatPrice(stats?.total_revenue_today ?? 0)],
-        ].map(([label, val]) => (
-          <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55 sm:text-xs">{label}</p>
-            <p className="mt-0.5 font-display text-lg font-bold text-white sm:mt-1 sm:text-2xl">{val}</p>
+      {/* Compact 4-Card KPI Bento Grid */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <div className="min-w-0 rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3 text-white shadow-soft sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">
+              Active Queue
+            </span>
+            <Coffee className="size-3.5 shrink-0 text-white/80 sm:size-4" aria-hidden />
           </div>
-        ))}
+          <p className="mt-1 font-display text-xl font-bold leading-tight tabular-nums sm:text-2xl">
+            {allActiveOrders.length}
+          </p>
+          <p className="mt-0.5 truncate text-[10px] text-white/80 sm:text-xs">
+            Avg prep: {stats?.average_preparation_time ?? '—'}
+          </p>
+        </div>
+
+        <div
+          className={cn(
+            'min-w-0 rounded-2xl border p-3 sm:p-4',
+            (stats?.preparing_orders ?? rawPreparingOrders.length) > 0
+              ? 'border-sky-400/30 bg-sky-500/10'
+              : 'border-white/10 bg-white/5',
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/60 sm:text-[11px]">
+              Preparing
+            </span>
+            <Clock className="size-3.5 shrink-0 text-sky-300 sm:size-4" aria-hidden />
+          </div>
+          <p className="mt-1 font-display text-xl font-bold leading-tight tabular-nums text-white sm:text-2xl">
+            {stats?.preparing_orders ?? rawPreparingOrders.length}
+          </p>
+          <p className="mt-0.5 truncate text-[10px] text-white/55 sm:text-xs">
+            {rawNewOrders.length} waiting to start
+          </p>
+        </div>
+
+        <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/60 sm:text-[11px]">
+              Completed Today
+            </span>
+            <CheckCircle2 className="size-3.5 shrink-0 text-brand-green sm:size-4" aria-hidden />
+          </div>
+          <p className="mt-1 font-display text-xl font-bold leading-tight tabular-nums text-white sm:text-2xl">
+            {stats?.completed_today ?? 0}
+          </p>
+          <p className="mt-0.5 truncate text-[10px] text-white/55 sm:text-xs">
+            {rawReadyOrders.length} ready for handoff
+          </p>
+        </div>
+
+        <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/60 sm:text-[11px]">
+              Revenue Today
+            </span>
+            <TrendingUp className="size-3.5 shrink-0 text-brand-green sm:size-4" aria-hidden />
+          </div>
+          <p className="mt-1 truncate font-display text-xl font-bold leading-tight tabular-nums text-white sm:text-2xl">
+            {formatPrice(stats?.total_revenue_today ?? 0)}
+          </p>
+          <p className="mt-0.5 truncate text-[10px] text-white/55 sm:text-xs">
+            Drinks &amp; POS bar
+          </p>
+        </div>
       </div>
 
-      {actionError && (
-        <div role="alert" className="rounded-2xl bg-red-500/20 px-4 py-3 text-sm text-red-200">{actionError}</div>
-      )}
-
+      {/* Collapsible Bean Stock Panel */}
       {showBeans && (
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-          <h2 className="font-display text-xl font-bold">Coffee Bean Stock</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-white sm:text-lg">Coffee Bean Stock</h2>
+            {lowBeanCount > 0 && (
+              <Badge tone="muted" className="bg-amber-500/20 text-amber-200">
+                {lowBeanCount} low (&lt;10)
+              </Badge>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {beans.map((b) => {
               const qty = b.stock_quantity ?? 0;
+              const isLow = qty < 10;
               return (
-                <div key={b.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-brand-black p-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-white">{b.name}</p>
-                    <p className="text-xs text-white/55">{b.origin_country}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={qty <= 0 || updateBeanStock.isPending}
-                      onClick={() => updateBeanStock.mutate({ id: b.id, stock_quantity: Math.max(0, qty - 1) })}
-                      className="flex size-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40"
-                      aria-label={`Decrease ${b.name} stock`}
-                    >
-                      <Minus className="size-3.5" />
-                    </button>
-                    <span className={cn('min-w-8 text-center text-sm font-bold', qty < 10 ? 'text-amber-300' : 'text-white')}>
+                <div
+                  key={b.id}
+                  className={cn(
+                    'flex min-w-0 flex-col gap-2 rounded-2xl border p-3',
+                    isLow ? 'border-amber-400/35 bg-amber-500/10' : 'border-white/10 bg-brand-black',
+                  )}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-sm font-semibold text-white">{b.name}</p>
+                    <span className={cn('shrink-0 text-sm font-bold tabular-nums', isLow ? 'text-amber-300' : 'text-brand-green')}>
                       {qty}
                     </span>
-                    <button
-                      type="button"
-                      disabled={updateBeanStock.isPending}
-                      onClick={() => updateBeanStock.mutate({ id: b.id, stock_quantity: qty + 1 })}
-                      className="flex size-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
-                      aria-label={`Increase ${b.name} stock`}
-                    >
-                      <Plus className="size-3.5" />
-                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[11px] text-white/55">{b.origin_country}</p>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={qty <= 0 || updateBeanStock.isPending}
+                        onClick={() => updateBeanStock.mutate({ id: b.id, stock_quantity: Math.max(0, qty - 1) })}
+                        className="flex size-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:opacity-40"
+                        aria-label={`Decrease ${b.name} stock`}
+                      >
+                        <Minus className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updateBeanStock.isPending}
+                        onClick={() => updateBeanStock.mutate({ id: b.id, stock_quantity: qty + 1 })}
+                        className="flex size-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                        aria-label={`Increase ${b.name} stock`}
+                      >
+                        <Plus className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updateBeanStock.isPending}
+                        onClick={() => updateBeanStock.mutate({ id: b.id, stock_quantity: qty + 5 })}
+                        className="h-7 rounded-full bg-brand-green/25 px-2 text-[11px] font-bold text-brand-green hover:bg-brand-green/35"
+                        aria-label={`Add 5 to ${b.name} stock`}
+                      >
+                        +5
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
+        </section>
+      )}
+
+      {/* Interactive Queue Filter Bar */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+          {TYPE_FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setTypeFilter(f)}
+              className={cn(
+                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold capitalize transition-colors',
+                typeFilter === f
+                  ? 'bg-brand-green-dark text-white'
+                  : 'border border-white/15 bg-white/5 text-white/75 hover:bg-white/10',
+              )}
+            >
+              <span>{f}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                  typeFilter === f ? 'bg-white/20 text-white' : 'bg-white/10 text-white/60',
+                )}
+              >
+                {typeCounts[f]}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-white/45" aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search order, guest, or drink"
+            aria-label="Search barista queue"
+            className="h-8 w-full rounded-full border border-white/15 bg-white/5 pr-3 pl-9 text-xs text-white placeholder:text-white/45 focus:border-brand-green focus:outline-none sm:h-9"
+          />
+        </div>
+      </div>
+
+      {actionError && (
+        <div role="alert" className="rounded-2xl bg-red-500/20 px-4 py-3 text-sm text-red-200">
+          {actionError}
         </div>
       )}
 
       {/* Mobile column switcher */}
-      <div className="grid grid-cols-3 gap-2 lg:hidden">
-        {[
-          ['new', `New (${newOrders.length})`],
-          ['preparing', `Preparing (${preparingOrders.length})`],
-          ['ready', `Ready (${readyOrders.length})`],
-        ].map(([k, label]) => (
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-white/15 bg-white/5 p-1 lg:hidden">
+        {(
+          [
+            ['new', 'New', newOrders.length],
+            ['preparing', 'Prep', preparingOrders.length],
+            ['ready', 'Ready', readyOrders.length],
+          ] as const
+        ).map(([k, label, count]) => (
           <button
             key={k}
             type="button"
-            onClick={() => setMobileCol(k as 'new' | 'preparing' | 'ready')}
+            onClick={() => setMobileCol(k)}
             className={cn(
-              'h-11 rounded-full text-xs font-semibold',
-              mobileCol === k ? 'bg-brand-green-dark text-white' : 'bg-white/10 text-white/70',
+              'inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors',
+              mobileCol === k ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:text-white',
             )}
           >
-            {label}
+            <span>{label}</span>
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                mobileCol === k ? 'bg-white/20 text-white' : 'bg-white/10 text-white/60',
+              )}
+            >
+              {count}
+            </span>
           </button>
         ))}
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Skeleton className="h-72 rounded-3xl bg-white/10" />
-          <Skeleton className="h-72 rounded-3xl bg-white/10" />
-          <Skeleton className="h-72 rounded-3xl bg-white/10" />
+        <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+          <Skeleton className="h-64 rounded-3xl bg-white/10" />
+          <Skeleton className="h-64 rounded-3xl bg-white/10" />
+          <Skeleton className="h-64 rounded-3xl bg-white/10" />
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
           {[
             { key: 'new', title: 'New & Confirmed', items: newOrders, tone: 'light' as const },
             { key: 'preparing', title: 'Preparing', items: preparingOrders, tone: 'light' as const },
-            { key: 'ready', title: 'Ready for Pickup / Delivery', items: readyOrders, tone: 'green' as const },
+            { key: 'ready', title: 'Ready for Handoff', items: readyOrders, tone: 'green' as const },
           ].map((col) => (
             <section
               key={col.key}
               className={cn(
-                'flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.03] p-4',
+                'flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:rounded-3xl sm:p-4',
                 mobileCol !== col.key && 'hidden lg:flex',
               )}
             >
               <div className="flex items-center justify-between px-1">
-                <h2 className="font-display text-xl font-bold">{col.title}</h2>
+                <h2 className="font-display text-base font-bold sm:text-lg">{col.title}</h2>
                 <Badge tone={col.tone}>{col.items.length}</Badge>
               </div>
               {col.items.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-white/10 py-10 text-center text-sm text-white/45">
+                <p className="rounded-2xl border border-dashed border-white/10 py-10 text-center text-xs text-white/45 sm:text-sm">
                   No orders in this column
                 </p>
               ) : (
@@ -293,7 +626,9 @@ export default function BaristaConsolePage() {
                     key={order.id}
                     order={order}
                     nowMs={nowMs}
-                    busy={updateStatus.isPending}
+                    busy={busyId === order.id}
+                    checkedItems={checkedItems}
+                    onToggleItem={toggleItem}
                     onTransition={handleTransition}
                   />
                 ))
