@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
@@ -132,6 +133,7 @@ class AdminController extends BaseController
 
             // Assign role
             $user->assignRole($request->input('role'));
+            app(EmployeeRoleSyncService::class)->syncUser($user);
 
             return $this->sendResponse($user->load('roles'), 'User created successfully', 201);
 
@@ -203,6 +205,8 @@ class AdminController extends BaseController
                 $roleChanged = $previousRoles !== [$newRole];
             }
 
+            app(EmployeeRoleSyncService::class)->syncUser($user);
+
             // Revoke active Sanctum tokens when credentials or role change
             if ($passwordChanged || ($roleChanged && $user->id !== $actor->id)) {
                 $user->tokens()->delete();
@@ -242,6 +246,7 @@ class AdminController extends BaseController
             // Revoke all active Sanctum tokens on deactivation
             $user->tokens()->delete();
             $user->delete();
+            app(EmployeeRoleSyncService::class)->syncUser($user);
 
             return $this->sendResponse(null, 'User deactivated successfully');
         } catch (\Exception $e) {
@@ -267,6 +272,7 @@ class AdminController extends BaseController
             }
 
             $user->restore();
+            app(EmployeeRoleSyncService::class)->syncUser($user);
 
             return $this->sendResponse($user, 'User reactivated successfully');
         } catch (\Exception $e) {

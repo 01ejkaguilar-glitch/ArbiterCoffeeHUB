@@ -55,6 +55,7 @@ export default function AdminOperationsPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] }),
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] }),
       ]);
       setNotice(`Updated ${targetUser.name}'s role to ${ROLE_LABELS[nextRole] ?? nextRole}. Active sessions were signed out.`);
     } catch (err) {
@@ -70,7 +71,10 @@ export default function AdminOperationsPage() {
     try {
       if (isDeactivated) await postData(`/admin/users/${id}/reactivate`, {});
       else await deleteData(`/admin/users/${id}`);
-      await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] }),
+      ]);
     } catch (err) {
       setError(errorMessage(err));
     }

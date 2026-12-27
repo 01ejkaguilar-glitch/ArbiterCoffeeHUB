@@ -20,11 +20,13 @@ class EmployeeControllerTest extends TestCase
         parent::setUp();
 
         // Create roles
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin']);
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'workforce-manager']);
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'barista']);
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kitchen-staff']);
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'customer']);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'workforce-manager', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'barista', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kitchen-staff', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         // Create a manager user
         $this->manager = User::factory()->create();
@@ -65,80 +67,88 @@ class EmployeeControllerTest extends TestCase
             ]);
     }
 
-    public function test_manager_can_list_available_registered_users()
+    public function test_users_with_employee_roles_are_automatically_registered_as_employees()
     {
-        $existingEmployee = Employee::factory()->create();
-        $candidate = User::factory()->create();
-        $candidate->assignRole('customer');
+        $barista = User::factory()->create();
+        $barista->assignRole('barista');
+        $kitchen = User::factory()->create();
+        $kitchen->assignRole('kitchen-staff');
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
 
-        $response = $this->getJson('/api/v1/workforce/employees/available-users');
+        $response = $this->getJson('/api/v1/workforce/employees');
 
         $response->assertStatus(200)
             ->assertJsonPath('success', true);
 
-        $ids = collect($response->json('data'))->pluck('id')->all();
-        $this->assertContains($candidate->id, $ids);
-        $this->assertNotContains($existingEmployee->user_id, $ids);
+        $userIds = collect($response->json('data.data'))->pluck('user_id')->all();
+        $this->assertContains($this->manager->id, $userIds);
+        $this->assertContains($this->user->id, $userIds);
+        $this->assertContains($barista->id, $userIds);
+        $this->assertContains($kitchen->id, $userIds);
+        $this->assertNotContains($customer->id, $userIds);
+        $this->assertNotContains($admin->id, $userIds);
     }
 
-    public function test_manager_can_create_employee()
-    {
-        $candidate = User::factory()->create();
-        $candidate->assignRole('customer');
-
-        $employeeData = [
-            'user_id' => $candidate->id,
-            'position' => 'Barista',
-            'department' => 'Operations',
-            'hire_date' => '2024-01-01',
-            'salary' => 25000.00,
-            'emergency_contact_name' => 'Jane Doe',
-            'emergency_contact_phone' => '0987654321',
-            'role' => 'barista'
-        ];
-
-        $response = $this->postJson('/api/v1/workforce/employees', $employeeData);
-
-        $response->assertStatus(201)
-            ->assertJsonStructure([
-                'success',
-                'data' => [
-                    'id',
-                    'user_id',
-                    'employee_number',
-                    'position',
-                    'department',
-                    'hire_date',
-                    'salary'
-                ]
-            ]);
-
-        $this->assertDatabaseHas('employees', [
-            'user_id' => $candidate->id,
-            'position' => 'Barista',
-            'department' => 'Operations',
-            'salary' => 25000.00,
-        ]);
-        $this->assertSame('2024-01-01', Employee::where('user_id', $candidate->id)->firstOrFail()->hire_date->format('Y-m-d'));
-        $this->assertTrue($candidate->fresh()->hasRole('barista'));
-
-        // Cannot link the same registered user a second time
-        $this->postJson('/api/v1/workforce/employees', $employeeData)
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['user_id']);
-    }
-
-    public function test_workforce_manager_cannot_assign_admin_role_when_adding_employee()
+    public function test_manual_employee_creation_endpoint_is_removed()
     {
         $candidate = User::factory()->create();
         $candidate->assignRole('customer');
 
         $this->postJson('/api/v1/workforce/employees', [
             'user_id' => $candidate->id,
-            'position' => 'Manager',
+            'position' => 'Barista',
             'hire_date' => '2024-01-01',
-            'role' => 'admin',
-        ])->assertStatus(403);
+            'role' => 'barista',
+        ])->assertStatus(405);
+    }
+
+    public function test_updating_user_role_syncs_employee_record_automatically()
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $user = User::factory()->create();
+        $user->assignRole('customer');
+
+        // Promote customer -> kitchen-staff
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/users/{$user->id}", ['role' => 'kitchen-staff'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('employees', [
+            'user_id' => $user->id,
+            'position' => 'Kitchen Staff',
+            'status' => 'active',
+        ]);
+
+        // Change kitchen-staff -> barista
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/users/{$user->id}", ['role' => 'barista'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('employees', [
+            'user_id' => $user->id,
+            'position' => 'Barista',
+            'status' => 'active',
+        ]);
+
+        // Demote barista -> customer (employee record marked terminated & excluded from roster)
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/users/{$user->id}", ['role' => 'customer'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('employees', [
+            'user_id' => $user->id,
+            'status' => 'terminated',
+        ]);
+
+        Sanctum::actingAs($this->manager);
+        $list = $this->getJson('/api/v1/workforce/employees')->assertOk();
+        $userIds = collect($list->json('data.data'))->pluck('user_id')->all();
+        $this->assertNotContains($user->id, $userIds);
     }
 
     public function test_manager_can_view_employee()
@@ -204,16 +214,6 @@ class EmployeeControllerTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $employee->user_id, 'deleted_at' => null]);
     }
 
-    public function test_employee_creation_validation()
-    {
-        $response = $this->postJson('/api/v1/workforce/employees', [
-            // Missing required fields
-        ]);
-
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['user_id', 'position', 'hire_date', 'role']);
-    }
-
     public function test_employee_statistics_are_returned()
     {
         Employee::factory()->count(5)->create(['status' => 'active']);
@@ -232,8 +232,9 @@ class EmployeeControllerTest extends TestCase
             ]);
 
         $stats = $response->json('data');
-        $this->assertEquals(7, $stats['total_employees']);
-        $this->assertEquals(5, $stats['active_employees']);
+        // Includes the 2 setup users (workforce-manager + barista) auto-synced as active employees
+        $this->assertEquals(9, $stats['total_employees']);
+        $this->assertEquals(7, $stats['active_employees']);
         $this->assertEquals(0, $stats['on_leave']); // No employees on leave in this test
     }
 

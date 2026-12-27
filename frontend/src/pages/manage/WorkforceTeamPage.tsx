@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, Info, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
@@ -8,14 +9,13 @@ import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import {
-  useAvailableEmployeeUsers,
   useEmployees,
   usePerformanceReviews,
   useWorkforceAttendance,
   useWorkforceLeaveRequests,
   useWorkforceTasks,
 } from '@/lib/manageQueries';
-import { deleteData, errorMessage, postData, putData, validationErrors } from '@/lib/api';
+import { errorMessage, postData, putData, validationErrors } from '@/lib/api';
 import { cn, formatDate } from '@/lib/utils';
 
 type Tab = 'employees' | 'attendance' | 'leaves' | 'tasks';
@@ -26,21 +26,12 @@ export default function WorkforceTeamPage() {
   const isAdmin = hasAnyRole(currentUser, ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>('employees');
   const [error, setError] = useState<string | null>(null);
-  const [showEmpForm, setShowEmpForm] = useState(false);
 
   const { data: employees = [], isLoading: loadingEmp } = useEmployees();
-  const { data: availableUsers = [], isLoading: loadingAvailable } = useAvailableEmployeeUsers(showEmpForm);
   const { data: attendance = [], isLoading: loadingAtt } = useWorkforceAttendance();
   const { data: leaves = [], isLoading: loadingLeaves } = useWorkforceLeaveRequests();
   const { data: tasks = [] } = useWorkforceTasks();
   const { data: reviews = [] } = usePerformanceReviews();
-
-  const [empForm, setEmpForm] = useState({
-    user_id: '',
-    position: 'Barista',
-    hire_date: new Date().toISOString().slice(0, 10),
-    role: 'barista',
-  });
 
   const [markAtt, setMarkAtt] = useState({
     employee_id: '',
@@ -69,55 +60,6 @@ export default function WorkforceTeamPage() {
   });
 
   const [busy, setBusy] = useState(false);
-
-  const handleCreateEmployee = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!empForm.user_id) {
-      setError('Please select a registered user.');
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      await postData('/workforce/employees', {
-        user_id: Number(empForm.user_id),
-        position: empForm.position,
-        hire_date: empForm.hire_date,
-        role: empForm.role,
-      });
-      setShowEmpForm(false);
-      setEmpForm((f) => ({ ...f, user_id: '' }));
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] }),
-        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] }),
-      ]);
-    } catch (err) {
-      const fields = validationErrors(err);
-      setError(Object.values(fields)[0] ?? errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSelectEmployeeUser = (userId: string) => {
-    const selected = availableUsers.find((u) => String(u.id) === userId);
-    const allowedRoles = isAdmin
-      ? ['barista', 'kitchen-staff', 'workforce-manager', 'admin']
-      : ['barista', 'kitchen-staff', 'workforce-manager'];
-    const nextRole = selected?.role && allowedRoles.includes(selected.role) ? selected.role : empForm.role;
-    setEmpForm((f) => ({ ...f, user_id: userId, role: nextRole }));
-  };
-
-  const handleDeleteEmployee = async (id: number) => {
-    if (!window.confirm('Remove this employee?')) return;
-    setError(null);
-    try {
-      await deleteData(`/workforce/employees/${id}`);
-      await queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] });
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  };
 
   const handleMarkAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,83 +159,44 @@ export default function WorkforceTeamPage() {
 
       {tab === 'employees' && (
         <div className="space-y-5">
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => setShowEmpForm((v) => !v)}>
-              <Plus className="size-4" aria-hidden /> {showEmpForm ? 'Close' : 'Add Employee'}
-            </Button>
-          </div>
-
-          {showEmpForm && (
-            <form onSubmit={handleCreateEmployee} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Registered User" required>
-                  {(p) => (
-                    <Select
-                      {...p}
-                      required
-                      disabled={loadingAvailable || availableUsers.length === 0}
-                      value={empForm.user_id}
-                      onChange={(e) => handleSelectEmployeeUser(e.target.value)}
-                    >
-                      <option value="">
-                        {loadingAvailable
-                          ? 'Loading registered users...'
-                          : availableUsers.length
-                            ? 'Select a registered user...'
-                            : 'No available registered users'}
-                      </option>
-                      {availableUsers.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name} ({u.email}){u.role ? ` — ${u.role}` : ''}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field label="Position" required>{(p) => <Input {...p} value={empForm.position} onChange={(e) => setEmpForm((f) => ({ ...f, position: e.target.value }))} />}</Field>
-                <Field label="Hire Date" required>{(p) => <Input {...p} type="date" value={empForm.hire_date} onChange={(e) => setEmpForm((f) => ({ ...f, hire_date: e.target.value }))} />}</Field>
-                <Field label="Role" required>
-                  {(p) => (
-                    <Select {...p} value={empForm.role} onChange={(e) => setEmpForm((f) => ({ ...f, role: e.target.value }))}>
-                      <option value="barista">Barista</option>
-                      <option value="kitchen-staff">Kitchen Staff</option>
-                      <option value="workforce-manager">Workforce Manager</option>
-                      {isAdmin && <option value="admin">Admin</option>}
-                    </Select>
-                  )}
-                </Field>
-              </div>
-              {!loadingAvailable && availableUsers.length === 0 && (
-                <p className="text-xs text-ink-500">
-                  All active registered users are already employees. Have the staff member register an account first.
-                </p>
+          <div className="flex items-start gap-2.5 rounded-2xl border border-brand-green/20 bg-leaf-50 px-4 py-3 text-xs text-ink-700 sm:text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+            <p>
+              Employees are automatically registered from users with{' '}
+              <strong>Barista</strong>, <strong>Kitchen Staff</strong>, or <strong>Workforce Manager</strong> roles.
+              {isAdmin && (
+                <>
+                  {' '}
+                  <Link
+                    to="/manage/admin/operations"
+                    className="font-semibold text-brand-green-dark underline underline-offset-2"
+                  >
+                    Manage Roles
+                  </Link>
+                </>
               )}
-              <Button type="submit" loading={busy} disabled={!empForm.user_id || availableUsers.length === 0}>
-                Add Employee
-              </Button>
-            </form>
-          )}
+            </p>
+          </div>
 
           {loadingEmp ? (
             <Skeleton className="h-48 rounded-3xl" />
+          ) : employees.length === 0 ? (
+            <p className="rounded-3xl border border-ink-100 bg-white p-8 text-center text-sm text-ink-500">
+              No employees yet. Assign a user the Barista, Kitchen Staff, or Workforce Manager role to list them here.
+            </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {employees.map((emp) => (
-                <article key={emp.id} className="flex items-start justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
-                  <div>
-                    <Badge tone="green">{emp.employee_number ?? `#${emp.id}`}</Badge>
-                    <h2 className="mt-2 font-display text-lg font-bold">{emp.user?.name ?? 'Staff'}</h2>
-                    <p className="text-xs text-ink-500">{emp.user?.email}</p>
-                    <p className="mt-2 text-sm font-medium text-brand-green-dark">{emp.position ?? 'Team Member'}</p>
+                <article key={emp.id} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+                  <Badge tone="green">{emp.employee_number ?? `#${emp.id}`}</Badge>
+                  <h2 className="mt-2 font-display text-lg font-bold">{emp.user?.name ?? 'Staff'}</h2>
+                  <p className="text-xs text-ink-500">{emp.user?.email}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <span className="font-medium text-brand-green-dark">{emp.position ?? 'Team Member'}</span>
+                    {emp.department && (
+                      <span className="text-xs text-ink-500">· {emp.department}</span>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Delete employee"
-                    onClick={() => void handleDeleteEmployee(emp.id)}
-                    className="rounded-full p-2 text-ink-400 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
                 </article>
               ))}
             </div>

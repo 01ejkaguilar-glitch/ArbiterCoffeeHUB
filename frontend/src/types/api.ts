@@ -637,14 +637,6 @@ export interface AdminUser {
   created_at?: string;
 }
 
-export interface AvailableEmployeeUser {
-  id: number;
-  name: string;
-  email: string;
-  role?: string;
-  roles?: string[];
-}
-
 export interface ContactRecord {
   id: number;
   name: string;

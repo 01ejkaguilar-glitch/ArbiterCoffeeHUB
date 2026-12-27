@@ -7,7 +7,6 @@ import type {
   AdminDashboardStats,
   AdminUser,
   Announcement,
-  AvailableEmployeeUser,
   Category,
   CoffeeBean,
   ContactRecord,
@@ -44,16 +43,6 @@ export function useEmployeeStatistics() {
     queryKey: ['manage', 'employees', 'stats'],
     queryFn: () => getData<EmployeeStats>('/workforce/employees/statistics'),
     enabled: isAuthenticated,
-  });
-}
-
-export function useAvailableEmployeeUsers(enabled = true) {
-  const { isAuthenticated } = useAuth();
-  return useQuery({
-    queryKey: ['manage', 'employees', 'available-users'],
-    queryFn: async () =>
-      toList<AvailableEmployeeUser>(await getData('/workforce/employees/available-users')),
-    enabled: isAuthenticated && enabled,
   });
 }
 
