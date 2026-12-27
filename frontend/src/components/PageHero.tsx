@@ -8,7 +8,7 @@ export function PageHero({ eyebrow, title, description, children, className }: {
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-24 -right-24 size-96 rounded-full bg-brand-green/40 blur-3xl" />
         <div className="absolute -bottom-32 -left-16 size-80 rounded-full bg-brand-black/30 blur-3xl" />
-        <img src="/icons/logo512.png" alt="" className="absolute -right-10 -bottom-16 w-72 rotate-12 opacity-[0.07] brightness-0 invert sm:w-96" />
+        <img src="/icons/watermark-white.png" alt="" className="absolute -right-8 -bottom-16 w-64 rotate-12 object-contain opacity-[0.09] sm:w-80" />
       </div>
       <div className="container-page relative animate-fade-up">
         {eyebrow && <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-white/70">{eyebrow}</p>}

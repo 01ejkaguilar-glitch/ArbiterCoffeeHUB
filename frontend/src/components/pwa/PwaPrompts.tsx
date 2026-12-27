@@ -131,7 +131,7 @@ export function PwaPrompts() {
         ) : show ? (
           <motion.div key="install" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} role="dialog" aria-label="Install app" className={`${toast} border border-ink-100 bg-white`}>
             <div className="flex items-start gap-3">
-              <img src="/icons/logo96.png" alt="" className="size-12 rounded-xl bg-leaf-50 p-1.5" />
+              <img src="/icons/mark-color.png" alt="" className="size-12 rounded-xl bg-leaf-50 object-contain p-1.5" />
               <div className="flex-1">
                 <p className="font-semibold">Get the Arbiter Coffee app</p>
                 {ios ? (
