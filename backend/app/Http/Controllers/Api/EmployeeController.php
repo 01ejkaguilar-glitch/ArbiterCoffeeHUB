@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class EmployeeController extends BaseController
 {
@@ -63,7 +63,57 @@ class EmployeeController extends BaseController
     }
 
     /**
-     * Create new employee
+     * Get active registered users who are not yet linked to an employee record.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function availableUsers(Request $request)
+    {
+        try {
+            /** @var User $actor */
+            $actor = Auth::user();
+
+            $query = User::with('roles')
+                ->whereNull('deleted_at')
+                ->whereNotIn('id', Employee::select('user_id'));
+
+            if (!$actor->hasRole('super-admin')) {
+                $query->whereDoesntHave('roles', function ($q) {
+                    $q->where('name', 'super-admin');
+                });
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->input('search');
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%");
+                });
+            }
+
+            $users = $query->orderBy('name', 'asc')
+                ->get()
+                ->map(function (User $u) {
+                    $roleNames = $u->getRoleNames()->values()->all();
+                    return [
+                        'id' => $u->id,
+                        'name' => $u->name,
+                        'email' => $u->email,
+                        'role' => $roleNames[0] ?? 'customer',
+                        'roles' => $roleNames,
+                    ];
+                })
+                ->values();
+
+            return $this->sendResponse($users, 'Available registered users retrieved successfully');
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to retrieve available users', 500, ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Create new employee from an existing registered user
      *
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
@@ -72,10 +122,7 @@ class EmployeeController extends BaseController
     {
         try {
             $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users,email',
-                'phone' => 'nullable|string|max:20',
-                'password' => 'required|string|min:8',
+                'user_id' => 'required|integer|exists:users,id,deleted_at,NULL|unique:employees,user_id',
                 'position' => 'required|string|max:100',
                 'department' => 'nullable|string|max:100',
                 'hire_date' => 'required|date',
@@ -85,18 +132,27 @@ class EmployeeController extends BaseController
                 'role' => 'required|in:barista,kitchen-staff,workforce-manager,admin',
             ]);
 
+            /** @var User $actor */
+            $actor = Auth::user();
+            $user = User::findOrFail($request->input('user_id'));
+
+            if ($user->hasRole('super-admin') && !$actor->hasRole('super-admin')) {
+                return $this->sendForbidden('Only a super-admin can modify a super-admin account.');
+            }
+
+            if ($request->input('role') === 'admin' && !$actor->hasAnyRole(['admin', 'super-admin'])) {
+                return $this->sendForbidden('Only an admin can assign the admin role.');
+            }
+
             DB::beginTransaction();
 
-            // Create user account
-            $user = User::create([
-                'name' => $request->input('name'),
-                'email' => $request->input('email'),
-                'phone' => $request->input('phone'),
-                'password' => Hash::make($request->input('password')),
-            ]);
-
-            // Assign role
-            $user->assignRole($request->input('role'));
+            $previousRoles = $user->getRoleNames()->sort()->values()->all();
+            $newRole = $request->input('role');
+            $roleChanged = false;
+            if ($user->id !== $actor->id) {
+                $user->syncRoles([$newRole]);
+                $roleChanged = $previousRoles !== [$newRole];
+            }
 
             // Generate employee number safely regardless of prefix/hyphen format
             $latestEmployee = Employee::latest('id')->first();
@@ -118,9 +174,13 @@ class EmployeeController extends BaseController
                 'emergency_contact_phone' => $request->input('emergency_contact_phone'),
             ]);
 
+            if ($roleChanged) {
+                $user->tokens()->delete();
+            }
+
             DB::commit();
 
-            $employee->load('user');
+            $employee->load('user.roles');
 
             return $this->sendResponse($employee, 'Employee created successfully', 201);
 
@@ -201,13 +261,9 @@ class EmployeeController extends BaseController
             DB::beginTransaction();
 
             $employee = Employee::findOrFail($id);
-            $user = $employee->user;
 
-            // Delete employee record (will cascade)
+            // Remove employee record without deleting the underlying registered user account
             $employee->delete();
-
-            // Delete user account
-            $user->delete();
 
             DB::commit();
 

@@ -20,8 +20,11 @@ class EmployeeControllerTest extends TestCase
         parent::setUp();
 
         // Create roles
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin']);
         \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'workforce-manager']);
         \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'barista']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kitchen-staff']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'customer']);
 
         // Create a manager user
         $this->manager = User::factory()->create();
@@ -62,13 +65,29 @@ class EmployeeControllerTest extends TestCase
             ]);
     }
 
+    public function test_manager_can_list_available_registered_users()
+    {
+        $existingEmployee = Employee::factory()->create();
+        $candidate = User::factory()->create();
+        $candidate->assignRole('customer');
+
+        $response = $this->getJson('/api/v1/workforce/employees/available-users');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        $this->assertContains($candidate->id, $ids);
+        $this->assertNotContains($existingEmployee->user_id, $ids);
+    }
+
     public function test_manager_can_create_employee()
     {
+        $candidate = User::factory()->create();
+        $candidate->assignRole('customer');
+
         $employeeData = [
-            'name' => 'John Doe',
-            'email' => 'john@example.com',
-            'phone' => '1234567890',
-            'password' => 'password123',
+            'user_id' => $candidate->id,
             'position' => 'Barista',
             'department' => 'Operations',
             'hire_date' => '2024-01-01',
@@ -95,15 +114,31 @@ class EmployeeControllerTest extends TestCase
             ]);
 
         $this->assertDatabaseHas('employees', [
+            'user_id' => $candidate->id,
             'position' => 'Barista',
             'department' => 'Operations',
-            'hire_date' => '2024-01-01',
             'salary' => 25000.00,
         ]);
-        $this->assertDatabaseHas('users', [
-            'name' => 'John Doe',
-            'email' => 'john@example.com',
-        ]);
+        $this->assertSame('2024-01-01', Employee::where('user_id', $candidate->id)->firstOrFail()->hire_date->format('Y-m-d'));
+        $this->assertTrue($candidate->fresh()->hasRole('barista'));
+
+        // Cannot link the same registered user a second time
+        $this->postJson('/api/v1/workforce/employees', $employeeData)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['user_id']);
+    }
+
+    public function test_workforce_manager_cannot_assign_admin_role_when_adding_employee()
+    {
+        $candidate = User::factory()->create();
+        $candidate->assignRole('customer');
+
+        $this->postJson('/api/v1/workforce/employees', [
+            'user_id' => $candidate->id,
+            'position' => 'Manager',
+            'hire_date' => '2024-01-01',
+            'role' => 'admin',
+        ])->assertStatus(403);
     }
 
     public function test_manager_can_view_employee()
@@ -166,6 +201,7 @@ class EmployeeControllerTest extends TestCase
             ]);
 
         $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
+        $this->assertDatabaseHas('users', ['id' => $employee->user_id, 'deleted_at' => null]);
     }
 
     public function test_employee_creation_validation()
@@ -175,7 +211,7 @@ class EmployeeControllerTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['name', 'email', 'password', 'position', 'hire_date', 'role']);
+            ->assertJsonValidationErrors(['user_id', 'position', 'hire_date', 'role']);
     }
 
     public function test_employee_statistics_are_returned()

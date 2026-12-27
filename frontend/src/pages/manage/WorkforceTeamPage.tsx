@@ -5,7 +5,10 @@ import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
+import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import {
+  useAvailableEmployeeUsers,
   useEmployees,
   usePerformanceReviews,
   useWorkforceAttendance,
@@ -19,24 +22,25 @@ type Tab = 'employees' | 'attendance' | 'leaves' | 'tasks';
 
 export default function WorkforceTeamPage() {
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const isAdmin = hasAnyRole(currentUser, ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>('employees');
   const [error, setError] = useState<string | null>(null);
+  const [showEmpForm, setShowEmpForm] = useState(false);
 
   const { data: employees = [], isLoading: loadingEmp } = useEmployees();
+  const { data: availableUsers = [], isLoading: loadingAvailable } = useAvailableEmployeeUsers(showEmpForm);
   const { data: attendance = [], isLoading: loadingAtt } = useWorkforceAttendance();
   const { data: leaves = [], isLoading: loadingLeaves } = useWorkforceLeaveRequests();
   const { data: tasks = [] } = useWorkforceTasks();
   const { data: reviews = [] } = usePerformanceReviews();
 
   const [empForm, setEmpForm] = useState({
-    name: '',
-    email: '',
-    password: '',
+    user_id: '',
     position: 'Barista',
     hire_date: new Date().toISOString().slice(0, 10),
     role: 'barista',
   });
-  const [showEmpForm, setShowEmpForm] = useState(false);
 
   const [markAtt, setMarkAtt] = useState({
     employee_id: '',
@@ -68,19 +72,40 @@ export default function WorkforceTeamPage() {
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!empForm.user_id) {
+      setError('Please select a registered user.');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
-      await postData('/workforce/employees', empForm);
+      await postData('/workforce/employees', {
+        user_id: Number(empForm.user_id),
+        position: empForm.position,
+        hire_date: empForm.hire_date,
+        role: empForm.role,
+      });
       setShowEmpForm(false);
-      setEmpForm((f) => ({ ...f, name: '', email: '', password: '' }));
-      await queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] });
+      setEmpForm((f) => ({ ...f, user_id: '' }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] }),
+      ]);
     } catch (err) {
       const fields = validationErrors(err);
       setError(Object.values(fields)[0] ?? errorMessage(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSelectEmployeeUser = (userId: string) => {
+    const selected = availableUsers.find((u) => String(u.id) === userId);
+    const allowedRoles = isAdmin
+      ? ['barista', 'kitchen-staff', 'workforce-manager', 'admin']
+      : ['barista', 'kitchen-staff', 'workforce-manager'];
+    const nextRole = selected?.role && allowedRoles.includes(selected.role) ? selected.role : empForm.role;
+    setEmpForm((f) => ({ ...f, user_id: userId, role: nextRole }));
   };
 
   const handleDeleteEmployee = async (id: number) => {
@@ -202,10 +227,31 @@ export default function WorkforceTeamPage() {
 
           {showEmpForm && (
             <form onSubmit={handleCreateEmployee} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Name" required>{(p) => <Input {...p} value={empForm.name} onChange={(e) => setEmpForm((f) => ({ ...f, name: e.target.value }))} />}</Field>
-                <Field label="Email" required>{(p) => <Input {...p} type="email" value={empForm.email} onChange={(e) => setEmpForm((f) => ({ ...f, email: e.target.value }))} />}</Field>
-                <Field label="Temp Password (8+ chars)" required>{(p) => <Input {...p} type="password" value={empForm.password} onChange={(e) => setEmpForm((f) => ({ ...f, password: e.target.value }))} />}</Field>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="Registered User" required>
+                  {(p) => (
+                    <Select
+                      {...p}
+                      required
+                      disabled={loadingAvailable || availableUsers.length === 0}
+                      value={empForm.user_id}
+                      onChange={(e) => handleSelectEmployeeUser(e.target.value)}
+                    >
+                      <option value="">
+                        {loadingAvailable
+                          ? 'Loading registered users...'
+                          : availableUsers.length
+                            ? 'Select a registered user...'
+                            : 'No available registered users'}
+                      </option>
+                      {availableUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.email}){u.role ? ` — ${u.role}` : ''}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
                 <Field label="Position" required>{(p) => <Input {...p} value={empForm.position} onChange={(e) => setEmpForm((f) => ({ ...f, position: e.target.value }))} />}</Field>
                 <Field label="Hire Date" required>{(p) => <Input {...p} type="date" value={empForm.hire_date} onChange={(e) => setEmpForm((f) => ({ ...f, hire_date: e.target.value }))} />}</Field>
                 <Field label="Role" required>
@@ -214,12 +260,19 @@ export default function WorkforceTeamPage() {
                       <option value="barista">Barista</option>
                       <option value="kitchen-staff">Kitchen Staff</option>
                       <option value="workforce-manager">Workforce Manager</option>
-                      <option value="admin">Admin</option>
+                      {isAdmin && <option value="admin">Admin</option>}
                     </Select>
                   )}
                 </Field>
               </div>
-              <Button type="submit" loading={busy}>Create Employee</Button>
+              {!loadingAvailable && availableUsers.length === 0 && (
+                <p className="text-xs text-ink-500">
+                  All active registered users are already employees. Have the staff member register an account first.
+                </p>
+              )}
+              <Button type="submit" loading={busy} disabled={!empForm.user_id || availableUsers.length === 0}>
+                Add Employee
+              </Button>
             </form>
           )}
 
