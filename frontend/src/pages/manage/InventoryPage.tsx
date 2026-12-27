@@ -134,7 +134,7 @@ export default function InventoryPage() {
               <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                 <AlertTriangle className="size-4" aria-hidden />
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   <strong className="font-semibold text-amber-950">
                     {lowStock.length} low-stock item{lowStock.length === 1 ? '' : 's'}

@@ -666,7 +666,7 @@ export default function AdminDashboardPage() {
                 <Link
                   key={order.id}
                   to="/manage/admin/orders"
-                  className="block rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-2.5 transition-colors hover:border-brand-green/30 hover:bg-leaf-50/40 sm:px-4 sm:py-3"
+                  className="block min-w-0 overflow-hidden rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-2.5 transition-colors hover:border-brand-green/30 hover:bg-leaf-50/40 sm:px-4 sm:py-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-mono text-xs font-bold text-brand-black sm:text-sm">
@@ -681,7 +681,7 @@ export default function AdminDashboardPage() {
                     <Badge tone="muted" className="px-2 py-0.5 text-[10px] capitalize">
                       {order.order_type}
                     </Badge>
-                    <span className="truncate text-[11px] text-ink-500">
+                    <span className="max-w-full truncate text-[11px] text-ink-500">
                       {order.user?.name ?? 'Walk-in guest'} · {formatDate(order.created_at)}
                     </span>
                   </div>
@@ -709,14 +709,14 @@ export default function AdminDashboardPage() {
               No pending orders, low-stock items, leave requests, or unread inbox messages right now.
             </p>
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {(overview?.pending_orders ?? 0) > 0 && (
                 <Link
                   to="/manage/admin/orders"
-                  className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs transition-colors hover:bg-amber-50 sm:text-sm"
+                  className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs transition-colors hover:bg-amber-50 sm:text-sm"
                 >
                   <ShoppingBag className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-amber-950">{overview?.pending_orders} pending order{(overview?.pending_orders ?? 0) === 1 ? '' : 's'}</p>
                     <p className="text-[11px] text-amber-800">Review and move them into preparation.</p>
                   </div>
@@ -726,13 +726,14 @@ export default function AdminDashboardPage() {
               {lowStock.length > 0 && (
                 <Link
                   to="/manage/workforce/inventory"
-                  className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-3.5 text-xs transition-colors hover:bg-red-50 sm:text-sm"
+                  className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-red-200 bg-red-50/70 p-3.5 text-xs transition-colors hover:bg-red-50 sm:text-sm"
                 >
                   <Package className="mt-0.5 size-4 shrink-0 text-red-700" aria-hidden />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-red-950">{lowStock.length} low-stock item{lowStock.length === 1 ? '' : 's'}</p>
                     <p className="truncate text-[11px] text-red-800">
-                      {lowStock.slice(0, 3).map((i) => `${i.name} (${i.quantity} ${i.unit})`).join(', ')}
+                      {lowStock.slice(0, 2).map((i) => i.name).join(', ')}
+                      {lowStock.length > 2 ? ` +${lowStock.length - 2} more` : ''}
                     </p>
                   </div>
                 </Link>
@@ -741,10 +742,10 @@ export default function AdminDashboardPage() {
               {pendingLeaves.length > 0 && (
                 <Link
                   to="/manage/workforce/team"
-                  className="flex items-start gap-3 rounded-2xl border border-ink-200 bg-ink-50 p-3.5 text-xs transition-colors hover:bg-leaf-50 sm:text-sm"
+                  className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-ink-200 bg-ink-50 p-3.5 text-xs transition-colors hover:bg-leaf-50 sm:text-sm"
                 >
                   <Clock className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-brand-black">{pendingLeaves.length} pending leave request{pendingLeaves.length === 1 ? '' : 's'}</p>
                     <p className="text-[11px] text-ink-500">Approve or reject in Workforce Team.</p>
                   </div>
@@ -754,10 +755,10 @@ export default function AdminDashboardPage() {
               {inboxCount > 0 && (
                 <Link
                   to="/manage/admin/inbox"
-                  className="flex items-start gap-3 rounded-2xl border border-ink-200 bg-ink-50 p-3.5 text-xs transition-colors hover:bg-leaf-50 sm:text-sm"
+                  className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-ink-200 bg-ink-50 p-3.5 text-xs transition-colors hover:bg-leaf-50 sm:text-sm"
                 >
                   <Inbox className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-brand-black">{inboxCount} customer message{inboxCount === 1 ? '' : 's'}</p>
                     <p className="text-[11px] text-ink-500">
                       {contacts.length} contact · {inquiries.length} training/event inquiries
