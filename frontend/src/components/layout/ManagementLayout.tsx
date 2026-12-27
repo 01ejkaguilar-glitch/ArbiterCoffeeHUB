@@ -232,7 +232,7 @@ export function ManagementLayout() {
           </div>
         </header>
 
-        <main id="main" className="flex-1 p-3.5 sm:p-6 lg:p-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6 lg:p-8">
           <Suspense fallback={<ManageFallback />}>
             <Outlet />
           </Suspense>

@@ -181,16 +181,16 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <Seo title="Admin Analytics" path="/manage/admin" />
 
       {/* Live Status & Control Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
           <Link
             to="/manage/admin/operations"
             className={cn(
-              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
               (overview?.pending_orders ?? 0) > 0
                 ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                 : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -209,7 +209,7 @@ export default function AdminDashboardPage() {
           <Link
             to="/manage/workforce/inventory"
             className={cn(
-              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
               lowStock.length > 0
                 ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                 : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -221,7 +221,7 @@ export default function AdminDashboardPage() {
 
           <Link
             to="/manage/workforce/team"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-brand-green/20 bg-leaf-50 px-3 text-xs font-semibold text-brand-green-dark hover:bg-leaf-100"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-brand-green/20 bg-leaf-50 px-3 text-xs font-semibold text-brand-green-dark hover:bg-leaf-100"
           >
             <Users className="size-3.5" aria-hidden />
             {overview?.active_employees ?? 0} Active Staff
@@ -230,7 +230,7 @@ export default function AdminDashboardPage() {
           {pendingLeaves.length > 0 && (
             <Link
               to="/manage/workforce/team"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-100"
             >
               <Clock className="size-3.5" aria-hidden />
               {pendingLeaves.length} Leave Request{pendingLeaves.length === 1 ? '' : 's'}
@@ -238,15 +238,15 @@ export default function AdminDashboardPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <div className="inline-flex rounded-full border border-ink-200 bg-white p-0.5 shadow-xs">
+        <div className="flex items-center gap-2 sm:justify-end">
+          <div className="grid flex-1 grid-cols-4 rounded-full border border-ink-200 bg-white p-0.5 shadow-xs sm:inline-flex sm:flex-none">
             {RANGE_OPTIONS.map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setDays(d)}
                 className={cn(
-                  'h-7 rounded-full px-3 text-xs font-semibold transition-colors sm:h-8',
+                  'h-8 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3',
                   days === d ? 'bg-brand-green-dark text-white' : 'text-ink-600 hover:bg-ink-50',
                 )}
               >
@@ -260,32 +260,33 @@ export default function AdminDashboardPage() {
             onClick={() => void handleRefresh()}
             disabled={isFetching}
             title={`Last updated ${updatedLabel}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 shadow-xs transition-colors hover:bg-ink-50 disabled:opacity-60 sm:h-9"
+            aria-label="Refresh dashboard data"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 shadow-xs transition-colors hover:bg-ink-50 disabled:opacity-60"
           >
             <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin text-brand-green-dark')} aria-hidden />
             <span className="hidden sm:inline">Refresh</span>
-            <span className="text-[11px] font-normal text-ink-400">{updatedLabel}</span>
+            <span className="text-[10px] font-normal tabular-nums text-ink-400 sm:text-[11px]">{updatedLabel}</span>
           </button>
         </div>
       </div>
 
       {/* 4-Card KPI Bento Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {loadingOverview && loadingStats ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl sm:h-32 sm:rounded-3xl" />
+            <Skeleton key={i} className={cn('h-28 rounded-2xl sm:h-32 sm:rounded-3xl', (i === 0 || i === 3) && 'col-span-2 sm:col-span-1')} />
           ))
         ) : (
           <>
             {/* Hero KPI */}
             <motion.div
               {...cardMotion(0)}
-              className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-4 text-white shadow-soft sm:rounded-3xl sm:p-5"
+              className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-4 text-white shadow-soft sm:col-span-1 sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-white/75">Today&apos;s Sales</p>
-                  <p className="mt-1.5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                  <p className="mt-1 truncate font-display text-2xl font-bold tracking-tight tabular-nums sm:mt-1.5 sm:text-3xl">
                     {formatPrice(overview?.today.sales ?? 0)}
                   </p>
                 </div>
@@ -293,96 +294,119 @@ export default function AdminDashboardPage() {
                   <TrendingUp className="size-4" aria-hidden />
                 </span>
               </div>
-              <div className="mt-3 flex items-end justify-between gap-2">
-                <p className="text-[11px] text-white/80 sm:text-xs">
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <p className="text-xs text-white/85">
                   {overview?.today.orders ?? 0} orders · {overview?.today.customers ?? 0} guest{(overview?.today.customers ?? 0) === 1 ? '' : 's'}
                 </p>
-                <MiniSparkline points={sparkPoints} className="hidden h-7 w-20 sm:block" />
+                <MiniSparkline points={sparkPoints} className="h-8 w-24 shrink-0 sm:h-7 sm:w-20" />
               </div>
             </motion.div>
 
             {/* Period Revenue */}
             <motion.div
               {...cardMotion(0.05)}
-              className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
+              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
                   Last {days} Days
                 </span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
-                  <BarChart3 className="size-4" aria-hidden />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-8">
+                  <BarChart3 className="size-3.5 sm:size-4" aria-hidden />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-2xl font-bold text-brand-black sm:text-3xl">
+              <p className="mt-1.5 truncate font-display text-xl font-bold tabular-nums text-brand-black sm:text-2xl lg:text-3xl">
                 {formatPrice(sales?.totalRevenue ?? 0)}
               </p>
-              <p className="mt-2 text-[11px] text-ink-500 sm:text-xs">
-                {sales?.totalOrders ?? 0} orders · Avg {formatPrice(sales?.averageOrderValue ?? 0)}
+              <p className="mt-1.5 truncate text-[11px] text-ink-500 sm:mt-2 sm:text-xs">
+                {sales?.totalOrders ?? 0} ord · Avg {formatPrice(sales?.averageOrderValue ?? 0)}
               </p>
             </motion.div>
 
             {/* This Month */}
             <motion.div
               {...cardMotion(0.1)}
-              className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
+              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
                   This Month
                 </span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
-                  <ShoppingBag className="size-4" aria-hidden />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-8">
+                  <ShoppingBag className="size-3.5 sm:size-4" aria-hidden />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-2xl font-bold text-brand-black sm:text-3xl">
+              <p className="mt-1.5 truncate font-display text-xl font-bold tabular-nums text-brand-black sm:text-2xl lg:text-3xl">
                 {formatPrice(overview?.this_month.sales ?? 0)}
               </p>
-              <p className="mt-2 text-[11px] text-ink-500 sm:text-xs">
-                {overview?.this_month.orders ?? 0} orders · All-time {formatPrice(stats?.stats.totalRevenue ?? 0)}
+              <p className="mt-1.5 truncate text-[11px] text-ink-500 sm:mt-2 sm:text-xs">
+                {overview?.this_month.orders ?? 0} ord · Total {formatPrice(stats?.stats.totalRevenue ?? 0)}
               </p>
             </motion.div>
 
-            {/* Store Footprint */}
+            {/* Store Footprint (3-col inline summary on mobile, standard card on sm+) */}
             <motion.div
               {...cardMotion(0.15)}
-              className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
+              className="col-span-2 min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:col-span-1 sm:rounded-3xl sm:p-5"
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-                  Registered Users
-                </span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
-                  <Users className="size-4" aria-hidden />
-                </span>
+              <div className="grid grid-cols-3 divide-x divide-ink-100 sm:hidden">
+                <div className="pr-2 text-center">
+                  <p className="font-display text-xl font-bold tabular-nums text-brand-black">
+                    {stats?.stats.totalUsers ?? sales?.totalCustomers ?? 0}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Users</p>
+                </div>
+                <div className="px-2 text-center">
+                  <p className="font-display text-xl font-bold tabular-nums text-brand-black">
+                    {stats?.stats.totalProducts ?? 0}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Products</p>
+                </div>
+                <div className="pl-2 text-center">
+                  <p className="font-display text-xl font-bold tabular-nums text-brand-green-dark">
+                    {overview?.active_employees ?? 0}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Staff</p>
+                </div>
               </div>
-              <p className="mt-1.5 font-display text-2xl font-bold text-brand-black sm:text-3xl">
-                {stats?.stats.totalUsers ?? sales?.totalCustomers ?? 0}
-              </p>
-              <p className="mt-2 text-[11px] text-ink-500 sm:text-xs">
-                {stats?.stats.totalProducts ?? 0} menu items · {overview?.active_employees ?? 0} staff
-              </p>
+
+              <div className="hidden sm:block">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                    Registered Users
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
+                    <Users className="size-4" aria-hidden />
+                  </span>
+                </div>
+                <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-brand-black lg:text-3xl">
+                  {stats?.stats.totalUsers ?? sales?.totalCustomers ?? 0}
+                </p>
+                <p className="mt-2 truncate text-xs text-ink-500">
+                  {stats?.stats.totalProducts ?? 0} menu items · {overview?.active_employees ?? 0} staff
+                </p>
+              </div>
             </motion.div>
           </>
         )}
       </div>
 
       {/* Main Analytics Grid */}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Revenue & Orders Trend */}
         <motion.section
           {...cardMotion(0.18)}
-          className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-8"
+          className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-8"
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-3 flex flex-col gap-2.5 sm:mb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-display text-lg font-bold text-brand-black sm:text-xl">
+              <h2 className="font-display text-base font-bold text-brand-black sm:text-xl">
                 {metric === 'revenue' ? 'Revenue Trend' : 'Orders Trend'}
               </h2>
-              <p className="text-xs text-ink-500">Paid orders over the last {days} days</p>
+              <p className="text-[11px] text-ink-500 sm:text-xs">Paid orders over the last {days} days</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <div className="inline-flex rounded-full border border-ink-200 bg-ink-50 p-0.5 text-[11px] font-semibold">
                 {(['revenue', 'orders'] as const).map((m) => (
                   <button
@@ -390,7 +414,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     onClick={() => setMetric(m)}
                     className={cn(
-                      'rounded-full px-3 py-1 capitalize transition-colors',
+                      'h-7 rounded-full px-3 capitalize transition-colors sm:h-8',
                       metric === m ? 'bg-white text-brand-green-dark shadow-xs' : 'text-ink-500 hover:text-brand-black',
                     )}
                   >
@@ -405,7 +429,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     onClick={() => setChartMode(m)}
                     className={cn(
-                      'rounded-full px-3 py-1 capitalize transition-colors',
+                      'h-7 rounded-full px-3 capitalize transition-colors sm:h-8',
                       chartMode === m ? 'bg-white text-brand-black shadow-xs' : 'text-ink-500 hover:text-brand-black',
                     )}
                   >
@@ -417,23 +441,23 @@ export default function AdminDashboardPage() {
           </div>
 
           {loadingSales ? (
-            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-56 rounded-2xl sm:h-64" />
           ) : (
             <RevenueTrendChart days={days} daily={daily} metric={metric} mode={chartMode} />
           )}
 
           {/* Period Summary Strip */}
-          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-ink-100 pt-4 sm:grid-cols-4 sm:gap-3">
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-ink-100 pt-3.5 sm:grid-cols-4 sm:gap-3 sm:pt-4">
             {[
               { label: 'Peak Day', value: periodStats.peakVal > 0 ? formatPrice(periodStats.peakVal) : '—', sub: periodStats.peakLabel },
               { label: 'Daily Average', value: formatPrice(periodStats.dailyAvg), sub: `over ${days}d` },
               { label: 'Period Orders', value: String(sales?.totalOrders ?? 0), sub: 'total placed' },
               { label: 'Avg Ticket', value: formatPrice(sales?.averageOrderValue ?? 0), sub: 'per order' },
             ].map((item) => (
-              <div key={item.label} className="rounded-xl bg-ink-50 px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">{item.label}</p>
-                <p className="mt-0.5 font-display text-base font-bold text-brand-black sm:text-lg">{item.value}</p>
-                <p className="text-[10px] text-ink-400">{item.sub}</p>
+              <div key={item.label} className="min-w-0 rounded-xl bg-ink-50 px-3 py-2">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500">{item.label}</p>
+                <p className="mt-0.5 truncate font-display text-sm font-bold tabular-nums text-brand-black sm:text-lg">{item.value}</p>
+                <p className="truncate text-[10px] text-ink-400">{item.sub}</p>
               </div>
             ))}
           </div>
@@ -442,10 +466,10 @@ export default function AdminDashboardPage() {
         {/* Breakdown Donut */}
         <motion.section
           {...cardMotion(0.22)}
-          className="flex flex-col rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-4"
+          className="flex min-w-0 flex-col rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-4"
         >
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-brand-black sm:text-xl">Mix Breakdown</h2>
+          <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+            <h2 className="font-display text-base font-bold text-brand-black sm:text-xl">Mix Breakdown</h2>
           </div>
 
           <div className="mb-4 grid grid-cols-3 rounded-full border border-ink-200 bg-ink-50 p-0.5 text-[11px] font-semibold">
@@ -461,7 +485,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => setBreakdownTab(k)}
                 className={cn(
-                  'rounded-full py-1.5 transition-colors',
+                  'h-8 rounded-full transition-colors',
                   breakdownTab === k ? 'bg-white text-brand-green-dark shadow-xs' : 'text-ink-500 hover:text-brand-black',
                 )}
               >
@@ -471,7 +495,7 @@ export default function AdminDashboardPage() {
           </div>
 
           {loadingSales ? (
-            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-56 rounded-2xl sm:h-64" />
           ) : (
             <InteractiveDonutChart
               items={donutItems}
@@ -482,14 +506,14 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Top Performers & Recent Orders */}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Top Products / Categories */}
         <motion.section
           {...cardMotion(0.25)}
-          className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-5"
+          className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-5"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-brand-black sm:text-xl">Top Performers</h2>
+            <h2 className="font-display text-base font-bold text-brand-black sm:text-xl">Top Performers</h2>
             <div className="inline-flex rounded-full border border-ink-200 bg-ink-50 p-0.5 text-[11px] font-semibold">
               {(
                 [
@@ -502,7 +526,7 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={() => setPerformerTab(k)}
                   className={cn(
-                    'rounded-full px-3 py-1 transition-colors',
+                    'h-7 rounded-full px-3 transition-colors sm:h-8',
                     performerTab === k ? 'bg-white text-brand-green-dark shadow-xs' : 'text-ink-500 hover:text-brand-black',
                   )}
                 >
@@ -600,26 +624,26 @@ export default function AdminDashboardPage() {
         {/* Recent Orders Feed */}
         <motion.section
           {...cardMotion(0.28)}
-          className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-7"
+          className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-7"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-brand-black sm:text-xl">Recent Orders</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-brand-black sm:text-xl">Recent Orders</h2>
             <Link
               to="/manage/admin/operations"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-green-dark hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-green-dark hover:underline"
             >
               Manage Orders <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           </div>
 
-          <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1">
+          <div className="no-scrollbar -mx-3.5 mb-3 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-4 sm:px-0">
             {ORDER_FILTERS.map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setOrderFilter(f)}
                 className={cn(
-                  'h-7 shrink-0 rounded-full px-3 text-[11px] font-semibold capitalize transition-colors',
+                  'min-h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold capitalize transition-colors',
                   orderFilter === f
                     ? 'bg-brand-black text-white'
                     : 'border border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -642,25 +666,25 @@ export default function AdminDashboardPage() {
                 <Link
                   key={order.id}
                   to="/manage/admin/operations"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-2.5 transition-colors hover:border-brand-green/30 hover:bg-leaf-50/40 sm:px-4 sm:py-3"
+                  className="block rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-2.5 transition-colors hover:border-brand-green/30 hover:bg-leaf-50/40 sm:px-4 sm:py-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-brand-black sm:text-sm">
-                        {order.order_number}
-                      </span>
-                      <OrderStatusBadge status={order.status} />
-                      <Badge tone="muted" className="px-2 py-0.5 text-[10px] capitalize">
-                        {order.order_type}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-ink-500">
-                      {order.user?.name ?? 'Walk-in guest'} · {formatDate(order.created_at)}
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs font-bold text-brand-black sm:text-sm">
+                      {order.order_number}
+                    </span>
+                    <span className="shrink-0 font-display text-sm font-bold tabular-nums text-brand-green-dark sm:text-base">
+                      {formatPrice(order.total_amount)}
+                    </span>
                   </div>
-                  <span className="shrink-0 font-display text-sm font-bold text-brand-green-dark sm:text-base">
-                    {formatPrice(order.total_amount)}
-                  </span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <OrderStatusBadge status={order.status} />
+                    <Badge tone="muted" className="px-2 py-0.5 text-[10px] capitalize">
+                      {order.order_type}
+                    </Badge>
+                    <span className="truncate text-[11px] text-ink-500">
+                      {order.user?.name ?? 'Walk-in guest'} · {formatDate(order.created_at)}
+                    </span>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -669,8 +693,8 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Action Center & Quick Shortcuts */}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <section className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-8">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-brand-black sm:text-lg">Needs Attention</h2>
             {alertCount === 0 && (
@@ -745,7 +769,7 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-4">
+        <section className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 lg:col-span-4">
           <h2 className="mb-3 font-display text-base font-bold text-brand-black sm:text-lg">Quick Actions</h2>
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -757,7 +781,7 @@ export default function AdminDashboardPage() {
               <Link
                 key={to}
                 to={to}
-                className="flex flex-col items-start gap-2 rounded-2xl border border-ink-100 bg-ink-50/70 p-3 text-xs font-semibold text-brand-black transition-all hover:-translate-y-0.5 hover:border-brand-green/30 hover:bg-leaf-50 hover:text-brand-green-dark"
+                className="flex min-h-[76px] flex-col items-start justify-center gap-2 rounded-2xl border border-ink-100 bg-ink-50/70 p-3 text-xs font-semibold text-brand-black transition-all hover:-translate-y-0.5 hover:border-brand-green/30 hover:bg-leaf-50 hover:text-brand-green-dark"
               >
                 <Icon className="size-4 text-brand-green-dark" aria-hidden />
                 <span>{label}</span>

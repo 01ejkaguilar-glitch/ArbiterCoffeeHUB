@@ -123,11 +123,11 @@ export function RevenueTrendChart({
   const totalMetric = values.reduce((sum, v) => sum + v, 0);
 
   const svgW = 680;
-  const svgH = 220;
+  const svgH = 180;
   const padL = 8;
   const padR = 8;
-  const padT = 16;
-  const padB = 28;
+  const padT = 12;
+  const padB = 6;
   const chartW = svgW - padL - padR;
   const chartH = svgH - padT - padB;
 
@@ -156,20 +156,37 @@ export function RevenueTrendChart({
     return result;
   }, [points]);
 
+  const mobileTickIndices = useMemo(() => {
+    const count = points.length;
+    if (count <= 4) return points.map((_, i) => i);
+    const step = (count - 1) / 3;
+    return [0, Math.round(step), Math.round(step * 2), count - 1];
+  }, [points]);
+
+  const handlePointerSelect = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (points.length === 0) return;
+    if (e.type === 'pointermove' && e.buttons === 0 && e.pointerType === 'touch') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const idx = Math.max(0, Math.min(points.length - 1, Math.floor(relX * points.length)));
+    setHoveredIdx(idx);
+  };
+
   const activeAvg = active && active.orders > 0 ? active.revenue / active.orders : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Live readout strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ink-50 px-3.5 py-2.5 text-xs sm:px-4 sm:text-sm">
+      <div className="flex flex-col gap-1.5 rounded-2xl bg-ink-50 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:text-sm">
         <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-brand-green" aria-hidden />
+          <span className="size-2 shrink-0 rounded-full bg-brand-green" aria-hidden />
           <span className="font-semibold text-brand-black">{active?.label ?? '—'}</span>
           {hoveredIdx === null && totalMetric > 0 && (
             <span className="hidden text-[11px] text-ink-500 sm:inline">(latest activity — hover or tap chart)</span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
           <span>
             <span className="text-ink-500">Revenue: </span>
             <strong className="text-brand-green-dark">{formatPrice(active?.revenue ?? 0)}</strong>
@@ -191,9 +208,11 @@ export function RevenueTrendChart({
       <div className="relative" onMouseLeave={() => setHoveredIdx(null)}>
         <svg
           viewBox={`0 0 ${svgW} ${svgH}`}
-          className="h-48 w-full select-none sm:h-60"
+          className="aspect-[16/8] w-full touch-pan-y select-none sm:aspect-[16/5.5]"
           role="img"
           aria-label={`${metric === 'revenue' ? 'Revenue' : 'Orders'} over the last ${days} days`}
+          onPointerDown={handlePointerSelect}
+          onPointerMove={handlePointerSelect}
         >
           <defs>
             <linearGradient id="arbiter-area-fill" x1="0" y1="0" x2="0" y2="1">
@@ -285,21 +304,6 @@ export function RevenueTrendChart({
             })
           )}
 
-          {/* X-axis tick labels */}
-          {tickIndices.map((idx) => (
-            <text
-              key={points[idx].date}
-              x={pointX(idx)}
-              y={svgH - 8}
-              textAnchor={idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle'}
-              fontSize="10.5"
-              fill={idx === activeIdx ? '#006837' : '#6b7280'}
-              fontWeight={idx === activeIdx ? 700 : 500}
-            >
-              {points[idx].shortLabel}
-            </text>
-          ))}
-
           {/* Invisible interactive hit columns */}
           {points.map((p, i) => (
             <rect
@@ -319,9 +323,31 @@ export function RevenueTrendChart({
           ))}
         </svg>
 
+        {/* Crisp HTML X-axis date ticks (legible on mobile) */}
+        <div className="mt-1.5 flex items-center justify-between px-1 text-[10px] font-medium text-ink-500 sm:hidden">
+          {mobileTickIndices.map((idx) => (
+            <span
+              key={`m-tick-${points[idx].date}`}
+              className={cn(idx === activeIdx && 'font-bold text-brand-green-dark')}
+            >
+              {points[idx].shortLabel}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1.5 hidden items-center justify-between px-1 text-[11px] font-medium text-ink-500 sm:flex">
+          {tickIndices.map((idx) => (
+            <span
+              key={`d-tick-${points[idx].date}`}
+              className={cn(idx === activeIdx && 'font-bold text-brand-green-dark')}
+            >
+              {points[idx].shortLabel}
+            </span>
+          ))}
+        </div>
+
         {totalMetric === 0 && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-6">
-            <span className="rounded-full border border-ink-200 bg-white/95 px-4 py-1.5 text-xs font-medium text-ink-500 shadow-soft">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-5">
+            <span className="max-w-[90%] rounded-full border border-ink-200 bg-white/95 px-3.5 py-1.5 text-center text-[11px] font-medium text-ink-500 shadow-soft sm:text-xs">
               No paid orders recorded in the last {days} days yet
             </span>
           </div>
@@ -393,8 +419,8 @@ export function InteractiveDonutChart({
   const activePct = active && denom > 0 ? Math.round((activeVal / denom) * 100) : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="relative mx-auto size-44 sm:size-48" onMouseLeave={() => setSelectedKey(null)}>
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center lg:flex-col">
+      <div className="relative size-40 shrink-0 sm:size-44" onMouseLeave={() => setSelectedKey(null)}>
         <svg viewBox="0 0 150 150" className="size-full -rotate-90" role="img" aria-label="Breakdown chart">
           <circle
             cx="75"
@@ -424,20 +450,20 @@ export function InteractiveDonutChart({
             );
           })}
         </svg>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 line-clamp-1">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+          <span className="line-clamp-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
             {active?.label}
           </span>
-          <span className="mt-0.5 font-display text-2xl font-bold text-brand-black">
+          <span className="mt-0.5 font-display text-2xl font-bold tabular-nums text-brand-black">
             {activePct}%
           </span>
-          <span className="text-[11px] font-semibold text-brand-green-dark">
+          <span className="text-[11px] font-semibold tabular-nums text-brand-green-dark">
             {useAmount ? formatPrice(active?.total ?? 0) : `${active?.count ?? 0} orders`}
           </span>
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="w-full min-w-0 flex-1 space-y-1.5">
         {segments.map((seg) => {
           const isActive = active?.key === seg.key;
           return (
@@ -447,7 +473,7 @@ export function InteractiveDonutChart({
               onMouseEnter={() => setSelectedKey(seg.key)}
               onClick={() => setSelectedKey(seg.key)}
               className={cn(
-                'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors sm:text-sm',
+                'flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors sm:text-sm',
                 isActive ? 'bg-leaf-50 ring-1 ring-brand-green/25' : 'bg-ink-50 hover:bg-ink-100/80',
               )}
             >
@@ -456,7 +482,7 @@ export function InteractiveDonutChart({
                 <span className="truncate font-semibold capitalize text-brand-black">{seg.label}</span>
                 <span className="shrink-0 text-[11px] text-ink-500">{seg.count}</span>
               </span>
-              <span className="shrink-0 font-bold text-brand-green-dark">
+              <span className="shrink-0 font-bold tabular-nums text-brand-green-dark">
                 {seg.total > 0 ? formatPrice(seg.total) : `${seg.pct}%`}
               </span>
             </button>
