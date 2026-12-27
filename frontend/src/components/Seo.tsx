@@ -1,13 +1,29 @@
+import { useEffect } from 'react';
 import { SITE, DEFAULT_CONTACT, DEFAULT_HOURS, DAY_ORDER, ensureUrl } from '@/config/brand';
 import { useContactInfo, useOperatingHours } from '@/lib/queries';
 
 /**
- * Per-page metadata. React 19 hoists <title>/<meta>/<link> rendered anywhere
- * in the tree into <head>, so no helmet library is needed.
+ * Per-page metadata. React 19 hoists <title>/<meta> into <head>, while canonical
+ * is updated in-place so static prerendered HTML pages never end up with duplicate tags.
  */
 export function Seo({ title, description, path = '' }: { title?: string; description?: string; path?: string }) {
   const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | Specialty Coffee in Bongabong, Oriental Mindoro`;
   const url = `${SITE.url}${path}`;
+
+  useEffect(() => {
+    const existing = document.head.querySelectorAll('link[rel="canonical"]');
+    let link = existing[0] as HTMLLinkElement | undefined;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = url;
+    for (let i = 1; i < existing.length; i++) {
+      existing[i].remove();
+    }
+  }, [url]);
+
   return (
     <>
       <title>{fullTitle}</title>
@@ -15,7 +31,6 @@ export function Seo({ title, description, path = '' }: { title?: string; descrip
       <meta property="og:title" content={fullTitle} />
       {description && <meta property="og:description" content={description} />}
       <meta property="og:url" content={url} />
-      <link rel="canonical" href={url} />
     </>
   );
 }

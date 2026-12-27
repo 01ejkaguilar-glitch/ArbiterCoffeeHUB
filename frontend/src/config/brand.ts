@@ -17,7 +17,7 @@ export const SITE = {
   name: 'Arbiter Coffee Shop',
   shortName: 'Arbiter Coffee',
   tagline: 'Specialty coffee, brewed with judgment.',
-  url: import.meta.env.VITE_SITE_URL ?? 'http://localhost:3000',
+  url: (import.meta.env.VITE_SITE_URL || 'https://arbitercoffeeshop.com').replace(/\/$/, ''),
   timezone: 'Asia/Manila',
 } as const;
 
