@@ -56,7 +56,7 @@ class PayPalPaymentGateway implements PaymentGatewayInterface
                 'application_context' => [
                     'return_url' => $data['return_url'] ?? config('app.frontend_url') . '/payment/success',
                     'cancel_url' => $data['cancel_url'] ?? config('app.frontend_url') . '/payment/cancel',
-                    'brand_name' => 'Arbiter Coffee Hub',
+                    'brand_name' => 'Arbiter Coffee Shop',
                     'landing_page' => 'BILLING',
                     'shipping_preference' => 'NO_SHIPPING',
                     'user_action' => 'PAY_NOW'

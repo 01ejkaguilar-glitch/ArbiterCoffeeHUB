@@ -92,7 +92,7 @@ class AnalyticsSeeder extends Seeder
                 ['name' => $item['name']],
                 [
                     'category_id'    => $categoryId,
-                    'description'    => $item['name'] . ' — a customer favourite at Arbiter Coffee Hub.',
+                    'description'    => $item['name'] . ' — a customer favourite at Arbiter Coffee Shop.',
                     'price'          => $item['price'],
                     'stock_quantity' => 999,
                     'is_available'   => true,
@@ -219,7 +219,7 @@ class AnalyticsSeeder extends Seeder
                     'total_amount'   => $total,
                     'payment_method' => $payMethod,
                     'payment_status' => 'paid',
-                    'delivery_address' => $orderType === 'delivery' ? 'Arbiter Coffee Hub Area, Davao City' : null,
+                    'delivery_address' => $orderType === 'delivery' ? 'Arbiter Coffee Shop Area, Davao City' : null,
                     'prepared_at'    => $orderDate->copy()->addMinutes(rand(5, 15)),
                     'completed_at'   => $orderDate->copy()->addMinutes(rand(15, 30)),
                     'created_at'     => $orderDate,

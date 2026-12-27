@@ -36,7 +36,7 @@ export default function BeansPage() {
     <>
       <Seo
         title="Our Beans"
-        description="Explore Arbiter Coffee Hub's single-origin beans and signature blends — tasting notes, elevation, processing methods, and origins."
+        description="Explore Arbiter Coffee Shop's single-origin beans and signature blends — tasting notes, elevation, processing methods, and origins."
         path="/beans"
       />
 

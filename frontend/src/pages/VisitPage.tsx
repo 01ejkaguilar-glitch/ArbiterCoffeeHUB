@@ -41,7 +41,7 @@ export default function VisitPage() {
     <>
       <Seo
         title="Visit Us"
-        description={`Visit Arbiter Coffee Hub at ${fullAddress}. Open Tuesday to Sunday, 9:00 AM – 9:00 PM (Closed Mondays).`}
+        description={`Visit Arbiter Coffee Shop at ${fullAddress}. Open Tuesday to Sunday, 9:00 AM – 9:00 PM (Closed Mondays).`}
         path="/visit"
       />
 
@@ -60,7 +60,7 @@ export default function VisitPage() {
           <div className="space-y-4 lg:col-span-7">
             <div className="overflow-hidden rounded-3xl border border-ink-100 bg-ink-50 shadow-soft">
               <iframe
-                title="Arbiter Coffee Hub location on Google Maps"
+                title="Arbiter Coffee Shop location on Google Maps"
                 src={mapsEmbedUrl(contact.map_coordinates)}
                 className="aspect-[4/3] w-full border-0 sm:aspect-[16/11]"
                 loading="lazy"

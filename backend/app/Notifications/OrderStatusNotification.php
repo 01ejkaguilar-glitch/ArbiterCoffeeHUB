@@ -113,7 +113,7 @@ class OrderStatusNotification extends Notification implements ShouldQueue
 
             case 'order_completed':
                 $message->line('Your order has been completed!')
-                    ->line('Thank you for choosing Arbiter Coffee Hub.')
+                    ->line('Thank you for choosing Arbiter Coffee Shop.')
                     ->line('We hope you enjoyed your coffee experience.')
                     ->line('Order #' . $this->order->order_number)
                     ->line('Total: ₱' . number_format((float)$this->order->total_amount, 2));
@@ -130,7 +130,7 @@ class OrderStatusNotification extends Notification implements ShouldQueue
         }
 
         $message->action('View Order Details', $orderUrl)
-            ->salutation('Best regards, Arbiter Coffee Hub Team');
+            ->salutation('Best regards, Arbiter Coffee Shop Team');
 
         return $message;
     }

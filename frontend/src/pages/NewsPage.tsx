@@ -43,7 +43,7 @@ export default function NewsPage() {
     <>
       <Seo
         title="News & Promos"
-        description="Latest announcements, seasonal menus, promos, and events at Arbiter Coffee Hub."
+        description="Latest announcements, seasonal menus, promos, and events at Arbiter Coffee Shop."
         path="/news"
       />
 

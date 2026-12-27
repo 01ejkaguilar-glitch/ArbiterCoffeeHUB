@@ -288,7 +288,7 @@ function VisitCta() {
 export default function HomePage() {
   return (
     <>
-      <Seo description="Arbiter Coffee Hub — specialty coffee in Bongabong, Oriental Mindoro. Dine in, take out, or get delivery. Open Tuesday to Sunday, 9AM to 9PM." path="/" />
+      <Seo description="Arbiter Coffee Shop — specialty coffee in Bongabong, Oriental Mindoro. Dine in, take out, or get delivery. Open Tuesday to Sunday, 9AM to 9PM." path="/" />
       <Hero />
       <ServiceModes />
       <SignatureMenu />

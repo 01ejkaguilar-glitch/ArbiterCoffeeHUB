@@ -69,7 +69,7 @@ class CriticalErrorNotification extends Notification implements ShouldQueue
             ->line('**Time:** ' . now()->toDateTimeString())
             ->action('View Application Logs', url('/admin/logs'))
             ->line('Please investigate this issue immediately.')
-            ->salutation('Arbiter Coffee Hub System Monitor');
+            ->salutation('Arbiter Coffee Shop System Monitor');
     }
 
     /**

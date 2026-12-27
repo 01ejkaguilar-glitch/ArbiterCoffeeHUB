@@ -70,7 +70,7 @@ export default function MenuPage() {
     <>
       <Seo
         title="Menu"
-        description="Browse Arbiter Coffee Hub's full menu of espresso, cold brews, signature drinks, and freshly prepared food in Bongabong, Oriental Mindoro."
+        description="Browse Arbiter Coffee Shop's full menu of espresso, cold brews, signature drinks, and freshly prepared food in Bongabong, Oriental Mindoro."
         path="/menu"
       />
 

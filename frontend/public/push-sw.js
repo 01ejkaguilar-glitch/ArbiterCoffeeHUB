@@ -2,7 +2,7 @@
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Arbiter Coffee Hub',
+    title: 'Arbiter Coffee Shop',
     body: 'You have a new update.',
     url: '/',
   };

@@ -185,7 +185,7 @@ export default function ContactPage() {
     <>
       <Seo
         title="Contact Us"
-        description="Get in touch with Arbiter Coffee Hub in Bongabong, Oriental Mindoro — questions, catering, barista training, or feedback."
+        description="Get in touch with Arbiter Coffee Shop in Bongabong, Oriental Mindoro — questions, catering, barista training, or feedback."
         path="/contact"
       />
 
@@ -203,7 +203,7 @@ export default function ContactPage() {
                 <CheckCircle2 className="size-12 text-brand-green-dark" aria-hidden />
                 <h2 className="mt-4 font-display text-3xl font-bold text-brand-black">Message received!</h2>
                 <p className="mt-3 text-ink-700">
-                  Thank you for reaching out to Arbiter Coffee Hub. Our team will get back to you shortly.
+                  Thank you for reaching out to Arbiter Coffee Shop. Our team will get back to you shortly.
                 </p>
                 <Button className="mt-6" onClick={() => setSubmitted(false)}>
                   Send another message

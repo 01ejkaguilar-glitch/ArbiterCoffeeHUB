@@ -284,7 +284,7 @@ export default function InquiriesPage() {
     <>
       <Seo
         title="Training & Events"
-        description="Apply for Arbiter Coffee Hub's Barista Training or book Arbiter Express mobile coffee bar for your event in Oriental Mindoro."
+        description="Apply for Arbiter Coffee Shop's Barista Training or book Arbiter Express mobile coffee bar for your event in Oriental Mindoro."
         path="/inquiries"
       />
 

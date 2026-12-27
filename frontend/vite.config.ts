@@ -23,7 +23,7 @@ function legalPagesPlugin(): Plugin {
         const safeTitle = doc.title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         const safeDesc = doc.description.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         const html = baseHtml
-          .replace(/<title>.*?<\/title>/, `<title>${safeTitle} | Arbiter Coffee HUB</title>`)
+          .replace(/<title>.*?<\/title>/, `<title>${safeTitle} | Arbiter Coffee Shop</title>`)
           .replace(
             /<meta name="description" content="[^"]*"\s*\/>/,
             `<meta name="description" content="${safeDesc}" />\n    <link rel="canonical" href="${canonical}" />`,
@@ -47,7 +47,7 @@ export default defineConfig({
       includeManifestIcons: false,
       manifest: {
         id: '/',
-        name: 'Arbiter Coffee Hub',
+        name: 'Arbiter Coffee Shop',
         short_name: 'Arbiter Coffee',
         description:
           'Specialty coffee in Bongabong, Oriental Mindoro. Browse the menu, order ahead, and get it delivered.',

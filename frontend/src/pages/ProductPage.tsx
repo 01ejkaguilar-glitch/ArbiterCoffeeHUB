@@ -118,7 +118,7 @@ export default function ProductPage() {
     <>
       <Seo
         title={product.name}
-        description={product.description ?? `${product.name} at Arbiter Coffee Hub, Bongabong, Oriental Mindoro.`}
+        description={product.description ?? `${product.name} at Arbiter Coffee Shop, Bongabong, Oriental Mindoro.`}
         path={`/menu/${product.id}`}
       />
 

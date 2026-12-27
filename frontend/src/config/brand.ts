@@ -1,5 +1,5 @@
 /**
- * Arbiter Coffee Hub brand constants.
+ * Arbiter Coffee Shop brand constants.
  *
  * These are fallbacks: the live values come from the API
  * (`/settings/contact-info`, `/settings/operating-hours`) so admins can edit
@@ -14,7 +14,7 @@ export const BRAND_COLORS = {
 } as const;
 
 export const SITE = {
-  name: 'Arbiter Coffee Hub',
+  name: 'Arbiter Coffee Shop',
   shortName: 'Arbiter Coffee',
   tagline: 'Specialty coffee, brewed with judgment.',
   url: import.meta.env.VITE_SITE_URL ?? 'http://localhost:3000',

@@ -57,7 +57,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/test', function () {
             return response()->json([
                 'success' => true,
-                'message' => 'Arbiter Coffee Hub API v1.0',
+                'message' => 'Arbiter Coffee Shop API v1.0',
                 'timestamp' => now()->toDateTimeString()
             ]);
         });

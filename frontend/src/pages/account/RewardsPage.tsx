@@ -240,7 +240,7 @@ export default function RewardsPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/90 sm:text-[11px]">
-                Arbiter Coffee HUB
+                Arbiter Coffee Shop
               </p>
               <h1 className="mt-0.5 font-display text-xl font-bold leading-tight sm:text-2xl">
                 10-Stamp Loyalty Card

@@ -12,7 +12,7 @@ self.addEventListener('controllerchange', () => {
   });
 });
 /**
- * Arbiter Coffee Hub - Service Worker
+ * Arbiter Coffee Shop - Service Worker
  * 
  * Provides offline functionality, caching, and PWA features
  * for the Arbiter Coffee Shop application.

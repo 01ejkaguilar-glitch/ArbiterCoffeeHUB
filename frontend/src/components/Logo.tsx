@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 export function Logo({ variant = 'color', className, showText = true }: { variant?: 'color' | 'white'; className?: string; showText?: boolean }) {
   return (
-    <Link to="/" className={cn('group inline-flex items-center gap-2.5', className)} aria-label="Arbiter Coffee Hub — home">
+    <Link to="/" className={cn('group inline-flex items-center gap-2.5', className)} aria-label="Arbiter Coffee Shop — home">
       <img
         src="/icons/logo96.png"
         alt=""
@@ -15,7 +15,7 @@ export function Logo({ variant = 'color', className, showText = true }: { varian
         <span className="flex flex-col leading-none">
           <span className={cn('whitespace-nowrap font-display text-lg font-bold', variant === 'white' ? 'text-white' : 'text-brand-black')}>Arbiter Coffee</span>
           <span className={cn('text-[10px] font-semibold uppercase tracking-[0.28em]', variant === 'white' ? 'text-white/70' : 'text-brand-green-dark')}>
-            HUB
+            SHOP
           </span>
         </span>
       )}

@@ -39,7 +39,7 @@ export interface LegalDoc {
 }
 
 export const LEGAL_CONTACT = {
-  businessName: 'Arbiter Coffee HUB',
+  businessName: 'Arbiter Coffee Shop',
   address: 'Bongabong, Oriental Mindoro 5211, Philippines',
   email: 'arbitercoffee.ph@gmail.com',
   phoneDisplay: '0977 278 8903',
@@ -62,9 +62,9 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
     eyebrow: 'Rewards Program',
     title: 'Loyalty Card Terms & Conditions',
     heroSubtitle:
-      'Official rules for the Arbiter Coffee HUB 10-Stamp Physical and Digital Loyalty Card program.',
+      'Official rules for the Arbiter Coffee Shop 10-Stamp Physical and Digital Loyalty Card program.',
     description:
-      'Official Terms and Conditions for the Arbiter Coffee HUB 10-Stamp Physical and Digital Loyalty Card.',
+      'Official Terms and Conditions for the Arbiter Coffee Shop 10-Stamp Physical and Digital Loyalty Card.',
     effectiveDate: 'December 27, 2026',
     lastUpdated: 'December 27, 2026',
     highlights: [
@@ -80,7 +80,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         paragraphs: [
           [
             'The ',
-            b('Arbiter Coffee HUB 10-Stamp Loyalty Card'),
+            b('Arbiter Coffee Shop 10-Stamp Loyalty Card'),
             ' rewards loyal customers for dine-in and take-out purchases at our Bongabong, Oriental Mindoro branch and through our online ordering platform at ',
             lnk('https://arbitercoffeeshop.com', 'arbitercoffeeshop.com', true),
             '. These Terms & Conditions apply to both physical printed loyalty cards and digital loyalty cards inside your online account.',
@@ -227,7 +227,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '7. Voided Orders, Refunds & Fair Use',
         bullets: [
           ['If a qualifying order is cancelled, voided, or refunded, the loyalty stamp earned from that order will be voided or automatically deducted from the card.'],
-          ['Arbiter Coffee HUB reserves the right to audit transactions, void tampered or duplicated cards/stamps, and deny redemption in cases of suspected fraud, misuse, or violation of these Terms.'],
+          ['Arbiter Coffee Shop reserves the right to audit transactions, void tampered or duplicated cards/stamps, and deny redemption in cases of suspected fraud, misuse, or violation of these Terms.'],
         ],
       },
       {
@@ -235,7 +235,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '8. Program Changes & Contact Information',
         paragraphs: [
           [
-            'Arbiter Coffee HUB may update the eligible menu items, qualifying rules, or these Terms & Conditions with reasonable notice posted in-store and on this page. Continued participation in the loyalty program constitutes acceptance of the updated Terms.',
+            'Arbiter Coffee Shop may update the eligible menu items, qualifying rules, or these Terms & Conditions with reasonable notice posted in-store and on this page. Continued participation in the loyalty program constitutes acceptance of the updated Terms.',
           ],
         ],
         showContactBox: true,
@@ -253,7 +253,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
     heroSubtitle:
       'How we collect, use, store, and protect customer and Google Sign-In data under the Philippine Data Privacy Act (RA 10173).',
     description:
-      'Privacy Policy for Arbiter Coffee HUB describing how we collect, use, store, and protect customer and Google Sign-In data under the Philippine Data Privacy Act (RA 10173).',
+      'Privacy Policy for Arbiter Coffee Shop describing how we collect, use, store, and protect customer and Google Sign-In data under the Philippine Data Privacy Act (RA 10173).',
     effectiveDate: 'December 26, 2026',
     lastUpdated: 'December 26, 2026',
     sections: [
@@ -262,7 +262,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '1. Overview & Who We Are',
         paragraphs: [
           [
-            b('Arbiter Coffee HUB'),
+            b('Arbiter Coffee Shop'),
             ' (“we,” “our,” or “us”) operates the specialty coffee shop and online ordering platform at ',
             lnk('https://arbitercoffeeshop.com', 'https://arbitercoffeeshop.com', true),
             ' and its API at ',
@@ -279,7 +279,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
       {
         id: 'information-collected',
         title: '2. Information We Collect',
-        paragraphs: [['Depending on how you use Arbiter Coffee HUB, we collect the following categories of information:']],
+        paragraphs: [['Depending on how you use Arbiter Coffee Shop, we collect the following categories of information:']],
         bullets: [
           [
             b('Account & Authentication Data:'),
@@ -315,7 +315,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
             b('address'),
             ' (',
             code('https://www.googleapis.com/auth/user.addresses.read'),
-            ', to pre-fill delivery checkout). You may decline any optional permission on Google’s consent screen, and existing details you have already saved in Arbiter Coffee HUB are never overwritten. We do ',
+            ', to pre-fill delivery checkout). You may decline any optional permission on Google’s consent screen, and existing details you have already saved in Arbiter Coffee Shop are never overwritten. We do ',
             em('not'),
             ' access your Gmail messages, Google Contacts, Drive, or Calendar.',
           ],
@@ -362,16 +362,16 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '4. Google User Data & Limited Use Compliance',
         callout: [
           b('Limited Use Commitment:'),
-          ' Arbiter Coffee HUB’s use and transfer of information received from Google APIs adheres strictly to the ',
+          ' Arbiter Coffee Shop’s use and transfer of information received from Google APIs adheres strictly to the ',
           b('Google API Services User Data Policy'),
           ', including the Limited Use requirements.',
         ],
         bullets: [
           [
-            'We request Google Sign-In identity data (name, verified email, Google ID, and profile photo) to authenticate you, and optional Google People API profile fields (birthday, phone number, and street address) solely to populate blank fields in your Arbiter Coffee HUB customer profile for birthday rewards, order coordination, and faster delivery checkout.',
+            'We request Google Sign-In identity data (name, verified email, Google ID, and profile photo) to authenticate you, and optional Google People API profile fields (birthday, phone number, and street address) solely to populate blank fields in your Arbiter Coffee Shop customer profile for birthday rewards, order coordination, and faster delivery checkout.',
           ],
           [
-            'You may decline any optional profile permission on Google’s consent screen and still sign in. We do not overwrite phone numbers, birthdays, addresses, or custom profile photos you have saved directly in Arbiter Coffee HUB.',
+            'You may decline any optional profile permission on Google’s consent screen and still sign in. We do not overwrite phone numbers, birthdays, addresses, or custom profile photos you have saved directly in Arbiter Coffee Shop.',
           ],
           ['We do ', b('not'), ' access Gmail messages, Google Contacts, Google Drive, or Google Calendar.'],
           ['We ', b('never sell'), ' Google user data to third parties or data brokers.'],
@@ -382,7 +382,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
             ' Google user data with third parties except as strictly necessary to operate our service (such as our cloud hosting provider), to comply with applicable law, or with your explicit consent.',
           ],
           [
-            'You can revoke Arbiter Coffee HUB’s access to your Google account at any time via your Google Account permissions page at ',
+            'You can revoke Arbiter Coffee Shop’s access to your Google account at any time via your Google Account permissions page at ',
             lnk('https://myaccount.google.com/permissions', 'myaccount.google.com/permissions', true),
             '.',
           ],
@@ -393,7 +393,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '5. Cookies, Local Storage & Service Workers',
         paragraphs: [
           [
-            'Arbiter Coffee HUB uses essential browser storage (such as ',
+            'Arbiter Coffee Shop uses essential browser storage (such as ',
             code('localStorage'),
             ' and Service Worker caches) to keep you signed in, remember guest cart items, save your notification bell sound preference, and support offline Progressive Web App (PWA) functionality. We do not run third-party advertising trackers.',
           ],
@@ -402,7 +402,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
       {
         id: 'data-sharing',
         title: '6. Data Sharing & Service Providers',
-        paragraphs: [['We do not sell or rent your personal information. We share data only with trusted infrastructure providers needed to run Arbiter Coffee HUB:']],
+        paragraphs: [['We do not sell or rent your personal information. We share data only with trusted infrastructure providers needed to run Arbiter Coffee Shop:']],
         bullets: [
           [b('Web Hosting & Database Infrastructure:'), ' Hostinger, which hosts our website, API, and database securely.'],
           [b('Email Delivery:'), ' Our domain SMTP provider for transactional emails (password resets, order updates, and contact auto-replies).'],
@@ -441,7 +441,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '9. Children’s Privacy',
         paragraphs: [
           [
-            'Arbiter Coffee HUB is not intended for children under 13 years of age. We do not knowingly collect personal information from children under 13. If you believe a child has submitted personal data to us, please contact us so we can remove it promptly.',
+            'Arbiter Coffee Shop is not intended for children under 13 years of age. We do not knowingly collect personal information from children under 13. If you believe a child has submitted personal data to us, please contact us so we can remove it promptly.',
           ],
         ],
       },
@@ -470,9 +470,9 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
     eyebrow: 'Terms & Conditions',
     title: 'Terms of Service',
     heroSubtitle:
-      'Rules governing use of the Arbiter Coffee HUB website, mobile PWA, ordering platform, accounts, and Google Sign-In.',
+      'Rules governing use of the Arbiter Coffee Shop website, mobile PWA, ordering platform, accounts, and Google Sign-In.',
     description:
-      'Terms of Service governing use of the Arbiter Coffee HUB website, mobile PWA, ordering platform, accounts, and Google Sign-In.',
+      'Terms of Service governing use of the Arbiter Coffee Shop website, mobile PWA, ordering platform, accounts, and Google Sign-In.',
     effectiveDate: 'December 26, 2026',
     lastUpdated: 'December 26, 2026',
     sections: [
@@ -482,7 +482,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         paragraphs: [
           [
             'By accessing or using the ',
-            b('Arbiter Coffee HUB'),
+            b('Arbiter Coffee Shop'),
             ' website, Progressive Web App (PWA), and online ordering platform at ',
             lnk('https://arbitercoffeeshop.com', 'https://arbitercoffeeshop.com', true),
             ', you agree to be bound by these Terms of Service and our ',
@@ -534,9 +534,9 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '5. Loyalty Rewards & Promotions',
         paragraphs: [
           [
-            'Participation in the Arbiter Coffee HUB 10-Stamp Loyalty Card program (physical and digital) is governed by our full ',
+            'Participation in the Arbiter Coffee Shop 10-Stamp Loyalty Card program (physical and digital) is governed by our full ',
             lnk('/loyalty-terms', 'Loyalty Card Terms & Conditions'),
-            '. Stamps and complimentary rewards have no cash value, are non-transferable, expire 6 months from the first stamp, apply to dine-in and take-out orders only (not delivery), and may be updated by Arbiter Coffee HUB with reasonable notice.',
+            '. Stamps and complimentary rewards have no cash value, are non-transferable, expire 6 months from the first stamp, apply to dine-in and take-out orders only (not delivery), and may be updated by Arbiter Coffee Shop with reasonable notice.',
           ],
         ],
       },
@@ -555,7 +555,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '7. Intellectual Property',
         paragraphs: [
           [
-            'The Arbiter Coffee HUB name, logo, menu photography, descriptions, branding, and software design are owned by Arbiter Coffee HUB and may not be copied or reused without written permission.',
+            'The Arbiter Coffee Shop name, logo, menu photography, descriptions, branding, and software design are owned by Arbiter Coffee Shop and may not be copied or reused without written permission.',
           ],
         ],
       },
@@ -564,7 +564,7 @@ export const LEGAL_DOCS: Record<LegalTabId, LegalDoc> = {
         title: '8. Disclaimer & Limitation of Liability',
         paragraphs: [
           [
-            'Arbiter Coffee HUB is provided on an “as is” and “as available” basis. While we strive for accurate menus, availability, and timely service, we do not guarantee uninterrupted access or error-free operation. To the fullest extent permitted by law, Arbiter Coffee HUB is not liable for indirect or consequential damages arising from use of the platform.',
+            'Arbiter Coffee Shop is provided on an “as is” and “as available” basis. While we strive for accurate menus, availability, and timely service, we do not guarantee uninterrupted access or error-free operation. To the fullest extent permitted by law, Arbiter Coffee Shop is not liable for indirect or consequential damages arising from use of the platform.',
           ],
         ],
       },

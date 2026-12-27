@@ -50,7 +50,7 @@ export default function OrdersPage() {
 
   return (
     <>
-      <Seo title="My Orders" description="Track active orders and view your order history at Arbiter Coffee Hub." path="/orders" />
+      <Seo title="My Orders" description="Track active orders and view your order history at Arbiter Coffee Shop." path="/orders" />
       <PageHero eyebrow="Order History" title="My Orders" description="Track live preparation status or reorder your favorites in one tap." />
 
       <section className="section">

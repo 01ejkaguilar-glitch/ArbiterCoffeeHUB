@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Arbiter Coffee Hub smoke tests', () => {
+test.describe('Arbiter Coffee Shop smoke tests', () => {
   test('renders home page with live open/closed badge and navigation', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/Arbiter Coffee Hub/i);
+    await expect(page).toHaveTitle(/Arbiter Coffee Shop/i);
     await expect(page.getByRole('link', { name: /Explore the Menu/i })).toBeVisible();
     await expect(page.getByText(/Open now|Closed/i).first()).toBeVisible();
   });
@@ -34,7 +34,7 @@ test.describe('Arbiter Coffee Hub smoke tests', () => {
     const res = await request.get('/manifest.webmanifest');
     expect(res.ok()).toBeTruthy();
     const manifest = await res.json();
-    expect(manifest.name).toBe('Arbiter Coffee Hub');
+    expect(manifest.name).toBe('Arbiter Coffee Shop');
     expect(manifest.theme_color).toBe('#006837');
   });
 });

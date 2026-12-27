@@ -57,7 +57,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (event.data?.type !== 'ARBITER_PUSH_RECEIVED') return;
       const payload = (event.data.payload ?? {}) as { title?: string; body?: string };
       ringBell();
-      pushToast(payload.title ?? 'Arbiter Coffee HUB', payload.body ?? 'You have a new update.');
+      pushToast(payload.title ?? 'Arbiter Coffee Shop', payload.body ?? 'You have a new update.');
       void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       void queryClient.invalidateQueries({ queryKey: ['staff'] });

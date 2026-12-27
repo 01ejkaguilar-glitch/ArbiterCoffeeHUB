@@ -32,14 +32,14 @@ export default function AboutPage() {
     <>
       <Seo
         title="About Us"
-        description="Meet the people and story behind Arbiter Coffee Hub in Bongabong, Oriental Mindoro."
+        description="Meet the people and story behind Arbiter Coffee Shop in Bongabong, Oriental Mindoro."
         path="/about"
       />
 
       <PageHero
         eyebrow="Our Story"
         title="Specialty coffee in Oriental Mindoro"
-        description="Arbiter Coffee Hub was founded on a simple promise: thoughtful sourcing, careful brewing, and warm hospitality right here in Bongabong."
+        description="Arbiter Coffee Shop was founded on a simple promise: thoughtful sourcing, careful brewing, and warm hospitality right here in Bongabong."
       />
 
       <section className="section">
@@ -69,7 +69,7 @@ export default function AboutPage() {
             <SectionHeading
               eyebrow="Milestones"
               title="Our journey so far"
-              description="How Arbiter Coffee Hub grew from a single idea into a thriving coffee hub."
+              description="How Arbiter Coffee Shop grew from a single idea into a thriving coffee shop."
             />
 
             {loadingTimeline ? (

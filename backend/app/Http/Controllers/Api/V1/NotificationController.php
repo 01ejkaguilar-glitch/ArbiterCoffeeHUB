@@ -218,7 +218,7 @@ class NotificationController extends Controller
         }
 
         $stats = $webPush->sendToUser($request->user(), [
-            'title' => 'Arbiter Coffee HUB',
+            'title' => 'Arbiter Coffee Shop',
             'body' => 'Device notifications are active on this browser!',
             'url' => '/account/notifications',
             'tag' => 'test-push',

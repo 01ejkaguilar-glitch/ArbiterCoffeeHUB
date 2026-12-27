@@ -29,12 +29,12 @@ return [
 
             'api' => [
 
-                'title' => 'Arbiter Coffee Hub API',
-                'description' => 'API for Arbiter Coffee Hub - A specialty coffee e-commerce platform',
+                'title' => 'Arbiter Coffee Shop API',
+                'description' => 'API for Arbiter Coffee Shop - A specialty coffee e-commerce platform',
                 'version' => '1.0.0',
                 'termsOfService' => '',
                 'contact' => [
-                    'name' => 'Arbiter Coffee Hub Team',
+                    'name' => 'Arbiter Coffee Shop Team',
                     'url' => 'https://arbitercoffeeshop.com',
                     'email' => 'team@arbitercoffeeshop.com',
                 ],
