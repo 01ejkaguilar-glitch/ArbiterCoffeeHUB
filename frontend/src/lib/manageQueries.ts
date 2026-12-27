@@ -104,7 +104,7 @@ export function useInventoryItems() {
   const { isAuthenticated } = useAuth();
   return useQuery({
     queryKey: ['manage', 'inventory'],
-    queryFn: async () => toList<InventoryItem>(await getData('/workforce/inventory', { per_page: 100 })),
+    queryFn: async () => toList<InventoryItem>(await getData('/workforce/inventory', { per_page: 500 })),
     enabled: isAuthenticated,
   });
 }

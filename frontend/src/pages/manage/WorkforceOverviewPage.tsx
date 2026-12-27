@@ -259,7 +259,7 @@ export default function WorkforceOverviewPage() {
   }, [tasks, taskFilter]);
 
   // Inventory health percentage
-  const inventoryTotal = inventory.length;
+  const inventoryTotal = Math.max(inventory.length, lowStock.length);
   const healthyInventoryCount = Math.max(0, inventoryTotal - lowStock.length);
   const inventoryHealthPct =
     lowStock.length === 0
@@ -350,13 +350,13 @@ export default function WorkforceOverviewPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <Seo title="Workforce Overview" path="/manage/workforce" />
 
-      {/* Section 1 — Live Status & Control Toolbar */}
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
+      {/* Section 1 — Single-Row Compact Toolbar */}
+      <div className="flex items-center gap-2">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
           <Link
             to="/manage/workforce/team"
             className={cn(
-              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors',
               attendedToday > 0
                 ? 'border-brand-green/25 bg-leaf-50 text-brand-green-dark hover:bg-leaf-100'
                 : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -364,18 +364,18 @@ export default function WorkforceOverviewPage() {
           >
             <span
               className={cn(
-                'size-2 rounded-full',
+                'size-1.5 rounded-full',
                 attendedToday > 0 ? 'animate-pulse bg-brand-green' : 'bg-ink-300',
               )}
               aria-hidden
             />
-            {attendedToday} Present Today
+            {attendedToday} Present
           </Link>
 
           <Link
             to="/manage/workforce/team"
             className={cn(
-              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors',
               leaveCounts.pending > 0
                 ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                 : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -383,18 +383,18 @@ export default function WorkforceOverviewPage() {
           >
             <span
               className={cn(
-                'size-2 rounded-full',
+                'size-1.5 rounded-full',
                 leaveCounts.pending > 0 ? 'animate-pulse bg-amber-500' : 'bg-ink-300',
               )}
               aria-hidden
             />
-            {leaveCounts.pending} Pending Leave{leaveCounts.pending === 1 ? '' : 's'}
+            {leaveCounts.pending} Leave
           </Link>
 
           <Link
             to="/manage/workforce/inventory"
             className={cn(
-              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors',
               lowStock.length > 0
                 ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                 : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
@@ -402,7 +402,7 @@ export default function WorkforceOverviewPage() {
           >
             <span
               className={cn(
-                'size-2 rounded-full',
+                'size-1.5 rounded-full',
                 lowStock.length > 0 ? 'animate-pulse bg-red-500' : 'bg-ink-300',
               )}
               aria-hidden
@@ -412,27 +412,25 @@ export default function WorkforceOverviewPage() {
 
           <Link
             to="/manage/workforce/team"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 hover:bg-ink-50"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 text-[11px] font-semibold text-ink-700 hover:bg-ink-50"
           >
-            <ClipboardList className="size-3.5" aria-hidden />
-            {taskCounts.open} Open Task{taskCounts.open === 1 ? '' : 's'}
+            <ClipboardList className="size-3" aria-hidden />
+            {taskCounts.open} Tasks
           </Link>
         </div>
 
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            disabled={isFetching}
-            title={`Last updated ${updatedLabel}`}
-            aria-label="Refresh workforce dashboard"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 shadow-xs transition-colors hover:bg-ink-50 disabled:opacity-60"
-          >
-            <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin text-brand-green-dark')} aria-hidden />
-            <span>Refresh</span>
-            <span className="text-[10px] font-normal tabular-nums text-ink-400 sm:text-[11px]">{updatedLabel}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => void handleRefresh()}
+          disabled={isFetching}
+          title={`Last updated ${updatedLabel}`}
+          aria-label="Refresh workforce dashboard"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-2.5 text-[11px] font-semibold text-ink-700 shadow-xs transition-colors hover:bg-ink-50 disabled:opacity-60"
+        >
+          <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin text-brand-green-dark')} aria-hidden />
+          <span className="hidden md:inline">Refresh</span>
+          <span className="hidden font-normal tabular-nums text-ink-400 sm:inline">{updatedLabel}</span>
+        </button>
       </div>
 
       {notice && (
@@ -446,157 +444,166 @@ export default function WorkforceOverviewPage() {
         </div>
       )}
 
-      {/* Section 2 — 4-Card KPI Bento Grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+      {/* Section 2 — Compact Symmetric KPI Bento Grid */}
+      <div className="grid grid-cols-1 gap-2.5 sm:gap-3 xl:grid-cols-4">
         {loadingEmp ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton
-              key={i}
-              className={cn('h-28 rounded-2xl sm:h-32 sm:rounded-3xl', i === 0 && 'col-span-2 xl:col-span-1')}
-            />
-          ))
+          <>
+            <Skeleton className="h-24 rounded-2xl sm:rounded-3xl" />
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:col-span-3 xl:gap-4">
+              <Skeleton className="h-24 rounded-2xl sm:rounded-3xl" />
+              <Skeleton className="h-24 rounded-2xl sm:rounded-3xl" />
+              <Skeleton className="h-24 rounded-2xl sm:rounded-3xl" />
+            </div>
+          </>
         ) : (
           <>
             {/* Hero Card — Active Team & Attendance Coverage */}
             <motion.div
               {...cardMotion(0)}
-              className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-4 text-white shadow-soft sm:rounded-3xl sm:p-5 xl:col-span-1"
+              className="relative min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-white/75">Active Team</p>
-                  <p className="mt-1 truncate font-display text-2xl font-bold tracking-tight tabular-nums sm:mt-1.5 sm:text-3xl">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">Active Team</p>
+                  <p className="mt-0.5 truncate font-display text-2xl font-bold leading-tight tracking-tight tabular-nums">
                     {activeEmployees}
-                    <span className="text-base font-medium text-white/65 sm:text-lg"> / {totalEmployees}</span>
+                    <span className="text-sm font-medium text-white/65 sm:text-base"> / {totalEmployees}</span>
                   </p>
                 </div>
-                <span className="inline-flex shrink-0 items-center rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tabular-nums text-white">
+                <span className="inline-flex shrink-0 items-center rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white sm:px-2.5 sm:py-1 sm:text-[11px]">
                   {attendanceRate}% today
                 </span>
               </div>
 
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/20">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
                 <div
                   className="h-full rounded-full bg-white transition-all duration-300"
                   style={{ width: `${attendanceRate}%` }}
                 />
               </div>
 
-              <p className="mt-2.5 truncate text-xs text-white/85">
+              <p className="mt-2 truncate text-[11px] text-white/85">
                 {onLeaveCount} on leave · {todayShiftsCount} shift{todayShiftsCount === 1 ? '' : 's'} today
               </p>
             </motion.div>
 
-            {/* Weekly Shifts */}
-            <motion.div
-              {...cardMotion(0.05)}
-              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
-                  Weekly Shifts
-                </span>
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-8">
-                  <CalendarDays className="size-3.5 sm:size-4" aria-hidden />
-                </span>
-              </div>
-              <p className="mt-2 font-display text-xl font-bold tabular-nums text-brand-black sm:mt-3 sm:text-3xl">
-                {totalWeeklyShifts}
-              </p>
-              <p className="mt-1 truncate text-[11px] text-ink-500 sm:text-xs">
-                {todayShiftsCount} scheduled today
-              </p>
-            </motion.div>
+            {/* 3 Balanced Metric Cards */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:col-span-3 xl:gap-4">
+              {/* Weekly Shifts */}
+              <motion.div
+                {...cardMotion(0.05)}
+                className="min-w-0 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-4"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
+                    <span className="sm:hidden">Shifts</span>
+                    <span className="hidden sm:inline">Weekly Shifts</span>
+                  </span>
+                  <span className="hidden size-7 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:flex">
+                    <CalendarDays className="size-3.5" aria-hidden />
+                  </span>
+                </div>
+                <p className="mt-1.5 font-display text-lg font-bold leading-tight tabular-nums text-brand-black sm:mt-2 sm:text-2xl">
+                  {totalWeeklyShifts}
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-ink-500 sm:text-xs">
+                  {todayShiftsCount} today
+                </p>
+              </motion.div>
 
-            {/* Pending Leave */}
-            <motion.div
-              {...cardMotion(0.1)}
-              className={cn(
-                'min-w-0 rounded-2xl border p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5',
-                leaveCounts.pending > 0
-                  ? 'border-amber-200 bg-amber-50/40'
-                  : 'border-ink-100 bg-white',
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span
-                  className={cn(
-                    'truncate text-[10px] font-semibold uppercase tracking-wider sm:text-[11px]',
-                    leaveCounts.pending > 0 ? 'text-amber-800' : 'text-ink-500',
-                  )}
-                >
-                  Pending Leave
-                </span>
-                <span
-                  className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-xl sm:size-8',
-                    leaveCounts.pending > 0
-                      ? 'bg-amber-100 text-amber-700'
-                      : 'bg-leaf-50 text-brand-green-dark',
-                  )}
-                >
-                  <Clock className="size-3.5 sm:size-4" aria-hidden />
-                </span>
-              </div>
-              <p
+              {/* Pending Leave */}
+              <motion.div
+                {...cardMotion(0.1)}
                 className={cn(
-                  'mt-2 font-display text-xl font-bold tabular-nums sm:mt-3 sm:text-3xl',
-                  leaveCounts.pending > 0 ? 'text-amber-900' : 'text-brand-black',
+                  'min-w-0 rounded-2xl border p-2.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-4',
+                  leaveCounts.pending > 0
+                    ? 'border-amber-200 bg-amber-50/40'
+                    : 'border-ink-100 bg-white',
                 )}
               >
-                {leaveCounts.pending}
-              </p>
-              <p className="mt-1 truncate text-[11px] text-ink-500 sm:text-xs">
-                {leaveCounts.approved} approved · {leaveCounts.all} total
-              </p>
-            </motion.div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={cn(
+                      'truncate text-[10px] font-semibold uppercase tracking-wider sm:text-[11px]',
+                      leaveCounts.pending > 0 ? 'text-amber-800' : 'text-ink-500',
+                    )}
+                  >
+                    <span className="sm:hidden">Leave</span>
+                    <span className="hidden sm:inline">Pending Leave</span>
+                  </span>
+                  <span
+                    className={cn(
+                      'hidden size-7 shrink-0 items-center justify-center rounded-xl sm:flex',
+                      leaveCounts.pending > 0
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-leaf-50 text-brand-green-dark',
+                    )}
+                  >
+                    <Clock className="size-3.5" aria-hidden />
+                  </span>
+                </div>
+                <p
+                  className={cn(
+                    'mt-1.5 font-display text-lg font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl',
+                    leaveCounts.pending > 0 ? 'text-amber-900' : 'text-brand-black',
+                  )}
+                >
+                  {leaveCounts.pending}
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-ink-500 sm:text-xs">
+                  <span className="sm:hidden">{leaveCounts.approved} ok · {leaveCounts.all} all</span>
+                  <span className="hidden sm:inline">{leaveCounts.approved} approved · {leaveCounts.all} total</span>
+                </p>
+              </motion.div>
 
-            {/* Inventory Health */}
-            <motion.div
-              {...cardMotion(0.15)}
-              className={cn(
-                'min-w-0 rounded-2xl border p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5',
-                lowStock.length > 0
-                  ? 'border-red-200 bg-red-50/35'
-                  : 'border-ink-100 bg-white',
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span
-                  className={cn(
-                    'truncate text-[10px] font-semibold uppercase tracking-wider sm:text-[11px]',
-                    lowStock.length > 0 ? 'text-red-700' : 'text-ink-500',
-                  )}
-                >
-                  Inventory Health
-                </span>
-                <span
-                  className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-xl sm:size-8',
-                    lowStock.length > 0
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-leaf-50 text-brand-green-dark',
-                  )}
-                >
-                  {lowStock.length > 0 ? (
-                    <AlertTriangle className="size-3.5 sm:size-4" aria-hidden />
-                  ) : (
-                    <ShieldCheck className="size-3.5 sm:size-4" aria-hidden />
-                  )}
-                </span>
-              </div>
-              <p
+              {/* Inventory Health */}
+              <motion.div
+                {...cardMotion(0.15)}
                 className={cn(
-                  'mt-2 font-display text-xl font-bold tabular-nums sm:mt-3 sm:text-3xl',
-                  lowStock.length > 0 ? 'text-red-900' : 'text-brand-black',
+                  'min-w-0 rounded-2xl border p-2.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-4',
+                  lowStock.length > 0
+                    ? 'border-red-200 bg-red-50/35'
+                    : 'border-ink-100 bg-white',
                 )}
               >
-                {inventoryHealthPct}%
-              </p>
-              <p className="mt-1 truncate text-[11px] text-ink-500 sm:text-xs">
-                {lowStock.length} of {inventoryTotal} low
-              </p>
-            </motion.div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={cn(
+                      'truncate text-[10px] font-semibold uppercase tracking-wider sm:text-[11px]',
+                      lowStock.length > 0 ? 'text-red-700' : 'text-ink-500',
+                    )}
+                  >
+                    <span className="sm:hidden">Stock</span>
+                    <span className="hidden sm:inline">Inventory Health</span>
+                  </span>
+                  <span
+                    className={cn(
+                      'hidden size-7 shrink-0 items-center justify-center rounded-xl sm:flex',
+                      lowStock.length > 0
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-leaf-50 text-brand-green-dark',
+                    )}
+                  >
+                    {lowStock.length > 0 ? (
+                      <AlertTriangle className="size-3.5" aria-hidden />
+                    ) : (
+                      <ShieldCheck className="size-3.5" aria-hidden />
+                    )}
+                  </span>
+                </div>
+                <p
+                  className={cn(
+                    'mt-1.5 font-display text-lg font-bold leading-tight tabular-nums sm:mt-2 sm:text-2xl',
+                    lowStock.length > 0 ? 'text-red-900' : 'text-brand-black',
+                  )}
+                >
+                  {inventoryHealthPct}%
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-ink-500 sm:text-xs">
+                  {lowStock.length}/{inventoryTotal} low
+                </p>
+              </motion.div>
+            </div>
           </>
         )}
       </div>
