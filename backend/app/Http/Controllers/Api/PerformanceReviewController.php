@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\PerformanceReview;
 use App\Models\Employee;
+use App\Services\EmployeeRoleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -188,7 +189,7 @@ class PerformanceReviewController extends BaseController
             }
 
             if (!$isManager) {
-                $employee = Employee::where('user_id', $user->id)->first();
+                $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
                 if (!$employee) {
                     return $this->sendError('Employee profile not found', 404);
                 }

@@ -139,7 +139,7 @@ export default function ShiftSchedulerPage() {
                   <option value="">Choose employee...</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.user?.name ?? emp.employee_number ?? `EMP #${emp.id}`}
+                      {emp.user?.name ?? emp.employee_number ?? `EMP #${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
                     </option>
                   ))}
                 </Select>

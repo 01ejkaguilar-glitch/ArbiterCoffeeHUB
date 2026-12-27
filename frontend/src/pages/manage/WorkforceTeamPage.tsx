@@ -212,7 +212,9 @@ export default function WorkforceTeamPage() {
                 <Select {...p} value={markAtt.employee_id} onChange={(e) => setMarkAtt((m) => ({ ...m, employee_id: e.target.value }))}>
                   <option value="">Select employee...</option>
                   {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.user?.name ?? `#${emp.id}`}</option>
+                    <option key={emp.id} value={emp.id}>
+                      {emp.user?.name ?? `#${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
+                    </option>
                   ))}
                 </Select>
               )}
@@ -296,7 +298,11 @@ export default function WorkforceTeamPage() {
                 {(p) => (
                   <Select {...p} value={taskForm.assigned_to} onChange={(e) => setTaskForm((t) => ({ ...t, assigned_to: e.target.value }))}>
                     <option value="">Select employee...</option>
-                    {employees.map((e) => <option key={e.id} value={e.id}>{e.user?.name ?? `#${e.id}`}</option>)}
+                    {employees.map((e) => (
+  <option key={e.id} value={e.id}>
+    {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
+  </option>
+))}
                   </Select>
                 )}
               </Field>
@@ -344,7 +350,11 @@ export default function WorkforceTeamPage() {
                 {(p) => (
                   <Select {...p} value={reviewForm.employee_id} onChange={(e) => setReviewForm((r) => ({ ...r, employee_id: e.target.value }))}>
                     <option value="">Select employee...</option>
-                    {employees.map((e) => <option key={e.id} value={e.id}>{e.user?.name ?? `#${e.id}`}</option>)}
+                    {employees.map((e) => (
+  <option key={e.id} value={e.id}>
+    {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
+  </option>
+))}
                   </Select>
                 )}
               </Field>

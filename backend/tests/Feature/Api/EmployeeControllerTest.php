@@ -246,4 +246,52 @@ class EmployeeControllerTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_role_synced_employee_can_clock_in_and_access_shifts_tasks_and_leaves_without_manual_setup()
+    {
+        $staff = User::factory()->create();
+        $staff->assignRole('kitchen-staff');
+
+        Sanctum::actingAs($staff);
+
+        // Clock in auto-creates the Employee record
+        $this->postJson('/api/v1/employee/attendance/clock-in')
+            ->assertOk();
+
+        $this->assertDatabaseHas('employees', [
+            'user_id' => $staff->id,
+            'position' => 'Kitchen Staff',
+            'status' => 'active',
+        ]);
+
+        // All self-service and kitchen endpoints resolve the synced Employee seamlessly
+        $this->getJson('/api/v1/employee/attendance')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->getJson('/api/v1/employee/shifts')
+            ->assertOk();
+
+        $this->getJson('/api/v1/employee/tasks')
+            ->assertOk();
+
+        $this->postJson('/api/v1/workforce/leave-requests', [
+            'type' => 'vacation',
+            'start_date' => now()->addDays(5)->toDateString(),
+            'end_date' => now()->addDays(6)->toDateString(),
+            'reason' => 'Family trip',
+        ])->assertStatus(201);
+
+        $this->getJson('/api/v1/kitchen/shift/current')
+            ->assertOk();
+
+        $this->getJson('/api/v1/kitchen/tasks/today')
+            ->assertOk();
+
+        // Attendance summary reflects the synced roster and today's clock-in
+        Sanctum::actingAs($this->manager);
+        $summary = $this->getJson('/api/v1/workforce/attendance/summary')->assertOk();
+        $this->assertGreaterThanOrEqual(1, $summary->json('data.present_today'));
+        $this->assertEquals(3, $summary->json('data.total_employees'));
+    }
 }

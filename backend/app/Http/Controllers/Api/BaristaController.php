@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\CoffeeBean;
 use App\Models\DailyFeaturedOrigin;
 use App\Models\Order;
+use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Requests\UpdateOrderStatusRequest;
@@ -341,11 +342,11 @@ class BaristaController extends BaseController
 
             $baristaUser = Auth::user();
             $customerRating = null;
-            $employeeId = $baristaUser?->employee?->id;
+            $employeeId = app(EmployeeRoleSyncService::class)->resolveForUser($baristaUser)?->id;
             if ($employeeId) {
                 $avgReview = \App\Models\PerformanceReview::where('employee_id', $employeeId)
-                    ->whereNotNull('overall_rating')
-                    ->avg('overall_rating');
+                    ->whereNotNull('overall_score')
+                    ->avg('overall_score');
                 if ($avgReview !== null) {
                     $customerRating = round((float) $avgReview, 1);
                 }
@@ -390,9 +391,10 @@ class BaristaController extends BaseController
         try {
             $user = Auth::user();
             $today = today();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             // Get today's shift for this barista
-            $shift = \App\Models\Shift::where('employee_id', $user->employee->id ?? null)
+            $shift = \App\Models\Shift::where('employee_id', $employee?->id)
                 ->where('date', $today)
                 ->whereIn('status', ['scheduled', 'confirmed'])
                 ->first();
@@ -442,8 +444,9 @@ class BaristaController extends BaseController
     {
         try {
             $user = Auth::user();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
-            $tasks = \App\Models\Task::where('assigned_to', $user->employee->id ?? null)
+            $tasks = \App\Models\Task::where('assigned_to', $employee?->id)
                 ->whereDate('due_date', today())
                 ->orderBy('priority', 'desc')
                 ->orderBy('created_at', 'asc')

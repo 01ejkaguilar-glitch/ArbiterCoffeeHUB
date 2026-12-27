@@ -45,6 +45,23 @@ class EmployeeRoleSyncService
     }
 
     /**
+     * Resolve an Employee record for a user, auto-syncing from their role if eligible.
+     */
+    public function resolveForUser(?User $user): ?Employee
+    {
+        if (!$user) {
+            return null;
+        }
+
+        $employee = Employee::where('user_id', $user->id)->first();
+        if ($employee && $employee->status !== 'terminated') {
+            return $employee;
+        }
+
+        return $this->syncUser($user);
+    }
+
+    /**
      * Sync a single user's Employee record with their current role and active state.
      */
     public function syncUser(User $user): ?Employee

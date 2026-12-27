@@ -10,6 +10,7 @@ use App\Models\Attendance;
 use App\Models\InventoryItem;
 use App\Models\PerformanceReview;
 use App\Models\Shift;
+use App\Services\EmployeeRoleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -239,7 +240,8 @@ class AnalyticsController extends BaseController
             $endDate = $request->input('end_date', now()->endOfMonth());
 
             // Employee performance — batch aggregate queries instead of N+1
-            $employees = Employee::with('user')->get();
+            app(EmployeeRoleSyncService::class)->syncAll();
+            $employees = EmployeeRoleSyncService::rosterQuery()->with('user.roles')->get();
 
             // Batch: orders processed per employee (by barista_id)
             $orderCounts = DB::table('orders')
@@ -280,7 +282,7 @@ class AnalyticsController extends BaseController
 
             $analytics = [
                 'summary' => [
-                    'total_employees' => Employee::where('status', 'active')->count(),
+                    'total_employees' => EmployeeRoleSyncService::rosterQuery()->where('status', 'active')->count(),
                     'attendance_rate' => round($attendanceRate, 2),
                     'avg_completion_time' => $avgCompletionTime->avg_minutes ? round($avgCompletionTime->avg_minutes, 2) : null,
                 ],
@@ -326,7 +328,7 @@ class AnalyticsController extends BaseController
                     'customers' => Order::whereBetween('created_at', $thisMonth)->distinct('user_id')->count(),
                 ],
                 'pending_orders' => Order::where('status', 'pending')->count(),
-                'active_employees' => Employee::where('status', 'active')->count(),
+                'active_employees' => EmployeeRoleSyncService::rosterQuery()->where('status', 'active')->count(),
                 'low_stock_items' => DB::table('inventory_items')->whereRaw('quantity <= reorder_level')->count(),
             ];
 
@@ -359,13 +361,16 @@ class AnalyticsController extends BaseController
             $endDate = $request->input('end_date') ?? Carbon::now()->toDateString();
             $employeeId = $request->input('employee_id');
 
-            $query = Employee::with([
-                    'user',
+            app(EmployeeRoleSyncService::class)->syncAll();
+
+            $query = EmployeeRoleSyncService::rosterQuery()->with([
+                    'user.roles',
                     'performanceReviews' => fn($q) => $q->whereBetween('review_period_end', [$startDate, $endDate]),
                     'attendances' => fn($q) => $q->whereBetween('date', [$startDate, $endDate]),
                 ])
                 ->where(function ($q) {
-                    $q->whereRaw('LOWER(position) IN (?, ?)', ['barista', 'senior_barista']);
+                    $q->whereRaw('LOWER(position) IN (?, ?)', ['barista', 'senior_barista'])
+                        ->orWhereHas('user.roles', fn($rq) => $rq->where('name', 'barista'));
                 });
 
             if ($employeeId) {
@@ -475,7 +480,8 @@ class AnalyticsController extends BaseController
             $reportType = $request->input('report_type');
             $format = $request->input('format', 'json');
 
-            $query = Employee::with(['user', 'performanceReviews', 'attendances']);
+            app(EmployeeRoleSyncService::class)->syncAll();
+            $query = EmployeeRoleSyncService::rosterQuery()->with(['user', 'performanceReviews', 'attendances']);
 
             if ($employeeIds) {
                 $query->whereIn('id', $employeeIds);

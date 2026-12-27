@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Order;
+use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
@@ -257,8 +258,9 @@ class KitchenController extends BaseController
         try {
             $user = Auth::user();
             $today = today();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
-            $shift = \App\Models\Shift::where('employee_id', $user->employee->id ?? null)
+            $shift = \App\Models\Shift::where('employee_id', $employee?->id)
                 ->where('date', $today)
                 ->whereIn('status', ['scheduled', 'confirmed'])
                 ->first();
@@ -290,8 +292,9 @@ class KitchenController extends BaseController
     {
         try {
             $user = Auth::user();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
-            $tasks = \App\Models\Task::where('assigned_to', $user->employee->id ?? null)
+            $tasks = \App\Models\Task::where('assigned_to', $employee?->id)
                 ->whereDate('due_date', today())
                 ->orderBy('priority', 'desc')
                 ->orderBy('created_at', 'asc')

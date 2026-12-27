@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Task;
 use App\Models\Employee;
+use App\Services\EmployeeRoleSyncService;
 use App\Events\TaskAssigned;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -210,9 +211,12 @@ class TaskController extends BaseController
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
+                if ($user && $user->hasAnyRole(['admin', 'super-admin'])) {
+                    return $this->sendResponse([], 'My tasks retrieved successfully');
+                }
                 return $this->sendError('Employee record not found', 404);
             }
 
@@ -238,7 +242,7 @@ class TaskController extends BaseController
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
                 return $this->sendError('Employee record not found', 404);

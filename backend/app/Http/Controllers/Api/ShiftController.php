@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Shift;
 use App\Models\Employee;
+use App\Services\EmployeeRoleSyncService;
 use App\Events\ShiftStarted;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -32,7 +33,7 @@ class ShiftController extends BaseController
 
             // Try to get from cache with hit/miss tracking
             $shifts = $this->rememberTagged($cacheKey, self::CACHE_TTL, function () use ($request) {
-                $query = Shift::with(['employee.user']);
+                $query = Shift::with(['employee.user.roles']);
 
                 // Filter by employee
                 if ($request->has('employee_id')) {
@@ -282,10 +283,12 @@ class ShiftController extends BaseController
             $cacheKey = 'weekly_schedule_' . $request->input('week_start');
 
             $schedule = $this->rememberTagged($cacheKey, self::CACHE_TTL, function () use ($request) {
+                app(EmployeeRoleSyncService::class)->syncAll();
                 $startDate = Carbon::parse($request->input('week_start'))->startOfWeek();
                 $endDate = $startDate->copy()->endOfWeek();
 
-                $shifts = Shift::with(['employee.user'])
+                $shifts = Shift::with(['employee.user.roles'])
+                    ->whereIn('employee_id', EmployeeRoleSyncService::rosterQuery()->select('id'))
                     ->whereBetween('date', [$startDate, $endDate])
                     ->where('status', '!=', 'cancelled')
                     ->orderBy('date', 'asc')
@@ -317,9 +320,12 @@ class ShiftController extends BaseController
     {
         try {
             $user = $request->user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
+                if ($user && $user->hasAnyRole(['admin', 'super-admin'])) {
+                    return $this->sendResponse([], 'My shifts retrieved successfully');
+                }
                 return $this->sendError('Employee record not found', 404);
             }
 

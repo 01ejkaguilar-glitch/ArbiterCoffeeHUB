@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\LeaveRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\EmployeeRoleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -64,7 +65,7 @@ class LeaveRequestController extends BaseController
 
             // Auto-resolve employee_id for non-managers (baristas submitting their own request)
             if (!$isManager || empty($validated['employee_id'])) {
-                $employee = Employee::where('user_id', $user->id)->first();
+                $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
                 if (!$employee) {
                     return $this->sendError('Employee record not found for this user', 404);
                 }
@@ -127,7 +128,7 @@ class LeaveRequestController extends BaseController
         try {
             /** @var User|null $user */
             $user = Auth::user();
-            $query = LeaveRequest::with(['employee.user', 'reviewer']);
+            $query = LeaveRequest::with(['employee.user.roles', 'reviewer']);
 
             // Managers can see all leave requests
             // Employees can only see their own
@@ -143,7 +144,7 @@ class LeaveRequestController extends BaseController
             }
 
             if (!$isManager || $request->boolean('mine')) {
-                $employee = Employee::where('user_id', $user->id)->first();
+                $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
                 if (!$employee) {
                     if ($request->boolean('mine') && $isManager) {
                         $query->whereRaw('1 = 0');
@@ -153,6 +154,9 @@ class LeaveRequestController extends BaseController
                 } else {
                     $query->where('employee_id', $employee->id);
                 }
+            } elseif (!$request->filled('employee_id')) {
+                app(EmployeeRoleSyncService::class)->syncAll();
+                $query->whereIn('employee_id', EmployeeRoleSyncService::rosterQuery()->select('id'));
             }
 
             // Filter by status

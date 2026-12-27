@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\EmployeeRoleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -20,11 +21,14 @@ class AttendanceController extends BaseController
     public function index(Request $request)
     {
         try {
-            $query = Attendance::with(['employee.user']);
+            $query = Attendance::with(['employee.user.roles']);
 
             // Filter by employee
             if ($request->has('employee_id')) {
                 $query->where('employee_id', $request->input('employee_id'));
+            } else {
+                app(EmployeeRoleSyncService::class)->syncAll();
+                $query->whereIn('employee_id', EmployeeRoleSyncService::rosterQuery()->select('id'));
             }
 
             // Filter by specific date or date range
@@ -61,7 +65,7 @@ class AttendanceController extends BaseController
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
                 return $this->sendError('Employee profile not found', 404);
@@ -110,7 +114,7 @@ class AttendanceController extends BaseController
     {
         try {
             $user = Auth::user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
                 return $this->sendError('Employee profile not found', 404);
@@ -202,15 +206,20 @@ class AttendanceController extends BaseController
         try {
             // If no parameters provided, return today's summary for all employees
             if (!$request->has('employee_id') && !$request->has('month')) {
+                app(EmployeeRoleSyncService::class)->syncAll();
                 $today = Carbon::today();
+                $rosterIds = EmployeeRoleSyncService::rosterQuery()->select('id');
 
-                $attendances = Attendance::query()->whereDate('date', $today)->get();
+                $attendances = Attendance::query()
+                    ->whereDate('date', $today)
+                    ->whereIn('employee_id', $rosterIds)
+                    ->get();
 
                 $summary = [
                     'present_today' => $attendances->where('status', 'present')->count(),
                     'absent_today' => $attendances->where('status', 'absent')->count(),
                     'late_today' => $attendances->where('status', 'late')->count(),
-                    'total_employees' => Employee::count(),
+                    'total_employees' => EmployeeRoleSyncService::rosterQuery()->count(),
                     'on_leave_today' => $attendances->where('status', 'on_leave')->count(),
                     'half_day_today' => $attendances->where('status', 'half_day')->count(),
                 ];
@@ -260,9 +269,21 @@ class AttendanceController extends BaseController
     {
         try {
             $user = $request->user();
-            $employee = Employee::where('user_id', $user->id)->first();
+            $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
             if (!$employee) {
+                if ($user && $user->hasAnyRole(['admin', 'super-admin'])) {
+                    return $this->sendResponse([
+                        'today' => null,
+                        'history' => [],
+                        'stats' => [
+                            'present' => 0,
+                            'late' => 0,
+                            'absent' => 0,
+                            'total_hours' => 0,
+                        ],
+                    ], 'My attendance retrieved successfully');
+                }
                 return $this->sendError('Employee record not found', 404);
             }
 
