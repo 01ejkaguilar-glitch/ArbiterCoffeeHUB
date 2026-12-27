@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\PublicController;
 use App\Http\Controllers\Api\V1\HealthCheckController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\SystemAdminController;
+use App\Http\Controllers\Api\V1\SystemControlController;
 use App\Http\Controllers\Api\V1\FeaturedOriginController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\OrderController;
@@ -188,6 +189,25 @@ Route::prefix('v1')->group(function () {
             Route::get('/feature-flags', [SystemAdminController::class, 'featureFlags']);
             Route::put('/feature-flags/{name}', [SystemAdminController::class, 'updateFeatureFlag']);
             Route::post('/cache/clear', [SystemAdminController::class, 'clearCache']);
+
+            // Phase 2 — Control: RBAC, Integrations, Logs, Failed Jobs, Storage Hygiene
+            Route::get('/rbac', [SystemControlController::class, 'rbac']);
+            Route::put('/rbac/roles/{id}/permissions', [SystemControlController::class, 'updateRolePermissions'])->whereNumber('id');
+            Route::post('/rbac/permissions', [SystemControlController::class, 'createPermission']);
+
+            Route::get('/integrations', [SystemControlController::class, 'integrations']);
+            Route::post('/integrations/test-email', [SystemControlController::class, 'sendTestEmail'])->middleware('throttle.user:3,1');
+            Route::post('/integrations/test-push', [SystemControlController::class, 'sendTestPush'])->middleware('throttle.user:3,1');
+
+            Route::get('/logs', [SystemControlController::class, 'logs']);
+
+            Route::get('/failed-jobs', [SystemControlController::class, 'failedJobs']);
+            Route::post('/failed-jobs/retry-all', [SystemControlController::class, 'retryAllFailedJobs']);
+            Route::post('/failed-jobs/{uuid}/retry', [SystemControlController::class, 'retryFailedJob']);
+            Route::delete('/failed-jobs/{uuid}', [SystemControlController::class, 'deleteFailedJob']);
+
+            Route::get('/storage', [SystemControlController::class, 'storageSummary']);
+            Route::post('/storage/cleanup-orphans', [SystemControlController::class, 'cleanupOrphans']);
         });
 
         // Admin & Management Routes

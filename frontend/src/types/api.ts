@@ -798,3 +798,125 @@ export interface SystemFeatureFlag {
   } | null;
   updated_at: string | null;
 }
+
+/* ---------- System Administrator (Phase 2 — Control) ---------- */
+
+export interface SystemRbacRole {
+  id: number;
+  name: string;
+  locked: boolean;
+  users_count: number;
+  permissions: string[];
+}
+
+export interface SystemRbacPermission {
+  id: number;
+  name: string;
+}
+
+export interface SystemRbacMatrix {
+  roles: SystemRbacRole[];
+  permissions: SystemRbacPermission[];
+}
+
+export interface SystemIntegrationsStatus {
+  google_oauth: {
+    configured: boolean;
+    client_id_set: boolean;
+    client_secret_set: boolean;
+    redirect_uri: string | null;
+    mode: 'redirect' | 'popup';
+    kill_switch_enabled: boolean;
+  };
+  web_push: {
+    configured: boolean;
+    subject: string;
+    active_subscriptions_count: number;
+    my_subscriptions_count: number;
+  };
+  mail: {
+    configured: boolean;
+    mailer: string;
+    status_label: string;
+    host: string | null;
+    port: number | null;
+    from_address: string;
+    from_name: string;
+  };
+  payments: {
+    default_gateway: string;
+    gateways: {
+      cash: { enabled: boolean; configured: boolean };
+      gcash: { configured: boolean };
+      paypal: { configured: boolean; mode: string };
+      stripe: { configured: boolean };
+      maya: { configured: boolean };
+    };
+    payments_24h_count: number;
+    failed_payments_24h_count: number;
+  };
+  realtime: {
+    driver: string;
+    configured: boolean;
+  };
+}
+
+export interface SystemLogFile {
+  name: string;
+  size_bytes: number;
+  modified_at: string | null;
+}
+
+export interface SystemLogEntry {
+  timestamp: string;
+  channel: string;
+  level: string;
+  message: string;
+  context: string;
+}
+
+export interface SystemLogsResponse {
+  files: SystemLogFile[];
+  selected_file: string | null;
+  entries: SystemLogEntry[];
+  truncated_tail: boolean;
+}
+
+export interface SystemFailedJob {
+  id: number;
+  uuid: string;
+  connection: string;
+  queue: string;
+  job_name: string;
+  exception_summary: string;
+  exception_full: string;
+  failed_at: string;
+}
+
+export interface SystemFailedJobsResponse extends PaginatedResponse<SystemFailedJob> {
+  pending_jobs_count: number;
+}
+
+export interface SystemStorageFolder {
+  folder: string;
+  file_count: number;
+  total_bytes: number;
+  orphan_count: number;
+  orphan_bytes: number;
+}
+
+export interface SystemStorageOrphan {
+  path: string;
+  folder: string;
+  size_bytes: number;
+  last_modified: string | null;
+}
+
+export interface SystemStorageSummary {
+  total_files: number;
+  total_bytes: number;
+  orphan_count: number;
+  orphan_bytes: number;
+  folders: SystemStorageFolder[];
+  orphans: SystemStorageOrphan[];
+}

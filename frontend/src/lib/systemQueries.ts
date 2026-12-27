@@ -7,8 +7,14 @@ import type {
   AuditLogEntry,
   PaginatedResponse,
   PublicPlatformStatus,
+  SystemFailedJobsResponse,
   SystemFeatureFlag,
+  SystemIntegrationsStatus,
+  SystemLogsResponse,
   SystemOverview,
+  SystemRbacMatrix,
+  SystemRbacPermission,
+  SystemStorageSummary,
 } from '@/types/api';
 
 const DEFAULT_PUBLIC_STATUS: PublicPlatformStatus = {
@@ -156,5 +162,129 @@ export function useSystemMutations() {
     revokeUserSessions,
     revokeAllStaffSessions,
     clearCache,
+  };
+}
+
+/* ---------- Phase 2 — Control Plane Queries & Mutations ---------- */
+
+export function useSystemRbac() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'rbac'],
+    queryFn: () => getData<SystemRbacMatrix>('/system/rbac'),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export function useSystemIntegrations() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'integrations'],
+    queryFn: () => getData<SystemIntegrationsStatus>('/system/integrations'),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export interface SystemLogFilters {
+  file?: string;
+  level?: string;
+  search?: string;
+  limit?: number;
+}
+
+export function useSystemLogs(filters: SystemLogFilters) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'logs', filters],
+    queryFn: () =>
+      getData<SystemLogsResponse>('/system/logs', {
+        ...(filters.file ? { file: filters.file } : {}),
+        ...(filters.level && filters.level !== 'all' ? { level: filters.level } : {}),
+        ...(filters.search?.trim() ? { search: filters.search.trim() } : {}),
+        limit: filters.limit ?? 80,
+      }),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export function useSystemFailedJobs(page = 1) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'failed-jobs', page],
+    queryFn: () => getData<SystemFailedJobsResponse>('/system/failed-jobs', { page, per_page: 20 }),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export function useSystemStorage() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['system', 'storage'],
+    queryFn: () => getData<SystemStorageSummary>('/system/storage'),
+    enabled: isAuthenticated && hasAnyRole(user, SUPER_ADMIN_ROLES),
+  });
+}
+
+export function useSystemControlMutations() {
+  const queryClient = useQueryClient();
+
+  const invalidateSystem = () => {
+    void queryClient.invalidateQueries({ queryKey: ['system'] });
+  };
+
+  const updateRolePermissions = useMutation({
+    mutationFn: ({ roleId, permissions }: { roleId: number; permissions: string[] }) =>
+      putData(`/system/rbac/roles/${roleId}/permissions`, { permissions }),
+    onSuccess: invalidateSystem,
+  });
+
+  const createPermission = useMutation({
+    mutationFn: (name: string) => postData<SystemRbacPermission>('/system/rbac/permissions', { name }),
+    onSuccess: invalidateSystem,
+  });
+
+  const sendTestEmail = useMutation({
+    mutationFn: (to: string) => postData<{ to: string; mailer: string }>('/system/integrations/test-email', { to }),
+    onSuccess: invalidateSystem,
+  });
+
+  const sendTestPush = useMutation({
+    mutationFn: () => postData<{ sent?: number; failed?: number; removed?: number }>('/system/integrations/test-push'),
+    onSuccess: invalidateSystem,
+  });
+
+  const retryFailedJob = useMutation({
+    mutationFn: (uuid: string) => postData(`/system/failed-jobs/${encodeURIComponent(uuid)}/retry`),
+    onSuccess: invalidateSystem,
+  });
+
+  const retryAllFailedJobs = useMutation({
+    mutationFn: () => postData<{ retried_count: number }>('/system/failed-jobs/retry-all'),
+    onSuccess: invalidateSystem,
+  });
+
+  const deleteFailedJob = useMutation({
+    mutationFn: (uuid: string) => deleteData(`/system/failed-jobs/${encodeURIComponent(uuid)}`),
+    onSuccess: invalidateSystem,
+  });
+
+  const cleanupOrphans = useMutation({
+    mutationFn: (paths?: string[]) =>
+      postData<{ deleted_count: number; freed_bytes: number }>(
+        '/system/storage/cleanup-orphans',
+        paths && paths.length > 0 ? { paths } : {},
+      ),
+    onSuccess: invalidateSystem,
+  });
+
+  return {
+    updateRolePermissions,
+    createPermission,
+    sendTestEmail,
+    sendTestPush,
+    retryFailedJob,
+    retryAllFailedJobs,
+    deleteFailedJob,
+    cleanupOrphans,
   };
 }

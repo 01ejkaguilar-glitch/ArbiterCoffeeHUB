@@ -9,9 +9,12 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PlugZap,
   ScrollText,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
+  Terminal,
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -24,6 +27,9 @@ const SYSTEM_LINKS = [
   { to: '/system/audit', label: 'Audit Log', pageTitle: 'Immutable Activity & Security Audit Log', Icon: ScrollText },
   { to: '/system/sessions', label: 'Active Sessions', pageTitle: 'Global Session & Token Manager', Icon: KeyRound },
   { to: '/system/controls', label: 'Controls & Switches', pageTitle: 'Maintenance & Feature Kill Switches', Icon: SlidersHorizontal },
+  { to: '/system/rbac', label: 'Roles & Permissions', pageTitle: 'RBAC Role & Permission Matrix', Icon: Shield },
+  { to: '/system/integrations', label: 'Integrations', pageTitle: 'Integrations Status & Test Bench', Icon: PlugZap },
+  { to: '/system/diagnostics', label: 'Logs, Jobs & Storage', pageTitle: 'Logs, Failed Jobs & Storage Hygiene', Icon: Terminal },
 ];
 
 function resolveMeta(pathname: string): { title: string } {
