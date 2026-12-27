@@ -5,11 +5,11 @@ export function Logo({ variant = 'color', className, showText = true }: { varian
   return (
     <Link to="/" className={cn('group inline-flex items-center gap-2.5', className)} aria-label="Arbiter Coffee Shop — home">
       <img
-        src="/icons/logo96.png"
+        src={variant === 'white' ? '/icons/mark-white.png' : '/icons/mark-color.png'}
         alt=""
-        width={36}
+        width={28}
         height={36}
-        className={cn('size-9 transition-transform duration-300 group-hover:-rotate-6', variant === 'white' && 'brightness-0 invert')}
+        className="h-9 w-auto shrink-0 object-contain transition-transform duration-300 group-hover:-rotate-6"
       />
       {showText && (
         <span className="flex flex-col leading-none">
