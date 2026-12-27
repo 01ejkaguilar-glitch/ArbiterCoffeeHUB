@@ -77,11 +77,21 @@ jobs:
           npm run typecheck
           npm test
 
-  deploy-frontend:
-    needs: deploy-backend
+  deploy:
+    needs: verify
+    if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, openssl, json, fileinfo, gd
+
+      - name: Install production backend dependencies
+        working-directory: backend
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
       - uses: actions/setup-node@v6
         with:
@@ -112,71 +122,44 @@ jobs:
           test -f dist/push-sw.js
           test -f dist/manifest.webmanifest
 
-      - name: Configure SSH deploy key
+      - name: Configure SSH deploy key and multiplexed host
         env:
           HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$HOSTINGER_SSH_KEY" > ~/.ssh/hostinger_deploy
-          chmod 600 ~/.ssh/hostinger_deploy
-
-      - name: Deploy frontend to Hostinger
-        env:
           HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
           HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
           HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
-          HOSTINGER_FRONTEND_PATH: ${{ secrets.HOSTINGER_FRONTEND_PATH }}
         run: |
           set -euo pipefail
-          trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
           test -n "$HOSTINGER_HOST"
           test -n "$HOSTINGER_USER"
-          test -n "$HOSTINGER_FRONTEND_PATH"
-          rsync -avz --delete \
-            --exclude='.well-known/' \
-            --exclude='api/' \
-            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3" \
-            frontend/dist/ \
-            "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_FRONTEND_PATH}/"
-
-  deploy-backend:
-    needs: verify
-    if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          extensions: pdo_mysql, mbstring, openssl, json, fileinfo, gd
-
-      - name: Install production backend dependencies
-        working-directory: backend
-        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-
-      - name: Configure SSH deploy key
-        env:
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
-        run: |
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$HOSTINGER_SSH_KEY" > ~/.ssh/hostinger_deploy
           chmod 600 ~/.ssh/hostinger_deploy
+          cat > ~/.ssh/config <<EOF
+          Host hostinger
+            HostName ${HOSTINGER_HOST}
+            Port ${HOSTINGER_PORT}
+            User ${HOSTINGER_USER}
+            IdentityFile ~/.ssh/hostinger_deploy
+            StrictHostKeyChecking accept-new
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ServerAliveCountMax 3
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-hostinger
+            ControlPersist 120
+          EOF
+          chmod 600 ~/.ssh/config
 
       - name: Deploy backend to Hostinger
         env:
-          HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
-          HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
-          HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
           HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
         run: |
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
-          test -n "$HOSTINGER_HOST"
-          test -n "$HOSTINGER_USER"
           test -n "$HOSTINGER_BACKEND_PATH"
-          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-            "${HOSTINGER_USER}@${HOSTINGER_HOST}" "mkdir -p '${HOSTINGER_BACKEND_PATH}'"
+          ssh hostinger "mkdir -p '${HOSTINGER_BACKEND_PATH}'"
           rsync -avz --delete \
             --exclude='.env' \
             --exclude='.env.*' \
@@ -187,22 +170,17 @@ jobs:
             --exclude='.git/' \
             --exclude='node_modules/' \
             --exclude='public/storage' \
-            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3" \
             backend/ \
-            "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_BACKEND_PATH}/"
+            "hostinger:${HOSTINGER_BACKEND_PATH}/"
 
       - name: Run remote post-deploy Artisan commands
         env:
-          HOSTINGER_HOST: ${{ secrets.HOSTINGER_HOST }}
-          HOSTINGER_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
-          HOSTINGER_USER: ${{ secrets.HOSTINGER_USER }}
           HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
           HOSTINGER_PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN || 'php' }}
         run: |
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
-          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-            "${HOSTINGER_USER}@${HOSTINGER_HOST}" bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
+          ssh hostinger bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
           set -euo pipefail
           APP_DIR="$1"
           PHP_BIN="$2"
@@ -219,3 +197,20 @@ jobs:
           "$PHP_BIN" artisan optimize:clear
           "$PHP_BIN" artisan optimize
           EOF
+
+      - name: Deploy frontend to Hostinger
+        env:
+          HOSTINGER_FRONTEND_PATH: ${{ secrets.HOSTINGER_FRONTEND_PATH }}
+        run: |
+          set -euo pipefail
+          trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
+          test -n "$HOSTINGER_FRONTEND_PATH"
+          rsync -avz --delete \
+            --exclude='.well-known/' \
+            --exclude='api/' \
+            frontend/dist/ \
+            "hostinger:${HOSTINGER_FRONTEND_PATH}/"
+
+      - name: Close SSH master connection
+        if: always()
+        run: ssh -O exit hostinger 2>/dev/null || true
