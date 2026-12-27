@@ -18,6 +18,7 @@ import {
   Newspaper,
   Phone,
   Receipt,
+  ShieldCheck,
   ShoppingBag,
   User,
   X,
@@ -30,7 +31,7 @@ import { useContactInfo } from '@/lib/queries';
 import { useNotifications } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
-import { MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
+import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { DEFAULT_CONTACT, toTelHref } from '@/config/brand';
 import { cn } from '@/lib/utils';
 
@@ -261,8 +262,18 @@ export function Header() {
                         </Link>
                       </div>
 
-                      {(hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                      {(hasAnyRole(user, SUPER_ADMIN_ROLES) || hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
                         <div className="border-t border-ink-100 py-1">
+                          {hasAnyRole(user, SUPER_ADMIN_ROLES) && (
+                            <Link
+                              to="/system"
+                              role="menuitem"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-brand-green-dark transition-colors hover:bg-leaf-50"
+                            >
+                              <ShieldCheck className="size-4" aria-hidden /> System Admin
+                            </Link>
+                          )}
                           {hasAnyRole(user, MANAGER_ROLES) && (
                             <Link
                               to={defaultManagePath(user)}
@@ -423,38 +434,54 @@ export function Header() {
                     </Button>
                   )}
 
-                  {(hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
-                    <div
-                      className={cn(
-                        'grid gap-2',
-                        hasAnyRole(user, MANAGER_ROLES) && hasAnyRole(user, STAFF_ROLES)
-                          ? 'grid-cols-2'
-                          : 'grid-cols-1',
-                      )}
-                    >
-                      {hasAnyRole(user, MANAGER_ROLES) && (
+                  {(hasAnyRole(user, SUPER_ADMIN_ROLES) || hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                    <div className="space-y-2">
+                      {hasAnyRole(user, SUPER_ADMIN_ROLES) && (
                         <ButtonLink
-                          to={defaultManagePath(user)}
+                          to="/system"
                           variant="outline"
                           size="sm"
-                          className="h-10 w-full justify-center gap-1.5"
+                          className="h-10 w-full justify-center gap-1.5 border-brand-green/40 bg-leaf-50/70 text-brand-green-dark"
                           onClick={() => setOpen(false)}
                         >
-                          <LayoutDashboard className="size-4 shrink-0" aria-hidden />
-                          <span>Management</span>
+                          <ShieldCheck className="size-4 shrink-0" aria-hidden />
+                          <span>System Admin</span>
                         </ButtonLink>
                       )}
-                      {hasAnyRole(user, STAFF_ROLES) && (
-                        <ButtonLink
-                          to={defaultStaffPath(user)}
-                          variant="secondary"
-                          size="sm"
-                          className="h-10 w-full justify-center gap-1.5"
-                          onClick={() => setOpen(false)}
+                      {(hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                        <div
+                          className={cn(
+                            'grid gap-2',
+                            hasAnyRole(user, MANAGER_ROLES) && hasAnyRole(user, STAFF_ROLES)
+                              ? 'grid-cols-2'
+                              : 'grid-cols-1',
+                          )}
                         >
-                          <Briefcase className="size-4 shrink-0" aria-hidden />
-                          <span>Staff Ops</span>
-                        </ButtonLink>
+                          {hasAnyRole(user, MANAGER_ROLES) && (
+                            <ButtonLink
+                              to={defaultManagePath(user)}
+                              variant="outline"
+                              size="sm"
+                              className="h-10 w-full justify-center gap-1.5"
+                              onClick={() => setOpen(false)}
+                            >
+                              <LayoutDashboard className="size-4 shrink-0" aria-hidden />
+                              <span>Management</span>
+                            </ButtonLink>
+                          )}
+                          {hasAnyRole(user, STAFF_ROLES) && (
+                            <ButtonLink
+                              to={defaultStaffPath(user)}
+                              variant="secondary"
+                              size="sm"
+                              className="h-10 w-full justify-center gap-1.5"
+                              onClick={() => setOpen(false)}
+                            >
+                              <Briefcase className="size-4 shrink-0" aria-hidden />
+                              <span>Staff Ops</span>
+                            </ButtonLink>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}

@@ -4,6 +4,7 @@ import type { AuthUser } from '@/types/api';
 export const STAFF_ROLES = ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] as const;
 export const MANAGER_ROLES = ['workforce-manager', 'admin', 'super-admin'] as const;
 export const ADMIN_ROLES = ['admin', 'super-admin'] as const;
+export const SUPER_ADMIN_ROLES = ['super-admin'] as const;
 
 export function hasAnyRole(user: AuthUser | null | undefined, allowed: readonly string[]): boolean {
   if (!user) return false;

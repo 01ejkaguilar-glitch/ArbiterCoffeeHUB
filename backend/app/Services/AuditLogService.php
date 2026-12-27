@@ -2,26 +2,69 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Log;
+use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Audit Logging Service
  *
  * Provides centralized audit logging for security and compliance purposes.
- * Logs authentication, authorization, and data modification events.
+ * Writes both structured log channel entries and persistent database records
+ * in `audit_logs` for the System Administrator console.
  */
 class AuditLogService
 {
     /**
-     * Log authentication events (login, logout, failed attempts).
+     * Persist a structured audit event into the database without ever breaking caller flow.
      *
-     * @param string $event Type of auth event (login, logout, failed_login, etc.)
-     * @param \Illuminate\Http\Request $request HTTP request instance
-     * @param mixed $user User model or null for failed attempts
-     * @param bool $success Whether the authentication attempt was successful
-     * @return void
+     * @param array<string, mixed> $metadata
+     */
+    public function record(
+        string $eventType,
+        string $action,
+        string $description,
+        ?Request $request = null,
+        mixed $actor = null,
+        ?string $subjectType = null,
+        string|int|null $subjectId = null,
+        array $metadata = [],
+        string $severity = 'info'
+    ): void {
+        try {
+            $resolvedActor = $actor ?? Auth::user();
+            $actorRole = null;
+            if ($resolvedActor && method_exists($resolvedActor, 'getRoleNames')) {
+                $actorRole = $resolvedActor->getRoleNames()->first();
+            }
+
+            AuditLog::create([
+                'event_type' => $eventType,
+                'action' => Str::limit($action, 80, ''),
+                'severity' => in_array($severity, ['info', 'warning', 'error', 'critical'], true) ? $severity : 'info',
+                'actor_id' => $resolvedActor->id ?? null,
+                'actor_email' => $resolvedActor->email ?? ($metadata['attempted_email'] ?? null),
+                'actor_role' => $actorRole,
+                'subject_type' => $subjectType ? Str::limit($subjectType, 120, '') : null,
+                'subject_id' => $subjectId !== null ? Str::limit((string) $subjectId, 64, '') : null,
+                'description' => Str::limit($description, 500, ''),
+                'metadata' => empty($metadata) ? null : $metadata,
+                'ip_address' => $request?->ip(),
+                'user_agent' => $request?->userAgent() ? Str::limit((string) $request->userAgent(), 500, '') : null,
+                'created_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to persist audit log entry', [
+                'action' => $action,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Log authentication events (login, logout, failed attempts).
      */
     public function logAuthEvent(string $event, Request $request, $user = null, bool $success = true): void
     {
@@ -36,35 +79,49 @@ class AuditLogService
             'method' => $request->method(),
         ];
 
+        $attemptedEmail = null;
         if ($user) {
             $context['user_id'] = $user->id;
             $context['user_email'] = $user->email ?? null;
             $context['user_type'] = get_class($user);
         } else {
-            // For failed login attempts, try to get the email from request
-            $context['attempted_email'] = $request->input('email');
+            $attemptedEmail = $request->input('email');
+            $context['attempted_email'] = $attemptedEmail;
         }
 
-        // Log to security channel for authentication events
         if ($success) {
             Log::channel('security')->info("Authentication Success: {$event}", $context);
         } else {
             Log::channel('security')->warning("Authentication Failure: {$event}", $context);
         }
+
+        $label = $user?->email ?? ($attemptedEmail ?: 'unknown user');
+        $description = $success
+            ? "Authentication succeeded ({$event}) for {$label}"
+            : "Authentication failed ({$event}) for {$label}";
+
+        $this->record(
+            'authentication',
+            $event,
+            $description,
+            $request,
+            $user,
+            $user ? get_class($user) : null,
+            $user?->id,
+            array_filter([
+                'success' => $success,
+                'endpoint' => $request->path(),
+                'method' => $request->method(),
+                'attempted_email' => $attemptedEmail,
+            ], static fn ($v) => $v !== null),
+            $success ? 'info' : 'warning'
+        );
     }
 
     /**
      * Log authorization events (permission checks, role changes, access denials).
-     *
-     * @param string $event Type of auth event (permission_granted, permission_denied, role_changed, etc.)
-     * @param \Illuminate\Http\Request $request HTTP request instance
-     * @param mixed $user User model performing the action
-     * @param string|null $resource Resource being accessed (optional)
-     * @param string|null $permission Permission being checked (optional)
-     * @param bool $granted Whether access was granted
-     * @return void
      */
-    public function logAuthzEvent(string $event, Request $request, $user, string $resource = null, string $permission = null, bool $granted = true): void
+    public function logAuthzEvent(string $event, Request $request, $user, ?string $resource = null, ?string $permission = null, bool $granted = true): void
     {
         $context = [
             'event_type' => 'authorization',
@@ -87,24 +144,32 @@ class AuditLogService
             $context['permission'] = $permission;
         }
 
-        // Log to security channel with appropriate level
         if ($granted) {
             Log::channel('security')->info("Authorization Granted: {$event}", $context);
         } else {
             Log::channel('security')->warning("Authorization Denied: {$event}", $context);
         }
+
+        $this->record(
+            'authorization',
+            $event,
+            ($granted ? 'Authorization granted' : 'Authorization denied') . ": {$event}" . ($resource ? " on {$resource}" : ''),
+            $request,
+            $user,
+            $resource,
+            null,
+            array_filter([
+                'granted' => $granted,
+                'permission' => $permission,
+                'endpoint' => $request->path(),
+                'method' => $request->method(),
+            ], static fn ($v) => $v !== null),
+            $granted ? 'info' : 'warning'
+        );
     }
 
     /**
      * Log data modification events (create, update, delete).
-     *
-     * @param string $event Type of data event (created, updated, deleted)
-     * @param string $model Model class name
-     * @param int $modelId ID of the record affected
-     * @param \Illuminate\Http\Request $request HTTP request instance
-     * @param mixed $user User model performing the action
-     * @param array $changes Array of changes made (for updates)
-     * @return void
      */
     public function logDataChangeEvent(string $event, string $model, int $modelId, Request $request, $user = null, array $changes = []): void
     {
@@ -129,7 +194,6 @@ class AuditLogService
             $context['changes'] = $changes;
         }
 
-        // Log to business channel for data changes
         $level = match ($event) {
             'created', 'updated' => 'info',
             'deleted' => 'warning',
@@ -137,16 +201,23 @@ class AuditLogService
         };
 
         Log::channel('business')->$level("Data {$event}: {$model} #{$modelId}", $context);
+
+        $shortModel = class_basename($model);
+        $this->record(
+            'data_change',
+            "{$shortModel}_{$event}",
+            "{$shortModel} #{$modelId} {$event}",
+            $request,
+            $user,
+            $model,
+            $modelId,
+            empty($changes) ? [] : ['changes' => $changes],
+            $event === 'deleted' ? 'warning' : 'info'
+        );
     }
 
     /**
      * Log security-related events (brute force attempts, suspicious activity, etc.).
-     *
-     * @param string $event Type of security event (brute_force, suspicious_ip, etc.)
-     * @param \Illuminate\Http\Request $request HTTP request instance
-     * @param string $description Description of the security event
-     * @param int $severity Severity level (1-5, where 5 is most severe)
-     * @return void
      */
     public function logSecurityEvent(string $event, Request $request, string $description, int $severity = 3): void
     {
@@ -162,7 +233,6 @@ class AuditLogService
             'method' => $request->method(),
         ];
 
-        // Log to security channel with appropriate level based on severity
         $level = match ($severity) {
             5 => 'emergency',
             4 => 'critical',
@@ -172,5 +242,28 @@ class AuditLogService
         };
 
         Log::channel('security')->$level("Security Alert: {$event}", $context);
+
+        $dbSeverity = match (true) {
+            $severity >= 4 => 'critical',
+            $severity === 3 => 'error',
+            $severity === 2 => 'warning',
+            default => 'info',
+        };
+
+        $this->record(
+            'security',
+            $event,
+            $description,
+            $request,
+            Auth::user(),
+            'security',
+            $event,
+            [
+                'severity_level' => $severity,
+                'endpoint' => $request->path(),
+                'method' => $request->method(),
+            ],
+            $dbSeverity
+        );
     }
 }

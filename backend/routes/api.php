@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\CoffeeBeanController;
 use App\Http\Controllers\Api\V1\PublicController;
 use App\Http\Controllers\Api\V1\HealthCheckController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\SystemAdminController;
 use App\Http\Controllers\Api\V1\FeaturedOriginController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\OrderController;
@@ -51,6 +52,10 @@ Route::prefix('v1')->group(function () {
 
     // Minimal public health probe (detailed checks & metrics require admin auth)
     Route::get('/health', [HealthCheckController::class, 'ping']);
+
+    // Public platform status (maintenance banner + customer-facing kill switches)
+    Route::get('/system/status', [SystemAdminController::class, 'publicStatus'])
+        ->middleware('cache.response:30');
 
     // Local/testing diagnostic endpoints
     if (app()->environment(['local', 'testing'])) {
@@ -171,6 +176,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
         Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
         Route::delete('/notifications', [NotificationController::class, 'clearAll']);
+
+        // System Administrator Control Plane (super-admin only)
+        Route::middleware('role:super-admin')->prefix('system')->group(function () {
+            Route::get('/overview', [SystemAdminController::class, 'overview']);
+            Route::get('/audit-logs', [SystemAdminController::class, 'auditLogs']);
+            Route::get('/sessions', [SystemAdminController::class, 'sessions']);
+            Route::delete('/sessions/{id}', [SystemAdminController::class, 'revokeSession'])->whereNumber('id');
+            Route::post('/sessions/revoke-user/{userId}', [SystemAdminController::class, 'revokeUserSessions'])->whereNumber('userId');
+            Route::post('/sessions/revoke-staff', [SystemAdminController::class, 'revokeAllStaffSessions']);
+            Route::get('/feature-flags', [SystemAdminController::class, 'featureFlags']);
+            Route::put('/feature-flags/{name}', [SystemAdminController::class, 'updateFeatureFlag']);
+            Route::post('/cache/clear', [SystemAdminController::class, 'clearCache']);
+        });
 
         // Admin & Management Routes
         Route::middleware('role:admin|super-admin')->group(function () {

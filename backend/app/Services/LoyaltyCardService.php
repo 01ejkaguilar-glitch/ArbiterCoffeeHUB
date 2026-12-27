@@ -101,6 +101,10 @@ class LoyaltyCardService
      */
     public function awardStampForOrder(Order $order, ?int $stampedByUserId = null): ?LoyaltyStamp
     {
+        if (!app(PlatformStatusService::class)->isEnabled('loyalty_auto_stamp_enabled', true)) {
+            return null;
+        }
+
         if (!$this->orderQualifies($order)) {
             return null;
         }

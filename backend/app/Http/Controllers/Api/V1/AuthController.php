@@ -8,6 +8,7 @@ use App\Models\CustomerProfile;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\GoogleTokenVerifier;
+use App\Services\PlatformStatusService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -26,6 +27,10 @@ class AuthController extends BaseController
      */
     public function register(RegisterUserRequest $request)
     {
+        if (!app(PlatformStatusService::class)->isEnabled('public_registration_enabled', true)) {
+            return $this->sendError('New account registration is temporarily paused.', 503);
+        }
+
         $user = User::create([
             'name' => $request->validated('name'),
             'email' => $request->validated('email'),
@@ -443,7 +448,7 @@ class AuthController extends BaseController
             }
         }
 
-        $googleEnabled = $googleClientId !== '';
+        $googleEnabled = $googleClientId !== '' && app(PlatformStatusService::class)->isEnabled('google_oauth_enabled', true);
         $redirectMode = $googleEnabled && $googleClientSecret !== '' && $primaryRedirectUri !== '';
 
         return $this->sendResponse([
@@ -475,6 +480,10 @@ class AuthController extends BaseController
 
         if (trim((string) config('services.google.client_id')) === '') {
             return $this->sendError('Google Sign-In is not configured.', 503);
+        }
+
+        if (!app(PlatformStatusService::class)->isEnabled('google_oauth_enabled', true)) {
+            return $this->sendError('Google Sign-In is temporarily disabled.', 503);
         }
 
         $authCode = trim((string) $request->input('code'));

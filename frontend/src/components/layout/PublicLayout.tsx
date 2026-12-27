@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { AlertTriangle } from 'lucide-react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { MobileTabBar } from './MobileTabBar';
@@ -8,6 +9,40 @@ import { AuthModal } from '@/components/auth/AuthModal';
 import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { LocalBusinessJsonLd } from '@/components/Seo';
 import { Skeleton } from '@/components/ui/primitives';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
+import { cn } from '@/lib/utils';
+
+const BANNER_STYLES = {
+  amber: 'border-amber-200 bg-amber-50 text-amber-900',
+  red: 'border-red-200 bg-red-50 text-red-900',
+  green: 'border-brand-green/30 bg-leaf-50 text-brand-green-dark',
+} as const;
+
+function MaintenanceBanner() {
+  const { data } = usePublicPlatformStatus();
+  const { pathname } = useLocation();
+  if (!data?.maintenance_banner.enabled || !data.maintenance_banner.message) {
+    return null;
+  }
+  const tone = data.maintenance_banner.tone ?? 'amber';
+  const isHome = pathname === '/';
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'border-b px-4 py-2 text-center text-xs font-semibold sm:text-sm',
+        isHome ? 'relative z-30 mt-16 lg:mt-20' : 'mt-16 lg:mt-20',
+        BANNER_STYLES[tone],
+      )}
+    >
+      <div className="container-page flex items-center justify-center gap-2">
+        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+        <span>{data.maintenance_banner.message}</span>
+      </div>
+    </div>
+  );
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -38,6 +73,7 @@ export function PublicLayout() {
       <ScrollToTop />
       <LocalBusinessJsonLd />
       <Header />
+      <MaintenanceBanner />
       <main id="main" className="flex-1">
         <Suspense fallback={<PageFallback />}>
           <Outlet />

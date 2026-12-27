@@ -33,6 +33,14 @@ class OrderController extends BaseController
      */
     public function store(StoreOrderRequest $request)
     {
+        $platformStatus = app(\App\Services\PlatformStatusService::class);
+        if (!$platformStatus->isEnabled('online_ordering_enabled', true)) {
+            return $this->sendError('Online ordering is temporarily paused for maintenance. Please try again shortly.', 503);
+        }
+        if ($request->input('order_type') === 'delivery' && !$platformStatus->isEnabled('delivery_enabled', true)) {
+            return $this->sendError('Delivery ordering is temporarily paused. Please select Dine-in or Take-out.', 503);
+        }
+
         try {
             DB::beginTransaction();
 

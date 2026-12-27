@@ -33,6 +33,19 @@ class DatabaseSeeder extends Seeder
         // Create test users with roles
         $this->command->info('Creating test users...');
 
+        // Create system administrator (super-admin) user
+        $sysAdmin = User::firstOrCreate(
+            ['email' => 'sysadmin@arbiter.com'],
+            [
+                'name' => 'System Administrator',
+                'password' => bcrypt('password123'),
+            ]
+        );
+        if (!$sysAdmin->hasRole('super-admin')) {
+            $sysAdmin->assignRole('super-admin');
+        }
+        $this->command->info("System Admin user ready: sysadmin@arbiter.com / password123");
+
         // Create admin user
         $admin = User::create([
             'name' => 'Admin User',

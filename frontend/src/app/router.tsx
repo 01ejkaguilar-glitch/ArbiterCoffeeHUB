@@ -1,11 +1,12 @@
 import { lazy } from 'react';
 import { Navigate, createBrowserRouter, useSearchParams } from 'react-router-dom';
 import { RequireAuth, RequireRole, useAuth, type AuthModalMode } from '@/context/AuthContext';
-import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
+import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { AccountLayout } from '@/components/layout/AccountLayout';
 import { StaffLayout } from '@/components/layout/StaffLayout';
 import { ManagementLayout } from '@/components/layout/ManagementLayout';
+import { SystemLayout } from '@/components/layout/SystemLayout';
 import { RouteErrorFallback } from '@/components/ErrorBoundary';
 import HomePage from '@/pages/HomePage';
 
@@ -57,6 +58,12 @@ const AdminUsersPage = lazy(() => import('@/pages/manage/AdminUsersPage'));
 const AdminInboxPage = lazy(() => import('@/pages/manage/AdminInboxPage'));
 const AdminReportsPage = lazy(() => import('@/pages/manage/AdminReportsPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/manage/AdminSettingsPage'));
+
+// System Administrator Console (super-admin only)
+const SystemOverviewPage = lazy(() => import('@/pages/system/SystemOverviewPage'));
+const SystemAuditPage = lazy(() => import('@/pages/system/SystemAuditPage'));
+const SystemSessionsPage = lazy(() => import('@/pages/system/SystemSessionsPage'));
+const SystemControlsPage = lazy(() => import('@/pages/system/SystemControlsPage'));
 
 function StaffIndexRedirect() {
   const { user } = useAuth();
@@ -241,6 +248,21 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
       },
+    ],
+  },
+  {
+    path: 'system',
+    errorElement: <RouteErrorFallback />,
+    element: (
+      <RequireRole roles={SUPER_ADMIN_ROLES}>
+        <SystemLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <SystemOverviewPage /> },
+      { path: 'audit', element: <SystemAuditPage /> },
+      { path: 'sessions', element: <SystemSessionsPage /> },
+      { path: 'controls', element: <SystemControlsPage /> },
     ],
   },
 ]);

@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   UserCog,
   Users,
@@ -24,7 +25,7 @@ import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtime } from '@/context/RealtimeContext';
-import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import { ADMIN_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 const WORKFORCE_LINKS = [
@@ -82,6 +83,7 @@ export function ManagementLayout() {
   const { pathname } = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const isAdmin = hasAnyRole(user, ADMIN_ROLES);
+  const isSuperAdmin = hasAnyRole(user, SUPER_ADMIN_ROLES);
   const activeMeta = resolvePageMeta(pathname, isAdmin);
 
   useEffect(() => {
@@ -163,6 +165,11 @@ export function ManagementLayout() {
         <span>{configured ? (connected ? 'Reverb Live' : 'Reconnecting...') : 'Polling Mode'}</span>
       </div>
       <div className="flex gap-2 pt-1">
+        {isSuperAdmin && (
+          <Link to="/system" onClick={onNavigate} className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-brand-green/20 font-semibold text-leaf-100 hover:bg-brand-green/30">
+            <ShieldCheck className="size-3.5" /> System
+          </Link>
+        )}
         <Link to="/staff" onClick={onNavigate} className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 font-semibold text-white hover:bg-white/20">
           <Coffee className="size-3.5" /> Staff
         </Link>

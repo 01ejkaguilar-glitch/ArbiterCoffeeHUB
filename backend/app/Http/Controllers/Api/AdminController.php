@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
@@ -179,6 +180,15 @@ class AdminController extends BaseController
                 return $this->sendForbidden('You cannot change your own role.');
             }
 
+            if (
+                $user->hasRole('super-admin')
+                && $request->has('role')
+                && $request->input('role') !== 'super-admin'
+                && User::role('super-admin')->whereNull('deleted_at')->count() <= 1
+            ) {
+                return $this->sendError('Cannot demote the last active super-admin account.', 422);
+            }
+
             $passwordChanged = $request->has('password');
             $previousRoles = $user->getRoleNames()->sort()->values()->all();
 
@@ -212,6 +222,26 @@ class AdminController extends BaseController
                 $user->tokens()->delete();
             }
 
+            $newRoles = $user->getRoleNames()->sort()->values()->all();
+            app(AuditLogService::class)->record(
+                $roleChanged ? 'authorization' : 'data_change',
+                $roleChanged ? 'user_role_changed' : ($passwordChanged ? 'user_password_reset' : 'user_updated'),
+                $roleChanged
+                    ? "Changed role for {$user->email} from [" . implode(', ', $previousRoles) . "] to [" . implode(', ', $newRoles) . "]"
+                    : ($passwordChanged ? "Reset password for {$user->email}" : "Updated profile for {$user->email}"),
+                $request,
+                $actor,
+                User::class,
+                $user->id,
+                array_filter([
+                    'target_email' => $user->email,
+                    'previous_roles' => $roleChanged ? $previousRoles : null,
+                    'new_roles' => $roleChanged ? $newRoles : null,
+                    'password_changed' => $passwordChanged ?: null,
+                ], static fn ($v) => $v !== null),
+                ($roleChanged || $passwordChanged) ? 'warning' : 'info'
+            );
+
             return $this->sendResponse($user->load('roles'), 'User updated successfully');
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -243,10 +273,26 @@ class AdminController extends BaseController
                 return $this->sendForbidden('Only a super-admin can deactivate a super-admin account.');
             }
 
+            if ($user->hasRole('super-admin') && User::role('super-admin')->whereNull('deleted_at')->count() <= 1) {
+                return $this->sendError('Cannot deactivate the last active super-admin account.', 422);
+            }
+
             // Revoke all active Sanctum tokens on deactivation
             $user->tokens()->delete();
             $user->delete();
             app(EmployeeRoleSyncService::class)->syncUser($user);
+
+            app(AuditLogService::class)->record(
+                'authorization',
+                'user_deactivated',
+                "Deactivated account {$user->email} and revoked active sessions",
+                request(),
+                $actor,
+                User::class,
+                $user->id,
+                ['target_email' => $user->email],
+                'warning'
+            );
 
             return $this->sendResponse(null, 'User deactivated successfully');
         } catch (\Exception $e) {
@@ -273,6 +319,18 @@ class AdminController extends BaseController
 
             $user->restore();
             app(EmployeeRoleSyncService::class)->syncUser($user);
+
+            app(AuditLogService::class)->record(
+                'authorization',
+                'user_reactivated',
+                "Reactivated account {$user->email}",
+                request(),
+                $actor,
+                User::class,
+                $user->id,
+                ['target_email' => $user->email],
+                'info'
+            );
 
             return $this->sendResponse($user, 'User reactivated successfully');
         } catch (\Exception $e) {
@@ -464,6 +522,22 @@ class AdminController extends BaseController
 
             $order->save();
             $this->clearTaggedCache(['orders']);
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'order_status_updated',
+                "Order {$order->order_number} status changed from {$oldStatus} to {$newStatus}",
+                $request,
+                Auth::user(),
+                Order::class,
+                $order->id,
+                [
+                    'order_number' => $order->order_number,
+                    'from' => $oldStatus,
+                    'to' => $newStatus,
+                ],
+                $newStatus === 'cancelled' ? 'warning' : 'info'
+            );
 
             // Broadcast real-time event and send notification to customer
             try {

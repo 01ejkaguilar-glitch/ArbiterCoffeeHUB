@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\SystemConfig;
 use App\Http\Middleware\CacheResponse;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 
 class SystemConfigController extends BaseController
@@ -65,6 +66,18 @@ class SystemConfigController extends BaseController
             );
             CacheResponse::invalidate();
 
+            app(AuditLogService::class)->record(
+                'system',
+                'system_config_updated',
+                "Updated system configuration key \"{$config->key}\"",
+                $request,
+                $request->user(),
+                SystemConfig::class,
+                $config->key,
+                ['key' => $config->key, 'type' => $config->type],
+                'info'
+            );
+
             return $this->sendResponse($config, 'Configuration updated successfully');
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -86,6 +99,18 @@ class SystemConfigController extends BaseController
             $config = SystemConfig::where('key', $key)->firstOrFail();
             $config->delete();
             CacheResponse::invalidate();
+
+            app(AuditLogService::class)->record(
+                'system',
+                'system_config_deleted',
+                "Deleted system configuration key \"{$key}\"",
+                request(),
+                request()->user(),
+                SystemConfig::class,
+                $key,
+                ['key' => $key],
+                'warning'
+            );
 
             return $this->sendResponse(null, 'Configuration deleted successfully');
         } catch (\Exception $e) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bike, Banknote, Clock, MapPin, Plus, ShoppingBag, Smartphone, Store } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Bike, Banknote, Clock, MapPin, Plus, ShoppingBag, Smartphone, Store } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { useOpenStatus } from '@/components/OpenStatus';
@@ -10,6 +10,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { EmptyState, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { assetUrl, errorMessage, postData, validationErrors } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
 import type { Order, OrderType, PaymentMethod } from '@/types/api';
@@ -27,6 +28,9 @@ export default function CheckoutPage() {
   const queryClient = useQueryClient();
   const { data: addresses = [], isLoading: loadingAddresses } = useAddresses();
   const addressMutations = useAddressMutations();
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const onlineOrderingEnabled = platformStatus?.switches.online_ordering_enabled ?? true;
+  const deliveryEnabled = platformStatus?.switches.delivery_enabled ?? true;
 
   const [orderType, setOrderType] = useState<OrderType>('take-out');
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
@@ -55,6 +59,12 @@ export default function CheckoutPage() {
       setSelectedAddressId(def.id);
     }
   }, [addresses, selectedAddressId]);
+
+  useEffect(() => {
+    if (!deliveryEnabled && orderType === 'delivery') {
+      setOrderType('take-out');
+    }
+  }, [deliveryEnabled, orderType]);
 
   const deliveryFee = orderType === 'delivery' ? 50 : 0;
   const total = cart.subtotal + deliveryFee;
@@ -161,6 +171,15 @@ export default function CheckoutPage() {
         <div className="container-page">
           <form onSubmit={handlePlaceOrder} className="grid gap-8 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-7">
+              {!onlineOrderingEnabled && (
+                <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
+                  <div>
+                    <p className="font-bold">Online ordering is temporarily paused</p>
+                    <p className="mt-0.5 text-xs text-amber-800">Please check back shortly or visit the café counter directly.</p>
+                  </div>
+                </div>
+              )}
               {error && (
                 <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
                   {error}
@@ -172,22 +191,32 @@ export default function CheckoutPage() {
                 <h2 className="font-display text-xl font-bold">1. How would you like your order?</h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   {ORDER_TYPES.map(({ value, label, desc, Icon }) => {
+                    const disabled = value === 'delivery' && !deliveryEnabled;
                     const active = orderType === value;
                     return (
                       <button
                         key={value}
                         type="button"
+                        disabled={disabled}
                         onClick={() => setOrderType(value)}
                         className={cn(
                           'flex flex-col items-start rounded-2xl border p-4 text-left transition-all',
+                          disabled && 'cursor-not-allowed opacity-55',
                           active
                             ? 'border-brand-green-dark bg-leaf-50 ring-2 ring-brand-green-dark/20'
                             : 'border-ink-200 hover:border-brand-green-dark',
                         )}
                       >
-                        <Icon className={cn('size-5', active ? 'text-brand-green-dark' : 'text-ink-500')} aria-hidden />
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <Icon className={cn('size-5', active ? 'text-brand-green-dark' : 'text-ink-500')} aria-hidden />
+                          {disabled && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                              Paused
+                            </span>
+                          )}
+                        </div>
                         <span className="mt-2.5 font-semibold text-brand-black">{label}</span>
-                        <span className="text-xs text-ink-500">{desc}</span>
+                        <span className="text-xs text-ink-500">{disabled ? 'Temporarily unavailable' : desc}</span>
                       </button>
                     );
                   })}
@@ -456,8 +485,12 @@ export default function CheckoutPage() {
                   </div>
                 </dl>
 
-                <Button type="submit" size="lg" loading={submitting} className="mt-6 w-full">
-                  Place Order · {formatPrice(total)} <ArrowRight className="size-4" aria-hidden />
+                <Button type="submit" size="lg" loading={submitting} disabled={!onlineOrderingEnabled} className="mt-6 w-full">
+                  {onlineOrderingEnabled ? (
+                    <>Place Order · {formatPrice(total)} <ArrowRight className="size-4" aria-hidden /></>
+                  ) : (
+                    'Online Ordering Paused'
+                  )}
                 </Button>
               </div>
             </div>

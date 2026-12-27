@@ -683,3 +683,118 @@ export interface SystemConfigEntry {
   type?: string;
   description?: string | null;
 }
+
+/* ---------- System Administrator (Phase 1) ---------- */
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface PublicPlatformStatus {
+  maintenance_banner: {
+    enabled: boolean;
+    message: string;
+    tone: 'amber' | 'red' | 'green';
+  };
+  switches: {
+    online_ordering_enabled: boolean;
+    delivery_enabled: boolean;
+    google_oauth_enabled: boolean;
+    loyalty_auto_stamp_enabled: boolean;
+    public_registration_enabled: boolean;
+  };
+}
+
+export interface SystemServiceCheck {
+  status: 'ok' | 'error';
+  response_time_ms: number | null;
+  driver?: string;
+  disk?: string;
+  queue_size?: number | null;
+  message: string;
+}
+
+export interface SystemOverview {
+  status: 'healthy' | 'degraded';
+  timestamp: string;
+  services: {
+    database: SystemServiceCheck;
+    cache: SystemServiceCheck;
+    storage: SystemServiceCheck;
+    queue: SystemServiceCheck;
+  };
+  runtime: {
+    php_version: string;
+    laravel_version: string;
+    environment: string;
+    memory_usage_mb: number;
+    memory_peak_mb: number;
+    database_connections: number;
+    cache_hit_rate: number;
+    cache_hits: number;
+    cache_misses: number;
+    pending_jobs: number;
+    failed_jobs: number;
+  };
+  governance: {
+    total_users: number;
+    active_users: number;
+    super_admins_count: number;
+    locked_accounts_count: number;
+    active_sessions_count: number;
+    audit_events_24h: number;
+    audit_warnings_24h: number;
+    paused_switches_count: number;
+    maintenance_banner_enabled: boolean;
+  };
+}
+
+export interface AuditLogEntry {
+  id: number;
+  event_type: 'authentication' | 'authorization' | 'data_change' | 'security' | 'system';
+  action: string;
+  severity: 'info' | 'warning' | 'error' | 'critical';
+  actor_id: number | null;
+  actor_email: string | null;
+  actor_role: string | null;
+  subject_type: string | null;
+  subject_id: string | null;
+  description: string;
+  metadata: Record<string, unknown> | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  actor?: { id: number; name: string; email: string } | null;
+}
+
+export interface ActiveSessionEntry {
+  id: number;
+  name: string;
+  user_id: number;
+  user_name: string;
+  user_email: string;
+  user_roles: string[];
+  abilities: string[];
+  last_used_at: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+  is_current: boolean;
+}
+
+export interface SystemFeatureFlag {
+  name: string;
+  label: string;
+  category: 'maintenance' | 'commerce' | 'auth' | 'loyalty' | string;
+  description: string;
+  enabled: boolean;
+  conditions: {
+    message?: string;
+    tone?: 'amber' | 'red' | 'green';
+    [key: string]: unknown;
+  } | null;
+  updated_at: string | null;
+}
