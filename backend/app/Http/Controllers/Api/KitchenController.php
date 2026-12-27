@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Order;
+use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
@@ -155,6 +156,19 @@ class KitchenController extends BaseController
 
             $order->save();
             $this->clearTaggedCache(['orders']);
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'kitchen_order_status_updated',
+                "Kitchen updated {$order->order_number} status: {$oldStatus} → {$order->status}",
+                $request,
+                Auth::user(),
+                Order::class,
+                $order->id,
+                ['order_number' => $order->order_number, 'from' => $oldStatus, 'to' => $order->status],
+                $order->status === 'cancelled' ? 'warning' : 'info'
+            );
+
             $order->load(['orderItems.product', 'user']);
 
             // Broadcast real-time event and send notification to customer

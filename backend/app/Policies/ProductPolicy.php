@@ -2,40 +2,51 @@
 
 namespace App\Policies;
 
-use App\Models\User;
+use App\Http\Middleware\EnsureRolePermission;
 use App\Models\Product;
+use App\Models\User;
 
 class ProductPolicy
 {
-    /**
-     * Determine if the user can create products.
-     */
-    public function create(?User $user)
+    public function create(?User $user): bool
     {
-        return $user !== null && $user->hasRole(['admin', 'super-admin']);
+        return $this->canManageProducts($user);
     }
 
-    /**
-     * Determine if the user can update the product.
-     */
-    public function update(?User $user, Product $product)
+    public function update(?User $user, Product $product): bool
     {
-        return $user !== null && $user->hasRole(['admin', 'super-admin']);
+        return $this->canManageProducts($user);
     }
 
-    /**
-     * Determine if the user can delete the product.
-     */
-    public function delete(?User $user, Product $product)
+    public function delete(?User $user, Product $product): bool
     {
-        return $user !== null && $user->hasRole(['admin', 'super-admin']);
+        return $this->canManageProducts($user);
     }
 
-    /**
-     * Determine if the user can view the product.
-     */
-    public function view(?User $user, Product $product)
+    public function view(?User $user, Product $product): bool
     {
-        return true; // Or implement your own logic
+        return true;
+    }
+
+    private function canManageProducts(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if ($user->hasRole('super-admin')) {
+            return true;
+        }
+
+        if (!$user->hasRole('admin')) {
+            return false;
+        }
+
+        $guard = EnsureRolePermission::resolveGuard($user);
+        if (EnsureRolePermission::permissionExistsForGuard('manage products', $guard)) {
+            return $user->hasPermissionTo('manage products', $guard);
+        }
+
+        return true;
     }
 }

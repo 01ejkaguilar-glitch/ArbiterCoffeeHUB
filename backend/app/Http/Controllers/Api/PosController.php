@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Category;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyStamp;
+use App\Services\AuditLogService;
 use App\Services\LoyaltyCardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -241,6 +242,26 @@ class PosController extends BaseController
 
             $this->clearTaggedCache(['orders']);
 
+            app(AuditLogService::class)->record(
+                'data_change',
+                'pos_order_created',
+                "POS order {$order->order_number} created ({$order->order_type}, ₱" . number_format((float) $order->total_amount, 2) . ", {$paymentMethod})",
+                $request,
+                $barista,
+                Order::class,
+                $order->id,
+                [
+                    'order_number' => $order->order_number,
+                    'order_type' => $order->order_type,
+                    'subtotal' => (float) $order->subtotal,
+                    'discount_amount' => (float) $discountAmount,
+                    'total_amount' => (float) $order->total_amount,
+                    'payment_method' => $paymentMethod,
+                    'items_count' => $order->orderItems->count(),
+                ],
+                $discountAmount > 0 ? 'warning' : 'info'
+            );
+
             return $this->sendResponse([
                 'order' => [
                     'id' => $order->id,
@@ -353,6 +374,22 @@ class PosController extends BaseController
             DB::commit();
 
             $order->load('orderItems.product');
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'pos_order_held',
+                "POS held order {$order->order_number} (₱" . number_format((float) $order->total_amount, 2) . ')',
+                $request,
+                Auth::user(),
+                Order::class,
+                $order->id,
+                [
+                    'order_number' => $order->order_number,
+                    'total_amount' => (float) $order->total_amount,
+                    'customer_name' => $request->input('customer_name'),
+                ],
+                'info'
+            );
 
             return $this->sendResponse([
                 'id' => $order->id,
@@ -493,6 +530,22 @@ class PosController extends BaseController
 
             $this->clearTaggedCache(['orders']);
 
+            app(AuditLogService::class)->record(
+                'data_change',
+                'pos_order_voided',
+                "POS voided {$order->order_number} (₱" . number_format((float) $order->total_amount, 2) . ') — Reason: ' . $request->input('reason'),
+                $request,
+                Auth::user(),
+                Order::class,
+                $order->id,
+                [
+                    'order_number' => $order->order_number,
+                    'total_amount' => (float) $order->total_amount,
+                    'reason' => $request->input('reason'),
+                ],
+                'warning'
+            );
+
             return $this->sendResponse(null, 'Order voided successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to void order: ' . $e->getMessage(), 500);
@@ -614,6 +667,21 @@ class PosController extends BaseController
         try {
             $card = LoyaltyCard::findOrFail((int) $request->input('card_id'));
             $result = $loyalty->claimReward($card, (string) $request->input('reward_type'), Auth::user());
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'loyalty_reward_claimed',
+                "Claimed {$request->input('reward_type')} reward on loyalty card {$card->card_number}",
+                $request,
+                Auth::user(),
+                LoyaltyCard::class,
+                $card->id,
+                [
+                    'card_number' => $card->card_number,
+                    'reward_type' => (string) $request->input('reward_type'),
+                ],
+                'info'
+            );
 
             return $this->sendResponse($result, 'Loyalty reward claimed');
         } catch (\InvalidArgumentException $e) {

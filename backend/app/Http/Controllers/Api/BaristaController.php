@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\CoffeeBean;
 use App\Models\DailyFeaturedOrigin;
 use App\Models\Order;
+use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
@@ -102,6 +103,18 @@ class BaristaController extends BaseController
 
             $order->save();
             $this->clearTaggedCache(['orders']);
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'barista_order_status_updated',
+                "Barista updated {$order->order_number} status: {$oldStatus} → {$order->status}",
+                $request,
+                Auth::user(),
+                Order::class,
+                $order->id,
+                ['order_number' => $order->order_number, 'from' => $oldStatus, 'to' => $order->status],
+                $order->status === 'cancelled' ? 'warning' : 'info'
+            );
 
             $order->load(['orderItems.product', 'user']);
 
@@ -232,8 +245,21 @@ class BaristaController extends BaseController
             ]);
 
             $bean = CoffeeBean::findOrFail($id);
+            $oldStock = $bean->stock_quantity;
             $bean->stock_quantity = $request->input('stock_quantity');
             $bean->save();
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'barista_bean_stock_updated',
+                "Updated bean stock \"{$bean->name}\": {$oldStock} → {$bean->stock_quantity}",
+                $request,
+                Auth::user(),
+                CoffeeBean::class,
+                $bean->id,
+                ['name' => $bean->name, 'from' => $oldStock, 'to' => $bean->stock_quantity],
+                'info'
+            );
 
             return $this->sendResponse($bean, 'Coffee bean stock updated successfully');
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -294,7 +320,20 @@ class BaristaController extends BaseController
     {
         try {
             $bean = CoffeeBean::findOrFail($id);
+            $name = $bean->name;
             $bean->delete(); // Soft delete
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'barista_bean_archived',
+                "Archived coffee bean \"{$name}\"",
+                request(),
+                Auth::user(),
+                CoffeeBean::class,
+                $id,
+                ['name' => $name],
+                'warning'
+            );
 
             return $this->sendResponse(null, 'Coffee bean archived successfully');
         } catch (\Exception $e) {

@@ -33,6 +33,8 @@ jobs:
           php -l app/Http/Controllers/Api/V1/SystemAdminController.php
           php -l app/Http/Controllers/Api/V1/SystemControlController.php
           php -l app/Http/Controllers/Api/V1/SystemAdvancedController.php
+          php -l app/Http/Middleware/EnsureRolePermission.php
+          php -l app/Policies/ProductPolicy.php
           php -l app/Services/PlatformStatusService.php
           php -l app/Services/AuditLogService.php
           php -l app/Models/AuditLog.php
@@ -81,6 +83,7 @@ jobs:
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/SystemAdminPhase1Test.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/SystemAdminPhase2Test.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/SystemAdminPhase3Test.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditAndRbacEnforcementTest.php
 
   frontend:
     runs-on: ubuntu-latest

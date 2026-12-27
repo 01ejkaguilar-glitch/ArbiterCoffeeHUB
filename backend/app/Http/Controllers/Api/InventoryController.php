@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\InventoryItem;
 use App\Models\InventoryLog;
+use App\Services\AuditLogService;
 use App\Events\LowStockAlert;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -107,6 +108,18 @@ class InventoryController extends BaseController
                 'user_id' => Auth::id(),
             ]);
 
+            app(AuditLogService::class)->record(
+                'data_change',
+                'inventory_item_created',
+                "Created inventory item \"{$item->name}\" ({$item->quantity} {$item->unit})",
+                $request,
+                Auth::user(),
+                InventoryItem::class,
+                $item->id,
+                ['name' => $item->name, 'quantity' => (float) $item->quantity, 'unit' => $item->unit, 'type' => $item->type],
+                'info'
+            );
+
             return $this->sendResponse($item, 'Inventory item created successfully', 201);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -137,7 +150,20 @@ class InventoryController extends BaseController
             ]);
 
             $item = InventoryItem::findOrFail($id);
+            $before = $item->only(['name', 'category', 'source', 'type', 'unit', 'reorder_level', 'cost_per_unit']);
             $item->update($request->except(['quantity'])); // Quantity changes through adjustStock only
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'inventory_item_updated',
+                "Updated inventory item \"{$item->name}\"",
+                $request,
+                Auth::user(),
+                InventoryItem::class,
+                $item->id,
+                ['before' => $before, 'after' => $item->only(array_keys($before))],
+                'info'
+            );
 
             return $this->sendResponse($item, 'Inventory item updated successfully');
 
@@ -158,7 +184,20 @@ class InventoryController extends BaseController
     {
         try {
             $item = InventoryItem::findOrFail($id);
+            $name = $item->name;
             $item->delete();
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'inventory_item_deleted',
+                "Deleted inventory item \"{$name}\"",
+                request(),
+                Auth::user(),
+                InventoryItem::class,
+                $id,
+                ['name' => $name],
+                'warning'
+            );
 
             return $this->sendResponse(null, 'Inventory item deleted successfully');
         } catch (\Exception $e) {
@@ -220,6 +259,26 @@ class InventoryController extends BaseController
             ]);
 
             DB::commit();
+
+            app(AuditLogService::class)->record(
+                'data_change',
+                'inventory_stock_adjusted',
+                "Stock {$type} on \"{$item->name}\": {$oldQuantity} → {$newQuantity} {$item->unit}",
+                $request,
+                Auth::user(),
+                InventoryItem::class,
+                $item->id,
+                [
+                    'name' => $item->name,
+                    'type' => $type,
+                    'from' => (float) $oldQuantity,
+                    'to' => (float) $newQuantity,
+                    'delta' => (float) ($newQuantity - $oldQuantity),
+                    'unit' => $item->unit,
+                    'notes' => $request->input('notes'),
+                ],
+                $type === 'wastage' ? 'warning' : 'info'
+            );
 
             // Dispatch low stock alert if quantity dropped to/below reorder level
             if ($newQuantity <= $item->reorder_level && $oldQuantity > $item->reorder_level) {

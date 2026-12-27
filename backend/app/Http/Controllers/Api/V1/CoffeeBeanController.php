@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
 use App\Models\CoffeeBean;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use App\Http\Requests\StoreCoffeeBeanRequest;
 use App\Http\Requests\UpdateCoffeeBeanRequest;
@@ -98,6 +99,18 @@ class CoffeeBeanController extends BaseController
         $bean = CoffeeBean::create($validated);
         CacheResponse::invalidate();
 
+        app(AuditLogService::class)->record(
+            'data_change',
+            'coffee_bean_created',
+            "Created coffee bean \"{$bean->name}\"",
+            $request,
+            $request->user(),
+            CoffeeBean::class,
+            $bean->id,
+            ['name' => $bean->name, 'origin_country' => $bean->origin_country],
+            'info'
+        );
+
         return $this->sendCreated($bean, 'Coffee bean created successfully');
     }
 
@@ -147,6 +160,18 @@ class CoffeeBeanController extends BaseController
         $bean->update($validated);
         CacheResponse::invalidate();
 
+        app(AuditLogService::class)->record(
+            'data_change',
+            'coffee_bean_updated',
+            "Updated coffee bean \"{$bean->name}\"",
+            $request,
+            $request->user(),
+            CoffeeBean::class,
+            $bean->id,
+            ['name' => $bean->name, 'stock_quantity' => (float) $bean->stock_quantity],
+            'info'
+        );
+
         return $this->sendResponse($bean, 'Coffee bean updated successfully');
     }
 
@@ -161,8 +186,21 @@ class CoffeeBeanController extends BaseController
             return $this->sendNotFound('Coffee bean not found');
         }
 
+        $name = $bean->name;
         $bean->delete();
         CacheResponse::invalidate();
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'coffee_bean_deleted',
+            "Deleted coffee bean \"{$name}\"",
+            request(),
+            request()->user(),
+            CoffeeBean::class,
+            $id,
+            ['name' => $name],
+            'warning'
+        );
 
         return $this->sendResponse(null, 'Coffee bean deleted successfully');
     }

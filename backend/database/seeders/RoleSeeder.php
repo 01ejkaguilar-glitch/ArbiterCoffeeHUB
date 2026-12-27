@@ -60,6 +60,7 @@ class RoleSeeder extends Seeder
             'view products', 'manage products',
             'view orders', 'manage orders',
             'view customers', 'manage customers',
+            'view employees', 'manage employees',
             'view analytics', 'manage settings'
         ]);
 

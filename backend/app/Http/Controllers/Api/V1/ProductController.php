@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
 use App\Models\Product;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
@@ -308,6 +309,18 @@ class ProductController extends BaseController
         event(new \App\Events\ProductCreated($product));
         CacheResponse::invalidate();
 
+        app(AuditLogService::class)->record(
+            'data_change',
+            'product_created',
+            "Created product \"{$product->name}\" (₱" . number_format((float) $product->price, 2) . ')',
+            $request,
+            $request->user(),
+            Product::class,
+            $product->id,
+            ['name' => $product->name, 'price' => (float) $product->price, 'is_available' => (bool) $product->is_available],
+            'info'
+        );
+
         return $this->sendCreated(new ProductResource($product), 'Product created successfully');
     }
 
@@ -451,12 +464,35 @@ class ProductController extends BaseController
             $productData['image_url'] = '/storage/' . $imagePath;
         }
 
+        $beforePrice = (float) $product->price;
+        $beforeAvail = (bool) $product->is_available;
         $product->update($productData);
         $product->load('category');
 
         // Fire ProductUpdated event to handle cache clearing
         event(new \App\Events\ProductUpdated($product));
         CacheResponse::invalidate();
+
+        $priceChanged = $beforePrice !== (float) $product->price;
+        app(AuditLogService::class)->record(
+            'data_change',
+            $priceChanged ? 'product_price_changed' : 'product_updated',
+            $priceChanged
+                ? "Updated price for \"{$product->name}\": ₱" . number_format($beforePrice, 2) . ' → ₱' . number_format((float) $product->price, 2)
+                : "Updated product \"{$product->name}\"",
+            $request,
+            $request->user(),
+            Product::class,
+            $product->id,
+            [
+                'name' => $product->name,
+                'before_price' => $beforePrice,
+                'after_price' => (float) $product->price,
+                'before_available' => $beforeAvail,
+                'after_available' => (bool) $product->is_available,
+            ],
+            $priceChanged ? 'warning' : 'info'
+        );
 
         return $this->sendResponse(new ProductResource($product), 'Product updated successfully');
     }
@@ -512,11 +548,24 @@ class ProductController extends BaseController
 
         $this->authorize('delete', $product);
 
+        $name = $product->name;
         $product->delete();
 
         // Fire ProductDeleted event to handle cache clearing
         event(new \App\Events\ProductDeleted($product));
         CacheResponse::invalidate();
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'product_deleted',
+            "Deleted product \"{$name}\"",
+            request(),
+            request()->user(),
+            Product::class,
+            $id,
+            ['name' => $name],
+            'warning'
+        );
 
         return $this->sendResponse(null, 'Product deleted successfully');
     }
