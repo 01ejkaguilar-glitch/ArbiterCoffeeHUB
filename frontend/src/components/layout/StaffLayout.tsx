@@ -76,7 +76,7 @@ export function StaffLayout() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-brand-black text-white">
+    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-brand-black text-white">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white"
@@ -190,7 +190,7 @@ export function StaffLayout() {
         </nav>
       </header>
 
-      <main id="main" className="flex-1">
+      <main id="main" className="min-w-0 flex-1 overflow-x-hidden">
         <Suspense fallback={<StaffFallback />}>
           <Outlet />
         </Suspense>

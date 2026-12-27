@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Banknote,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Gift,
   History,
@@ -71,6 +73,8 @@ export default function PosPage() {
   const [attachedLoyalty, setAttachedLoyalty] = useState<LoyaltyLookupResult | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyMsg, setLoyaltyMsg] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
+  const [showLoyaltyBox, setShowLoyaltyBox] = useState(false);
 
   const [modal, setModal] = useState<'none' | 'held' | 'history'>('none');
   const [receipt, setReceipt] = useState<PosOrderReceipt | null>(null);
@@ -107,6 +111,11 @@ export default function PosPage() {
   }, [categories, selectedCat, search]);
 
   const subtotal = useMemo(() => ticket.reduce((s, i) => s + i.price * i.quantity, 0), [ticket]);
+  const ticketCount = useMemo(() => ticket.reduce((s, i) => s + i.quantity, 0), [ticket]);
+  const qtyByProductId = useMemo(
+    () => new Map(ticket.map((i) => [i.product_id, i.quantity])),
+    [ticket],
+  );
   const discountPercent = discountType === 'none' ? 0 : DISCOUNTS[discountType].percent;
   const discountAmount = Math.round(subtotal * (discountPercent / 100) * 100) / 100;
   const total = Math.max(0, subtotal - discountAmount);
@@ -142,6 +151,8 @@ export default function PosPage() {
     setLoyaltyQuery('');
     setAttachedLoyalty(null);
     setLoyaltyMsg(null);
+    setShowLoyaltyBox(false);
+    setMobilePane('menu');
   };
 
   const handleLoyaltyLookup = async () => {
@@ -281,6 +292,7 @@ export default function PosPage() {
         })),
       );
       setModal('none');
+      setMobilePane('ticket');
       void queryClient.invalidateQueries({ queryKey: ['staff', 'pos', 'held'] });
     } catch (err) {
       setError(errorMessage(err));
@@ -317,11 +329,11 @@ export default function PosPage() {
   };
 
   return (
-    <div className="container-page py-4 lg:py-6">
+    <div className="container-page min-w-0 py-3 pb-24 lg:py-6 lg:pb-6">
       <Seo title="Point of Sale (POS)" path="/staff/pos" />
 
       {offlineBanner && (
-        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-4 py-3 text-sm text-amber-200">
+        <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-200 sm:mb-4 sm:px-4 sm:py-3 sm:text-sm">
           <span>{offlineBanner}</span>
           {queuedCount > 0 && navigator.onLine && (
             <Button size="sm" onClick={() => void handleManualSync()} loading={submitting}>
@@ -332,48 +344,88 @@ export default function PosPage() {
       )}
 
       {error && (
-        <div role="alert" className="mb-4 rounded-2xl bg-red-500/20 px-4 py-3 text-sm text-red-200">{error}</div>
+        <div role="alert" className="mb-3 rounded-2xl bg-red-500/20 px-3.5 py-2.5 text-xs text-red-200 sm:mb-4 sm:px-4 sm:py-3 sm:text-sm">{error}</div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      {/* Mobile Pane Switcher */}
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-white/15 bg-white/5 p-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobilePane('menu')}
+          className={cn(
+            'inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors',
+            mobilePane === 'menu' ? 'bg-brand-green-dark text-white shadow-xs' : 'text-white/70 hover:text-white',
+          )}
+        >
+          <span>Menu</span>
+          <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] tabular-nums', mobilePane === 'menu' ? 'bg-white/20 text-white' : 'bg-white/10 text-white/60')}>
+            {visibleProducts.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('ticket')}
+          className={cn(
+            'inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors',
+            mobilePane === 'ticket' ? 'bg-brand-green-dark text-white shadow-xs' : 'text-white/70 hover:text-white',
+          )}
+        >
+          <span>Ticket</span>
+          {ticketCount > 0 && (
+            <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] tabular-nums', mobilePane === 'ticket' ? 'bg-white/20 text-white' : 'bg-brand-green text-white')}>
+              {ticketCount} · {formatPrice(total)}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         {/* Product Grid */}
-        <div className="space-y-4 lg:col-span-7 xl:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative min-w-56 flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/50" aria-hidden />
+        <div
+          className={cn(
+            'min-w-0 space-y-3 lg:col-span-7 xl:col-span-8',
+            mobilePane === 'ticket' ? 'hidden lg:block' : 'block',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/50" aria-hidden />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search POS menu..."
-                className="h-11 w-full rounded-full border border-white/15 bg-white/5 pr-4 pl-10 text-sm text-white placeholder:text-white/45 focus:border-brand-green focus:outline-none"
+                className="h-9 w-full min-w-0 rounded-full border border-white/15 bg-white/5 pr-3 pl-9 text-xs text-white placeholder:text-white/45 focus:border-brand-green focus:outline-none sm:h-10 sm:text-sm"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setModal('held')}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold hover:bg-white/10"
-              >
-                <PauseCircle className="size-4 text-amber-300" /> Held ({heldOrders.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setModal('history')}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold hover:bg-white/10"
-              >
-                <History className="size-4 text-brand-green" /> Shift Summary
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setModal('held')}
+              aria-label={`Held orders (${heldOrders.length})`}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold hover:bg-white/10 sm:h-10 sm:px-3.5"
+            >
+              <PauseCircle className="size-4 text-amber-300" aria-hidden />
+              <span className="tabular-nums sm:hidden">{heldOrders.length}</span>
+              <span className="hidden sm:inline">Held ({heldOrders.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal('history')}
+              aria-label="Shift summary"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold hover:bg-white/10 sm:h-10 sm:px-3.5"
+            >
+              <History className="size-4 text-brand-green" aria-hidden />
+              <span className="hidden sm:inline">Summary</span>
+            </button>
           </div>
 
           {/* Categories */}
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => setSelectedCat('all')}
               className={cn(
-                'h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
+                'h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors sm:h-9 sm:px-4',
                 selectedCat === 'all' ? 'bg-brand-green-dark text-white' : 'bg-white/10 text-white/75 hover:bg-white/15',
               )}
             >
@@ -385,7 +437,7 @@ export default function PosPage() {
                 type="button"
                 onClick={() => setSelectedCat(cat.id)}
                 className={cn(
-                  'h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
+                  'h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors sm:h-9 sm:px-4',
                   selectedCat === cat.id ? 'bg-brand-green-dark text-white' : 'bg-white/10 text-white/75 hover:bg-white/15',
                 )}
               >
@@ -395,33 +447,58 @@ export default function PosPage() {
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl bg-white/10" />)}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[78px] rounded-2xl bg-white/10 sm:h-24" />)}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {visibleProducts.map((product) => (
-                <button
-                  key={product.id}
-                  type="button"
-                  onClick={() => addToTicket(product)}
-                  className="flex min-h-28 flex-col justify-between rounded-2xl border border-white/10 bg-white/5 p-4 text-left transition-all hover:border-brand-green hover:bg-white/10 active:scale-[0.98]"
-                >
-                  <p className="line-clamp-2 font-display text-base font-bold text-white">{product.name}</p>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="font-bold text-brand-green">{formatPrice(product.price)}</span>
-                    <span className="text-[11px] text-white/50">Stock {product.stock_quantity}</span>
-                  </div>
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 xl:grid-cols-4">
+              {visibleProducts.map((product) => {
+                const qty = qtyByProductId.get(product.id) ?? 0;
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => addToTicket(product)}
+                    className={cn(
+                      'relative flex min-h-[78px] min-w-0 flex-col justify-between rounded-2xl border p-2.5 text-left transition-all active:scale-[0.98] sm:min-h-24 sm:p-3.5',
+                      qty > 0
+                        ? 'border-brand-green/60 bg-brand-green-dark/15 hover:bg-brand-green-dark/25'
+                        : 'border-white/10 bg-white/5 hover:border-brand-green hover:bg-white/10',
+                    )}
+                  >
+                    {qty > 0 && (
+                      <span className="absolute top-2 right-2 rounded-full bg-brand-green px-1.5 py-0.5 text-[10px] font-bold leading-none text-white tabular-nums">
+                        ×{qty}
+                      </span>
+                    )}
+                    <p className="line-clamp-2 pr-6 font-display text-sm font-bold leading-snug text-white sm:text-base">
+                      {product.name}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold tabular-nums text-brand-green sm:text-sm">
+                        {formatPrice(product.price)}
+                      </span>
+                      <span className="truncate text-[10px] text-white/50">
+                        <span className="sm:hidden">Qty {product.stock_quantity}</span>
+                        <span className="hidden sm:inline">Stock {product.stock_quantity}</span>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
         {/* Active Ticket Panel */}
-        <aside className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-5 lg:col-span-5 xl:col-span-4">
+        <aside
+          className={cn(
+            'flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5 lg:col-span-5 xl:col-span-4',
+            mobilePane === 'menu' ? 'hidden lg:flex' : 'flex',
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-2xl font-bold">Current Ticket</h1>
+            <h1 className="font-display text-lg font-bold sm:text-xl">Current Ticket</h1>
             {ticket.length > 0 && (
               <button type="button" onClick={resetTicket} className="text-xs font-semibold text-white/60 hover:text-red-400">
                 Clear
@@ -430,7 +507,7 @@ export default function PosPage() {
           </div>
 
           {/* Dine-in / Take-out */}
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:gap-2">
             {[
               { id: 'dine-in', label: 'Dine-in', Icon: Store },
               { id: 'take-out', label: 'Take-out', Icon: ShoppingBag },
@@ -440,11 +517,11 @@ export default function PosPage() {
                 type="button"
                 onClick={() => setOrderType(id as 'dine-in' | 'take-out')}
                 className={cn(
-                  'flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors',
+                  'flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors sm:h-10 sm:gap-2 sm:text-sm',
                   orderType === id ? 'bg-brand-green-dark text-white' : 'bg-white/10 text-white/70',
                 )}
               >
-                <Icon className="size-4" aria-hidden /> {label}
+                <Icon className="size-3.5 sm:size-4" aria-hidden /> {label}
               </button>
             ))}
           </div>
@@ -454,135 +531,161 @@ export default function PosPage() {
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder="Customer name (optional)"
-            className="mt-3 h-10 rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
+            className="mt-2.5 h-9 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 px-3 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none sm:h-10 sm:text-sm"
           />
 
-          {/* Loyalty Card Lookup */}
-          <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-white/75">
-              <QrCode className="size-3.5 text-brand-green" aria-hidden />
-              <span>Loyalty Card (min ₱600 = 1 stamp)</span>
-            </div>
-            <div className="mt-2 flex gap-2">
-              <input
-                type="text"
-                value={loyaltyQuery}
-                onChange={(e) => setLoyaltyQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleLoyaltyLookup();
-                  }
-                }}
-                placeholder="Card No. or email"
-                className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
-              />
-              {attachedLoyalty ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttachedLoyalty(null);
-                    setLoyaltyQuery('');
-                    setLoyaltyMsg(null);
-                  }}
-                  className="h-9 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/75 hover:bg-white/10"
-                >
-                  Clear
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleLoyaltyLookup()}
-                  disabled={loyaltyLoading || !loyaltyQuery.trim()}
-                  className="h-9 rounded-lg bg-brand-green px-3 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {loyaltyLoading ? '...' : 'Find'}
-                </button>
-              )}
-            </div>
+          {/* Collapsible Loyalty Card Lookup */}
+          <div className="mt-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setShowLoyaltyBox((v) => !v)}
+              aria-expanded={showLoyaltyBox || Boolean(attachedLoyalty)}
+              className="flex h-7 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-white/80"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <QrCode className="size-3.5 shrink-0 text-brand-green" aria-hidden />
+                <span className="truncate">
+                  {attachedLoyalty
+                    ? `${attachedLoyalty.customer.name} (${attachedLoyalty.card.stamps_count}/${attachedLoyalty.card.max_stamps})`
+                    : 'Loyalty Card (₱600 = 1 stamp)'}
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brand-green">
+                {showLoyaltyBox || attachedLoyalty ? 'Hide' : 'Attach'}
+                <ChevronDown
+                  className={cn(
+                    'size-3.5 transition-transform',
+                    (showLoyaltyBox || attachedLoyalty) && 'rotate-180',
+                  )}
+                  aria-hidden
+                />
+              </span>
+            </button>
 
-            {attachedLoyalty && (
-              <div className="mt-2.5 space-y-2 rounded-xl bg-brand-green-dark/25 p-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-white">{attachedLoyalty.customer.name}</p>
-                    <p className="font-mono text-[11px] text-white/65">{attachedLoyalty.card.card_number}</p>
-                  </div>
-                  <Badge tone="green">
-                    {attachedLoyalty.card.stamps_count}/{attachedLoyalty.card.max_stamps}
-                  </Badge>
-                </div>
-
-                <p className={total >= attachedLoyalty.rules.min_order_amount ? 'font-medium text-brand-green' : 'text-amber-300'}>
-                  {total >= attachedLoyalty.rules.min_order_amount
-                    ? 'Qualifies: +1 stamp on checkout'
-                    : `Add ${formatPrice(Math.max(0, attachedLoyalty.rules.min_order_amount - total))} more for 1 stamp`}
-                </p>
-
-                {loyaltyMsg && <p className="font-medium text-brand-green">{loyaltyMsg}</p>}
-
-                <div className="flex flex-wrap gap-1.5">
-                  {attachedLoyalty.card.milestones
-                    .filter((m) => m.unlocked && !m.claimed)
-                    .map((m) => (
-                      <button
-                        key={m.type}
-                        type="button"
-                        disabled={loyaltyLoading}
-                        onClick={() => void handleLoyaltyClaim(attachedLoyalty.card.id, m.type)}
-                        className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
-                      >
-                        <Gift className="size-3" aria-hidden />
-                        Claim {m.type === 'starter' ? 'Starter' : 'Coffee'}
-                      </button>
-                    ))}
-                  {attachedLoyalty.unclaimed_rewards.map((r) => (
+            {(showLoyaltyBox || attachedLoyalty) && (
+              <div className="mt-2 border-t border-white/10 pt-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={loyaltyQuery}
+                    onChange={(e) => setLoyaltyQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleLoyaltyLookup();
+                      }
+                    }}
+                    placeholder="Card No. or email"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
+                  />
+                  {attachedLoyalty ? (
                     <button
-                      key={`${r.card_id}-${r.reward_type}`}
                       type="button"
-                      disabled={loyaltyLoading}
-                      onClick={() => void handleLoyaltyClaim(r.card_id, r.reward_type)}
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
+                      onClick={() => {
+                        setAttachedLoyalty(null);
+                        setLoyaltyQuery('');
+                        setLoyaltyMsg(null);
+                      }}
+                      className="h-9 shrink-0 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/75 hover:bg-white/10"
                     >
-                      <Gift className="size-3" aria-hidden />
-                      Claim {r.reward_type === 'starter' ? 'Starter' : 'Coffee'} (Prev)
+                      Clear
                     </button>
-                  ))}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleLoyaltyLookup()}
+                      disabled={loyaltyLoading || !loyaltyQuery.trim()}
+                      className="h-9 shrink-0 rounded-lg bg-brand-green px-3 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {loyaltyLoading ? '...' : 'Find'}
+                    </button>
+                  )}
                 </div>
+
+                {attachedLoyalty && (
+                  <div className="mt-2 space-y-2 rounded-xl bg-brand-green-dark/25 p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">{attachedLoyalty.customer.name}</p>
+                        <p className="truncate font-mono text-[11px] text-white/65">{attachedLoyalty.card.card_number}</p>
+                      </div>
+                      <Badge tone="green">
+                        {attachedLoyalty.card.stamps_count}/{attachedLoyalty.card.max_stamps}
+                      </Badge>
+                    </div>
+
+                    <p className={total >= attachedLoyalty.rules.min_order_amount ? 'font-medium text-brand-green' : 'text-amber-300'}>
+                      {total >= attachedLoyalty.rules.min_order_amount
+                        ? 'Qualifies: +1 stamp on checkout'
+                        : `Add ${formatPrice(Math.max(0, attachedLoyalty.rules.min_order_amount - total))} more for 1 stamp`}
+                    </p>
+
+                    {loyaltyMsg && <p className="font-medium text-brand-green">{loyaltyMsg}</p>}
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {attachedLoyalty.card.milestones
+                        .filter((m) => m.unlocked && !m.claimed)
+                        .map((m) => (
+                          <button
+                            key={m.type}
+                            type="button"
+                            disabled={loyaltyLoading}
+                            onClick={() => void handleLoyaltyClaim(attachedLoyalty.card.id, m.type)}
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
+                          >
+                            <Gift className="size-3" aria-hidden />
+                            Claim {m.type === 'starter' ? 'Starter' : 'Coffee'}
+                          </button>
+                        ))}
+                      {attachedLoyalty.unclaimed_rewards.map((r) => (
+                        <button
+                          key={`${r.card_id}-${r.reward_type}`}
+                          type="button"
+                          disabled={loyaltyLoading}
+                          onClick={() => void handleLoyaltyClaim(r.card_id, r.reward_type)}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-brand-black hover:bg-amber-200"
+                        >
+                          <Gift className="size-3" aria-hidden />
+                          Claim {r.reward_type === 'starter' ? 'Starter' : 'Coffee'} (Prev)
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           {/* Items */}
-          <div className="my-4 max-h-60 flex-1 space-y-2 overflow-y-auto pr-1">
+          <div className="my-3 max-h-52 flex-1 space-y-1.5 overflow-y-auto pr-1">
             {ticket.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-white/10 py-10 text-center text-sm text-white/45">
-                Tap products on the left to build an order
+              <p className="rounded-2xl border border-dashed border-white/10 px-3 py-6 text-center text-xs text-white/45 sm:text-sm">
+                Tap products from the menu to build an order
               </p>
             ) : (
               ticket.map((item) => (
-                <div key={item.product_id} className="flex items-center justify-between gap-2 rounded-xl bg-white/5 p-3">
+                <div key={item.product_id} className="flex items-center justify-between gap-2 rounded-xl bg-white/5 p-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-white">{item.name}</p>
-                    <p className="text-xs text-brand-green">{formatPrice(item.price * item.quantity)}</p>
+                    <p className="truncate text-xs font-semibold text-white sm:text-sm">{item.name}</p>
+                    <p className="text-[11px] tabular-nums text-brand-green sm:text-xs">{formatPrice(item.price * item.quantity)}</p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => updateQty(item.product_id, -1)}
-                      className="flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                      className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
                       aria-label={`Decrease ${item.name}`}
                     >
-                      <Minus className="size-3.5" />
+                      <Minus className="size-3" />
                     </button>
-                    <span className="min-w-7 text-center text-sm font-bold">{item.quantity}</span>
+                    <span className="min-w-6 text-center text-xs font-bold tabular-nums sm:text-sm">{item.quantity}</span>
                     <button
                       type="button"
                       onClick={() => updateQty(item.product_id, 1)}
-                      className="flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                      className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
                       aria-label={`Increase ${item.name}`}
                     >
-                      <Plus className="size-3.5" />
+                      <Plus className="size-3" />
                     </button>
                   </div>
                 </div>
@@ -595,7 +698,7 @@ export default function PosPage() {
             value={discountType}
             onChange={(e) => setDiscountType(e.target.value as PosDiscountType | 'none')}
             aria-label="Apply discount"
-            className="h-10 rounded-xl border border-white/15 bg-brand-black px-3 text-sm text-white focus:border-brand-green focus:outline-none"
+            className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-brand-black px-3 text-xs text-white focus:border-brand-green focus:outline-none sm:text-sm"
           >
             <option value="none">No Discount</option>
             {Object.entries(DISCOUNTS).map(([k, v]) => (
@@ -604,7 +707,7 @@ export default function PosPage() {
           </select>
 
           {/* Payment */}
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:gap-2">
             {[
               { id: 'cash', label: 'Cash', Icon: Banknote },
               { id: 'gcash', label: 'GCash', Icon: Smartphone },
@@ -615,7 +718,7 @@ export default function PosPage() {
                 type="button"
                 onClick={() => setPaymentMethod(id as 'cash' | 'gcash' | 'card')}
                 className={cn(
-                  'flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold',
+                  'flex h-9 items-center justify-center gap-1 rounded-xl text-xs font-semibold',
                   paymentMethod === id ? 'bg-brand-green text-white' : 'bg-white/10 text-white/70',
                 )}
               >
@@ -625,14 +728,14 @@ export default function PosPage() {
           </div>
 
           {paymentMethod === 'cash' ? (
-            <div className="mt-3 space-y-2">
+            <div className="mt-2.5 space-y-1.5">
               <div className="flex flex-wrap gap-1.5">
                 {[total, 100, 200, 500, 1000].map((amt, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setAmountTendered(String(amt))}
-                    className="h-8 rounded-full bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"
+                    className="h-7 rounded-full bg-white/10 px-2.5 text-[11px] font-semibold hover:bg-white/20"
                   >
                     {i === 0 ? 'Exact' : `₱${amt}`}
                   </button>
@@ -645,7 +748,7 @@ export default function PosPage() {
                 value={amountTendered}
                 onChange={(e) => setAmountTendered(e.target.value)}
                 placeholder="Cash tendered (₱)"
-                className="h-10 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
+                className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 px-3 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none sm:text-sm"
               />
             </div>
           ) : (
@@ -654,57 +757,80 @@ export default function PosPage() {
               value={referenceNumber}
               onChange={(e) => setReferenceNumber(e.target.value)}
               placeholder={`${paymentMethod.toUpperCase()} reference number`}
-              className="mt-3 h-10 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
+              className="mt-2.5 h-9 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 px-3 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none sm:text-sm"
             />
           )}
 
           {/* Totals */}
-          <dl className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-sm">
+          <dl className="mt-3 space-y-1 border-t border-white/10 pt-2.5 text-xs sm:text-sm">
             <div className="flex justify-between text-white/65">
               <dt>Subtotal</dt>
-              <dd>{formatPrice(subtotal)}</dd>
+              <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-brand-green">
                 <dt>Discount ({discountPercent}%)</dt>
-                <dd>-{formatPrice(discountAmount)}</dd>
+                <dd className="tabular-nums">-{formatPrice(discountAmount)}</dd>
               </div>
             )}
-            <div className="flex justify-between text-lg font-bold text-white">
+            <div className="flex justify-between text-base font-bold text-white sm:text-lg">
               <dt>Total</dt>
-              <dd className="text-brand-green">{formatPrice(total)}</dd>
+              <dd className="tabular-nums text-brand-green">{formatPrice(total)}</dd>
             </div>
             {changeDue > 0 && (
-              <div className="flex justify-between text-sm font-semibold text-amber-300">
+              <div className="flex justify-between text-xs font-semibold text-amber-300 sm:text-sm">
                 <dt>Change Due</dt>
-                <dd>{formatPrice(changeDue)}</dd>
+                <dd className="tabular-nums">{formatPrice(changeDue)}</dd>
               </div>
             )}
           </dl>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-3 gap-2">
             <Button
               type="button"
               variant="secondary"
               disabled={ticket.length === 0 || submitting}
               onClick={() => void handleHold()}
-              className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
+              className="h-10 border border-white/15 bg-white/10 text-xs text-white hover:bg-white/20 sm:h-11 sm:text-sm"
             >
               Hold
             </Button>
             <Button
               type="button"
-              size="lg"
               disabled={ticket.length === 0}
               loading={submitting}
               onClick={() => void handleCharge()}
-              className="col-span-2"
+              className="col-span-2 h-10 text-xs sm:h-11 sm:text-sm"
             >
               Charge {formatPrice(total)}
             </Button>
           </div>
         </aside>
       </div>
+
+      {/* Mobile Sticky Bottom Ticket Bar */}
+      {mobilePane === 'menu' && (
+        <div className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 rounded-2xl border border-brand-green/40 bg-brand-green-dark px-4 py-2.5 text-white shadow-2xl lg:hidden">
+          <div className="min-w-0">
+            {ticketCount > 0 ? (
+              <p className="truncate text-sm font-bold tabular-nums">
+                {ticketCount} item{ticketCount === 1 ? '' : 's'} · {formatPrice(total)}
+              </p>
+            ) : (
+              <p className="truncate text-xs font-medium text-white/85">
+                Tap items to start a ticket
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobilePane('ticket')}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-xs font-bold text-brand-green-dark transition-colors hover:bg-leaf-50"
+          >
+            View Ticket <ArrowRight className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      )}
 
       {/* Receipt Modal */}
       {receipt && (
