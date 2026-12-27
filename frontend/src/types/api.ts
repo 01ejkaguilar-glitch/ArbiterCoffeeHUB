@@ -530,6 +530,8 @@ export interface EmployeeStats {
   total_employees?: number;
   active_employees?: number;
   on_leave?: number;
+  by_position?: Array<{ position: string | null; count: number }>;
+  by_department?: Array<{ department: string | null; count: number }>;
   [key: string]: unknown;
 }
 

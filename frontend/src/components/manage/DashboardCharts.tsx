@@ -368,9 +368,11 @@ export interface DonutDatum {
 export function InteractiveDonutChart({
   items,
   emptyText,
+  unitLabel = 'orders',
 }: {
   items: DonutDatum[];
   emptyText: string;
+  unitLabel?: string;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -458,7 +460,7 @@ export function InteractiveDonutChart({
             {activePct}%
           </span>
           <span className="text-[11px] font-semibold tabular-nums text-brand-green-dark">
-            {useAmount ? formatPrice(active?.total ?? 0) : `${active?.count ?? 0} orders`}
+            {useAmount ? formatPrice(active?.total ?? 0) : `${active?.count ?? 0} ${unitLabel}`}
           </span>
         </div>
       </div>
