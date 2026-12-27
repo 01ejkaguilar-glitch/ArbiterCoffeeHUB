@@ -1,5 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, ClipboardList, Clock, LogIn, LogOut, Plus, Send } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Coffee,
+  LogIn,
+  LogOut,
+  PlayCircle,
+  Plus,
+  Send,
+  Timer,
+  TrendingUp,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
@@ -27,12 +42,47 @@ function formatClock(now: Date) {
   }).format(now);
 }
 
+function formatManilaDate(now: Date) {
+  return new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila',
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  }).format(now);
+}
+
 function formatIsoTime(iso?: string | null) {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit' }).format(d);
+  return new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(d);
 }
+
+function formatShiftTime(raw: string) {
+  if (/^\d{2}:\d{2}/.test(raw)) return raw.slice(0, 5);
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime())
+    ? raw
+    : d.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila' });
+}
+
+function daySpan(start: string, end: string) {
+  const s = new Date(`${start.slice(0, 10)}T00:00:00`);
+  const e = new Date(`${end.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
+  return Math.max(1, Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1);
+}
+
+const LEAVE_TYPES: Array<{ id: LeaveRequestItem['type']; label: string }> = [
+  { id: 'vacation', label: 'Vacation' },
+  { id: 'sick', label: 'Sick' },
+  { id: 'personal', label: 'Personal' },
+  { id: 'emergency', label: 'Emergency' },
+  { id: 'bereavement', label: 'Bereavement' },
+];
+
+type SectionView = 'all' | 'tasks' | 'shifts' | 'leave';
+type TaskFilter = 'all' | 'pending' | 'in_progress' | 'completed';
 
 export default function EmployeeSelfServicePage() {
   const { data: attendance, isLoading: loadingAtt } = useMyAttendance();
@@ -46,8 +96,10 @@ export default function EmployeeSelfServicePage() {
 
   const [now, setNow] = useState(() => new Date());
   const [attError, setAttError] = useState<string | null>(null);
+  const [view, setView] = useState<SectionView>('all');
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>('all');
 
-  const todayIso = new Date().toLocaleDateString('en-CA');
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [leaveForm, setLeaveForm] = useState({
     type: 'vacation' as LeaveRequestItem['type'],
@@ -67,6 +119,25 @@ export default function EmployeeSelfServicePage() {
   const isClockedIn = Boolean(todayRecord?.clock_in);
   const isClockedOut = Boolean(todayRecord?.clock_out);
 
+  const taskCounts = useMemo(() => {
+    const pending = tasks.filter((t) => t.status === 'pending').length;
+    const inProgress = tasks.filter((t) => t.status === 'in_progress').length;
+    const completed = tasks.filter((t) => t.status === 'completed').length;
+    const pct = tasks.length > 0 ? Math.round((completed / tasks.length) * 100) : 0;
+    return { pending, inProgress, completed, pct };
+  }, [tasks]);
+
+  const filteredTasks = useMemo(() => {
+    if (taskFilter === 'all') return tasks;
+    return tasks.filter((t) => t.status === taskFilter);
+  }, [tasks, taskFilter]);
+
+  const leaveCounts = useMemo(() => {
+    const pending = leaves.filter((l) => l.status === 'pending').length;
+    const approved = leaves.filter((l) => l.status === 'approved').length;
+    return { pending, approved };
+  }, [leaves]);
+
   const handleClockAction = async () => {
     setAttError(null);
     try {
@@ -75,6 +146,11 @@ export default function EmployeeSelfServicePage() {
     } catch (err) {
       setAttError(errorMessage(err));
     }
+  };
+
+  const setTaskStatus = (task: StaffTask, next: StaffTask['status']) => {
+    if (task.status === next) return;
+    updateTask.mutate({ id: task.id, status: next });
   };
 
   const cycleTaskStatus = (task: StaffTask) => {
@@ -93,7 +169,7 @@ export default function EmployeeSelfServicePage() {
     }
     try {
       await createLeave.mutateAsync({ ...leaveForm, reason: leaveForm.reason.trim() });
-      setLeaveSuccess('Leave request submitted.');
+      setLeaveSuccess('Leave request submitted for manager review.');
       setShowLeaveForm(false);
       setLeaveForm((f) => ({ ...f, reason: '' }));
     } catch (err) {
@@ -102,24 +178,61 @@ export default function EmployeeSelfServicePage() {
     }
   };
 
+  const showTasks = view === 'all' || view === 'tasks';
+  const showShifts = view === 'all' || view === 'shifts';
+  const showLeave = view === 'all' || view === 'leave';
+
   return (
-    <div className="container-page max-w-5xl space-y-6 py-6">
+    <div className="container-page max-w-6xl space-y-5 py-5 sm:space-y-6 sm:py-6">
       <Seo title="My Shift & Tasks" path="/staff/me" />
 
-      {/* Attendance Clock Card */}
-      <section className="rounded-3xl border border-white/10 bg-linear-to-br from-brand-green-dark to-brand-black p-6 shadow-soft sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-6">
+      {/* Attendance Clock Hero */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-linear-to-br from-brand-green-dark via-[#0a3c20] to-brand-black p-5 shadow-soft sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-brand-green/20 blur-3xl"
+        />
+        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Time & Attendance (Manila)</p>
-            <p className="mt-2 font-mono text-4xl font-bold text-white sm:text-5xl">{formatClock(now)}</p>
-            <p className="mt-2 text-sm text-white/80">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
+                Time & Attendance · {formatManilaDate(now)}
+              </span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset',
+                  isClockedOut
+                    ? 'bg-white/10 text-white/80 ring-white/20'
+                    : isClockedIn
+                      ? 'bg-emerald-400/20 text-emerald-200 ring-emerald-300/35'
+                      : 'bg-amber-400/15 text-amber-200 ring-amber-300/30',
+                )}
+              >
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    isClockedOut
+                      ? 'bg-white/60'
+                      : isClockedIn
+                        ? 'animate-pulse bg-emerald-300'
+                        : 'bg-amber-300',
+                  )}
+                />
+                {loadingAtt ? 'Syncing' : isClockedOut ? 'Shift Complete' : isClockedIn ? 'On Shift' : 'Off Duty'}
+              </span>
+            </div>
+
+            <p className="mt-2 font-mono text-4xl font-bold tracking-tight text-white tabular-nums sm:text-5xl">
+              {formatClock(now)}
+            </p>
+            <p className="mt-1.5 text-sm text-white/75">
               {loadingAtt
                 ? 'Checking today’s attendance...'
                 : isClockedOut
-                  ? `Clocked in ${formatIsoTime(todayRecord?.clock_in)} · Out ${formatIsoTime(todayRecord?.clock_out)}`
+                  ? `In ${formatIsoTime(todayRecord?.clock_in)} · Out ${formatIsoTime(todayRecord?.clock_out)}`
                   : isClockedIn
-                    ? `On shift since ${formatIsoTime(todayRecord?.clock_in)}`
-                    : 'Not clocked in yet today'}
+                    ? `Clocked in at ${formatIsoTime(todayRecord?.clock_in)}`
+                    : 'Tap Clock In when you arrive for your shift.'}
             </p>
           </div>
 
@@ -129,223 +242,500 @@ export default function EmployeeSelfServicePage() {
             disabled={isClockedOut || loadingAtt}
             loading={clockIn.isPending || clockOut.isPending}
             onClick={() => void handleClockAction()}
+            className="w-full shrink-0 sm:w-auto"
           >
             {isClockedOut ? (
-              <><CheckCircle2 className="size-4" /> Shift Completed</>
+              <>
+                <CheckCircle2 className="size-4" /> Shift Completed
+              </>
             ) : isClockedIn ? (
-              <><LogOut className="size-4" /> Clock Out</>
+              <>
+                <LogOut className="size-4" /> Clock Out
+              </>
             ) : (
-              <><LogIn className="size-4" /> Clock In</>
+              <>
+                <LogIn className="size-4" /> Clock In
+              </>
             )}
           </Button>
         </div>
 
         {attError && (
-          <p role="alert" className="mt-4 rounded-xl bg-red-500/20 px-4 py-2.5 text-sm text-red-200">{attError}</p>
+          <p role="alert" className="relative mt-4 rounded-xl border border-red-400/30 bg-red-500/20 px-4 py-2.5 text-sm text-red-100">
+            {attError}
+          </p>
         )}
 
         {attendance?.stats && (
-          <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-white/15 pt-5 sm:grid-cols-4">
+          <dl className="relative mt-6 grid grid-cols-2 gap-2.5 border-t border-white/15 pt-5 sm:grid-cols-4 sm:gap-3">
             {[
-              ['Present (Month)', attendance.stats.present],
-              ['Late', attendance.stats.late],
-              ['Absent', attendance.stats.absent],
-              ['Hours Worked', `${attendance.stats.total_hours}h`],
-            ].map(([label, val]) => (
-              <div key={String(label)}>
-                <dt className="text-xs text-white/60">{label}</dt>
-                <dd className="mt-0.5 text-xl font-bold text-white">{val}</dd>
+              { label: 'Present', sub: 'This month', val: attendance.stats.present, Icon: UserCheck },
+              { label: 'Late', sub: 'Check-ins', val: attendance.stats.late, Icon: Clock },
+              { label: 'Absent', sub: 'Days missed', val: attendance.stats.absent, Icon: Calendar },
+              { label: 'Hours', sub: 'Logged total', val: `${attendance.stats.total_hours}h`, Icon: Timer },
+            ].map(({ label, sub, val, Icon }) => (
+              <div
+                key={label}
+                className="rounded-2xl border border-white/10 bg-white/6 p-3 backdrop-blur-xs sm:p-4"
+              >
+                <div className="flex items-center justify-between gap-2 text-white/65">
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider">{label}</dt>
+                  <Icon className="size-3.5 text-emerald-300" aria-hidden />
+                </div>
+                <dd className="mt-1.5 text-2xl font-bold text-white tabular-nums">{val}</dd>
+                <p className="text-[11px] text-white/50">{sub}</p>
               </div>
             ))}
           </dl>
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Tasks */}
-        <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
-          <div className="flex items-center gap-2.5">
-            <ClipboardList className="size-5 text-brand-green" aria-hidden />
-            <h2 className="font-display text-2xl font-bold">My Tasks</h2>
-          </div>
-
-          <div className="mt-4 space-y-2.5">
-            {loadingTasks ? (
-              <Skeleton className="h-28 rounded-2xl bg-white/10" />
-            ) : tasks.length === 0 ? (
-              <p className="py-8 text-center text-sm text-white/55">No tasks assigned right now.</p>
-            ) : (
-              tasks.map((task) => (
-                <div key={task.id} className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-brand-black p-4">
-                  <div>
-                    <p className={cn('font-semibold', task.status === 'completed' && 'line-through text-white/50')}>
-                      {task.title}
-                    </p>
-                    {task.description && <p className="mt-1 text-xs text-white/60">{task.description}</p>}
-                    {task.due_date && (
-                      <p className="mt-1.5 text-[11px] text-white/50">Due {formatDate(task.due_date)}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={updateTask.isPending}
-                    onClick={() => cycleTaskStatus(task)}
-                    className={cn(
-                      'h-9 shrink-0 rounded-full px-3 text-xs font-semibold capitalize transition-colors',
-                      task.status === 'completed'
-                        ? 'bg-brand-green text-white'
-                        : task.status === 'in_progress'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-white/10 text-white/80 hover:bg-white/20',
-                    )}
-                  >
-                    {task.status.replace('_', ' ')}
-                  </button>
-                </div>
-              ))
+      {/* Section Filter Pills (handy on mobile, subtle on desktop) */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Workspace sections">
+        {(
+          [
+            { id: 'all', label: 'Overview', count: null },
+            { id: 'tasks', label: 'Tasks', count: taskCounts.pending + taskCounts.inProgress },
+            { id: 'shifts', label: 'Shifts', count: shifts.length },
+            { id: 'leave', label: 'Leave', count: leaveCounts.pending },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={view === tab.id}
+            onClick={() => setView(tab.id)}
+            className={cn(
+              'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors sm:text-sm',
+              view === tab.id
+                ? 'border-brand-green bg-brand-green text-white'
+                : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white',
             )}
-          </div>
-        </section>
-
-        {/* Shifts */}
-        <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
-          <div className="flex items-center gap-2.5">
-            <Calendar className="size-5 text-brand-green" aria-hidden />
-            <h2 className="font-display text-2xl font-bold">My Shifts</h2>
-          </div>
-
-          <div className="mt-4 space-y-2.5">
-            {loadingShifts ? (
-              <Skeleton className="h-28 rounded-2xl bg-white/10" />
-            ) : shifts.length === 0 ? (
-              <p className="py-8 text-center text-sm text-white/55">No shifts scheduled yet.</p>
-            ) : (
-              shifts.slice(0, 8).map((shift) => (
-                <div key={shift.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-brand-black p-4">
-                  <div>
-                    <p className="font-semibold text-white">{formatDate(shift.date)}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/65">
-                      <Clock className="size-3.5 text-brand-green" aria-hidden />
-                      {(() => {
-                        const fmt = (raw: string) => {
-                          if (/^\d{2}:\d{2}/.test(raw)) return raw.slice(0, 5);
-                          const d = new Date(raw);
-                          return Number.isNaN(d.getTime())
-                            ? raw
-                            : d.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila' });
-                        };
-                        return `${fmt(shift.start_time)} – ${fmt(shift.end_time)}`;
-                      })()}
-                    </p>
-                  </div>
-                  {(shift.position || shift.role) && (
-                    <Badge tone="light" className="capitalize">{shift.position ?? shift.role}</Badge>
-                  )}
-                </div>
-              ))
+          >
+            <span>{tab.label}</span>
+            {tab.count !== null && (
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                  view === tab.id ? 'bg-white/20 text-white' : 'bg-white/10 text-white/70',
+                )}
+              >
+                {tab.count}
+              </span>
             )}
-          </div>
-        </section>
+          </button>
+        ))}
       </div>
 
-      {/* Leave Requests */}
-      <WebPushToggle variant="dark" />
-
-      <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-bold">Leave Requests</h2>
-            <p className="text-sm text-white/60">Submit time-off requests or check approval status.</p>
-          </div>
-          <Button size="sm" onClick={() => setShowLeaveForm((v) => !v)}>
-            <Plus className="size-4" aria-hidden /> {showLeaveForm ? 'Cancel' : 'Request Leave'}
-          </Button>
-        </div>
-
-        {leaveSuccess && (
-          <p role="status" className="mt-4 rounded-xl bg-brand-green/20 px-4 py-2.5 text-sm text-brand-green">{leaveSuccess}</p>
-        )}
-
-        {showLeaveForm && (
-          <form onSubmit={handleLeaveSubmit} className="mt-5 space-y-4 rounded-2xl border border-white/15 bg-brand-black p-5">
-            {leaveErr && <p role="alert" className="text-sm text-red-300">{leaveErr}</p>}
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-white/75">Type</label>
-                <select
-                  value={leaveForm.type}
-                  onChange={(e) => setLeaveForm((f) => ({ ...f, type: e.target.value as LeaveRequestItem['type'] }))}
-                  className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
-                >
-                  <option value="vacation" className="bg-brand-black">Vacation</option>
-                  <option value="sick" className="bg-brand-black">Sick</option>
-                  <option value="personal" className="bg-brand-black">Personal</option>
-                  <option value="emergency" className="bg-brand-black">Emergency</option>
-                  <option value="bereavement" className="bg-brand-black">Bereavement</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-white/75">Start Date</label>
-                <input
-                  type="date"
-                  min={todayIso}
-                  value={leaveForm.start_date}
-                  onChange={(e) => setLeaveForm((f) => ({ ...f, start_date: e.target.value }))}
-                  className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-white/75">End Date</label>
-                <input
-                  type="date"
-                  min={leaveForm.start_date}
-                  value={leaveForm.end_date}
-                  onChange={(e) => setLeaveForm((f) => ({ ...f, end_date: e.target.value }))}
-                  className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-white/75">Reason</label>
-              <textarea
-                value={leaveForm.reason}
-                onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
-                maxLength={1000}
-                placeholder="Brief details for your manager..."
-                className="min-h-24 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white placeholder:text-white/40"
-              />
-            </div>
-            <Button type="submit" loading={createLeave.isPending}>
-              <Send className="size-4" aria-hidden /> Submit Request
-            </Button>
-          </form>
-        )}
-
-        <div className="mt-5 space-y-2.5">
-          {loadingLeaves ? (
-            <Skeleton className="h-24 rounded-2xl bg-white/10" />
-          ) : leaves.length === 0 ? (
-            <p className="py-6 text-center text-sm text-white/55">No leave requests submitted.</p>
-          ) : (
-            leaves.map((l) => (
-              <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-brand-black p-4 text-sm">
-                <div>
-                  <p className="font-semibold capitalize text-white">
-                    {l.type} · {formatDate(l.start_date)} – {formatDate(l.end_date)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-white/60">{l.reason}</p>
+      {/* Tasks + Shifts Grid */}
+      {(showTasks || showShifts) && (
+        <div className={cn('grid gap-5 sm:gap-6', showTasks && showShifts ? 'lg:grid-cols-2' : 'grid-cols-1')}>
+          {/* Tasks */}
+          {showTasks && (
+            <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+                    <ClipboardList className="size-4" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-xl font-bold sm:text-2xl">My Tasks</h2>
+                    <p className="text-xs text-white/55">
+                      {tasks.length === 0
+                        ? 'Nothing assigned'
+                        : `${taskCounts.completed} of ${tasks.length} done (${taskCounts.pct}%)`}
+                    </p>
+                  </div>
                 </div>
-                <Badge
-                  tone={l.status === 'approved' ? 'green' : l.status === 'rejected' ? 'dark' : 'light'}
-                  className="capitalize"
-                >
-                  {l.status}
-                </Badge>
+                {tasks.length > 0 && (
+                  <div className="flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-[11px] font-semibold text-emerald-300 tabular-nums">
+                    <TrendingUp className="size-3.5" aria-hidden /> {taskCounts.pct}%
+                  </div>
+                )}
               </div>
-            ))
+
+              {tasks.length > 0 && (
+                <>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-brand-green transition-all duration-300"
+                      style={{ width: `${taskCounts.pct}%` }}
+                    />
+                  </div>
+                  <div className="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {(
+                      [
+                        { id: 'all', label: 'All', count: tasks.length },
+                        { id: 'pending', label: 'Pending', count: taskCounts.pending },
+                        { id: 'in_progress', label: 'Active', count: taskCounts.inProgress },
+                        { id: 'completed', label: 'Done', count: taskCounts.completed },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setTaskFilter(f.id)}
+                        className={cn(
+                          'shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors',
+                          taskFilter === f.id
+                            ? 'bg-white text-brand-black'
+                            : 'bg-white/8 text-white/65 hover:bg-white/15 hover:text-white',
+                        )}
+                      >
+                        {f.label} ({f.count})
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="mt-4 space-y-2.5">
+                {loadingTasks ? (
+                  <>
+                    <Skeleton className="h-20 rounded-2xl bg-white/10" />
+                    <Skeleton className="h-20 rounded-2xl bg-white/10" />
+                  </>
+                ) : filteredTasks.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-white/15 py-10 text-center text-sm text-white/55">
+                    {tasks.length === 0 ? 'No tasks assigned right now.' : 'No tasks match this filter.'}
+                  </div>
+                ) : (
+                  filteredTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className={cn(
+                        'rounded-2xl border p-4 transition-colors',
+                        task.status === 'completed'
+                          ? 'border-brand-green/25 bg-brand-green/8'
+                          : task.status === 'in_progress'
+                            ? 'border-amber-400/25 bg-brand-black'
+                            : 'border-white/10 bg-brand-black',
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => cycleTaskStatus(task)}
+                          disabled={updateTask.isPending}
+                          className="min-w-0 flex-1 text-left"
+                          title="Tap to cycle status"
+                        >
+                          <p
+                            className={cn(
+                              'font-semibold leading-snug',
+                              task.status === 'completed' ? 'text-white/55 line-through' : 'text-white',
+                            )}
+                          >
+                            {task.title}
+                          </p>
+                          {task.description && (
+                            <p className="mt-1 text-xs leading-relaxed text-white/60">{task.description}</p>
+                          )}
+                          {task.due_date && (
+                            <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-white/50">
+                              <Clock className="size-3" aria-hidden /> Due {formatDate(task.due_date)}
+                            </p>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={updateTask.isPending}
+                          onClick={() => cycleTaskStatus(task)}
+                          className={cn(
+                            'inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold capitalize transition-colors',
+                            task.status === 'completed'
+                              ? 'bg-brand-green text-white'
+                              : task.status === 'in_progress'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-white/10 text-white/80 hover:bg-white/20',
+                          )}
+                        >
+                          {task.status === 'completed' ? (
+                            <CheckCircle2 className="size-3.5" aria-hidden />
+                          ) : task.status === 'in_progress' ? (
+                            <PlayCircle className="size-3.5" aria-hidden />
+                          ) : null}
+                          {task.status.replace('_', ' ')}
+                        </button>
+                      </div>
+
+                      {/* Quick direct status actions on mobile/touch */}
+                      <div className="mt-3 flex items-center gap-1.5 border-t border-white/8 pt-2.5">
+                        {(['pending', 'in_progress', 'completed'] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={updateTask.isPending}
+                            onClick={() => setTaskStatus(task, st)}
+                            className={cn(
+                              'flex-1 rounded-lg py-1 text-[11px] font-semibold capitalize transition-colors',
+                              task.status === st
+                                ? st === 'completed'
+                                  ? 'bg-brand-green/25 text-emerald-200'
+                                  : st === 'in_progress'
+                                    ? 'bg-amber-500/20 text-amber-200'
+                                    : 'bg-white/15 text-white'
+                                : 'text-white/45 hover:bg-white/8 hover:text-white/80',
+                            )}
+                          >
+                            {st === 'in_progress' ? 'Working' : st === 'completed' ? 'Done' : 'To Do'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Shifts */}
+          {showShifts && (
+            <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+                    <Calendar className="size-4" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-xl font-bold sm:text-2xl">My Shifts</h2>
+                    <p className="text-xs text-white/55">Upcoming schedule (Manila time)</p>
+                  </div>
+                </div>
+                {shifts.length > 0 && (
+                  <Badge tone="light" className="tabular-nums">
+                    {shifts.length} upcoming
+                  </Badge>
+                )}
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                {loadingShifts ? (
+                  <>
+                    <Skeleton className="h-20 rounded-2xl bg-white/10" />
+                    <Skeleton className="h-20 rounded-2xl bg-white/10" />
+                  </>
+                ) : shifts.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-white/15 py-10 text-center text-sm text-white/55">
+                    <Coffee className="mx-auto mb-2 size-6 text-white/30" aria-hidden />
+                    No shifts scheduled yet.
+                  </div>
+                ) : (
+                  shifts.slice(0, 10).map((shift) => {
+                    const isToday = shift.date.slice(0, 10) === todayIso;
+                    return (
+                      <div
+                        key={shift.id}
+                        className={cn(
+                          'flex items-center justify-between gap-3 rounded-2xl border p-4 transition-colors',
+                          isToday
+                            ? 'border-brand-green/50 bg-brand-green/12'
+                            : 'border-white/10 bg-brand-black',
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-white">{formatDate(shift.date)}</p>
+                            {isToday && (
+                              <span className="rounded-full bg-brand-green px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                Today
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white/8 px-2.5 py-1 text-xs font-medium text-white/80 tabular-nums">
+                            <Clock className="size-3.5 text-brand-green" aria-hidden />
+                            {formatShiftTime(shift.start_time)} – {formatShiftTime(shift.end_time)}
+                          </p>
+                        </div>
+                        {(shift.position || shift.role) && (
+                          <Badge tone={isToday ? 'green' : 'light'} className="shrink-0 capitalize">
+                            {shift.position ?? shift.role}
+                          </Badge>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
           )}
         </div>
-      </section>
+      )}
+
+      {/* Web Push Alerts */}
+      <WebPushToggle variant="dark" />
+
+      {/* Leave Requests */}
+      {showLeave && (
+        <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-xl font-bold sm:text-2xl">Leave Requests</h2>
+                {leaveCounts.pending > 0 && (
+                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                    {leaveCounts.pending} pending
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-white/60 sm:text-sm">
+                Submit time-off requests or check approval status.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={showLeaveForm ? 'light' : 'primary'}
+              onClick={() => {
+                setShowLeaveForm((v) => !v);
+                setLeaveErr(null);
+              }}
+            >
+              {showLeaveForm ? (
+                <>
+                  <X className="size-4" aria-hidden /> Cancel
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4" aria-hidden /> Request Leave
+                </>
+              )}
+            </Button>
+          </div>
+
+          {leaveSuccess && (
+            <p
+              role="status"
+              className="mt-4 flex items-center gap-2 rounded-xl border border-brand-green/30 bg-brand-green/15 px-4 py-2.5 text-sm text-emerald-200"
+            >
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {leaveSuccess}
+            </p>
+          )}
+
+          {showLeaveForm && (
+            <form
+              onSubmit={handleLeaveSubmit}
+              className="mt-5 space-y-4 rounded-2xl border border-white/15 bg-brand-black p-4 sm:p-5"
+            >
+              {leaveErr && (
+                <p role="alert" className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">
+                  {leaveErr}
+                </p>
+              )}
+
+              <div>
+                <label className="mb-2 block text-xs font-semibold text-white/75">Leave Type</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {LEAVE_TYPES.map((lt) => (
+                    <button
+                      key={lt.id}
+                      type="button"
+                      onClick={() => setLeaveForm((f) => ({ ...f, type: lt.id }))}
+                      className={cn(
+                        'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                        leaveForm.type === lt.id
+                          ? 'border-brand-green bg-brand-green text-white'
+                          : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white',
+                      )}
+                    >
+                      {lt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-white/75">Start Date</label>
+                  <input
+                    type="date"
+                    min={todayIso}
+                    value={leaveForm.start_date}
+                    onChange={(e) =>
+                      setLeaveForm((f) => ({
+                        ...f,
+                        start_date: e.target.value,
+                        end_date: f.end_date < e.target.value ? e.target.value : f.end_date,
+                      }))
+                    }
+                    className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-white/75">End Date</label>
+                  <input
+                    type="date"
+                    min={leaveForm.start_date}
+                    value={leaveForm.end_date}
+                    onChange={(e) => setLeaveForm((f) => ({ ...f, end_date: e.target.value }))}
+                    className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-white/75">
+                  Reason ({daySpan(leaveForm.start_date, leaveForm.end_date)}{' '}
+                  {daySpan(leaveForm.start_date, leaveForm.end_date) === 1 ? 'day' : 'days'})
+                </label>
+                <textarea
+                  value={leaveForm.reason}
+                  onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
+                  maxLength={1000}
+                  placeholder="Brief details for your manager..."
+                  className="min-h-24 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white placeholder:text-white/40"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" loading={createLeave.isPending} className="w-full sm:w-auto">
+                  <Send className="size-4" aria-hidden /> Submit Request
+                </Button>
+              </div>
+            </form>
+          )}
+
+          <div className="mt-5 space-y-2.5">
+            {loadingLeaves ? (
+              <Skeleton className="h-24 rounded-2xl bg-white/10" />
+            ) : leaves.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 py-8 text-center text-sm text-white/55">
+                No leave requests submitted.
+              </div>
+            ) : (
+              leaves.map((l) => {
+                const days = daySpan(l.start_date, l.end_date);
+                return (
+                  <div
+                    key={l.id}
+                    className="flex flex-col justify-between gap-2.5 rounded-2xl border border-white/10 bg-brand-black p-4 text-sm sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold capitalize text-white">{l.type}</p>
+                        <span className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-medium text-white/65 tabular-nums">
+                          {days} {days === 1 ? 'day' : 'days'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-white/70">
+                        {formatDate(l.start_date)} – {formatDate(l.end_date)}
+                      </p>
+                      <p className="mt-1 text-xs text-white/55">{l.reason}</p>
+                    </div>
+                    <Badge
+                      tone={l.status === 'approved' ? 'green' : l.status === 'rejected' ? 'dark' : 'light'}
+                      className="w-fit shrink-0 capitalize"
+                    >
+                      {l.status}
+                    </Badge>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

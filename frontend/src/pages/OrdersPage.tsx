@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Receipt, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Receipt,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShoppingBag,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
@@ -20,19 +31,41 @@ const FILTERS = [
 ] as const;
 
 export default function OrdersPage() {
-  const { data: orders = [], isLoading } = useOrders();
+  const { data: orders = [], isLoading, isFetching, refetch } = useOrders();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+  const [search, setSearch] = useState('');
   const [reorderingId, setReorderingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const stats = useMemo(() => {
+    const active = orders.filter((o) => isActiveOrderStatus(o.status)).length;
+    const completed = orders.filter((o) => o.status === 'completed').length;
+    const cancelled = orders.filter((o) => o.status === 'cancelled' || o.status === 'cancellation_requested').length;
+    const spent = orders
+      .filter((o) => o.status !== 'cancelled')
+      .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+    return { total: orders.length, active, completed, cancelled, spent };
+  }, [orders]);
+
   const filtered = useMemo(() => {
-    if (filter === 'all') return orders;
-    if (filter === 'active') return orders.filter((o) => isActiveOrderStatus(o.status));
-    if (filter === 'completed') return orders.filter((o) => o.status === 'completed');
-    return orders.filter((o) => o.status === 'cancelled' || o.status === 'cancellation_requested');
-  }, [orders, filter]);
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      const matchTab =
+        filter === 'all'
+          ? true
+          : filter === 'active'
+            ? isActiveOrderStatus(o.status)
+            : filter === 'completed'
+              ? o.status === 'completed'
+              : o.status === 'cancelled' || o.status === 'cancellation_requested';
+      if (!matchTab) return false;
+      if (!q) return true;
+      const inItems = (o.order_items ?? []).some((i) => (i.product?.name ?? '').toLowerCase().includes(q));
+      return o.order_number.toLowerCase().includes(q) || o.order_type.toLowerCase().includes(q) || inItems;
+    });
+  }, [orders, filter, search]);
 
   const handleReorder = async (orderId: number) => {
     setError(null);
@@ -54,80 +87,198 @@ export default function OrdersPage() {
       <PageHero eyebrow="Order History" title="My Orders" description="Track live preparation status or reorder your favorites in one tap." />
 
       <section className="section">
-        <div className="container-page max-w-4xl">
-          <div className="no-scrollbar mb-6 flex items-center gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Filter orders">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  'min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold transition-colors',
-                  filter === f.id ? 'bg-brand-green-dark text-white' : 'bg-ink-50 text-ink-700 hover:bg-leaf-50',
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
+        <div className="container-page max-w-4xl space-y-5">
+          {/* Compact KPI Strip */}
+          {!isLoading && orders.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: 'Total', value: stats.total, Icon: ShoppingBag, tone: 'bg-white text-brand-black' },
+                { label: 'Active', value: stats.active, Icon: Clock, tone: stats.active > 0 ? 'bg-leaf-50 text-brand-green-dark border-brand-green/25' : 'bg-white text-brand-black' },
+                { label: 'Completed', value: stats.completed, Icon: CheckCircle2, tone: 'bg-white text-brand-black' },
+                { label: 'Total Spent', value: formatPrice(stats.spent), Icon: Wallet, tone: 'bg-white text-brand-green-dark' },
+              ].map(({ label, value, Icon, tone }) => (
+                <div key={label} className={cn('rounded-2xl border border-ink-100 p-3.5 shadow-soft sm:p-4', tone)}>
+                  <div className="flex items-center justify-between gap-2 text-ink-500">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider">{label}</span>
+                    <Icon className="size-3.5 text-brand-green-dark" aria-hidden />
+                  </div>
+                  <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Search + Refresh */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search order # or drink name..."
+                className="h-11 w-full rounded-full border border-ink-200 bg-white pr-9 pl-10 text-sm text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch('')}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-0.5 text-ink-400 hover:text-brand-black"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="h-11 shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden /> Refresh
+            </Button>
+          </div>
+
+          {/* Filter Pills with Counts */}
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter orders">
+            {FILTERS.map((f) => {
+              const count =
+                f.id === 'all'
+                  ? stats.total
+                  : f.id === 'active'
+                    ? stats.active
+                    : f.id === 'completed'
+                      ? stats.completed
+                      : stats.cancelled;
+              const active = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(f.id)}
+                  className={cn(
+                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors sm:text-sm',
+                    active
+                      ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                      : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
+                  )}
+                >
+                  <span>{f.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                      active ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {error && (
-            <div role="alert" className="mb-5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
           )}
 
           {isLoading ? (
-            <div className="space-y-4">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
+            <div className="space-y-3.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-36 rounded-3xl" />
+              ))}
             </div>
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={<Receipt className="size-7" />}
-              title="No orders here yet"
-              description="Ready for your next coffee? Explore our menu and place your first order."
-              action={<ButtonLink to="/menu">Explore Menu</ButtonLink>}
+              title={orders.length === 0 ? 'No orders here yet' : 'No matching orders'}
+              description={
+                orders.length === 0
+                  ? 'Ready for your next coffee? Explore our menu and place your first order.'
+                  : 'Try adjusting your search or status filter.'
+              }
+              action={
+                orders.length === 0 ? (
+                  <ButtonLink to="/menu">Explore Menu</ButtonLink>
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearch('');
+                      setFilter('all');
+                    }}
+                  >
+                    Reset Filters
+                  </Button>
+                )
+              }
             />
           ) : (
-            <div className="space-y-4">
-              {filtered.map((order) => (
-                <article
-                  key={order.id}
-                  className="flex flex-col justify-between gap-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:p-6"
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <Link to={`/orders/${order.id}`} className="font-display text-xl font-bold text-brand-black hover:text-brand-green-dark">
-                        {order.order_number}
-                      </Link>
-                      <OrderStatusBadge status={order.status} />
-                      <Badge tone="muted" className="capitalize">{order.order_type}</Badge>
-                    </div>
-                    <p className="text-sm text-ink-500">
-                      {formatDate(order.created_at)} · {order.order_items?.length ?? 0}{' '}
-                      {(order.order_items?.length ?? 0) === 1 ? 'item' : 'items'}
-                      {order.order_items && order.order_items.length > 0 && (
-                        <> — {order.order_items.map((i) => `${i.quantity}× ${i.product?.name ?? 'Item'}`).join(', ')}</>
-                      )}
-                    </p>
-                  </div>
+            <div className="space-y-3.5">
+              {filtered.map((order) => {
+                const isActive = isActiveOrderStatus(order.status);
+                const itemCount = order.order_items?.length ?? 0;
+                return (
+                  <article
+                    key={order.id}
+                    className={cn(
+                      'rounded-3xl border bg-white p-4 shadow-soft transition-shadow hover:shadow-lift sm:p-6',
+                      isActive ? 'border-brand-green/35 ring-1 ring-brand-green/10' : 'border-ink-100',
+                    )}
+                  >
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/orders/${order.id}`}
+                            className="font-display text-lg font-bold text-brand-black hover:text-brand-green-dark sm:text-xl"
+                          >
+                            {order.order_number}
+                          </Link>
+                          <OrderStatusBadge status={order.status} />
+                          <Badge tone="muted" className="capitalize">
+                            {order.order_type}
+                          </Badge>
+                        </div>
 
-                  <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                    <span className="text-lg font-bold text-brand-green-dark">{formatPrice(order.total_amount)}</span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      loading={reorderingId === order.id}
-                      onClick={() => void handleReorder(order.id)}
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden /> Reorder
-                    </Button>
-                    <ButtonLink to={`/orders/${order.id}`} size="sm">
-                      Track <ArrowRight className="size-3.5" aria-hidden />
-                    </ButtonLink>
-                  </div>
-                </article>
-              ))}
+                        <p className="text-xs text-ink-500 sm:text-sm">
+                          {formatDate(order.created_at)} · {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                        </p>
+
+                        {order.order_items && order.order_items.length > 0 && (
+                          <p className="line-clamp-2 text-xs text-ink-700 sm:text-sm">
+                            {order.order_items.map((i) => `${i.quantity}× ${i.product?.name ?? 'Item'}`).join(', ')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-3 border-t border-ink-100 pt-3 sm:shrink-0 sm:items-end sm:border-t-0 sm:pt-0">
+                        <span className="font-display text-xl font-bold text-brand-green-dark tabular-nums">
+                          {formatPrice(order.total_amount)}
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 sm:flex">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            loading={reorderingId === order.id}
+                            onClick={() => void handleReorder(order.id)}
+                          >
+                            <RotateCcw className="size-3.5" aria-hidden /> Reorder
+                          </Button>
+                          <ButtonLink to={`/orders/${order.id}`} size="sm">
+                            {isActive ? 'Track' : 'Details'} <ArrowRight className="size-3.5" aria-hidden />
+                          </ButtonLink>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>

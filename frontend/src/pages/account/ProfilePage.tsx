@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, KeyRound, Save } from 'lucide-react';
+import {
+  Camera,
+  Check,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  Save,
+  ShieldCheck,
+  User as UserIcon,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -9,12 +18,16 @@ import { useAuth } from '@/context/AuthContext';
 import { useCustomerProfile } from '@/lib/customerQueries';
 import { api, assetUrl, errorMessage, putData, validationErrors } from '@/lib/api';
 import { PASSWORD_REGEX } from '@/lib/auth';
+import { cn } from '@/lib/utils';
+
+type TabId = 'details' | 'security';
 
 export default function ProfilePage() {
   const { refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const { data: profile, isLoading } = useCustomerProfile();
 
+  const [tab, setTab] = useState<TabId>('details');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [birthday, setBirthday] = useState('');
@@ -66,6 +79,7 @@ export default function ProfilePage() {
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setProfileMsg(null);
     setProfileErr(null);
     setUploadingPhoto(true);
     try {
@@ -123,98 +137,242 @@ export default function ProfilePage() {
   }
 
   const avatar = assetUrl(profile?.profile_picture);
+  const initials = (profile?.name ?? 'A')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
+  const pwChecks = [
+    { label: '8+ chars', ok: newPassword.length >= 8 },
+    { label: 'Uppercase', ok: /[A-Z]/.test(newPassword) },
+    { label: 'Lowercase', ok: /[a-z]/.test(newPassword) },
+    { label: 'Number', ok: /\d/.test(newPassword) },
+    { label: 'Symbol', ok: /[^A-Za-z0-9]/.test(newPassword) },
+    { label: 'Matches', ok: Boolean(confirmPassword) && newPassword === confirmPassword },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <Seo title="Profile & Security" path="/account/profile" />
 
-      <form onSubmit={handleSaveProfile} className="space-y-5 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-        <div className="flex flex-wrap items-center gap-5 border-b border-ink-100 pb-6">
-          <div className="relative flex size-20 items-center justify-center overflow-hidden rounded-full bg-leaf-50 font-display text-2xl font-bold text-brand-green-dark">
-            {avatar ? (
-              <img src={avatar} alt={profile?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-            ) : (
-              (profile?.name?.[0] ?? 'A').toUpperCase()
-            )}
+      {/* Profile Header Summary */}
+      <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-brand-green-dark to-brand-green font-display text-2xl font-bold text-white shadow-soft">
+                {avatar ? (
+                  <img
+                    src={avatar}
+                    alt={profile?.name ?? 'Profile'}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials || 'A'
+                )}
+              </div>
+              <label
+                className={cn(
+                  'absolute -right-1 -bottom-1 flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-brand-black text-white shadow-soft transition-colors hover:bg-brand-green-dark',
+                  uploadingPhoto && 'pointer-events-none opacity-60',
+                )}
+                title="Change profile photo"
+              >
+                <Camera className="size-3.5" aria-hidden />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleAvatarChange}
+                  className="sr-only"
+                  disabled={uploadingPhoto}
+                />
+              </label>
+            </div>
+
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-2xl font-bold text-brand-black">
+                {profile?.name ?? 'Member'}
+              </h2>
+              {profile?.email && (
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-ink-500">
+                  <Mail className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">{profile.email}</span>
+                </p>
+              )}
+              {uploadingPhoto && (
+                <p className="mt-1 text-xs font-medium text-brand-green-dark">Uploading new photo...</p>
+              )}
+            </div>
           </div>
+
+          <div className="inline-flex w-full rounded-full border border-ink-200 bg-ink-50 p-1 sm:w-auto">
+            {(
+              [
+                { id: 'details', label: 'Details', Icon: UserIcon },
+                { id: 'security', label: 'Security', Icon: ShieldCheck },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={cn(
+                  'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
+                  tab === id ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
+                )}
+              >
+                <Icon className="size-3.5" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {tab === 'details' ? (
+        <form onSubmit={handleSaveProfile} className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
           <div>
-            <h2 className="font-display text-2xl font-bold">Profile Details</h2>
-            <label className="mt-2 inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-ink-200 px-4 text-xs font-semibold text-ink-700 hover:border-brand-green-dark hover:text-brand-green-dark">
-              <Camera className="size-3.5" aria-hidden />
-              {uploadingPhoto ? 'Uploading...' : 'Change Photo'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarChange} className="sr-only" disabled={uploadingPhoto} />
-            </label>
+            <h3 className="font-display text-xl font-bold">Personal Information</h3>
+            <p className="mt-1 text-sm text-ink-500">Keep your contact details updated for order pickup and delivery.</p>
           </div>
-        </div>
 
-        {profileMsg && (
-          <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
-            <CheckCircle2 className="size-4" /> {profileMsg}
+          {profileMsg && (
+            <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
+              <CheckCircle2 className="size-4 shrink-0" /> {profileMsg}
+            </div>
+          )}
+          {profileErr && (
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {profileErr}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full Name" required>
+              {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
+            </Field>
+            <Field label="Phone Number">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0977 278 8903"
+                />
+              )}
+            </Field>
+            <Field label="Birthday">
+              {(p) => <Input {...p} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />}
+            </Field>
+            <Field label="Address">
+              {(p) => (
+                <Input
+                  {...p}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Bongabong, Oriental Mindoro"
+                />
+              )}
+            </Field>
           </div>
-        )}
-        {profileErr && (
-          <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{profileErr}</div>
-        )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Full Name" required>
-            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
-          </Field>
-          <Field label="Phone Number">
-            {(p) => <Input {...p} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0977 278 8903" />}
-          </Field>
-          <Field label="Birthday">
-            {(p) => <Input {...p} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />}
-          </Field>
-          <Field label="Address">
-            {(p) => <Input {...p} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Bongabong, Oriental Mindoro" />}
-          </Field>
-        </div>
-
-        <Button type="submit" loading={savingProfile}>
-          <Save className="size-4" aria-hidden /> Save Changes
-        </Button>
-      </form>
-
-      <form onSubmit={handlePasswordChange} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
-        <h2 className="font-display text-2xl font-bold">Change Password</h2>
-        <p className="text-sm text-ink-500">Must be 8+ characters with uppercase, lowercase, digit, and symbol.</p>
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={profile?.email ?? ''}
-          readOnly
-          hidden
-          aria-hidden="true"
-          tabIndex={-1}
-        />
-
-        {pwMsg && (
-          <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
-            <CheckCircle2 className="size-4" /> {pwMsg}
+          <Button type="submit" loading={savingProfile} className="w-full sm:w-auto">
+            <Save className="size-4" aria-hidden /> Save Changes
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handlePasswordChange} className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+          <div>
+            <h3 className="font-display text-xl font-bold">Change Password</h3>
+            <p className="mt-1 text-sm text-ink-500">Use a strong password you don't use anywhere else.</p>
           </div>
-        )}
-        {pwErr && (
-          <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{pwErr}</div>
-        )}
 
-        <Field label="Current Password" required>
-          {(p) => <Input {...p} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="New Password" required>
-            {(p) => <Input {...p} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />}
-          </Field>
-          <Field label="Confirm New Password" required>
-            {(p) => <Input {...p} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />}
-          </Field>
-        </div>
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={profile?.email ?? ''}
+            readOnly
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+          />
 
-        <Button type="submit" variant="secondary" loading={savingPw}>
-          <KeyRound className="size-4" aria-hidden /> Update Password
-        </Button>
-      </form>
+          {pwMsg && (
+            <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
+              <CheckCircle2 className="size-4 shrink-0" /> {pwMsg}
+            </div>
+          )}
+          {pwErr && (
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {pwErr}
+            </div>
+          )}
+
+          <Field label="Current Password" required>
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            )}
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="New Password" required>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+              )}
+            </Field>
+            <Field label="Confirm New Password" required>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+              )}
+            </Field>
+          </div>
+
+          {(newPassword || confirmPassword) && (
+            <div className="flex flex-wrap gap-1.5">
+              {pwChecks.map((check) => (
+                <span
+                  key={check.label}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset',
+                    check.ok
+                      ? 'bg-leaf-50 text-brand-green-dark ring-brand-green/25'
+                      : 'bg-ink-50 text-ink-500 ring-ink-200',
+                  )}
+                >
+                  <Check className={cn('size-3', !check.ok && 'opacity-30')} aria-hidden />
+                  {check.label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <Button type="submit" variant="secondary" loading={savingPw} className="w-full sm:w-auto">
+            <KeyRound className="size-4" aria-hidden /> Update Password
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

@@ -1,7 +1,19 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, MapPin, Receipt, RotateCcw, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  MapPin,
+  Receipt,
+  RotateCcw,
+  StickyNote,
+  XCircle,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge, OrderStepper } from '@/components/orders/OrderStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -20,13 +32,15 @@ export default function OrderDetailPage() {
 
   const { data: order, isLoading, isError } = useOrder(id);
   const [busy, setBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (isLoading) {
     return (
-      <div className="container-page max-w-4xl space-y-6 pt-32 pb-20">
+      <div className="container-page max-w-4xl space-y-6 pt-28 pb-20 lg:pt-36">
         <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-44 rounded-3xl" />
+        <Skeleton className="h-48 rounded-3xl" />
         <Skeleton className="h-64 rounded-3xl" />
       </div>
     );
@@ -49,6 +63,16 @@ export default function OrderDetailPage() {
   const active = isActiveOrderStatus(order.status);
   const canCancel = order.status === 'pending' || order.status === 'confirmed';
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(order.order_number);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const handleReorder = async () => {
     setActionError(null);
     setBusy(true);
@@ -64,11 +88,11 @@ export default function OrderDetailPage() {
   };
 
   const handleCancelRequest = async () => {
-    if (!window.confirm('Request cancellation for this order?')) return;
     setActionError(null);
     setBusy(true);
     try {
       await postData(`/orders/${order.id}/cancel-request`, {});
+      setConfirmCancel(false);
       await queryClient.invalidateQueries({ queryKey: ['orders'] });
     } catch (err) {
       setActionError(errorMessage(err));
@@ -78,115 +102,214 @@ export default function OrderDetailPage() {
   };
 
   return (
-    <section className="pt-28 pb-20 lg:pt-36">
+    <section className="pt-24 pb-20 lg:pt-36">
       <Seo title={`Order ${order.order_number}`} path={`/orders/${order.id}`} />
-      <div className="container-page max-w-4xl space-y-6">
-        <Link to="/orders" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink-700 hover:text-brand-green-dark">
+      <div className="container-page max-w-4xl space-y-5 sm:space-y-6">
+        <Link
+          to="/orders"
+          className="inline-flex min-h-10 items-center gap-2 rounded-full px-1 text-sm font-semibold text-ink-700 hover:text-brand-green-dark"
+        >
           <ArrowLeft className="size-4" aria-hidden /> Back to My Orders
         </Link>
 
         {justPlaced && (
-          <div className="flex items-start gap-3 rounded-3xl border border-brand-green/30 bg-leaf-50 p-5 text-brand-green-dark">
+          <div className="flex items-start gap-3 rounded-3xl border border-brand-green/30 bg-leaf-50 p-4 text-brand-green-dark sm:p-5">
             <CheckCircle2 className="mt-0.5 size-6 shrink-0" aria-hidden />
             <div>
-              <h2 className="font-display text-xl font-bold">Order received!</h2>
-              <p className="text-sm text-ink-700">We've sent your ticket to the bar. This page refreshes automatically while your order is active.</p>
+              <h2 className="font-display text-lg font-bold sm:text-xl">Order received!</h2>
+              <p className="text-sm text-ink-700">
+                We've sent your ticket to the bar. This page refreshes automatically while your order is active.
+              </p>
             </div>
           </div>
         )}
 
         {actionError && (
-          <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</div>
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {actionError}
+          </div>
         )}
 
-        <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        {/* Order Header + Stepper */}
+        <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
-              <p className="eyebrow">Order Status {active && '· Live'}</p>
-              <h1 className="mt-1 font-display text-3xl font-bold">{order.order_number}</h1>
+              <div className="flex items-center gap-2">
+                <p className="eyebrow">Order Status</p>
+                {active && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-green-dark">
+                    <span className="size-1.5 animate-pulse rounded-full bg-brand-green" aria-hidden /> Live
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl font-bold sm:text-3xl">{order.order_number}</h1>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy()}
+                  className="inline-flex size-8 items-center justify-center rounded-full border border-ink-200 text-ink-500 transition-colors hover:border-brand-green-dark hover:text-brand-green-dark"
+                  aria-label="Copy order number"
+                >
+                  {copied ? <Check className="size-3.5 text-brand-green-dark" /> : <Copy className="size-3.5" />}
+                </button>
+              </div>
               <p className="mt-1 text-sm text-ink-500">Placed {formatDate(order.created_at)}</p>
             </div>
+
             <div className="flex flex-wrap items-center gap-2">
               <OrderStatusBadge status={order.status} />
-              <Badge tone="muted" className="capitalize">{order.order_type}</Badge>
-              <Badge tone="muted" className="capitalize">{order.payment_method} · {order.payment_status}</Badge>
+              <Badge tone="muted" className="capitalize">
+                {order.order_type}
+              </Badge>
             </div>
           </div>
 
-          <div className="mt-8">
+          <div className="mt-7 sm:mt-8">
             <OrderStepper status={order.status} />
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3 border-t border-ink-100 pt-6">
-            <Button variant="primary" size="md" loading={busy} onClick={() => void handleReorder()}>
-              <RotateCcw className="size-4" aria-hidden /> Reorder
-            </Button>
-            {canCancel && (
-              <Button variant="outline" size="md" loading={busy} onClick={() => void handleCancelRequest()} className="border-red-300 text-red-700 hover:bg-red-600 hover:text-white">
-                <XCircle className="size-4" aria-hidden /> Request Cancellation
-              </Button>
+          <div className="mt-7 border-t border-ink-100 pt-5 sm:mt-8 sm:pt-6">
+            {confirmCancel ? (
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
+                <p className="text-sm font-medium text-red-800">
+                  Submit a cancellation request for {order.order_number}?
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setConfirmCancel(false)} disabled={busy}>
+                    Keep Order
+                  </Button>
+                  <Button
+                    size="sm"
+                    loading={busy}
+                    onClick={() => void handleCancelRequest()}
+                    className="bg-red-600 text-white hover:bg-red-700"
+                  >
+                    Confirm Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                <Button variant="primary" size="md" loading={busy} onClick={() => void handleReorder()}>
+                  <RotateCcw className="size-4" aria-hidden /> Reorder
+                </Button>
+                {canCancel && (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    disabled={busy}
+                    onClick={() => setConfirmCancel(true)}
+                    className="border-red-300 text-red-700 hover:bg-red-600 hover:text-white"
+                  >
+                    <XCircle className="size-4" aria-hidden /> Request Cancellation
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-12">
-          <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-soft md:col-span-7">
-            <h2 className="font-display text-xl font-bold">Items</h2>
+        <div className="grid gap-5 sm:gap-6 md:grid-cols-12">
+          {/* Items Breakdown */}
+          <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6 md:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold">Items</h2>
+              <Badge tone="muted" className="tabular-nums">
+                {order.order_items?.length ?? 0} {(order.order_items?.length ?? 0) === 1 ? 'item' : 'items'}
+              </Badge>
+            </div>
             <ul className="mt-4 divide-y divide-ink-100">
               {(order.order_items ?? []).map((item) => (
                 <li key={item.id} className="flex items-start justify-between gap-4 py-3 text-sm">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-semibold text-brand-black">
-                      {item.quantity}× {item.product?.name ?? `Item #${item.product_id}`}
+                      <span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-md bg-leaf-50 text-xs font-bold text-brand-green-dark tabular-nums">
+                        {item.quantity}
+                      </span>
+                      {item.product?.name ?? `Item #${item.product_id}`}
                     </p>
                     {item.special_instructions && (
-                      <p className="text-xs text-ink-500">Note: {item.special_instructions}</p>
+                      <p className="mt-1 text-xs text-ink-500">Note: {item.special_instructions}</p>
                     )}
                   </div>
-                  <span className="font-semibold">{formatPrice(Number(item.unit_price) * item.quantity)}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">
+                    {formatPrice(Number(item.unit_price) * item.quantity)}
+                  </span>
                 </li>
               ))}
             </ul>
-            <dl className="mt-4 space-y-2 border-t border-ink-100 pt-4 text-sm">
+            <dl className="mt-4 space-y-2 rounded-2xl bg-ink-50 p-4 text-sm">
               <div className="flex justify-between text-ink-500">
                 <dt>Subtotal</dt>
-                <dd>{formatPrice(order.subtotal)}</dd>
+                <dd className="tabular-nums">{formatPrice(order.subtotal)}</dd>
               </div>
               <div className="flex justify-between text-ink-500">
                 <dt>Delivery Fee</dt>
-                <dd>{Number(order.delivery_fee) > 0 ? formatPrice(order.delivery_fee) : 'Free'}</dd>
+                <dd className="tabular-nums">
+                  {Number(order.delivery_fee) > 0 ? formatPrice(order.delivery_fee) : 'Free'}
+                </dd>
               </div>
-              <div className="flex justify-between pt-2 text-base font-bold text-brand-black">
+              <div className="flex justify-between border-t border-ink-200 pt-2.5 text-base font-bold text-brand-black">
                 <dt>Total</dt>
-                <dd className="text-brand-green-dark">{formatPrice(order.total_amount)}</dd>
+                <dd className="text-brand-green-dark tabular-nums">{formatPrice(order.total_amount)}</dd>
               </div>
             </dl>
           </div>
 
-          <div className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft md:col-span-5">
-            <h2 className="font-display text-xl font-bold">Fulfillment Details</h2>
-            {order.delivery_address && (
-              <div className="flex gap-2.5 text-sm text-ink-700">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
-                <span>
-                  {order.delivery_address.street}, {order.delivery_address.city}, {order.delivery_address.postal_code}{' '}
-                  {order.delivery_address.province}
-                </span>
+          {/* Fulfillment & Payment */}
+          <div className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6 md:col-span-5">
+            <h2 className="font-display text-xl font-bold">Fulfillment & Payment</h2>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
+                <CreditCard className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Payment</p>
+                  <p className="mt-0.5 font-semibold capitalize text-brand-black">
+                    {order.payment_method} · {order.payment_status}
+                  </p>
+                </div>
               </div>
-            )}
-            {order.scheduled_time && (
-              <p className="text-sm text-ink-700">
-                <strong>Scheduled:</strong> {formatDateTime(order.scheduled_time)}
-              </p>
-            )}
-            {order.notes && (
-              <p className="text-sm text-ink-700">
-                <strong>Notes:</strong> {order.notes}
-              </p>
-            )}
-            {!order.delivery_address && !order.scheduled_time && !order.notes && (
-              <p className="text-sm text-ink-500">Standard {order.order_type} preparation.</p>
-            )}
+
+              {order.delivery_address && (
+                <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Delivery Address</p>
+                    <p className="mt-0.5 text-ink-700">
+                      {order.delivery_address.street}, {order.delivery_address.city},{' '}
+                      {order.delivery_address.postal_code} {order.delivery_address.province}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {order.scheduled_time && (
+                <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
+                  <CalendarClock className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Scheduled</p>
+                    <p className="mt-0.5 font-medium text-brand-black">{formatDateTime(order.scheduled_time)}</p>
+                  </div>
+                </div>
+              )}
+
+              {order.notes && (
+                <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
+                  <StickyNote className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Notes</p>
+                    <p className="mt-0.5 text-ink-700">{order.notes}</p>
+                  </div>
+                </div>
+              )}
+
+              {!order.delivery_address && !order.scheduled_time && !order.notes && (
+                <p className="px-1 text-sm text-ink-500 capitalize">
+                  Standard {order.order_type} preparation at Arbiter Coffee Shop.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>
