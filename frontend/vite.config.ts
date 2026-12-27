@@ -26,7 +26,7 @@ function legalPagesPlugin(): Plugin {
           .replace(/<title>.*?<\/title>/, `<title>${safeTitle} | Arbiter Coffee Shop</title>`)
           .replace(
             /<meta name="description" content="[^"]*"\s*\/>/,
-            `<meta name="description" content="${safeDesc}" />\n    <link rel="canonical" href="${canonical}" />`,
+            `<meta name="description" content="${safeDesc}" />\n    <meta property="og:title" content="${safeTitle} | Arbiter Coffee Shop" />\n    <meta property="og:description" content="${safeDesc}" />\n    <meta property="og:url" content="${canonical}" />\n    <link rel="canonical" href="${canonical}" />`,
           )
           .replace('<div id="root"></div>', `<div id="root">${renderLegalStaticHtml(doc)}</div>`);
 
@@ -81,7 +81,13 @@ export default defineConfig({
         globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js', 'privacy-policy.html', 'terms-of-service.html', 'loyalty-terms.html'],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/],
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/sitemap\.xml$/,
+          /^\/privacy-policy\/?$/,
+          /^\/terms-of-service\/?$/,
+          /^\/loyalty-terms\/?$/,
+        ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
