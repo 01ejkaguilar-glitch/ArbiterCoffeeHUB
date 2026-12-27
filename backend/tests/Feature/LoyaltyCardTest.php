@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\OrderCreated;
 use App\Models\Category;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyStamp;
@@ -10,6 +11,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\LoyaltyCardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 use Tests\TestHelpers;
 
@@ -222,6 +224,8 @@ class LoyaltyCardTest extends TestCase
 
     public function test_pos_lookup_auto_stamp_and_staff_claim_flow(): void
     {
+        Event::fake([OrderCreated::class]);
+
         $service = app(LoyaltyCardService::class);
         $card = $service->getOrCreateActiveCard($this->customer);
 
