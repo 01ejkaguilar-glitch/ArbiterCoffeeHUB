@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 use Tests\TestHelpers;
 
@@ -270,5 +272,38 @@ class SecurityHardeningTest extends TestCase
             ->assertStatus(403);
 
         $this->assertTrue($admin->fresh()->hasRole('admin'));
+    }
+
+    public function test_admin_role_update_and_create_work_with_real_sanctum_token_and_web_guard_roles_only(): void
+    {
+        // Mirror production: RoleSeeder creates roles for the 'web' guard only.
+        Role::where('guard_name', '!=', 'web')->delete();
+        Role::firstOrCreate(['name' => 'kitchen-staff', 'guard_name' => 'web']);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+
+        $token = $admin->createToken('web')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/admin/users/{$customer->id}", ['role' => 'barista'])
+            ->assertOk();
+
+        $fresh = $customer->fresh();
+        $this->assertTrue($fresh->hasRole('barista'));
+        $this->assertFalse($fresh->hasRole('customer'));
+
+        $this->withToken($token)
+            ->postJson('/api/v1/admin/users', [
+                'name' => 'Staff Member',
+                'email' => 'staff.guard@example.com',
+                'password' => 'StrongPass123!',
+                'role' => 'kitchen-staff',
+            ])
+            ->assertStatus(201);
     }
 }

@@ -58,6 +58,12 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasApiTokens, HasRoles, SoftDeletes;
 
     /**
+     * Always resolve Spatie roles/permissions against the 'web' guard so
+     * role assignments inside auth:sanctum routes match RoleSeeder.
+     */
+    protected string $guard_name = 'web';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
