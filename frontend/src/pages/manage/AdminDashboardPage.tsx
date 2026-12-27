@@ -188,7 +188,7 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
           <Link
-            to="/manage/admin/operations"
+            to="/manage/admin/orders"
             className={cn(
               'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
               (overview?.pending_orders ?? 0) > 0
@@ -629,7 +629,7 @@ export default function AdminDashboardPage() {
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-brand-black sm:text-xl">Recent Orders</h2>
             <Link
-              to="/manage/admin/operations"
+              to="/manage/admin/orders"
               className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-green-dark hover:underline"
             >
               Manage Orders <ArrowRight className="size-3.5" aria-hidden />
@@ -665,7 +665,7 @@ export default function AdminDashboardPage() {
               {recentOrders.map((order) => (
                 <Link
                   key={order.id}
-                  to="/manage/admin/operations"
+                  to="/manage/admin/orders"
                   className="block rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-2.5 transition-colors hover:border-brand-green/30 hover:bg-leaf-50/40 sm:px-4 sm:py-3"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -712,7 +712,7 @@ export default function AdminDashboardPage() {
             <div className="grid gap-2.5 sm:grid-cols-2">
               {(overview?.pending_orders ?? 0) > 0 && (
                 <Link
-                  to="/manage/admin/operations"
+                  to="/manage/admin/orders"
                   className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs transition-colors hover:bg-amber-50 sm:text-sm"
                 >
                   <ShoppingBag className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
@@ -753,7 +753,7 @@ export default function AdminDashboardPage() {
 
               {inboxCount > 0 && (
                 <Link
-                  to="/manage/admin/operations"
+                  to="/manage/admin/inbox"
                   className="flex items-start gap-3 rounded-2xl border border-ink-200 bg-ink-50 p-3.5 text-xs transition-colors hover:bg-leaf-50 sm:text-sm"
                 >
                   <Inbox className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />

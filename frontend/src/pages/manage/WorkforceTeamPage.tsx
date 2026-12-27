@@ -168,7 +168,7 @@ export default function WorkforceTeamPage() {
                 <>
                   {' '}
                   <Link
-                    to="/manage/admin/operations"
+                    to="/manage/admin/users"
                     className="font-semibold text-brand-green-dark underline underline-offset-2"
                   >
                     Manage Roles

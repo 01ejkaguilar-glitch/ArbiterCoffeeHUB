@@ -51,7 +51,9 @@ const InventoryPage = lazy(() => import('@/pages/manage/InventoryPage'));
 // Admin Console
 const AdminDashboardPage = lazy(() => import('@/pages/manage/AdminDashboardPage'));
 const AdminCatalogPage = lazy(() => import('@/pages/manage/AdminCatalogPage'));
-const AdminOperationsPage = lazy(() => import('@/pages/manage/AdminOperationsPage'));
+const AdminOrdersPage = lazy(() => import('@/pages/manage/AdminOrdersPage'));
+const AdminUsersPage = lazy(() => import('@/pages/manage/AdminUsersPage'));
+const AdminInboxPage = lazy(() => import('@/pages/manage/AdminInboxPage'));
 const AdminReportsPage = lazy(() => import('@/pages/manage/AdminReportsPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/manage/AdminSettingsPage'));
 
@@ -191,12 +193,32 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'admin/operations',
+        path: 'admin/orders',
         element: (
           <RequireRole roles={ADMIN_ROLES}>
-            <AdminOperationsPage />
+            <AdminOrdersPage />
           </RequireRole>
         ),
+      },
+      {
+        path: 'admin/users',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminUsersPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/inbox',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminInboxPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/operations',
+        element: <Navigate to="/manage/admin/orders" replace />,
       },
       {
         path: 'admin/reports',
