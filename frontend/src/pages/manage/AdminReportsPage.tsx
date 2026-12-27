@@ -93,8 +93,7 @@ export default function AdminReportsPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Reports & CSV Export" path="/manage/admin/reports" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Operational Reports & Export</h1>
+      <div className="flex justify-end">
         <Button onClick={() => void handleExportCsv()} loading={exporting}>
           <Download className="size-4" aria-hidden /> Export CSV
         </Button>

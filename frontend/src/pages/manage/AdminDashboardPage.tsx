@@ -24,8 +24,7 @@ export default function AdminDashboardPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Admin Analytics" path="/manage/admin" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Sales & Performance Analytics</h1>
+      <div className="flex justify-end">
         <div className="inline-flex rounded-full border border-ink-200 bg-white p-1">
           {[7, 14, 30].map((d) => (
             <button

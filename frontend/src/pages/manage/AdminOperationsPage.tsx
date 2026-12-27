@@ -99,8 +99,6 @@ export default function AdminOperationsPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Users, Orders & Inbox" path="/manage/admin/operations" />
 
-      <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Users, Orders & Customer Inbox</h1>
-
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {(
           [

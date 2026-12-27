@@ -96,38 +96,35 @@ export default function ShiftSchedulerPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Weekly Shift Scheduler" path="/manage/workforce/shifts" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Weekly Shift Scheduler</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-full border border-ink-200 bg-white p-1">
-            <button
-              type="button"
-              onClick={() => setWeekAnchor((d) => addDays(d, -7))}
-              aria-label="Previous week"
-              className="flex size-9 items-center justify-center rounded-full hover:bg-ink-50"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setWeekAnchor(mondayOfWeek(new Date()))}
-              className="px-3 text-xs font-semibold text-brand-black"
-            >
-              Week of {weekStart}
-            </button>
-            <button
-              type="button"
-              onClick={() => setWeekAnchor((d) => addDays(d, 7))}
-              aria-label="Next week"
-              className="flex size-9 items-center justify-center rounded-full hover:bg-ink-50"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-          <Button size="sm" onClick={() => setShowForm((v) => !v)}>
-            <Plus className="size-4" aria-hidden /> {showForm ? 'Close' : 'Assign Shift'}
-          </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex items-center rounded-full border border-ink-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setWeekAnchor((d) => addDays(d, -7))}
+            aria-label="Previous week"
+            className="flex size-9 items-center justify-center rounded-full hover:bg-ink-50"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setWeekAnchor(mondayOfWeek(new Date()))}
+            className="px-3 text-xs font-semibold text-brand-black"
+          >
+            Week of {weekStart}
+          </button>
+          <button
+            type="button"
+            onClick={() => setWeekAnchor((d) => addDays(d, 7))}
+            aria-label="Next week"
+            className="flex size-9 items-center justify-center rounded-full hover:bg-ink-50"
+          >
+            <ChevronRight className="size-4" />
+          </button>
         </div>
+        <Button size="sm" onClick={() => setShowForm((v) => !v)}>
+          <Plus className="size-4" aria-hidden /> {showForm ? 'Close' : 'Assign Shift'}
+        </Button>
       </div>
 
       {error && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}

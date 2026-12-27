@@ -60,10 +60,7 @@ export default function AdminSettingsPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="System Settings" path="/manage/admin/settings" />
 
-      <div>
-        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Business Info & System Settings</h1>
-        <p className="mt-1 text-xs text-ink-500 sm:text-sm">Updates here feed the public Visit Us, Header, and Footer immediately.</p>
-      </div>
+      <p className="text-xs text-ink-500 sm:text-sm">Updates here feed the public Visit Us, Header, and Footer immediately.</p>
 
       {msg && (
         <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">

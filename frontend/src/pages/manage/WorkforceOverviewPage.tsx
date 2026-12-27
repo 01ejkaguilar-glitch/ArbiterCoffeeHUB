@@ -42,12 +42,9 @@ export default function WorkforceOverviewPage() {
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Workforce Overview" path="/manage/workforce" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold sm:text-2xl lg:text-3xl">Team & Operations Overview</h1>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/manage/workforce/shifts" size="sm">Shift Scheduler</ButtonLink>
-          <ButtonLink to="/manage/workforce/inventory" variant="outline" size="sm">Inventory</ButtonLink>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <ButtonLink to="/manage/workforce/shifts" size="sm">Shift Scheduler</ButtonLink>
+        <ButtonLink to="/manage/workforce/inventory" variant="outline" size="sm">Inventory</ButtonLink>
       </div>
 
       {/* KPI Cards */}

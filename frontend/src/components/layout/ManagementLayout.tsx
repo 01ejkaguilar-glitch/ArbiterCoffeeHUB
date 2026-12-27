@@ -26,18 +26,18 @@ import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 const WORKFORCE_LINKS = [
-  { to: '/manage/workforce', label: 'Overview', Icon: LayoutDashboard, end: true },
-  { to: '/manage/workforce/shifts', label: 'Shift Scheduler', Icon: CalendarDays },
-  { to: '/manage/workforce/team', label: 'Team & Approvals', Icon: Users },
-  { to: '/manage/workforce/inventory', label: 'Inventory', Icon: Boxes },
+  { to: '/manage/workforce', label: 'Overview', pageTitle: 'Team & Operations Overview', Icon: LayoutDashboard, end: true },
+  { to: '/manage/workforce/shifts', label: 'Shift Scheduler', pageTitle: 'Weekly Shift Scheduler', Icon: CalendarDays },
+  { to: '/manage/workforce/team', label: 'Team & Approvals', pageTitle: 'Team, Attendance & Approvals', Icon: Users },
+  { to: '/manage/workforce/inventory', label: 'Inventory', pageTitle: 'Inventory & Stock Alerts', Icon: Boxes },
 ];
 
 const ADMIN_LINKS = [
-  { to: '/manage/admin', label: 'Analytics', Icon: BarChart3, end: true },
-  { to: '/manage/admin/catalog', label: 'Catalog CRUD', Icon: ClipboardCheck },
-  { to: '/manage/admin/operations', label: 'Users, Orders & Inbox', Icon: Inbox },
-  { to: '/manage/admin/reports', label: 'Reports & CSV', Icon: FileSpreadsheet },
-  { to: '/manage/admin/settings', label: 'System Settings', Icon: Settings },
+  { to: '/manage/admin', label: 'Analytics', pageTitle: 'Sales & Performance Analytics', Icon: BarChart3, end: true },
+  { to: '/manage/admin/catalog', label: 'Catalog CRUD', pageTitle: 'Menu, Beans & Announcements', Icon: ClipboardCheck },
+  { to: '/manage/admin/operations', label: 'Users, Orders & Inbox', pageTitle: 'Users, Orders & Customer Inbox', Icon: Inbox },
+  { to: '/manage/admin/reports', label: 'Reports & CSV', pageTitle: 'Operational Reports & Export', Icon: FileSpreadsheet },
+  { to: '/manage/admin/settings', label: 'System Settings', pageTitle: 'Business Info & System Settings', Icon: Settings },
 ];
 
 function resolvePageMeta(pathname: string, isAdmin: boolean): { section: string; title: string } {
@@ -45,14 +45,14 @@ function resolvePageMeta(pathname: string, isAdmin: boolean): { section: string;
     .sort((a, b) => b.to.length - a.to.length)
     .find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to)));
   if (adminMatch) {
-    return { section: 'Admin Console', title: adminMatch.label };
+    return { section: 'Admin Console', title: adminMatch.pageTitle };
   }
 
   const wfMatch = [...WORKFORCE_LINKS]
     .sort((a, b) => b.to.length - a.to.length)
     .find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to)));
   if (wfMatch) {
-    return { section: 'Workforce Manager', title: wfMatch.label };
+    return { section: 'Workforce Manager', title: wfMatch.pageTitle };
   }
 
   return { section: isAdmin ? 'Admin & Workforce' : 'Workforce Manager', title: 'Dashboard' };
@@ -209,12 +209,16 @@ export function ManagementLayout() {
                 <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-green sm:text-xs">
                   {activeMeta.section}
                 </p>
-                <p className="truncate text-sm font-semibold text-brand-black lg:hidden">{activeMeta.title}</p>
-                <p className="hidden truncate text-sm font-semibold text-brand-black lg:block">{user?.name}</p>
+                <h1 className="truncate font-display text-base font-bold leading-tight text-brand-black sm:text-lg lg:text-xl">
+                  {activeMeta.title}
+                </h1>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-3">
+              {user?.name && (
+                <span className="hidden text-xs font-medium text-ink-500 lg:inline">{user.name}</span>
+              )}
               <button
                 type="button"
                 onClick={() => void handleLogout()}
