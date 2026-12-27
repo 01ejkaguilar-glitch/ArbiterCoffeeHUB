@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronDown, Plus, Search, Sliders, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  History,
+  Package,
+  Plus,
+  Search,
+  Sliders,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -12,6 +24,13 @@ import type { InventoryItem, InventoryItemType } from '@/types/api';
 
 const TYPES: InventoryItemType[] = ['bar', 'kitchen', 'baking', 'deli', 'packaging', 'cleaning', 'stationery'];
 
+const ADJUST_MODES: Array<{ id: 'restock' | 'usage' | 'wastage' | 'adjustment'; label: string }> = [
+  { id: 'restock', label: 'Restock (+)' },
+  { id: 'usage', label: 'Usage (−)' },
+  { id: 'wastage', label: 'Wastage (−)' },
+  { id: 'adjustment', label: 'Set Exact' },
+];
+
 export default function InventoryPage() {
   const queryClient = useQueryClient();
   const { data: items = [], isLoading } = useInventoryItems();
@@ -21,9 +40,10 @@ export default function InventoryPage() {
   const [tab, setTab] = useState<'items' | 'logs'>('items');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
   const [showLowPreview, setShowLowPreview] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [newItem, setNewItem] = useState({
     name: '',
     type: 'bar' as InventoryItemType,
@@ -50,20 +70,45 @@ export default function InventoryPage() {
   }, [adjustItem]);
 
   const outOfStockCount = useMemo(
-    () => lowStock.filter((i) => Number(i.quantity) <= 0).length,
-    [lowStock],
+    () => items.filter((i) => Number(i.quantity) <= 0).length,
+    [items],
   );
-  const belowReorderCount = lowStock.length - outOfStockCount;
+  const lowOnlyCount = useMemo(
+    () => items.filter((i) => Number(i.quantity) > 0 && Number(i.quantity) <= Number(i.reorder_level)).length,
+    [items],
+  );
+  const healthyCount = Math.max(0, items.length - outOfStockCount - lowOnlyCount);
+  const belowReorderCount = lowStock.length - lowStock.filter((i) => Number(i.quantity) <= 0).length;
+  const lowOutCount = lowStock.filter((i) => Number(i.quantity) <= 0).length;
+
+  const typeCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of items) {
+      map[item.type] = (map[item.type] ?? 0) + 1;
+    }
+    return map;
+  }, [items]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (lowStockOnly && Number(item.quantity) > Number(item.reorder_level)) return false;
+      const qty = Number(item.quantity);
+      const reorder = Number(item.reorder_level);
+      if (stockFilter === 'out' && qty > 0) return false;
+      if (stockFilter === 'low' && qty > reorder) return false;
       if (typeFilter !== 'all' && item.type !== typeFilter) return false;
       if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [items, lowStockOnly, search, typeFilter]);
+  }, [items, stockFilter, search, typeFilter]);
+
+  const projectedQty = useMemo(() => {
+    if (!adjustItem) return 0;
+    const cur = Number(adjustItem.quantity);
+    if (adjustType === 'restock') return cur + adjustQty;
+    if (adjustType === 'usage' || adjustType === 'wastage') return Math.max(0, cur - adjustQty);
+    return adjustQty;
+  }, [adjustItem, adjustType, adjustQty]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,9 +150,10 @@ export default function InventoryPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this inventory item?')) return;
+    setError(null);
     try {
       await deleteData(`/workforce/inventory/${id}`);
+      setConfirmDeleteId(null);
       await queryClient.invalidateQueries({ queryKey: ['manage', 'inventory'] });
     } catch (err) {
       setError(errorMessage(err));
@@ -115,15 +161,64 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <Seo title="Inventory Management" path="/manage/workforce/inventory" />
 
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => setShowAdd((v) => !v)}>
-          <Plus className="size-4" aria-hidden /> {showAdd ? 'Cancel' : 'Add Inventory Item'}
-        </Button>
+      {/* KPI Strip (clickable quick filters) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        {[
+          {
+            label: 'Total SKUs',
+            val: items.length,
+            Icon: Package,
+            active: stockFilter === 'all',
+            tone: 'text-brand-black',
+            onClick: () => { setTab('items'); setStockFilter('all'); },
+          },
+          {
+            label: 'Healthy',
+            val: healthyCount,
+            Icon: CheckCircle2,
+            active: false,
+            tone: 'text-brand-green-dark',
+            onClick: () => { setTab('items'); setStockFilter('all'); },
+          },
+          {
+            label: 'Low / Reorder',
+            val: lowOnlyCount + outOfStockCount,
+            Icon: AlertTriangle,
+            active: stockFilter === 'low',
+            tone: 'text-amber-700',
+            onClick: () => { setTab('items'); setStockFilter((f) => (f === 'low' ? 'all' : 'low')); },
+          },
+          {
+            label: 'Out of Stock',
+            val: outOfStockCount,
+            Icon: XCircle,
+            active: stockFilter === 'out',
+            tone: 'text-red-600',
+            onClick: () => { setTab('items'); setStockFilter((f) => (f === 'out' ? 'all' : 'out')); },
+          },
+        ].map(({ label, val, Icon, active, tone, onClick }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={onClick}
+            className={cn(
+              'rounded-2xl border bg-white p-3.5 text-left shadow-soft transition-all hover:border-brand-green/35 sm:p-4',
+              active ? 'border-brand-green-dark ring-2 ring-brand-green-dark/15' : 'border-ink-100',
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 text-ink-500">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">{label}</span>
+              <Icon className={cn('size-4', tone)} aria-hidden />
+            </div>
+            <p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', tone)}>{val}</p>
+          </button>
+        ))}
       </div>
 
+      {/* Low Stock Banner */}
       {lowStock.length > 0 && (
         <section
           aria-label="Low stock alert"
@@ -140,8 +235,8 @@ export default function InventoryPage() {
                     {lowStock.length} low-stock item{lowStock.length === 1 ? '' : 's'}
                   </strong>
                   <span className="inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                    {outOfStockCount > 0 && `${outOfStockCount} out of stock`}
-                    {outOfStockCount > 0 && belowReorderCount > 0 && ' · '}
+                    {lowOutCount > 0 && `${lowOutCount} out of stock`}
+                    {lowOutCount > 0 && belowReorderCount > 0 && ' · '}
                     {belowReorderCount > 0 && `${belowReorderCount} below reorder`}
                   </span>
                 </div>
@@ -157,16 +252,16 @@ export default function InventoryPage() {
                 type="button"
                 onClick={() => {
                   setTab('items');
-                  setLowStockOnly((v) => !v);
+                  setStockFilter((v) => (v === 'low' ? 'all' : 'low'));
                 }}
                 className={cn(
                   'inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-colors',
-                  lowStockOnly
+                  stockFilter === 'low'
                     ? 'bg-amber-900 text-white hover:bg-amber-950'
                     : 'border border-amber-300 bg-white text-amber-900 hover:bg-amber-100',
                 )}
               >
-                {lowStockOnly ? 'Showing Low Stock' : 'Filter Low Stock'}
+                {stockFilter === 'low' ? 'Showing Low Stock' : 'Filter Low Stock'}
               </button>
               <button
                 type="button"
@@ -186,10 +281,7 @@ export default function InventoryPage() {
           {showLowPreview && (
             <ul className="mt-3 max-h-56 divide-y divide-ink-100 overflow-y-auto rounded-xl border border-amber-200/80 bg-white/90">
               {lowStock.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex min-w-0 items-center justify-between gap-2 px-3 py-2 text-xs sm:px-3.5"
-                >
+                <li key={item.id} className="flex min-w-0 items-center justify-between gap-2 px-3 py-2 text-xs sm:px-3.5">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-brand-black">{item.name}</p>
                     <p className="text-[11px] tabular-nums text-ink-500">
@@ -216,10 +308,44 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {error && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full border border-ink-200 bg-ink-50 p-1">
+          <button
+            type="button"
+            onClick={() => setTab('items')}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:text-sm',
+              tab === 'items' ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
+            )}
+          >
+            <Package className="size-3.5" aria-hidden /> Stock ({items.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('logs')}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:text-sm',
+              tab === 'logs' ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
+            )}
+          >
+            <History className="size-3.5" aria-hidden /> Logs ({logs.length})
+          </button>
+        </div>
+
+        <Button size="sm" variant={showAdd ? 'outline' : 'primary'} onClick={() => setShowAdd((v) => !v)}>
+          {showAdd ? <><X className="size-4" aria-hidden /> Cancel</> : <><Plus className="size-4" aria-hidden /> Add Item</>}
+        </Button>
+      </div>
 
       {showAdd && (
-        <form onSubmit={handleAdd} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+        <form onSubmit={handleAdd} className="space-y-4 rounded-3xl border border-ink-200 bg-white p-5 shadow-soft sm:p-6">
           <h2 className="font-display text-xl font-bold">New Inventory Item</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Item Name" required>{(p) => <Input {...p} value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} />}</Field>
@@ -246,65 +372,84 @@ export default function InventoryPage() {
         </form>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('items')}
-            className={cn('h-10 rounded-full px-5 text-sm font-semibold', tab === 'items' ? 'bg-brand-green-dark text-white' : 'bg-white text-ink-700')}
-          >
-            Stock Items ({items.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('logs')}
-            className={cn('h-10 rounded-full px-5 text-sm font-semibold', tab === 'logs' ? 'bg-brand-green-dark text-white' : 'bg-white text-ink-700')}
-          >
-            Activity Logs ({logs.length})
-          </button>
-        </div>
-
-        {tab === 'items' && (
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="relative flex-1 sm:flex-none">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search items..."
-                className="h-10 w-full rounded-full border border-ink-200 bg-white pr-4 pl-9 text-sm sm:w-auto"
-              />
-            </div>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-10 rounded-full border border-ink-200 bg-white px-4 text-sm capitalize"
-            >
-              <option value="all">All Types</option>
-              {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
+      {tab === 'items' && (
+        <div className="space-y-3">
+          <div className="relative sm:max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search stock items..."
+              className="h-10 w-full rounded-full border border-ink-200 bg-white pr-8 pl-9 text-sm focus:border-brand-green-dark focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch('')}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-ink-400 hover:text-brand-black"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
-        )}
-      </div>
+
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setTypeFilter('all')}
+              className={cn(
+                'shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                typeFilter === 'all'
+                  ? 'border-brand-black bg-brand-black text-white'
+                  : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
+              )}
+            >
+              All ({items.length})
+            </button>
+            {TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTypeFilter(t)}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors',
+                  typeFilter === t
+                    ? 'border-brand-black bg-brand-black text-white'
+                    : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
+                )}
+              >
+                {t} ({typeCounts[t] ?? 0})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {tab === 'items' ? (
         isLoading ? (
-          <Skeleton className="h-56 rounded-3xl" />
+          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+          </div>
         ) : filtered.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
+          <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
             No inventory items match the current filters.
-          </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 xl:grid-cols-3">
             {filtered.map((item) => {
-              const isLow = Number(item.quantity) <= Number(item.reorder_level);
+              const qty = Number(item.quantity);
+              const reorder = Number(item.reorder_level);
+              const isOut = qty <= 0;
+              const isLow = qty <= reorder;
+              const confirming = confirmDeleteId === item.id;
               return (
                 <article
                   key={item.id}
                   className={cn(
-                    'min-w-0 rounded-2xl border bg-white px-3.5 py-2.5 shadow-soft transition-colors',
-                    isLow ? 'border-red-100' : 'border-ink-100',
+                    'min-w-0 rounded-2xl border bg-white px-3.5 py-3 shadow-soft transition-colors',
+                    isOut ? 'border-red-200 bg-red-50/20' : isLow ? 'border-amber-200' : 'border-ink-100',
                   )}
                 >
                   <div className="flex items-baseline justify-between gap-2">
@@ -314,95 +459,210 @@ export default function InventoryPage() {
                     <p
                       className={cn(
                         'shrink-0 text-sm font-bold tabular-nums',
-                        isLow ? 'text-red-600' : 'text-brand-green-dark',
+                        isOut ? 'text-red-600' : isLow ? 'text-amber-700' : 'text-brand-green-dark',
                       )}
                     >
                       {item.quantity} <span className="text-[11px] font-normal text-ink-500">{item.unit}</span>
                     </p>
                   </div>
 
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <Badge tone={isLow ? 'dark' : 'green'} className="shrink-0 px-2 py-0.5 text-[10px] capitalize">
-                        {item.type}
-                      </Badge>
-                      <span className="truncate text-[11px] text-ink-500">
-                        Min {item.reorder_level} {item.unit}
-                      </span>
+                  {confirming ? (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-2.5 py-1.5 text-xs">
+                      <span className="font-semibold text-red-800">Delete item?</span>
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => setConfirmDeleteId(null)} className="rounded-md bg-white px-2 py-0.5 font-semibold text-ink-700">No</button>
+                        <button type="button" onClick={() => void handleDelete(item.id)} className="rounded-md bg-red-600 px-2 py-0.5 font-semibold text-white">Delete</button>
+                      </div>
                     </div>
+                  ) : (
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Badge tone={isOut ? 'dark' : isLow ? 'muted' : 'green'} className="shrink-0 px-2 py-0.5 text-[10px] capitalize">
+                          {item.type}
+                        </Badge>
+                        <span className="truncate text-[11px] text-ink-500 tabular-nums">
+                          Min {item.reorder_level} {item.unit}
+                        </span>
+                      </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setAdjustItem(item)}
-                        className="inline-flex h-7 items-center gap-1 rounded-full border border-brand-green/30 bg-leaf-50 px-2.5 text-[11px] font-semibold text-brand-green-dark transition-colors hover:bg-leaf-100"
-                      >
-                        <Sliders className="size-3" aria-hidden /> Adjust
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(item.id)}
-                        aria-label={`Delete ${item.name}`}
-                        className="rounded-full p-1.5 text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdjustType('restock');
+                            setAdjustQty(5);
+                            setAdjustItem(item);
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded-full border border-brand-green/30 bg-leaf-50 px-2.5 text-[11px] font-semibold text-brand-green-dark transition-colors hover:bg-leaf-100"
+                        >
+                          <Sliders className="size-3" aria-hidden /> Adjust
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(item.id)}
+                          aria-label={`Delete ${item.name}`}
+                          className="rounded-full p-1.5 text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden />
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </article>
               );
             })}
           </div>
         )
-      ) : (
-        <div className="overflow-x-auto rounded-3xl border border-ink-100 bg-white shadow-soft">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-ink-100 bg-ink-50 text-xs uppercase text-ink-500">
-              <tr>
-                <th className="p-4">Item</th>
-                <th className="p-4">Type</th>
-                <th className="p-4">Qty</th>
-                <th className="p-4">Notes</th>
-                <th className="p-4">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100">
-              {logs.map((log) => (
-                <tr key={log.id}>
-                  <td className="p-4 font-semibold">{log.inventory_item?.name ?? `#${log.inventory_item_id}`}</td>
-                  <td className="p-4"><Badge tone="muted" className="capitalize">{log.type}</Badge></td>
-                  <td className="p-4 font-mono">{log.quantity}</td>
-                  <td className="p-4 text-ink-500">{log.notes ?? '—'}</td>
-                  <td className="p-4 text-xs text-ink-500">{formatDate(log.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      ) : logs.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
+          No inventory adjustments recorded yet.
         </div>
+      ) : (
+        <>
+          {/* Mobile Card List */}
+          <div className="space-y-2.5 md:hidden">
+            {logs.map((log) => (
+              <div key={log.id} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-brand-black">
+                    {log.inventory_item?.name ?? `#${log.inventory_item_id}`}
+                  </p>
+                  <Badge tone="muted" className="shrink-0 capitalize">{log.type}</Badge>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-xs text-ink-500">
+                  <span className="font-mono font-bold text-brand-black tabular-nums">Qty: {log.quantity}</span>
+                  <span>{formatDate(log.created_at)}</span>
+                </div>
+                {log.notes && <p className="mt-1.5 text-xs text-ink-600">{log.notes}</p>}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto rounded-3xl border border-ink-100 bg-white shadow-soft md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-ink-100 bg-ink-50 text-xs uppercase text-ink-500">
+                <tr>
+                  <th className="p-4">Item</th>
+                  <th className="p-4">Type</th>
+                  <th className="p-4">Qty</th>
+                  <th className="p-4">Notes</th>
+                  <th className="p-4">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-100">
+                {logs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="p-4 font-semibold">{log.inventory_item?.name ?? `#${log.inventory_item_id}`}</td>
+                    <td className="p-4"><Badge tone="muted" className="capitalize">{log.type}</Badge></td>
+                    <td className="p-4 font-mono tabular-nums">{log.quantity}</td>
+                    <td className="p-4 text-ink-500">{log.notes ?? '—'}</td>
+                    <td className="p-4 text-xs text-ink-500">{formatDate(log.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
+      {/* Adjust Stock Modal */}
       {adjustItem && (
-        <div role="dialog" aria-modal="true" aria-labelledby="adjust-stock-title" className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/60 p-4" onClick={() => setAdjustItem(null)}>
-          <form onSubmit={handleAdjust} onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h2 id="adjust-stock-title" className="font-display text-xl font-bold">Adjust: {adjustItem.name}</h2>
-              <button type="button" onClick={() => setAdjustItem(null)} aria-label="Close adjust dialog" className="rounded-full p-1 text-ink-500 hover:bg-ink-100"><X className="size-5" /></button>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adjust-stock-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setAdjustItem(null)}
+        >
+          <form
+            onSubmit={handleAdjust}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Stock Adjustment</p>
+                <h2 id="adjust-stock-title" className="font-display text-xl font-bold">{adjustItem.name}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdjustItem(null)}
+                aria-label="Close adjust dialog"
+                className="rounded-full p-1.5 text-ink-500 hover:bg-ink-100"
+              >
+                <X className="size-5" />
+              </button>
             </div>
-            <Field label="Adjustment Type">
-              {(p) => (
-                <Select {...p} value={adjustType} onChange={(e) => setAdjustType(e.target.value as typeof adjustType)}>
-                  <option value="restock">Restock (+)</option>
-                  <option value="usage">Usage (-)</option>
-                  <option value="wastage">Wastage (-)</option>
-                  <option value="adjustment">Set Exact Quantity</option>
-                </Select>
-              )}
-            </Field>
-            <Field label="Quantity" required>
-              {(p) => <Input {...p} type="number" min={0} step="0.1" value={adjustQty} onChange={(e) => setAdjustQty(Number(e.target.value))} />}
-            </Field>
+
+            <div className="flex items-center justify-between rounded-2xl bg-ink-50 px-4 py-3 text-sm">
+              <div>
+                <p className="text-[11px] text-ink-500">Current</p>
+                <p className="font-bold tabular-nums">{adjustItem.quantity} {adjustItem.unit}</p>
+              </div>
+              <span className="text-ink-400">→</span>
+              <div className="text-right">
+                <p className="text-[11px] text-ink-500">Projected</p>
+                <p className={cn('font-bold tabular-nums', projectedQty <= Number(adjustItem.reorder_level) ? 'text-amber-700' : 'text-brand-green-dark')}>
+                  {Number(projectedQty.toFixed(2))} {adjustItem.unit}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {ADJUST_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setAdjustType(m.id)}
+                  className={cn(
+                    'h-10 rounded-xl border text-xs font-semibold transition-colors',
+                    adjustType === m.id
+                      ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                      : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <Field label={`Quantity (${adjustItem.unit})`} required>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="number"
+                    min={0}
+                    step="0.1"
+                    value={adjustQty}
+                    onChange={(e) => setAdjustQty(Number(e.target.value))}
+                  />
+                )}
+              </Field>
+              <div className="flex flex-wrap gap-1.5">
+                {[1, 5, 10, 20].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAdjustQty(preset)}
+                    className="rounded-full border border-ink-200 bg-ink-50 px-3 py-1 text-xs font-semibold text-ink-700 hover:border-brand-green-dark hover:bg-leaf-50"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <Field label="Notes">
-              {(p) => <Input {...p} value={adjustNotes} onChange={(e) => setAdjustNotes(e.target.value)} placeholder="Delivery note or count reason" />}
+              {(p) => (
+                <Input
+                  {...p}
+                  value={adjustNotes}
+                  onChange={(e) => setAdjustNotes(e.target.value)}
+                  placeholder="Delivery note or count reason"
+                />
+              )}
             </Field>
             <Button type="submit" loading={busy} className="w-full">Save Adjustment</Button>
           </form>
