@@ -291,28 +291,64 @@ export default function InventoryPage() {
       {tab === 'items' ? (
         isLoading ? (
           <Skeleton className="h-56 rounded-3xl" />
+        ) : filtered.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
+            No inventory items match the current filters.
+          </p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 xl:grid-cols-3">
             {filtered.map((item) => {
               const isLow = Number(item.quantity) <= Number(item.reorder_level);
               return (
-                <article key={item.id} className="flex flex-col justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <Badge tone={isLow ? 'dark' : 'green'} className="capitalize">{item.type}</Badge>
-                      <button type="button" onClick={() => void handleDelete(item.id)} aria-label={`Delete ${item.name}`} className="rounded-full p-1 text-ink-400 hover:text-red-600">
-                        <Trash2 className="size-4" />
+                <article
+                  key={item.id}
+                  className={cn(
+                    'min-w-0 rounded-2xl border bg-white px-3.5 py-2.5 shadow-soft transition-colors',
+                    isLow ? 'border-red-100' : 'border-ink-100',
+                  )}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="truncate text-sm font-bold text-brand-black" title={item.name}>
+                      {item.name}
+                    </h2>
+                    <p
+                      className={cn(
+                        'shrink-0 text-sm font-bold tabular-nums',
+                        isLow ? 'text-red-600' : 'text-brand-green-dark',
+                      )}
+                    >
+                      {item.quantity} <span className="text-[11px] font-normal text-ink-500">{item.unit}</span>
+                    </p>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Badge tone={isLow ? 'dark' : 'green'} className="shrink-0 px-2 py-0.5 text-[10px] capitalize">
+                        {item.type}
+                      </Badge>
+                      <span className="truncate text-[11px] text-ink-500">
+                        Min {item.reorder_level} {item.unit}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAdjustItem(item)}
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-brand-green/30 bg-leaf-50 px-2.5 text-[11px] font-semibold text-brand-green-dark transition-colors hover:bg-leaf-100"
+                      >
+                        <Sliders className="size-3" aria-hidden /> Adjust
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(item.id)}
+                        aria-label={`Delete ${item.name}`}
+                        className="rounded-full p-1.5 text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
                       </button>
                     </div>
-                    <h2 className="mt-3 font-display text-xl font-bold">{item.name}</h2>
-                    <p className={cn('mt-2 text-2xl font-bold', isLow ? 'text-red-600' : 'text-brand-green-dark')}>
-                      {item.quantity} <span className="text-sm font-normal text-ink-500">{item.unit}</span>
-                    </p>
-                    <p className="text-xs text-ink-500">Reorder at {item.reorder_level} {item.unit}</p>
                   </div>
-                  <Button variant="outline" size="sm" className="mt-4" onClick={() => setAdjustItem(item)}>
-                    <Sliders className="size-3.5" aria-hidden /> Adjust Stock
-                  </Button>
                 </article>
               );
             })}
