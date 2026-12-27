@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Search, UserCheck, UserX, Users } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Search, UserCheck, UserX, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Badge, Skeleton } from '@/components/ui/primitives';
@@ -24,6 +24,13 @@ const ROLE_LABELS: Record<string, string> = Object.fromEntries(
   ROLE_OPTIONS.map((r) => [r.value, r.label]),
 );
 
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function AdminUsersPage() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -31,18 +38,31 @@ export default function AdminUsersPage() {
   const assignableRoles = isSuperAdmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => r.value !== 'super-admin');
 
   const [userStatus, setUserStatus] = useState<'active' | 'inactive'>('active');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [confirmDeactivateId, setConfirmDeactivateId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
 
-  const { data: users = [], isLoading } = useAdminUsers(userStatus);
+  const { data: users = [], isLoading, isFetching, refetch } = useAdminUsers(userStatus);
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: users.length };
+    for (const r of ROLE_OPTIONS) counts[r.value] = 0;
+    for (const u of users) {
+      const rName = u.roles?.[0]?.name ?? 'customer';
+      counts[rName] = (counts[rName] ?? 0) + 1;
+    }
+    return counts;
+  }, [users]);
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
     return users.filter((u) => {
       const roleName = u.roles?.[0]?.name ?? 'customer';
+      if (roleFilter !== 'all' && roleName !== roleFilter) return false;
+      if (!q) return true;
       const roleLabel = (ROLE_LABELS[roleName] ?? roleName.replace(/-/g, ' ')).toLowerCase();
       return (
         u.name.toLowerCase().includes(q) ||
@@ -50,7 +70,7 @@ export default function AdminUsersPage() {
         roleLabel.includes(q)
       );
     });
-  }, [users, search]);
+  }, [users, search, roleFilter]);
 
   const handleUserRoleChange = async (targetUser: AdminUser, nextRole: string) => {
     const currentRole = targetUser.roles?.[0]?.name ?? 'customer';
@@ -76,6 +96,7 @@ export default function AdminUsersPage() {
   const handleToggleUser = async (id: number, isDeactivated: boolean) => {
     setError(null);
     setNotice(null);
+    setConfirmDeactivateId(null);
     try {
       if (isDeactivated) await postData(`/admin/users/${id}/reactivate`, {});
       else await deleteData(`/admin/users/${id}`);
@@ -83,47 +104,81 @@ export default function AdminUsersPage() {
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] }),
         queryClient.invalidateQueries({ queryKey: ['manage', 'employees'] }),
       ]);
+      setNotice(isDeactivated ? 'Account reactivated.' : 'Account deactivated and active sessions revoked.');
     } catch (err) {
       setError(errorMessage(err));
     }
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <Seo title="Users" path="/manage/admin/users" />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          {(['active', 'inactive'] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setUserStatus(s)}
-              className={cn(
-                'h-10 rounded-full px-4 text-xs font-semibold transition-colors',
-                userStatus === s
-                  ? 'bg-brand-black text-white'
-                  : 'border border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
-              )}
-            >
-              {s === 'active' ? 'Active Users' : 'Deactivated'}
-            </button>
-          ))}
-          <span className="ml-1 text-xs text-ink-500 tabular-nums">{filteredUsers.length} showing</span>
+      {/* Toolbar */}
+      <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-3.5 shadow-soft sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-1.5 rounded-full bg-ink-100 p-1 self-start">
+            {(['active', 'inactive'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  setUserStatus(s);
+                  setRoleFilter('all');
+                }}
+                className={cn(
+                  'h-8 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  userStatus === s ? 'bg-brand-black text-white shadow-sm' : 'text-ink-600 hover:text-brand-black',
+                )}
+              >
+                {s === 'active' ? 'Active' : 'Deactivated'}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, email, or role..."
+              aria-label="Search users"
+              className="h-10 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:text-sm"
+            />
+          </div>
+
+          <Button type="button" variant="outline" size="sm" className="h-10 shrink-0" disabled={isFetching} onClick={() => void refetch()}>
+            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+          </Button>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, or role"
-            aria-label="Search users"
-            className="h-10 w-full rounded-full border border-ink-200 bg-white pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:outline-none focus:ring-2 focus:ring-brand-green/20"
-          />
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setRoleFilter('all')}
+            className={cn(
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+              roleFilter === 'all' ? 'bg-brand-green-dark text-white' : 'bg-ink-100 text-ink-700 hover:bg-ink-200/70',
+            )}
+          >
+            All <span className="tabular-nums opacity-80">{roleCounts.all ?? 0}</span>
+          </button>
+          {ROLE_OPTIONS.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              onClick={() => setRoleFilter(r.value)}
+              className={cn(
+                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+                roleFilter === r.value ? 'bg-brand-green-dark text-white' : 'bg-ink-100 text-ink-700 hover:bg-ink-200/70',
+              )}
+            >
+              {r.label} <span className="tabular-nums opacity-80">{roleCounts[r.value] ?? 0}</span>
+            </button>
+          ))}
         </div>
-      </div>
+      </section>
 
       {notice && (
         <div role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
@@ -145,7 +200,7 @@ export default function AdminUsersPage() {
             No {userStatus === 'inactive' ? 'deactivated' : 'active'} users found
           </p>
           <p className="mt-1 text-xs text-ink-500">
-            {search.trim() ? 'Try adjusting your search query.' : 'Accounts will appear here once available.'}
+            {search.trim() || roleFilter !== 'all' ? 'Try adjusting your search or role filter.' : 'Accounts will appear here once available.'}
           </p>
         </div>
       ) : (
@@ -160,60 +215,74 @@ export default function AdminUsersPage() {
             const roleOptions = isProtectedSuperAdmin
               ? [{ value: 'super-admin', label: 'Super Admin' }]
               : assignableRoles;
-            return (
-              <div
-                key={u.id}
-                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-brand-black">{u.name}</span>
-                    <Badge tone="green" className="capitalize">{roleLabel}</Badge>
-                    {isSelf && <Badge tone="muted">You</Badge>}
-                    {inactive && <Badge tone="dark">Deactivated</Badge>}
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-ink-500">{u.email}</p>
-                </div>
+            const confirming = confirmDeactivateId === u.id;
 
-                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                  <select
-                    value={roleName}
-                    disabled={!canEditRole || updatingRoleId === u.id}
-                    aria-label={`Update role for ${u.name}`}
-                    title={
-                      isSelf
-                        ? 'You cannot change your own role'
-                        : inactive
-                          ? 'Reactivate user to change role'
-                          : isProtectedSuperAdmin
-                            ? 'Only a super-admin can change this role'
-                            : 'Change user role'
-                    }
-                    onChange={(e) => void handleUserRoleChange(u, e.target.value)}
-                    className="h-9 rounded-full border border-ink-200 bg-white px-3.5 text-xs font-semibold text-ink-800 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400"
-                  >
-                    {roleOptions.map((r) => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isSelf || isProtectedSuperAdmin}
-                    onClick={() => void handleToggleUser(u.id, inactive)}
-                  >
+            return (
+              <article
+                key={u.id}
+                className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft"
+              >
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <span
+                      className={cn(
+                        'flex size-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold',
+                        inactive ? 'bg-ink-200 text-ink-600' : 'bg-leaf-50 text-brand-green-dark',
+                      )}
+                    >
+                      {initialsOf(u.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-semibold text-brand-black">{u.name}</span>
+                        <Badge tone={roleName === 'super-admin' ? 'dark' : 'green'} className="px-2 py-0.5 text-[10px] capitalize">
+                          {roleLabel}
+                        </Badge>
+                        {isSelf && <Badge tone="muted" className="px-2 py-0.5 text-[10px]">You</Badge>}
+                        {inactive && <Badge tone="dark" className="px-2 py-0.5 text-[10px]">Deactivated</Badge>}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-500">{u.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    <select
+                      value={roleName}
+                      disabled={!canEditRole || updatingRoleId === u.id}
+                      aria-label={`Update role for ${u.name}`}
+                      onChange={(e) => void handleUserRoleChange(u, e.target.value)}
+                      className="h-9 flex-1 rounded-full border border-ink-200 bg-white px-3.5 text-xs font-semibold text-ink-800 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 sm:flex-none"
+                    >
+                      {roleOptions.map((r) => (
+                        <option key={r.value} value={r.value}>{r.label}</option>
+                      ))}
+                    </select>
                     {inactive ? (
-                      <>
+                      <Button size="sm" variant="outline" disabled={isSelf || isProtectedSuperAdmin} onClick={() => void handleToggleUser(u.id, true)}>
                         <UserCheck className="size-3.5" aria-hidden /> Reactivate
+                      </Button>
+                    ) : confirming ? (
+                      <>
+                        <Button size="sm" className="bg-red-600 text-white hover:bg-red-700" onClick={() => void handleToggleUser(u.id, false)}>
+                          Confirm
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setConfirmDeactivateId(null)}>
+                          Cancel
+                        </Button>
                       </>
                     ) : (
-                      <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isSelf || isProtectedSuperAdmin}
+                        onClick={() => setConfirmDeactivateId(u.id)}
+                      >
                         <UserX className="size-3.5" aria-hidden /> Deactivate
-                      </>
+                      </Button>
                     )}
-                  </Button>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

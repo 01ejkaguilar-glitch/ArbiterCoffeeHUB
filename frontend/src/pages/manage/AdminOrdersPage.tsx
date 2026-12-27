@@ -1,8 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Search, ShoppingBag } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  CreditCard,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+  TrendingUp,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
+import { Button } from '@/components/ui/Button';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAdminOrders } from '@/lib/manageQueries';
 import { errorMessage, patchData } from '@/lib/api';
@@ -24,18 +34,27 @@ export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [search, setSearch] = useState('');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const { data: orders = [], isLoading } = useAdminOrders();
+  const { data: orders = [], isLoading, isFetching, refetch } = useAdminOrders();
 
-  const statusCounts = useMemo(() => {
+  const metrics = useMemo(() => {
     const counts: Record<string, number> = { all: orders.length };
     for (const s of ORDER_STATUSES) counts[s] = 0;
+    let activeCount = 0;
+    let completedRevenue = 0;
     for (const o of orders) {
       counts[o.status] = (counts[o.status] ?? 0) + 1;
+      if (['pending', 'confirmed', 'preparing', 'ready'].includes(o.status)) {
+        activeCount++;
+      }
+      if (o.status === 'completed' || o.payment_status === 'paid') {
+        completedRevenue += Number(o.total_amount ?? 0);
+      }
     }
-    return counts;
+    return { counts, activeCount, completedRevenue };
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
@@ -67,46 +86,95 @@ export default function AdminOrdersPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <Seo title="Orders" path="/manage/admin/orders" />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      {/* Compact KPI Strip */}
+      <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Total</span>
+            <ShoppingBag className="size-4 text-brand-green-dark" aria-hidden />
+          </div>
+          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-brand-black">{orders.length}</p>
+        </article>
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">In Queue</span>
+            <Clock className="size-4 text-amber-600" aria-hidden />
+          </div>
+          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-amber-700">{metrics.activeCount}</p>
+        </article>
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Completed</span>
+            <Badge tone="green" className="px-2 py-0.5 text-[10px]">Done</Badge>
+          </div>
+          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-brand-green-dark">
+            {metrics.counts.completed ?? 0}
+          </p>
+        </article>
+        <article className="rounded-2xl border border-ink-100 bg-gradient-to-br from-brand-green-dark to-brand-black p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-white/75">Volume</span>
+            <TrendingUp className="size-4 text-leaf-100" aria-hidden />
+          </div>
+          <p className="mt-1 truncate font-display text-xl font-bold tabular-nums sm:text-2xl">
+            {formatPrice(metrics.completedRevenue)}
+          </p>
+        </article>
+      </section>
+
+      {/* Filter & Search Bar */}
+      <div className="space-y-2.5 rounded-3xl border border-ink-100 bg-white p-3.5 shadow-soft sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order # or customer..."
+              aria-label="Search orders"
+              className="h-10 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:text-sm"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-10 shrink-0"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+          </Button>
+        </div>
+
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt}
               type="button"
               onClick={() => setStatusFilter(opt)}
               className={cn(
-                'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold capitalize transition-colors',
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold capitalize transition-colors',
                 statusFilter === opt
-                  ? 'bg-brand-green-dark text-white'
-                  : 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50',
+                  ? 'bg-brand-green-dark text-white shadow-sm'
+                  : 'bg-ink-100 text-ink-700 hover:bg-ink-200/70',
               )}
             >
               <span>{opt}</span>
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
-                  statusFilter === opt ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
+                  statusFilter === opt ? 'bg-white/20 text-white' : 'bg-white text-ink-600',
                 )}
               >
-                {statusCounts[opt] ?? 0}
+                {metrics.counts[opt] ?? 0}
               </span>
             </button>
           ))}
-        </div>
-
-        <div className="relative w-full lg:w-64">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order # or customer"
-            aria-label="Search orders"
-            className="h-10 w-full rounded-full border border-ink-200 bg-white pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:outline-none focus:ring-2 focus:ring-brand-green/20"
-          />
         </div>
       </div>
 
@@ -133,48 +201,104 @@ export default function AdminOrdersPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredOrders.map((o) => (
-            <div
-              key={o.id}
-              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:p-5"
-            >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 sm:justify-start">
-                  <span className="truncate font-display text-base font-bold text-brand-black sm:text-lg">
-                    {o.order_number}
-                  </span>
-                  <span className="shrink-0 font-display text-sm font-bold tabular-nums text-brand-green-dark sm:hidden">
-                    {formatPrice(o.total_amount)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <OrderStatusBadge status={o.status} />
-                  <Badge tone="muted" className="capitalize">{o.order_type}</Badge>
-                </div>
-                <p className="truncate text-xs text-ink-500">
-                  {o.user?.name ?? 'Walk-in guest'} · {formatDate(o.created_at)}{' '}
-                  <span className="hidden sm:inline">
-                    · <strong className="tabular-nums text-brand-green-dark">{formatPrice(o.total_amount)}</strong>
-                  </span>
-                </p>
-              </div>
+        <div className="space-y-2.5">
+          {filteredOrders.map((o) => {
+            const expanded = expandedId === o.id;
+            const items = o.order_items ?? [];
+            return (
+              <article
+                key={o.id}
+                className={cn(
+                  'overflow-hidden rounded-2xl border bg-white shadow-soft transition-colors',
+                  expanded ? 'border-brand-green/40' : 'border-ink-100',
+                )}
+              >
+                <div className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(expanded ? null : o.id)}
+                    className="min-w-0 flex-1 space-y-1.5 text-left"
+                    aria-expanded={expanded}
+                  >
+                    <div className="flex items-center justify-between gap-2 sm:justify-start">
+                      <span className="truncate font-display text-base font-bold text-brand-black sm:text-lg">
+                        {o.order_number}
+                      </span>
+                      <span className="shrink-0 font-display text-sm font-bold tabular-nums text-brand-green-dark sm:hidden">
+                        {formatPrice(o.total_amount)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <OrderStatusBadge status={o.status} />
+                      <Badge tone="muted" className="capitalize">{o.order_type}</Badge>
+                      {o.payment_method && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-ink-50 px-2 py-0.5 text-[11px] font-medium capitalize text-ink-600">
+                          <CreditCard className="size-3" aria-hidden /> {o.payment_method}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-ink-500">
+                      {o.user?.name ?? 'Walk-in guest'} · {formatDate(o.created_at)} · {items.length} item(s)
+                      <span className="hidden sm:inline">
+                        {' '}· <strong className="tabular-nums text-brand-green-dark">{formatPrice(o.total_amount)}</strong>
+                      </span>
+                    </p>
+                  </button>
 
-              <div className="flex shrink-0 items-center justify-end gap-2">
-                <select
-                  value={o.status}
-                  disabled={updatingId === o.id}
-                  onChange={(e) => void handleOrderStatus(o.id, e.target.value as OrderStatus)}
-                  aria-label={`Update status for ${o.order_number}`}
-                  className="h-10 w-full rounded-full border border-ink-200 bg-white px-4 text-xs font-semibold capitalize text-ink-800 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 sm:w-auto"
-                >
-                  {ORDER_STATUSES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ))}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <select
+                      value={o.status}
+                      disabled={updatingId === o.id}
+                      onChange={(e) => void handleOrderStatus(o.id, e.target.value as OrderStatus)}
+                      aria-label={`Update status for ${o.order_number}`}
+                      className="h-9 flex-1 rounded-full border border-ink-200 bg-white px-3.5 text-xs font-semibold capitalize text-ink-800 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 sm:flex-none"
+                    >
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expanded ? null : o.id)}
+                      aria-label={expanded ? 'Collapse order details' : 'Expand order details'}
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-ink-200 text-ink-600 hover:bg-ink-50"
+                    >
+                      {expanded ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+                    </button>
+                  </div>
+                </div>
+
+                {expanded && (
+                  <div className="border-t border-ink-100 bg-ink-50/70 px-4 py-3 text-xs">
+                    {items.length > 0 ? (
+                      <ul className="divide-y divide-ink-200/70">
+                        {items.map((item) => (
+                          <li key={item.id} className="flex items-start justify-between gap-2 py-1.5">
+                            <span className="text-ink-800">
+                              <strong>{item.quantity}×</strong> {item.product?.name ?? `Item #${item.product_id}`}
+                              {item.special_instructions && (
+                                <span className="ml-1 text-ink-500">({item.special_instructions})</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-brand-black">
+                              {formatPrice(Number(item.unit_price) * item.quantity)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-ink-500">No line items loaded for this order.</p>
+                    )}
+                    {o.notes && (
+                      <p className="mt-2 rounded-xl bg-white px-3 py-2 text-ink-600">
+                        <strong>Notes:</strong> {o.notes}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
