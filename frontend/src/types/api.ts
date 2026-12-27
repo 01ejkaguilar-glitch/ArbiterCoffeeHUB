@@ -161,6 +161,7 @@ export interface Order {
   scheduled_time?: string | null;
   notes?: string | null;
   order_items?: OrderItem[];
+  user?: { id: number; name: string; email?: string } | null;
   created_at: string;
   updated_at?: string;
 }
@@ -617,11 +618,24 @@ export interface SalesAnalytics {
   topProducts: Array<{
     id?: number;
     name: string;
+    category?: string | null;
     total_sold?: number;
     quantity?: number;
     total_quantity?: number;
     revenue?: number;
     total_revenue?: number;
+  }>;
+  revenueByCategory?: Array<{
+    name: string;
+    order_count: number;
+    revenue: number | string;
+    percentage: number | string;
+  }>;
+  ordersByStatus?: Array<{
+    status: string;
+    count: number;
+    total: number | string;
+    percentage: number | string;
   }>;
   daily_sales: Array<{ date: string; sales?: number; total?: number; revenue?: number; orders?: number }>;
   order_type_breakdown: Array<{ order_type: string; count: number; total: number }>;
