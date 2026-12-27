@@ -78,8 +78,7 @@ jobs:
           npm test
 
   deploy-frontend:
-    needs: verify
-    if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    needs: deploy-backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -129,13 +128,14 @@ jobs:
           HOSTINGER_FRONTEND_PATH: ${{ secrets.HOSTINGER_FRONTEND_PATH }}
         run: |
           set -euo pipefail
+          trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
           test -n "$HOSTINGER_HOST"
           test -n "$HOSTINGER_USER"
           test -n "$HOSTINGER_FRONTEND_PATH"
           rsync -avz --delete \
             --exclude='.well-known/' \
             --exclude='api/' \
-            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new" \
+            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3" \
             frontend/dist/ \
             "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_FRONTEND_PATH}/"
 
@@ -171,10 +171,11 @@ jobs:
           HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
         run: |
           set -euo pipefail
+          trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
           test -n "$HOSTINGER_HOST"
           test -n "$HOSTINGER_USER"
           test -n "$HOSTINGER_BACKEND_PATH"
-          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
             "${HOSTINGER_USER}@${HOSTINGER_HOST}" "mkdir -p '${HOSTINGER_BACKEND_PATH}'"
           rsync -avz --delete \
             --exclude='.env' \
@@ -186,7 +187,7 @@ jobs:
             --exclude='.git/' \
             --exclude='node_modules/' \
             --exclude='public/storage' \
-            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new" \
+            -e "ssh -i ~/.ssh/hostinger_deploy -p ${HOSTINGER_PORT} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3" \
             backend/ \
             "${HOSTINGER_USER}@${HOSTINGER_HOST}:${HOSTINGER_BACKEND_PATH}/"
 
@@ -199,7 +200,8 @@ jobs:
           HOSTINGER_PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN || 'php' }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new \
+          trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
+          ssh -i ~/.ssh/hostinger_deploy -p "${HOSTINGER_PORT}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
             "${HOSTINGER_USER}@${HOSTINGER_HOST}" bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
           set -euo pipefail
           APP_DIR="$1"
