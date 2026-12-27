@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
+import { CheckCircle2, Trash2, UserCheck, UserX } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Select } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { hasAnyRole } from '@/lib/auth';
@@ -38,31 +37,12 @@ export default function AdminOperationsPage() {
   const [userStatus, setUserStatus] = useState<'active' | 'inactive'>('active');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
 
   const { data: users = [], isLoading: loadingUsers } = useAdminUsers(userStatus);
   const { data: orders = [], isLoading: loadingOrders } = useAdminOrders();
   const { data: contacts = [] } = useAdminContacts();
   const { data: inquiries = [] } = useAdminInquiries();
-
-  const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'customer' });
-
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    try {
-      await postData('/admin/users', userForm);
-      setUserForm({ name: '', email: '', password: '', role: 'customer' });
-      await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'users'] });
-    } catch (err) {
-      setError(Object.values(validationErrors(err))[0] ?? errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleUserRoleChange = async (targetUser: AdminUser, nextRole: string) => {
     const currentRole = targetUser.roles?.[0]?.name ?? 'customer';
@@ -186,22 +166,6 @@ export default function AdminOperationsPage() {
 
       {tab === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={handleCreateUser} className="grid gap-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft sm:grid-cols-5 sm:items-end">
-            <Field label="Name" required>{(p) => <Input {...p} value={userForm.name} onChange={(e) => setUserForm((u) => ({ ...u, name: e.target.value }))} />}</Field>
-            <Field label="Email" required>{(p) => <Input {...p} type="email" value={userForm.email} onChange={(e) => setUserForm((u) => ({ ...u, email: e.target.value }))} />}</Field>
-            <Field label="Password (8+)" required>{(p) => <Input {...p} type="password" value={userForm.password} onChange={(e) => setUserForm((u) => ({ ...u, password: e.target.value }))} />}</Field>
-            <Field label="Role" required>
-              {(p) => (
-                <Select {...p} value={userForm.role} onChange={(e) => setUserForm((u) => ({ ...u, role: e.target.value }))}>
-                  {assignableRoles.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Button type="submit" loading={busy} className="h-12"><Plus className="size-4" /> Create</Button>
-          </form>
-
           {loadingUsers ? (
             <Skeleton className="h-48 rounded-3xl" />
           ) : (
