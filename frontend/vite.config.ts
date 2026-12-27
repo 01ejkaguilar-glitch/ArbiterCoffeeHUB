@@ -1,14 +1,46 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
 import path from 'node:path';
+import { LEGAL_DOC_LIST, renderLegalStaticHtml } from './src/data/legalDocs';
+
+/** Generates crawler-readable, SPA-hydrated HTML snapshots for legal routes at build time. */
+function legalPagesPlugin(): Plugin {
+  return {
+    name: 'arbiter-legal-pages',
+    apply: 'build',
+    closeBundle() {
+      const distDir = path.resolve(__dirname, 'dist');
+      const indexPath = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexPath)) return;
+      const baseHtml = fs.readFileSync(indexPath, 'utf8');
+
+      for (const doc of LEGAL_DOC_LIST) {
+        const canonical = `https://arbitercoffeeshop.com${doc.path}`;
+        const safeTitle = doc.title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const safeDesc = doc.description.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        const html = baseHtml
+          .replace(/<title>.*?<\/title>/, `<title>${safeTitle} | Arbiter Coffee HUB</title>`)
+          .replace(
+            /<meta name="description" content="[^"]*"\s*\/>/,
+            `<meta name="description" content="${safeDesc}" />\n    <link rel="canonical" href="${canonical}" />`,
+          )
+          .replace('<div id="root"></div>', `<div id="root">${renderLegalStaticHtml(doc)}</div>`);
+
+        fs.writeFileSync(path.join(distDir, doc.fileName), html, 'utf8');
+      }
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    legalPagesPlugin(),
     VitePWA({
       registerType: 'prompt',
       filename: 'sw-v2.js',
@@ -46,10 +78,10 @@ export default defineConfig({
       workbox: {
         importScripts: ['/push-sw.js?v=2'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js'],
+        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js', 'privacy-policy.html', 'terms-of-service.html', 'loyalty-terms.html'],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/privacy-policy\/?$/, /^\/terms-of-service\/?$/, /^\/loyalty-terms\/?$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {

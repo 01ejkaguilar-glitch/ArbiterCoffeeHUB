@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import QRCode from 'qrcode';
 import {
@@ -563,14 +564,23 @@ export default function RewardsPage() {
                       <li>• Valid for <strong>{rules.validity_months} months</strong> from your 1st stamp. <strong>Dine-in &amp; take-out only</strong>.</li>
                       <li>• Show this QR code or Card No. to the barista for POS orders.</li>
                     </ul>
-                    <a
-                      href={rules.terms_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-amber-200 hover:underline"
-                    >
-                      Read full Terms &amp; Conditions <ExternalLink className="size-3" aria-hidden />
-                    </a>
+                    {rules.terms_url.startsWith('/') ? (
+                      <Link
+                        to={rules.terms_url}
+                        className="inline-flex items-center gap-1 font-semibold text-amber-200 hover:underline"
+                      >
+                        Read full Terms &amp; Conditions <ExternalLink className="size-3" aria-hidden />
+                      </Link>
+                    ) : (
+                      <a
+                        href={rules.terms_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-amber-200 hover:underline"
+                      >
+                        Read full Terms &amp; Conditions <ExternalLink className="size-3" aria-hidden />
+                      </a>
+                    )}
                   </div>
                 </motion.div>
               )}

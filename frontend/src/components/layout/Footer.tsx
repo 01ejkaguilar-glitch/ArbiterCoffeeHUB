@@ -79,9 +79,9 @@ export function Footer() {
         <div className="container-page flex flex-col items-center justify-between gap-3 py-6 pb-24 text-sm text-white/50 sm:flex-row lg:pb-6">
           <p>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <a href="/loyalty-terms" className="transition-colors hover:text-white">Loyalty Terms</a>
-            <a href="/privacy-policy" className="transition-colors hover:text-white">Privacy Policy</a>
-            <a href="/terms-of-service" className="transition-colors hover:text-white">Terms of Service</a>
+            <Link to="/loyalty-terms" className="transition-colors hover:text-white">Loyalty Terms</Link>
+            <Link to="/privacy-policy" className="transition-colors hover:text-white">Privacy Policy</Link>
+            <Link to="/terms-of-service" className="transition-colors hover:text-white">Terms of Service</Link>
             <span className="hidden sm:inline" aria-hidden>·</span>
             <span>Made with ☕ in Oriental Mindoro</span>
           </div>
