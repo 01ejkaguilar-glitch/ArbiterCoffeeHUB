@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Plus, Search, Sliders, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Plus, Search, Sliders, Trash2, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -21,6 +21,8 @@ export default function InventoryPage() {
   const [tab, setTab] = useState<'items' | 'logs'>('items');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [showLowPreview, setShowLowPreview] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
@@ -47,14 +49,21 @@ export default function InventoryPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [adjustItem]);
 
+  const outOfStockCount = useMemo(
+    () => lowStock.filter((i) => Number(i.quantity) <= 0).length,
+    [lowStock],
+  );
+  const belowReorderCount = lowStock.length - outOfStockCount;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
+      if (lowStockOnly && Number(item.quantity) > Number(item.reorder_level)) return false;
       if (typeFilter !== 'all' && item.type !== typeFilter) return false;
       if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [items, search, typeFilter]);
+  }, [items, lowStockOnly, search, typeFilter]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +115,7 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <Seo title="Inventory Management" path="/manage/workforce/inventory" />
 
       <div className="flex justify-end">
@@ -116,13 +125,95 @@ export default function InventoryPage() {
       </div>
 
       {lowStock.length > 0 && (
-        <div className="flex items-start gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
-          <div className="text-sm">
-            <strong>{lowStock.length} low-stock item(s):</strong>{' '}
-            {lowStock.map((i) => `${i.name} (${i.quantity} ${i.unit})`).join(', ')}
+        <section
+          aria-label="Low stock alert"
+          className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-amber-950 shadow-xs sm:px-4"
+        >
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <AlertTriangle className="size-4" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <strong className="font-semibold text-amber-950">
+                    {lowStock.length} low-stock item{lowStock.length === 1 ? '' : 's'}
+                  </strong>
+                  <span className="inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                    {outOfStockCount > 0 && `${outOfStockCount} out of stock`}
+                    {outOfStockCount > 0 && belowReorderCount > 0 && ' · '}
+                    {belowReorderCount > 0 && `${belowReorderCount} below reorder`}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-xs text-amber-800">
+                  {lowStock.slice(0, 3).map((i) => i.name).join(', ')}
+                  {lowStock.length > 3 ? ` +${lowStock.length - 3} more` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('items');
+                  setLowStockOnly((v) => !v);
+                }}
+                className={cn(
+                  'inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-colors',
+                  lowStockOnly
+                    ? 'bg-amber-900 text-white hover:bg-amber-950'
+                    : 'border border-amber-300 bg-white text-amber-900 hover:bg-amber-100',
+                )}
+              >
+                {lowStockOnly ? 'Showing Low Stock' : 'Filter Low Stock'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLowPreview((v) => !v)}
+                aria-expanded={showLowPreview}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+              >
+                Quick List
+                <ChevronDown
+                  className={cn('size-3.5 transition-transform', showLowPreview && 'rotate-180')}
+                  aria-hidden
+                />
+              </button>
+            </div>
           </div>
-        </div>
+
+          {showLowPreview && (
+            <ul className="mt-3 max-h-56 divide-y divide-ink-100 overflow-y-auto rounded-xl border border-amber-200/80 bg-white/90">
+              {lowStock.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex min-w-0 items-center justify-between gap-2 px-3 py-2 text-xs sm:px-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-brand-black">{item.name}</p>
+                    <p className="text-[11px] tabular-nums text-ink-500">
+                      <span className={cn('font-semibold', Number(item.quantity) <= 0 ? 'text-red-600' : 'text-amber-700')}>
+                        {item.quantity} {item.unit}
+                      </span>{' '}
+                      / {item.reorder_level} {item.unit} reorder
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdjustType('restock');
+                      setAdjustItem(item);
+                    }}
+                    className="shrink-0 rounded-full border border-brand-green/30 bg-leaf-50 px-2.5 py-1 text-[11px] font-semibold text-brand-green-dark hover:bg-leaf-100"
+                  >
+                    Restock
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       {error && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
@@ -174,15 +265,15 @@ export default function InventoryPage() {
         </div>
 
         {tab === 'items' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search items..."
-                className="h-10 rounded-full border border-ink-200 bg-white pr-4 pl-9 text-sm"
+                className="h-10 w-full rounded-full border border-ink-200 bg-white pr-4 pl-9 text-sm sm:w-auto"
               />
             </div>
             <select
