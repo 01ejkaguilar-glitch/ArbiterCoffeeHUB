@@ -6,11 +6,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LEGAL_DOC_LIST, renderLegalStaticHtml } from './src/data/legalDocs';
+import { renderHomeStaticHtml } from './src/data/homeShell';
 
-/** Generates crawler-readable, SPA-hydrated HTML snapshots for legal routes at build time. */
-function legalPagesPlugin(): Plugin {
+/** Generates crawler-readable, SPA-hydrated HTML snapshots for `/` and legal routes at build time. */
+function staticPagesPlugin(): Plugin {
   return {
-    name: 'arbiter-legal-pages',
+    name: 'arbiter-static-pages',
     apply: 'build',
     closeBundle() {
       const distDir = path.resolve(__dirname, 'dist');
@@ -32,6 +33,15 @@ function legalPagesPlugin(): Plugin {
 
         fs.writeFileSync(path.join(distDir, doc.fileName), html, 'utf8');
       }
+
+      const homeHtml = baseHtml
+        .replace(
+          /<meta name="description" content="[^"]*"\s*\/>/,
+          (match) => `${match}\n    <link rel="canonical" href="https://arbitercoffeeshop.com/" />`,
+        )
+        .replace('<div id="root"></div>', `<div id="root">${renderHomeStaticHtml()}</div>`);
+
+      fs.writeFileSync(path.join(distDir, 'home.html'), homeHtml, 'utf8');
     },
   };
 }
@@ -40,7 +50,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    legalPagesPlugin(),
+    staticPagesPlugin(),
     VitePWA({
       registerType: 'prompt',
       filename: 'sw-v2.js',
@@ -78,7 +88,7 @@ export default defineConfig({
       workbox: {
         importScripts: ['/push-sw.js?v=2'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js', 'privacy-policy.html', 'terms-of-service.html', 'loyalty-terms.html'],
+        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js', 'home.html', 'privacy-policy.html', 'terms-of-service.html', 'loyalty-terms.html'],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [
