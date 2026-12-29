@@ -61,7 +61,7 @@ function Hero() {
           </div>
 
           <h1 className="mt-5 text-4xl leading-[1.05] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">
-            Coffee worth <span className="italic text-emerald-400">judging</span> for.
+            Be an <span className="italic text-emerald-400">Arbiter</span> of Coffee.
           </h1>
 
           <p className="mt-5 max-w-xl text-base text-white/85 sm:mt-6 sm:text-xl">
@@ -101,9 +101,10 @@ function Hero() {
           <div className="relative mx-auto aspect-4/5 max-w-md">
             <div className="absolute inset-0 rotate-3 rounded-[2.5rem] bg-brand-green/30" />
             <SmartImage
-              alt="Signature Arbiter latte (photo coming soon)"
+              src="/images/signature-latte.jpg"
+              alt="Arbiter Coffee Cold Drip signature coffee"
               label="Signature Latte"
-              className="absolute inset-0 rounded-[2.5rem] shadow-2xl"
+              className="absolute inset-0 h-full w-full rounded-[2.5rem] shadow-2xl"
             />
             <div className="absolute -bottom-6 -left-8 flex items-center gap-3 rounded-2xl bg-white p-4 text-brand-black shadow-lift">
               <span className="flex size-11 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
@@ -469,8 +470,19 @@ function Story() {
       <div className="container-page grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
         <div className="relative pb-6">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            <SmartImage alt="Barista at work (photo coming soon)" label="Our baristas" className="aspect-3/4 rounded-3xl shadow-soft" />
-            <SmartImage alt="Coffee beans (photo coming soon)" kind="bean" label="Our beans" className="mt-8 aspect-3/4 rounded-3xl shadow-soft sm:mt-12" />
+            <SmartImage
+              src="/images/our-baristas.jpg"
+              alt="Arbiter Coffee barista pouring specialty coffee"
+              label="Our baristas"
+              className="aspect-3/4 w-full rounded-3xl object-top shadow-soft"
+            />
+            <SmartImage
+              src="/images/our-beans.jpg"
+              alt="Arbiter Coffee siphon brewed single-origin coffee"
+              kind="bean"
+              label="Our beans"
+              className="mt-8 aspect-3/4 w-full rounded-3xl shadow-soft sm:mt-12"
+            />
           </div>
           <div className="absolute bottom-0 left-1/2 flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 items-center gap-3 rounded-2xl bg-brand-black px-4 py-3.5 text-white shadow-lift sm:px-5 sm:py-4">
             <GraduationCap className="size-6 shrink-0 text-emerald-300" />
