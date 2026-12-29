@@ -61,12 +61,12 @@ export default function SystemSessionsPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Toolbar */}
-      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
-        <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+      <section className="space-y-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
+        <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_180px_auto]">
+          <div className="relative col-span-2 sm:col-span-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
             <Input
               value={search}
               onChange={(e) => {
@@ -74,7 +74,7 @@ export default function SystemSessionsPage() {
                 setPage(1);
               }}
               placeholder="Search user name, email, or device label..."
-              className="pl-10"
+              className="h-9 pl-9 text-xs sm:h-10 sm:pl-10 sm:text-sm"
             />
           </div>
 
@@ -85,6 +85,7 @@ export default function SystemSessionsPage() {
               setRole(e.target.value);
               setPage(1);
             }}
+            className="h-9 text-xs sm:h-10 sm:text-sm"
           >
             <option value="">All roles</option>
             <option value="super-admin">Super Admin</option>
@@ -95,23 +96,32 @@ export default function SystemSessionsPage() {
             <option value="customer">Customer</option>
           </Select>
 
-          <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => void refetch()} disabled={isFetching}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Refresh sessions"
+            className="size-9 shrink-0 p-0 sm:h-10 sm:w-auto sm:px-4"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-ink-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs font-medium text-ink-500 tabular-nums">{total} active session(s)</span>
+        <div className="flex items-center justify-between gap-2 border-t border-ink-100 pt-2.5">
+          <span className="text-[11px] font-medium text-ink-500 tabular-nums sm:text-xs">{total} active session(s)</span>
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+            className="h-8 border-red-200 px-2.5 text-[11px] text-red-700 hover:bg-red-50 hover:text-red-800 sm:px-3.5 sm:text-xs"
             onClick={() => setConfirmStaffRevoke(true)}
           >
-            <ShieldAlert className="size-4" aria-hidden />
-            Revoke All Staff Sessions
+            <ShieldAlert className="size-3.5 sm:size-4" aria-hidden />
+            <span className="sm:hidden">Revoke Staff</span>
+            <span className="hidden sm:inline">Revoke All Staff Sessions</span>
           </Button>
         </div>
 
@@ -158,7 +168,7 @@ export default function SystemSessionsPage() {
 
       {/* Sessions List */}
       {isLoading ? (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
         </div>
       ) : sessions.length === 0 ? (
@@ -168,33 +178,34 @@ export default function SystemSessionsPage() {
           description="No non-expired API tokens match your current filter."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {sessions.map((session) => (
-            <article key={session.id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <article key={session.id} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-brand-black">{session.user_name}</span>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="text-sm font-semibold text-brand-black">{session.user_name}</span>
                     {session.is_current && <Badge tone="green">Current Session</Badge>}
                     {session.user_roles.map((r) => (
-                      <span key={r} className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-700">
+                      <span key={r} className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700 sm:text-[11px]">
                         {r}
                       </span>
                     ))}
                   </div>
                   <p className="truncate text-xs text-ink-500">{session.user_email}</p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-500">
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-ink-500 sm:gap-x-4 sm:gap-y-1">
                     <span>Token: <strong className="text-ink-700">{session.name}</strong></span>
                     <span>Last used: {session.last_used_at ? new Date(session.last_used_at).toLocaleString() : 'Never'}</span>
                     <span>Expires: {session.expires_at ? new Date(session.expires_at).toLocaleDateString() : 'No expiry'}</span>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex shrink-0 flex-wrap gap-1.5 sm:gap-2">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="h-7 px-2.5 text-[11px] sm:h-8 sm:px-3 sm:text-xs"
                     disabled={revokeUserSessions.isPending}
                     onClick={() => void handleRevokeUser(session.user_id, session.user_name)}
                   >
@@ -205,7 +216,7 @@ export default function SystemSessionsPage() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="h-7 border-red-200 px-2.5 text-[11px] text-red-700 hover:bg-red-50 disabled:opacity-50 sm:h-8 sm:px-3 sm:text-xs"
                     disabled={session.is_current || revokeSession.isPending}
                     onClick={() => void handleRevokeOne(session.id, session.user_email)}
                   >
@@ -220,7 +231,7 @@ export default function SystemSessionsPage() {
       )}
 
       {lastPage > 1 && (
-        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-4 py-3 text-sm shadow-soft">
+        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-3 py-2 text-sm shadow-soft sm:px-4 sm:py-3">
           <Button
             type="button"
             variant="outline"

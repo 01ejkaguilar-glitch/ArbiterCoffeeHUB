@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useSystemAuditLogs } from '@/lib/systemQueries';
 import { cn } from '@/lib/utils';
@@ -47,12 +48,12 @@ export default function SystemAuditPage() {
   const total = data?.total ?? 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Filter Bar */}
-      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
-        <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+      <section className="space-y-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
+        <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_180px_auto]">
+          <div className="relative col-span-2 sm:col-span-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
             <Input
               value={search}
               onChange={(e) => {
@@ -60,7 +61,7 @@ export default function SystemAuditPage() {
                 setPage(1);
               }}
               placeholder="Search action, email, description, or IP..."
-              className="pl-10"
+              className="h-9 pl-9 text-xs sm:h-10 sm:pl-10 sm:text-sm"
             />
           </div>
 
@@ -71,6 +72,7 @@ export default function SystemAuditPage() {
               setEventType(e.target.value);
               setPage(1);
             }}
+            className="h-9 text-xs sm:h-10 sm:text-sm"
           >
             <option value="">All event types</option>
             <option value="authentication">Authentication</option>
@@ -80,14 +82,22 @@ export default function SystemAuditPage() {
             <option value="system">System</option>
           </Select>
 
-          <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => void refetch()} disabled={isFetching}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Refresh audit logs"
+            className="size-9 shrink-0 p-0 sm:h-10 sm:w-auto sm:px-4"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <ScrollStrip fadeFrom="white" className="min-w-0 flex-1" contentClassName="gap-1.5">
             {SEVERITY_PILLS.map((pill) => (
               <button
                 key={pill.label}
@@ -97,7 +107,7 @@ export default function SystemAuditPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
+                  'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs',
                   severity === pill.value
                     ? 'bg-brand-black text-white'
                     : 'bg-ink-100 text-ink-600 hover:bg-ink-200',
@@ -106,14 +116,14 @@ export default function SystemAuditPage() {
                 {pill.label}
               </button>
             ))}
-          </div>
-          <span className="text-xs font-medium text-ink-500 tabular-nums">{total} event(s)</span>
+          </ScrollStrip>
+          <span className="shrink-0 text-[11px] font-medium text-ink-500 tabular-nums sm:text-xs">{total} event(s)</span>
         </div>
       </section>
 
       {/* Logs List */}
       {isLoading ? (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
         </div>
       ) : logs.length === 0 ? (
@@ -123,26 +133,26 @@ export default function SystemAuditPage() {
           description="Try widening your search or clearing the severity/event filters."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {logs.map((entry) => {
             const expanded = expandedId === entry.id;
             const hasMeta = entry.metadata && Object.keys(entry.metadata).length > 0;
             return (
-              <article key={entry.id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
+              <article key={entry.id} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide', severityClass(entry.severity))}>
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', severityClass(entry.severity))}>
                         {entry.severity}
                       </span>
-                      <span className="rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700">
+                      <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700">
                         {entry.event_type}
                       </span>
-                      <code className="rounded bg-ink-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-black">
+                      <code className="rounded bg-ink-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-black sm:text-[11px]">
                         {entry.action}
                       </code>
                     </div>
-                    <p className="text-sm font-medium text-brand-black">{entry.description}</p>
+                    <p className="text-xs font-medium text-brand-black sm:text-sm">{entry.description}</p>
                     <p className="text-xs text-ink-500">
                       <span className="font-semibold text-ink-700">{entry.actor_email ?? 'system'}</span>
                       {entry.actor_role && <span className="ml-1 text-brand-green-dark">({entry.actor_role})</span>}
@@ -180,7 +190,7 @@ export default function SystemAuditPage() {
 
       {/* Pagination */}
       {lastPage > 1 && (
-        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-4 py-3 text-sm shadow-soft">
+        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-3 py-2 text-sm shadow-soft sm:px-4 sm:py-3">
           <Button
             type="button"
             variant="outline"

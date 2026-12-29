@@ -173,7 +173,7 @@ export function SystemLayout() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe sticky top-0 z-30 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
-          <div className="flex h-14 items-center justify-between gap-3 px-3.5 sm:px-6 lg:h-16 lg:px-8">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:h-16 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
@@ -191,9 +191,9 @@ export function SystemLayout() {
               <div className="min-w-0">
                 <p className="flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-green sm:text-xs">
                   <ShieldCheck className="size-3 shrink-0" aria-hidden />
-                  <span>Super Admin · System Console</span>
+                  <span>Super Admin<span className="hidden sm:inline"> · System Console</span></span>
                 </p>
-                <h1 className="truncate font-display text-base font-bold leading-tight text-brand-black sm:text-lg lg:text-xl">
+                <h1 className="truncate font-display text-sm font-bold leading-tight text-brand-black sm:text-lg lg:text-xl">
                   {meta.title}
                 </h1>
               </div>
@@ -218,7 +218,7 @@ export function SystemLayout() {
           </div>
         </header>
 
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6 lg:p-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-hidden p-2.5 sm:p-6 lg:p-8">
           <Suspense fallback={<SystemFallback />}>
             <Outlet />
           </Suspense>

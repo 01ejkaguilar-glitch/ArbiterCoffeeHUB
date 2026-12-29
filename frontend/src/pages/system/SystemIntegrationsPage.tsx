@@ -56,16 +56,24 @@ export default function SystemIntegrationsPage() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 sm:items-center sm:gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-brand-black">External Integrations &amp; Test Bench</h2>
-          <p className="text-xs text-ink-500">
+          <h2 className="font-display text-base font-bold text-brand-black sm:text-lg">External Integrations &amp; Test Bench</h2>
+          <p className="text-[11px] text-ink-500 sm:text-xs">
             Status flags only — API keys, OAuth secrets, VAPID private keys, and SMTP passwords are never exposed.
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-          <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden />
-          Refresh
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Refresh integrations"
+          className="size-8 shrink-0 p-0 sm:h-9 sm:w-auto sm:px-3.5"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+        >
+          <RefreshCw className={cn('size-3.5 sm:size-4', isFetching && 'animate-spin')} aria-hidden />
+          <span className="hidden sm:inline">Refresh</span>
         </Button>
       </div>
 
@@ -81,24 +89,24 @@ export default function SystemIntegrationsPage() {
       )}
 
       {/* Integration Status Cards */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-2.5 sm:gap-4 md:grid-cols-2">
         {/* Google OAuth */}
-        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
-                <Globe className="size-5" aria-hidden />
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+                <Globe className="size-4 sm:size-5" aria-hidden />
               </span>
               <div>
-                <h3 className="font-display text-base font-bold">Google OAuth Sign-In</h3>
-                <p className="text-xs text-ink-500">Mode: {data.google_oauth.mode}</p>
+                <h3 className="font-display text-sm font-bold sm:text-base">Google OAuth Sign-In</h3>
+                <p className="text-[11px] text-ink-500 sm:text-xs">Mode: {data.google_oauth.mode}</p>
               </div>
             </div>
             <Badge tone={data.google_oauth.configured && data.google_oauth.kill_switch_enabled ? 'green' : 'muted'}>
               {!data.google_oauth.configured ? 'NOT SET' : data.google_oauth.kill_switch_enabled ? 'READY' : 'PAUSED'}
             </Badge>
           </div>
-          <dl className="mt-4 space-y-1.5 text-xs text-ink-600">
+          <dl className="mt-2.5 space-y-1 text-xs text-ink-600 sm:mt-4 sm:space-y-1.5">
             <div className="flex justify-between"><dt>Client ID</dt><dd className="font-semibold text-brand-black">{data.google_oauth.client_id_set ? 'Configured' : 'Missing'}</dd></div>
             <div className="flex justify-between"><dt>Client Secret</dt><dd className="font-semibold text-brand-black">{data.google_oauth.client_secret_set ? 'Configured' : 'Missing'}</dd></div>
             <div className="flex justify-between"><dt>Kill Switch</dt><dd className="font-semibold text-brand-black">{data.google_oauth.kill_switch_enabled ? 'Enabled' : 'Disabled'}</dd></div>
@@ -111,22 +119,22 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Realtime / Broadcasting */}
-        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
-                <Wifi className="size-5" aria-hidden />
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+                <Wifi className="size-4 sm:size-5" aria-hidden />
               </span>
               <div>
-                <h3 className="font-display text-base font-bold">Realtime Broadcasting</h3>
-                <p className="text-xs text-ink-500">Driver: {data.realtime.driver}</p>
+                <h3 className="font-display text-sm font-bold sm:text-base">Realtime Broadcasting</h3>
+                <p className="text-[11px] text-ink-500 sm:text-xs">Driver: {data.realtime.driver}</p>
               </div>
             </div>
             <Badge tone={data.realtime.configured ? 'green' : 'muted'}>
               {data.realtime.configured ? 'LIVE' : 'POLLING'}
             </Badge>
           </div>
-          <p className="mt-4 text-xs text-ink-600">
+          <p className="mt-2.5 text-xs text-ink-600 sm:mt-4">
             {data.realtime.configured
               ? `Events broadcast through "${data.realtime.driver}".`
               : 'Broadcasting is disabled; staff consoles fall back cleanly to HTTP polling.'}
@@ -134,38 +142,38 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Web Push */}
-        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
-                  <Bell className="size-5" aria-hidden />
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+                  <Bell className="size-4 sm:size-5" aria-hidden />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold">Web Push (VAPID)</h3>
-                  <p className="text-xs text-ink-500 truncate max-w-52">{data.web_push.subject || 'No subject set'}</p>
+                  <h3 className="font-display text-sm font-bold sm:text-base">Web Push (VAPID)</h3>
+                  <p className="max-w-52 truncate text-[11px] text-ink-500 sm:text-xs">{data.web_push.subject || 'No subject set'}</p>
                 </div>
               </div>
               <Badge tone={data.web_push.configured ? 'green' : 'muted'}>
                 {data.web_push.configured ? 'READY' : 'NOT SET'}
               </Badge>
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-2xl bg-ink-50 p-3">
-                <dt className="text-ink-500">Active Devices</dt>
+            <dl className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:mt-4">
+              <div className="rounded-xl bg-ink-50 p-2.5 sm:rounded-2xl sm:p-3">
+                <dt className="text-[11px] text-ink-500 sm:text-xs">Active Devices</dt>
                 <dd className="mt-0.5 font-display text-lg font-bold tabular-nums text-brand-black">
                   {data.web_push.active_subscriptions_count}
                 </dd>
               </div>
-              <div className="rounded-2xl bg-ink-50 p-3">
-                <dt className="text-ink-500">Your Devices</dt>
+              <div className="rounded-xl bg-ink-50 p-2.5 sm:rounded-2xl sm:p-3">
+                <dt className="text-[11px] text-ink-500 sm:text-xs">Your Devices</dt>
                 <dd className="mt-0.5 font-display text-lg font-bold tabular-nums text-brand-green-dark">
                   {data.web_push.my_subscriptions_count}
                 </dd>
               </div>
             </dl>
           </div>
-          <div className="mt-4 pt-3 border-t border-ink-100">
+          <div className="mt-3 border-t border-ink-100 pt-2.5 sm:mt-4 sm:pt-3">
             <Button
               type="button"
               size="sm"
@@ -180,16 +188,16 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Mail / SMTP */}
-        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
-                  <Mail className="size-5" aria-hidden />
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+                  <Mail className="size-4 sm:size-5" aria-hidden />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold">Email / SMTP</h3>
-                  <p className="text-xs text-ink-500">
+                  <h3 className="font-display text-sm font-bold sm:text-base">Email / SMTP</h3>
+                  <p className="text-[11px] text-ink-500 sm:text-xs">
                     Mailer: {data.mail.mailer}
                     {data.mail.host ? ` · ${data.mail.host}:${data.mail.port}` : ''}
                   </p>
@@ -197,41 +205,42 @@ export default function SystemIntegrationsPage() {
               </div>
               <Badge tone={data.mail.configured ? 'green' : 'muted'}>{data.mail.status_label}</Badge>
             </div>
-            <p className="mt-2 text-xs text-ink-500">
+            <p className="mt-2 text-[11px] text-ink-500 sm:text-xs">
               From: <strong className="text-ink-700">{data.mail.from_name}</strong> &lt;{data.mail.from_address}&gt;
             </p>
           </div>
 
-          <form onSubmit={(e) => void handleTestEmail(e)} className="mt-4 space-y-2.5 border-t border-ink-100 pt-3">
-            <Field label="Diagnostic recipient">
+          <form onSubmit={(e) => void handleTestEmail(e)} className="mt-3 flex items-end gap-2 border-t border-ink-100 pt-2.5 sm:mt-4 sm:pt-3">
+            <Field label="Diagnostic recipient" className="min-w-0 flex-1 space-y-1">
               {(p) => (
                 <Input
                   {...p}
                   type="email"
                   required
-                  className="h-10"
+                  className="h-9 text-xs sm:h-10 sm:text-sm"
                   value={testEmailTo}
                   onChange={(e) => setTestEmailTo(e.target.value)}
                   placeholder="you@arbitercoffeeshop.com"
                 />
               )}
             </Field>
-            <Button type="submit" size="sm" className="w-full" disabled={sendTestEmail.isPending}>
-              <Send className="size-4" aria-hidden />
-              {sendTestEmail.isPending ? 'Sending...' : 'Send Test Email'}
+            <Button type="submit" size="sm" className="h-9 shrink-0 px-3 sm:h-10" disabled={sendTestEmail.isPending}>
+              <Send className="size-3.5 sm:size-4" aria-hidden />
+              <span className="sm:hidden">{sendTestEmail.isPending ? '...' : 'Send'}</span>
+              <span className="hidden sm:inline">{sendTestEmail.isPending ? 'Sending...' : 'Send Test Email'}</span>
             </Button>
           </form>
         </article>
       </div>
 
       {/* Payment Gateways */}
-      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CreditCard className="size-5 text-brand-green-dark" aria-hidden />
-            <h3 className="font-display text-base font-bold">Payment Gateways</h3>
+            <CreditCard className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
+            <h3 className="font-display text-sm font-bold sm:text-base">Payment Gateways</h3>
           </div>
-          <span className="text-xs text-ink-500 tabular-nums">
+          <span className="text-[11px] text-ink-500 tabular-nums sm:text-xs">
             24h: <strong className="text-brand-black">{data.payments.payments_24h_count}</strong> tx ·{' '}
             <strong className={cn(data.payments.failed_payments_24h_count > 0 ? 'text-red-600' : 'text-ink-700')}>
               {data.payments.failed_payments_24h_count} failed
@@ -239,12 +248,12 @@ export default function SystemIntegrationsPage() {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           {Object.entries(data.payments.gateways).map(([name, info]) => {
             const configured = info.configured;
             const isDefault = data.payments.default_gateway === name;
             return (
-              <div key={name} className="rounded-2xl border border-ink-100 bg-ink-50 p-3 text-xs">
+              <div key={name} className="rounded-xl border border-ink-100 bg-ink-50 p-2.5 text-xs sm:rounded-2xl sm:p-3">
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-bold uppercase text-brand-black">{name}</span>
                   {isDefault && <span className="text-[10px] font-semibold text-brand-green-dark">Default</span>}

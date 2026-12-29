@@ -98,15 +98,15 @@ export default function SystemControlsPage() {
       )}
 
       {/* Maintenance Banner Editor */}
-      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
-              <Megaphone className="size-5" aria-hidden />
+      <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 sm:size-10 sm:rounded-2xl">
+              <Megaphone className="size-4 sm:size-5" aria-hidden />
             </span>
             <div>
-              <h2 className="font-display text-lg font-bold text-brand-black">Maintenance Notice Banner</h2>
-              <p className="text-xs text-ink-500">Show a site-wide notice strip at the top of the public storefront.</p>
+              <h2 className="font-display text-base font-bold text-brand-black sm:text-lg">Maintenance Notice Banner</h2>
+              <p className="text-[11px] text-ink-500 sm:text-xs">Show a site-wide notice strip at the top of the public storefront.</p>
             </div>
           </div>
 
@@ -129,8 +129,8 @@ export default function SystemControlsPage() {
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSaveBanner(e)} className="mt-5 space-y-4">
-          <div className="grid gap-4 md:grid-cols-[1fr_200px]">
+        <form onSubmit={(e) => void handleSaveBanner(e)} className="mt-3 space-y-3 sm:mt-5 sm:space-y-4">
+          <div className="grid gap-3 sm:gap-4 md:grid-cols-[1fr_200px]">
             <Field label="Banner Message">
               {(p) => (
                 <Textarea
@@ -166,7 +166,7 @@ export default function SystemControlsPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-ink-100 pt-4">
+          <div className="flex items-center justify-between border-t border-ink-100 pt-3 sm:pt-4">
             <Badge tone={bannerEnabled ? 'dark' : 'green'}>{bannerEnabled ? 'Will display on save' : 'Hidden on save'}</Badge>
             <Button type="submit" size="sm" disabled={updateFlag.isPending}>
               <Save className="size-4" aria-hidden />
@@ -185,15 +185,15 @@ export default function SystemControlsPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-2.5 sm:gap-4 md:grid-cols-2">
           {killSwitches.map((flag) => {
             const confirming = pendingDisable === flag.name;
             return (
-              <article key={flag.name} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+              <article key={flag.name} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-display text-base font-bold text-brand-black">{flag.label}</h3>
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <h3 className="font-display text-sm font-bold text-brand-black sm:text-base">{flag.label}</h3>
                       <Badge
                         tone={flag.enabled ? 'green' : 'muted'}
                         className={!flag.enabled ? 'bg-red-100 text-red-800 ring-red-200' : undefined}
@@ -263,19 +263,19 @@ export default function SystemControlsPage() {
       </section>
 
       {/* Safe Cache Maintenance */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-3xl sm:p-5">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
-            <ShieldCheck className="size-5" aria-hidden />
+      <section className="flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-3xl sm:p-5">
+        <div className="flex items-start gap-2.5 sm:gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+            <ShieldCheck className="size-4 sm:size-5" aria-hidden />
           </span>
           <div>
-            <h3 className="font-display text-base font-bold text-brand-black">Safe Cache Maintenance</h3>
-            <p className="text-xs text-ink-500">
+            <h3 className="font-display text-sm font-bold text-brand-black sm:text-base">Safe Cache Maintenance</h3>
+            <p className="text-[11px] text-ink-500 sm:text-xs">
               Refreshes API response cache, platform status flags, Spatie role/permission cache, and compiled views without clearing user sessions.
             </p>
           </div>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => void handleClearCache()} disabled={clearCache.isPending} className="shrink-0">
+        <Button type="button" size="sm" variant="outline" onClick={() => void handleClearCache()} disabled={clearCache.isPending} className="shrink-0 self-start sm:self-auto">
           <Trash2 className="size-4" aria-hidden />
           {clearCache.isPending ? 'Clearing...' : 'Clear Platform Cache'}
         </Button>

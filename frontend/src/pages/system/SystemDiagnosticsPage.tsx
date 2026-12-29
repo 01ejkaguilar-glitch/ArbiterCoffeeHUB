@@ -108,28 +108,32 @@ export default function SystemDiagnosticsPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Tab switcher */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-ink-100 bg-white p-1.5 shadow-soft sm:gap-2 sm:rounded-3xl sm:p-2">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-ink-100 bg-white p-1 shadow-soft sm:flex sm:gap-2 sm:rounded-3xl sm:p-1.5">
         <button
           type="button"
           onClick={() => setTab('logs')}
           className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
+            'inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2 sm:text-sm',
             tab === 'logs' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
           )}
         >
-          <Terminal className="size-4" aria-hidden /> App Logs
+          <Terminal className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+          <span className="sm:hidden">Logs</span>
+          <span className="hidden sm:inline">App Logs</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('jobs')}
           className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
+            'inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2 sm:text-sm',
             tab === 'jobs' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
           )}
         >
-          <Layers className="size-4" aria-hidden /> Failed Jobs
+          <Layers className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+          <span className="sm:hidden">Jobs</span>
+          <span className="hidden sm:inline">Failed Jobs</span>
           {failedCount > 0 && (
             <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
               {failedCount}
@@ -140,11 +144,13 @@ export default function SystemDiagnosticsPage() {
           type="button"
           onClick={() => setTab('storage')}
           className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
+            'inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2 sm:text-sm',
             tab === 'storage' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
           )}
         >
-          <HardDrive className="size-4" aria-hidden /> Storage Hygiene
+          <HardDrive className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+          <span className="sm:hidden">Storage</span>
+          <span className="hidden sm:inline">Storage Hygiene</span>
           {orphanCount > 0 && (
             <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
               {orphanCount}
@@ -166,9 +172,9 @@ export default function SystemDiagnosticsPage() {
 
       {/* TAB 1: APP LOGS */}
       {tab === 'logs' && (
-        <div className="space-y-3">
-          <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
-            <div className="grid gap-3 sm:grid-cols-[200px_1fr_auto]">
+        <div className="space-y-2.5 sm:space-y-3">
+          <section className="space-y-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
+            <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[200px_1fr_auto]">
               <Select
                 aria-label="Select log file"
                 value={logFile || logsQuery.data?.selected_file || ''}
@@ -176,6 +182,7 @@ export default function SystemDiagnosticsPage() {
                   setLogFile(e.target.value);
                   setExpandedLogIdx(null);
                 }}
+                className="order-1 h-9 text-xs sm:h-10 sm:text-sm"
               >
                 {(logsQuery.data?.files ?? []).length === 0 ? (
                   <option value="">No log files</option>
@@ -188,19 +195,27 @@ export default function SystemDiagnosticsPage() {
                 )}
               </Select>
 
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+              <div className="relative order-3 col-span-2 sm:order-2 sm:col-span-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
                 <Input
                   value={logSearch}
                   onChange={(e) => setLogSearch(e.target.value)}
                   placeholder="Search log message or stack trace..."
-                  className="pl-10"
+                  className="h-9 pl-9 text-xs sm:h-10 sm:pl-10 sm:text-sm"
                 />
               </div>
 
-              <Button type="button" variant="outline" size="sm" className="h-12" onClick={() => void logsQuery.refetch()} disabled={logsQuery.isFetching}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Refresh logs"
+                className="order-2 size-9 shrink-0 p-0 sm:order-3 sm:h-10 sm:w-auto sm:px-4"
+                onClick={() => void logsQuery.refetch()}
+                disabled={logsQuery.isFetching}
+              >
                 <RefreshCw className={cn('size-4', logsQuery.isFetching && 'animate-spin')} aria-hidden />
-                Refresh
+                <span className="hidden sm:inline">Refresh</span>
               </Button>
             </div>
 
@@ -244,19 +259,19 @@ export default function SystemDiagnosticsPage() {
               {(logsQuery.data?.entries ?? []).map((entry, idx) => {
                 const expanded = expandedLogIdx === idx;
                 return (
-                  <article key={`${entry.timestamp}-${idx}`} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
+                  <article key={`${entry.timestamp}-${idx}`} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={cn('rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase', logLevelClass(entry.level))}>
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', logLevelClass(entry.level))}>
                             {entry.level}
                           </span>
                           <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700">
                             {entry.channel}
                           </span>
-                          <span className="text-[11px] text-ink-500 tabular-nums">{entry.timestamp}</span>
+                          <span className="text-[10px] text-ink-500 tabular-nums sm:text-[11px]">{entry.timestamp}</span>
                         </div>
-                        <p className="break-words text-sm font-medium text-brand-black">{entry.message}</p>
+                        <p className="break-words text-xs font-medium text-brand-black sm:text-sm">{entry.message}</p>
                       </div>
 
                       {entry.context && (
@@ -286,27 +301,37 @@ export default function SystemDiagnosticsPage() {
 
       {/* TAB 2: FAILED JOBS */}
       {tab === 'jobs' && (
-        <div className="space-y-3">
-          <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:gap-3 sm:rounded-3xl sm:p-4">
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="rounded-full bg-ink-100 px-3 py-1 text-xs font-semibold text-ink-700 tabular-nums">
+        <div className="space-y-2.5 sm:space-y-3">
+          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:gap-3 sm:rounded-3xl sm:p-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:gap-3 sm:text-sm">
+              <span className="rounded-full bg-ink-100 px-2.5 py-1 text-[11px] font-semibold text-ink-700 tabular-nums sm:px-3 sm:text-xs">
                 Pending: {jobsQuery.data?.pending_jobs_count ?? 0}
               </span>
-              <span className={cn('rounded-full px-3 py-1 text-xs font-semibold tabular-nums', failedCount > 0 ? 'bg-red-100 text-red-800' : 'bg-leaf-50 text-brand-green-dark')}>
+              <span className={cn('rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums sm:px-3 sm:text-xs', failedCount > 0 ? 'bg-red-100 text-red-800' : 'bg-leaf-50 text-brand-green-dark')}>
                 Failed: {failedCount}
               </span>
             </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => void jobsQuery.refetch()} disabled={jobsQuery.isFetching}>
-                <RefreshCw className={cn('size-4', jobsQuery.isFetching && 'animate-spin')} aria-hidden /> Refresh
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Refresh failed jobs"
+                className="size-8 shrink-0 p-0 sm:h-9 sm:w-auto sm:px-3.5"
+                onClick={() => void jobsQuery.refetch()}
+                disabled={jobsQuery.isFetching}
+              >
+                <RefreshCw className={cn('size-3.5 sm:size-4', jobsQuery.isFetching && 'animate-spin')} aria-hidden />
+                <span className="hidden sm:inline">Refresh</span>
               </Button>
               <Button
                 type="button"
                 size="sm"
+                className="h-8 px-2.5 text-[11px] sm:h-9 sm:px-3.5 sm:text-xs"
                 disabled={failedCount === 0 || retryAllFailedJobs.isPending}
                 onClick={() => void handleRetryAll()}
               >
-                <RotateCcw className="size-4" aria-hidden /> Retry All
+                <RotateCcw className="size-3.5 sm:size-4" aria-hidden /> Retry All
               </Button>
             </div>
           </section>
@@ -320,11 +345,11 @@ export default function SystemDiagnosticsPage() {
               description="There are no failed background jobs right now."
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {(jobsQuery.data?.data ?? []).map((job) => {
                 const expanded = expandedJobId === job.id;
                 return (
-                  <article key={job.uuid} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
+                  <article key={job.uuid} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -392,25 +417,25 @@ export default function SystemDiagnosticsPage() {
 
       {/* TAB 3: STORAGE HYGIENE */}
       {tab === 'storage' && (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           {storageQuery.isLoading || !storageQuery.data ? (
             <Skeleton className="h-48 rounded-3xl" />
           ) : (
             <>
-              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Total Media Files</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums">{storageQuery.data.total_files}</p>
-                  <p className="text-xs text-ink-500">{formatBytes(storageQuery.data.total_bytes)}</p>
+              <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+                <article className="rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:rounded-3xl sm:p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-500 sm:text-[11px]">Total Media Files</p>
+                  <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{storageQuery.data.total_files}</p>
+                  <p className="text-[11px] text-ink-500 sm:text-xs">{formatBytes(storageQuery.data.total_bytes)}</p>
                 </article>
-                <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Orphaned Files</p>
-                  <p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', orphanCount > 0 ? 'text-amber-700' : 'text-brand-green-dark')}>
+                <article className="rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:rounded-3xl sm:p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-500 sm:text-[11px]">Orphaned Files</p>
+                  <p className={cn('mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl', orphanCount > 0 ? 'text-amber-700' : 'text-brand-green-dark')}>
                     {orphanCount}
                   </p>
-                  <p className="text-xs text-ink-500">{formatBytes(storageQuery.data.orphan_bytes)} reclaimable</p>
+                  <p className="text-[11px] text-ink-500 sm:text-xs">{formatBytes(storageQuery.data.orphan_bytes)} reclaimable</p>
                 </article>
-                <div className="flex items-center justify-end gap-2 sm:col-span-2">
+                <div className="col-span-2 flex items-center justify-end gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => void storageQuery.refetch()} disabled={storageQuery.isFetching}>
                     <RefreshCw className={cn('size-4', storageQuery.isFetching && 'animate-spin')} aria-hidden /> Rescan
                   </Button>
@@ -453,14 +478,14 @@ export default function SystemDiagnosticsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                 {storageQuery.data.folders.map((folder) => (
-                  <article key={folder.folder} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
-                    <p className="font-mono text-xs font-bold text-brand-black">/{folder.folder}</p>
-                    <p className="mt-1 text-sm font-semibold text-ink-800 tabular-nums">
+                  <article key={folder.folder} className="rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:p-4">
+                    <p className="truncate font-mono text-[11px] font-bold text-brand-black sm:text-xs">/{folder.folder}</p>
+                    <p className="mt-1 text-xs font-semibold text-ink-800 tabular-nums sm:text-sm">
                       {folder.file_count} files · {formatBytes(folder.total_bytes)}
                     </p>
-                    <p className={cn('mt-1 text-xs tabular-nums', folder.orphan_count > 0 ? 'text-amber-700 font-semibold' : 'text-ink-500')}>
+                    <p className={cn('mt-0.5 text-[11px] tabular-nums sm:mt-1 sm:text-xs', folder.orphan_count > 0 ? 'font-semibold text-amber-700' : 'text-ink-500')}>
                       {folder.orphan_count} orphan(s)
                     </p>
                   </article>

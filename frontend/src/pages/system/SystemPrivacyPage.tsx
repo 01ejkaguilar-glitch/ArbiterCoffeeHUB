@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, FileLock2, Search, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useSystemAdvancedMutations, useSystemPrivacyUsers } from '@/lib/systemQueries';
@@ -95,21 +96,21 @@ export default function SystemPrivacyPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
-            <FileLock2 className="size-5 text-brand-green-dark" aria-hidden />
+          <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-black sm:text-lg">
+            <FileLock2 className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
             RA 10173 Data Privacy &amp; Audited View-As
           </h2>
-          <p className="text-xs text-ink-500">
+          <p className="text-[11px] text-ink-500 sm:text-xs">
             Export customer data packages, anonymize accounts (Right to Erasure) while keeping financial totals intact, or start a 15-minute audited View As session.
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
             <Input
               value={search}
               onChange={(e) => {
@@ -117,7 +118,7 @@ export default function SystemPrivacyPage() {
                 setPage(1);
               }}
               placeholder="Search user name or email..."
-              className="pl-10"
+              className="h-9 pl-9 text-xs sm:h-10 sm:pl-10 sm:text-sm"
             />
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-700">
@@ -146,82 +147,6 @@ export default function SystemPrivacyPage() {
         </div>
       )}
 
-      {/* Inline View-As Form */}
-      {impersonateTarget && (
-        <form onSubmit={(e) => void handleStartImpersonation(e)} className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
-          <div className="flex items-start gap-2.5">
-            <Eye className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
-            <div className="flex-1 space-y-2">
-              <p className="font-bold">Start audited 15-minute View As session for {impersonateTarget.name}?</p>
-              <p className="text-xs text-amber-900">
-                Password changes, account deletion, and System Console access are blocked. Both start and end are logged in the immutable audit log.
-              </p>
-              <Input
-                required
-                minLength={5}
-                value={impReason}
-                onChange={(e) => setImpReason(e.target.value)}
-                placeholder="Reason (e.g. Verifying customer loyalty stamp bug report)"
-                className="h-10 bg-white"
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="sm" className="bg-amber-600 text-white hover:bg-amber-700" disabled={impersonate.isPending || impReason.trim().length < 5}>
-                  {impersonate.isPending ? 'Starting...' : 'Start View As'}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => { setImpersonateTarget(null); setImpReason(''); }}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          </div>
-        </form>
-      )}
-
-      {/* Inline Anonymize Form */}
-      {anonTarget && (
-        <form onSubmit={(e) => void handleAnonymize(e)} className="space-y-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-red-950 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden />
-            <div className="flex-1 space-y-2">
-              <p className="font-bold">Permanently anonymize {anonTarget.name} ({anonTarget.email})?</p>
-              <p className="text-xs text-red-800">
-                This strips name, email, phone, birthday, address, Google link, push devices, and tokens. Order financial totals remain intact for accounting.
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Input
-                  required
-                  minLength={5}
-                  value={anonReason}
-                  onChange={(e) => setAnonReason(e.target.value)}
-                  placeholder="Reason (e.g. RA 10173 erasure email request)"
-                  className="h-10 bg-white"
-                />
-                <Input
-                  required
-                  value={anonConfirm}
-                  onChange={(e) => setAnonConfirm(e.target.value)}
-                  placeholder='Type "ANONYMIZE" to confirm'
-                  className="h-10 bg-white"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="bg-red-600 text-white hover:bg-red-700"
-                  disabled={anonymizeUser.isPending || anonConfirm.trim() !== 'ANONYMIZE' || anonReason.trim().length < 5}
-                >
-                  {anonymizeUser.isPending ? 'Anonymizing...' : 'Confirm Anonymization'}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => { setAnonTarget(null); setAnonConfirm(''); setAnonReason(''); }}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          </div>
-        </form>
-      )}
-
       {/* User Directory */}
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
@@ -232,16 +157,16 @@ export default function SystemPrivacyPage() {
           description="Try a different search term or toggle deleted accounts."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {users.map((u) => {
             const isSelf = currentUser?.id === u.id;
             const protectedAccount = isSelf || u.is_super_admin;
             return (
-              <article key={u.id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <article key={u.id} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-brand-black">{u.name}</span>
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="text-sm font-semibold text-brand-black">{u.name}</span>
                       {u.is_anonymized && <Badge tone="dark">Anonymized</Badge>}
                       {u.is_deleted && !u.is_anonymized && <Badge tone="muted">Deleted</Badge>}
                       {u.roles.map((r) => (
@@ -256,14 +181,15 @@ export default function SystemPrivacyPage() {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" disabled={exportUserData.isPending} onClick={() => void handleExport(u)}>
+                  <div className="flex shrink-0 flex-wrap gap-1.5 sm:gap-2">
+                    <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[11px] sm:h-8 sm:px-3 sm:text-xs" disabled={exportUserData.isPending} onClick={() => void handleExport(u)}>
                       <Download className="size-3.5" aria-hidden /> Export JSON
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="h-7 px-2.5 text-[11px] sm:h-8 sm:px-3 sm:text-xs"
                       disabled={protectedAccount || u.is_deleted}
                       onClick={() => { setAnonTarget(null); setImpersonateTarget(u); setImpReason(''); }}
                     >
@@ -273,7 +199,7 @@ export default function SystemPrivacyPage() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-45"
+                      className="h-7 border-red-200 px-2.5 text-[11px] text-red-700 hover:bg-red-50 disabled:opacity-45 sm:h-8 sm:px-3 sm:text-xs"
                       disabled={protectedAccount || u.is_anonymized}
                       onClick={() => { setImpersonateTarget(null); setAnonTarget(u); setAnonConfirm(''); setAnonReason(''); }}
                     >
@@ -288,12 +214,117 @@ export default function SystemPrivacyPage() {
       )}
 
       {(data?.last_page ?? 1) > 1 && (
-        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-4 py-3 text-xs shadow-soft">
+        <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white px-3 py-2 text-xs shadow-soft sm:px-4 sm:py-3">
           <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
           <span className="font-semibold text-ink-600 tabular-nums">Page {page} of {data?.last_page}</span>
           <Button type="button" size="sm" variant="outline" disabled={page >= (data?.last_page ?? 1)} onClick={() => setPage((p) => p + 1)}>Next</Button>
         </div>
       )}
+
+      {/* Audited View-As Modal */}
+      <Modal
+        open={impersonateTarget !== null}
+        onClose={() => { setImpersonateTarget(null); setImpReason(''); }}
+        title="Start Audited View As"
+        subtitle={impersonateTarget ? `${impersonateTarget.name} (${impersonateTarget.email})` : undefined}
+        busy={impersonate.isPending}
+        asForm
+        onSubmit={(e) => void handleStartImpersonation(e)}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={impersonate.isPending}
+              onClick={() => { setImpersonateTarget(null); setImpReason(''); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              className="bg-amber-600 text-white hover:bg-amber-700"
+              disabled={impersonate.isPending || impReason.trim().length < 5}
+            >
+              {impersonate.isPending ? 'Starting...' : 'Start View As'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <Eye className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+          <p>
+            Starts a 15-minute audited session. Password changes, account deletion, and System Console access are blocked. Both start and end are recorded in the immutable audit log.
+          </p>
+        </div>
+        <Input
+          required
+          minLength={5}
+          value={impReason}
+          onChange={(e) => setImpReason(e.target.value)}
+          placeholder="Reason (e.g. Verifying customer loyalty stamp bug report)"
+          className="h-10 bg-white text-sm"
+        />
+      </Modal>
+
+      {/* Anonymize Account Modal */}
+      <Modal
+        open={anonTarget !== null}
+        onClose={() => { setAnonTarget(null); setAnonConfirm(''); setAnonReason(''); }}
+        title="Anonymize Account"
+        subtitle={anonTarget ? `${anonTarget.name} (${anonTarget.email})` : undefined}
+        busy={anonymizeUser.isPending}
+        asForm
+        onSubmit={(e) => void handleAnonymize(e)}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={anonymizeUser.isPending}
+              onClick={() => { setAnonTarget(null); setAnonConfirm(''); setAnonReason(''); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              className="bg-red-600 text-white hover:bg-red-700"
+              disabled={anonymizeUser.isPending || anonConfirm.trim() !== 'ANONYMIZE' || anonReason.trim().length < 5}
+            >
+              {anonymizeUser.isPending ? 'Anonymizing...' : 'Confirm Anonymization'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
+          <p>
+            Permanently strips name, email, phone, birthday, address, Google link, push devices, and tokens. Order financial totals remain intact for accounting.
+          </p>
+        </div>
+        <div className="space-y-2.5">
+          <Input
+            required
+            minLength={5}
+            value={anonReason}
+            onChange={(e) => setAnonReason(e.target.value)}
+            placeholder="Reason (e.g. RA 10173 erasure email request)"
+            className="h-10 bg-white text-sm"
+          />
+          <Input
+            required
+            value={anonConfirm}
+            onChange={(e) => setAnonConfirm(e.target.value)}
+            placeholder='Type "ANONYMIZE" to confirm'
+            className="h-10 bg-white text-sm"
+          />
+        </div>
+      </Modal>
     </div>
   );
 }

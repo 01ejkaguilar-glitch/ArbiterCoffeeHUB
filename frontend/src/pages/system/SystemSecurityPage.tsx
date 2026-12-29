@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Lock, RefreshCw, ShieldAlert, Unlock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
+import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useSystemAdvancedMutations, useSystemSecurity } from '@/lib/systemQueries';
 import { errorMessage } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
@@ -40,18 +40,27 @@ export default function SystemSecurityPage() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 sm:items-center sm:gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
-            <ShieldAlert className="size-5 text-brand-green-dark" aria-hidden />
+          <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-black sm:text-lg">
+            <ShieldAlert className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
             Security &amp; Fraud Anomaly Center
           </h2>
-          <p className="text-xs text-ink-500">
+          <p className="text-[11px] text-ink-500 sm:text-xs">
             7-day authentication activity, brute-force hotspots, account lockouts, and 30-day POS / loyalty anomaly flags.
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-          <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Refresh security data"
+          className="size-8 shrink-0 p-0 sm:h-9 sm:w-auto sm:px-3.5"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+        >
+          <RefreshCw className={cn('size-3.5 sm:size-4', isFetching && 'animate-spin')} aria-hidden />
+          <span className="hidden sm:inline">Refresh</span>
         </Button>
       </div>
 
@@ -67,9 +76,9 @@ export default function SystemSecurityPage() {
       )}
 
       {/* 7-day Auth Heatmap */}
-      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-base font-bold">7-Day Sign-In Activity</h3>
+          <h3 className="font-display text-sm font-bold sm:text-base">7-Day Sign-In Activity</h3>
           <div className="flex items-center gap-3 text-[11px] font-semibold">
             <span className="inline-flex items-center gap-1.5 text-brand-green-dark">
               <span className="size-2.5 rounded-full bg-brand-green" /> Succeeded
@@ -80,7 +89,7 @@ export default function SystemSecurityPage() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-7 gap-2 items-end h-36">
+        <div className="mt-3 grid h-28 grid-cols-7 items-end gap-1.5 sm:mt-5 sm:h-36 sm:gap-2">
           {data.auth_heatmap_7d.map((day) => {
             const total = day.succeeded + day.failed;
             const okPct = Math.round((day.succeeded / maxBar) * 100);
@@ -112,9 +121,9 @@ export default function SystemSecurityPage() {
       </section>
 
       {/* Locked Accounts */}
-      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-display text-base font-bold">
+          <h3 className="flex items-center gap-2 font-display text-sm font-bold sm:text-base">
             <Lock className="size-4 text-brand-green-dark" aria-hidden /> Currently Locked Accounts
           </h3>
           <Badge tone={data.locked_accounts.length > 0 ? 'dark' : 'green'}>
@@ -144,13 +153,13 @@ export default function SystemSecurityPage() {
       </section>
 
       {/* Hotspots */}
-      <section className="grid gap-4 md:grid-cols-2">
-        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
-          <h3 className="font-display text-base font-bold">Top Failed IPs (7d)</h3>
+      <section className="grid gap-2.5 sm:gap-4 md:grid-cols-2">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
+          <h3 className="font-display text-sm font-bold sm:text-base">Top Failed IPs (7d)</h3>
           {data.top_failed_ips.length === 0 ? (
-            <p className="mt-3 text-xs text-ink-500">No failed authentication IPs recorded.</p>
+            <p className="mt-2 text-xs text-ink-500 sm:mt-3">No failed authentication IPs recorded.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-ink-100 text-xs">
+            <ul className="mt-2.5 divide-y divide-ink-100 text-xs sm:mt-3">
               {data.top_failed_ips.map((row) => (
                 <li key={row.ip_address} className="flex items-center justify-between py-2">
                   <code className="font-mono text-brand-black">{row.ip_address}</code>
@@ -161,12 +170,12 @@ export default function SystemSecurityPage() {
           )}
         </article>
 
-        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
-          <h3 className="font-display text-base font-bold">Most Targeted Emails (7d)</h3>
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
+          <h3 className="font-display text-sm font-bold sm:text-base">Most Targeted Emails (7d)</h3>
           {data.top_targeted_emails.length === 0 ? (
-            <p className="mt-3 text-xs text-ink-500">No repeated failed targets recorded.</p>
+            <p className="mt-2 text-xs text-ink-500 sm:mt-3">No repeated failed targets recorded.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-ink-100 text-xs">
+            <ul className="mt-2.5 divide-y divide-ink-100 text-xs sm:mt-3">
               {data.top_targeted_emails.map((row) => (
                 <li key={row.email} className="flex items-center justify-between py-2">
                   <span className="truncate font-medium text-brand-black">{row.email}</span>
@@ -179,18 +188,18 @@ export default function SystemSecurityPage() {
       </section>
 
       {/* Fraud Alerts */}
-      <section className="space-y-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-4 sm:rounded-3xl sm:p-5">
+      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-4 sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-display text-base font-bold">
+          <h3 className="flex items-center gap-2 font-display text-sm font-bold sm:text-base">
             <AlertTriangle className="size-4 text-amber-600" aria-hidden /> POS &amp; Loyalty Anomaly Alerts (30d)
           </h3>
-          <span className="text-xs text-ink-500 tabular-nums">
+          <span className="text-[11px] text-ink-500 tabular-nums sm:text-xs">
             {data.fraud_alerts.cancelled_orders_30d} cancelled · {formatPrice(data.fraud_alerts.cancelled_amount_30d)}
           </span>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl bg-ink-50 p-4">
+        <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl bg-ink-50 p-3 sm:p-4">
             <h4 className="text-xs font-bold uppercase tracking-wide text-ink-600">
               Cancelled Orders ≥ ₱600 (Stamp Threshold)
             </h4>
@@ -211,8 +220,8 @@ export default function SystemSecurityPage() {
             )}
           </div>
 
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-ink-50 p-4">
+          <div className="space-y-2.5 sm:space-y-4">
+            <div className="rounded-2xl bg-ink-50 p-3 sm:p-4">
               <h4 className="text-xs font-bold uppercase tracking-wide text-ink-600">Staff Void / Cancellation Spikes</h4>
               {data.fraud_alerts.staff_void_leaders.length === 0 ? (
                 <p className="mt-2 text-xs text-ink-500">No staff accounts with 2+ cancellations.</p>
@@ -221,20 +230,17 @@ export default function SystemSecurityPage() {
                   {data.fraud_alerts.staff_void_leaders.map((s) => (
                     <li key={s.user_id} className="flex items-center justify-between gap-2 py-2">
                       <span className="truncate font-semibold text-brand-black">{s.name}</span>
-                      <span className="shrink-0 text-amber-800 font-bold tabular-nums">{s.void_count} voids · {formatPrice(s.void_amount)}</span>
+                      <span className="shrink-0 font-bold text-amber-800 tabular-nums">{s.void_count} voids · {formatPrice(s.void_amount)}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            <div className="rounded-2xl bg-ink-50 p-4">
+            <div className="rounded-2xl bg-ink-50 p-3 sm:p-4">
               <h4 className="text-xs font-bold uppercase tracking-wide text-ink-600">Rapid Loyalty Stamping (≥ 3 stamps/day)</h4>
               {data.fraud_alerts.rapid_stamp_cards.length === 0 ? (
-                <EmptyState
-                  title="No rapid-stamp flags"
-                  description="Stamp velocity looks normal over the last 30 days."
-                />
+                <p className="mt-2 text-xs text-ink-500">No rapid-stamp flags over the last 30 days.</p>
               ) : (
                 <ul className="mt-2 divide-y divide-ink-200/70 text-xs">
                   {data.fraud_alerts.rapid_stamp_cards.map((c) => (

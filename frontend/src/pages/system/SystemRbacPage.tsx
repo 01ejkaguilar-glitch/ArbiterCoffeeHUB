@@ -99,26 +99,26 @@ export default function SystemRbacPage() {
     <div className="space-y-3 sm:space-y-5">
       {/* Add Permission Bar */}
       <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-3">
           <div>
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
-              <Shield className="size-5 text-brand-green-dark" aria-hidden />
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-black sm:text-lg">
+              <Shield className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
               Spatie Role &amp; Permission Matrix
             </h2>
-            <p className="text-xs text-ink-500">
+            <p className="text-[11px] text-ink-500 sm:text-xs">
               Toggle role permissions live. Every edit is audit-logged and flushes Spatie permission cache automatically.
             </p>
           </div>
 
-          <form onSubmit={(e) => void handleCreatePermission(e)} className="flex gap-2">
+          <form onSubmit={(e) => void handleCreatePermission(e)} className="flex items-center gap-2">
             <Input
               value={newPermName}
               onChange={(e) => setNewPermName(e.target.value)}
               placeholder="e.g. export audit logs"
-              className="h-10 w-48 sm:w-56"
+              className="h-9 flex-1 text-xs sm:h-10 sm:w-56 sm:flex-initial sm:text-sm"
               aria-label="New permission name"
             />
-            <Button type="submit" size="sm" className="h-10 shrink-0" disabled={createPermission.isPending || newPermName.trim().length < 2}>
+            <Button type="submit" size="sm" className="h-9 shrink-0 sm:h-10" disabled={createPermission.isPending || newPermName.trim().length < 2}>
               <Plus className="size-4" aria-hidden />
               Add
             </Button>
@@ -138,7 +138,7 @@ export default function SystemRbacPage() {
       )}
 
       {/* Mobile: Role Switcher + Card */}
-      <div className="space-y-3 lg:hidden">
+      <div className="space-y-2.5 lg:hidden">
         <ScrollStrip fadeFrom="ink-50" contentClassName="pb-1">
           {roles.map((role) => {
             const active = activeMobileRole?.id === role.id;
@@ -149,7 +149,7 @@ export default function SystemRbacPage() {
                 type="button"
                 onClick={() => setActiveRoleId(role.id)}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
                   active ? 'bg-brand-black text-white' : 'bg-white text-ink-700 ring-1 ring-ink-200',
                 )}
               >
@@ -163,13 +163,13 @@ export default function SystemRbacPage() {
 
         {activeMobileRole && (
           <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
-            <div className="flex items-center justify-between gap-2 border-b border-ink-100 pb-3">
+            <div className="flex items-center justify-between gap-2 border-b border-ink-100 pb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-display text-lg font-bold">{activeMobileRole.name}</h3>
+                  <h3 className="font-display text-base font-bold sm:text-lg">{activeMobileRole.name}</h3>
                   {activeMobileRole.locked && <Badge tone="dark"><Lock className="size-3" aria-hidden /> Locked</Badge>}
                 </div>
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-500">
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-500 sm:text-xs">
                   <Users className="size-3" aria-hidden /> {activeMobileRole.users_count} user(s)
                 </p>
               </div>
@@ -196,14 +196,14 @@ export default function SystemRbacPage() {
               )}
             </div>
 
-            <div className="mt-3 divide-y divide-ink-100">
+            <div className="mt-2 divide-y divide-ink-100">
               {permissions.map((perm) => {
                 const checked = activeMobileRole.locked || (drafts[activeMobileRole.id] ?? []).includes(perm.name);
                 return (
                   <label
                     key={perm.id}
                     className={cn(
-                      'flex items-center justify-between py-2.5 text-sm',
+                      'flex items-center justify-between py-2 text-xs sm:text-sm',
                       activeMobileRole.locked ? 'opacity-70' : 'cursor-pointer',
                     )}
                   >
