@@ -39,7 +39,7 @@ export default function SystemSecurityPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
@@ -67,7 +67,7 @@ export default function SystemSecurityPage() {
       )}
 
       {/* 7-day Auth Heatmap */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-base font-bold">7-Day Sign-In Activity</h3>
           <div className="flex items-center gap-3 text-[11px] font-semibold">
@@ -112,7 +112,7 @@ export default function SystemSecurityPage() {
       </section>
 
       {/* Locked Accounts */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-display text-base font-bold">
             <Lock className="size-4 text-brand-green-dark" aria-hidden /> Currently Locked Accounts
@@ -145,7 +145,7 @@ export default function SystemSecurityPage() {
 
       {/* Hotspots */}
       <section className="grid gap-4 md:grid-cols-2">
-        <article className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <h3 className="font-display text-base font-bold">Top Failed IPs (7d)</h3>
           {data.top_failed_ips.length === 0 ? (
             <p className="mt-3 text-xs text-ink-500">No failed authentication IPs recorded.</p>
@@ -161,7 +161,7 @@ export default function SystemSecurityPage() {
           )}
         </article>
 
-        <article className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <h3 className="font-display text-base font-bold">Most Targeted Emails (7d)</h3>
           {data.top_targeted_emails.length === 0 ? (
             <p className="mt-3 text-xs text-ink-500">No repeated failed targets recorded.</p>
@@ -179,7 +179,7 @@ export default function SystemSecurityPage() {
       </section>
 
       {/* Fraud Alerts */}
-      <section className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+      <section className="space-y-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-4 sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-display text-base font-bold">
             <AlertTriangle className="size-4 text-amber-600" aria-hidden /> POS &amp; Loyalty Anomaly Alerts (30d)

@@ -55,7 +55,7 @@ export default function SystemIntegrationsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-brand-black">External Integrations &amp; Test Bench</h2>
@@ -83,7 +83,7 @@ export default function SystemIntegrationsPage() {
       {/* Integration Status Cards */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* Google OAuth */}
-        <article className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
@@ -111,7 +111,7 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Realtime / Broadcasting */}
-        <article className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex size-10 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
@@ -134,7 +134,7 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Web Push */}
-        <article className="flex flex-col justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -180,7 +180,7 @@ export default function SystemIntegrationsPage() {
         </article>
 
         {/* Mail / SMTP */}
-        <article className="flex flex-col justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -225,7 +225,7 @@ export default function SystemIntegrationsPage() {
       </div>
 
       {/* Payment Gateways */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CreditCard className="size-5 text-brand-green-dark" aria-hidden />

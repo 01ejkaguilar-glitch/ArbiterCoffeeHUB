@@ -110,7 +110,7 @@ export default function SystemDiagnosticsPage() {
   return (
     <div className="space-y-4">
       {/* Tab switcher */}
-      <div className="flex flex-wrap gap-2 rounded-3xl border border-ink-100 bg-white p-2 shadow-soft">
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-ink-100 bg-white p-1.5 shadow-soft sm:gap-2 sm:rounded-3xl sm:p-2">
         <button
           type="button"
           onClick={() => setTab('logs')}
@@ -167,7 +167,7 @@ export default function SystemDiagnosticsPage() {
       {/* TAB 1: APP LOGS */}
       {tab === 'logs' && (
         <div className="space-y-3">
-          <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+          <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
             <div className="grid gap-3 sm:grid-cols-[200px_1fr_auto]">
               <Select
                 aria-label="Select log file"
@@ -287,7 +287,7 @@ export default function SystemDiagnosticsPage() {
       {/* TAB 2: FAILED JOBS */}
       {tab === 'jobs' && (
         <div className="space-y-3">
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+          <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:gap-3 sm:rounded-3xl sm:p-4">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="rounded-full bg-ink-100 px-3 py-1 text-xs font-semibold text-ink-700 tabular-nums">
                 Pending: {jobsQuery.data?.pending_jobs_count ?? 0}
@@ -398,12 +398,12 @@ export default function SystemDiagnosticsPage() {
           ) : (
             <>
               <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+                <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Total Media Files</p>
                   <p className="mt-1 font-display text-2xl font-bold tabular-nums">{storageQuery.data.total_files}</p>
                   <p className="text-xs text-ink-500">{formatBytes(storageQuery.data.total_bytes)}</p>
                 </article>
-                <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+                <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Orphaned Files</p>
                   <p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', orphanCount > 0 ? 'text-amber-700' : 'text-brand-green-dark')}>
                     {orphanCount}
@@ -474,7 +474,7 @@ export default function SystemDiagnosticsPage() {
                   description="Every file in managed upload folders is referenced by the database."
                 />
               ) : (
-                <div className="max-h-96 overflow-y-auto rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+                <div className="max-h-96 overflow-y-auto rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
                   <ul className="divide-y divide-ink-100 text-xs">
                     {storageQuery.data.orphans.map((o) => (
                       <li key={o.path} className="flex items-center justify-between gap-3 py-2">

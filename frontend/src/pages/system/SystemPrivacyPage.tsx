@@ -96,7 +96,7 @@ export default function SystemPrivacyPage() {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
+      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
             <FileLock2 className="size-5 text-brand-green-dark" aria-hidden />
@@ -148,7 +148,7 @@ export default function SystemPrivacyPage() {
 
       {/* Inline View-As Form */}
       {impersonateTarget && (
-        <form onSubmit={(e) => void handleStartImpersonation(e)} className="space-y-3 rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-soft">
+        <form onSubmit={(e) => void handleStartImpersonation(e)} className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
           <div className="flex items-start gap-2.5">
             <Eye className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
             <div className="flex-1 space-y-2">
@@ -179,7 +179,7 @@ export default function SystemPrivacyPage() {
 
       {/* Inline Anonymize Form */}
       {anonTarget && (
-        <form onSubmit={(e) => void handleAnonymize(e)} className="space-y-3 rounded-3xl border border-red-300 bg-red-50 p-5 text-red-950 shadow-soft">
+        <form onSubmit={(e) => void handleAnonymize(e)} className="space-y-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-red-950 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-5">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden />
             <div className="flex-1 space-y-2">

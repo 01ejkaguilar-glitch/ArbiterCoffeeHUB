@@ -154,7 +154,7 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-3 sm:space-y-5">
       <Seo title="Inventory Management" path="/manage/workforce/inventory" />
 
       {/* KPI Strip (clickable quick filters) */}

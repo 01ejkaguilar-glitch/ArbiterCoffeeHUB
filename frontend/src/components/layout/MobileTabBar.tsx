@@ -11,7 +11,7 @@ export function MobileTabBar() {
 
   const itemClass = (isActive: boolean) =>
     cn(
-      'flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+      'flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
       isActive ? 'text-brand-green-dark' : 'text-ink-500',
     );
 
@@ -22,8 +22,8 @@ export function MobileTabBar() {
           <NavLink to="/" end className={({ isActive }) => itemClass(isActive)}>
             {({ isActive }) => (
               <>
-                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
-                  <Home className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                <span className={cn('flex h-6 w-10 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
+                  <Home className="size-4.5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
                 </span>
                 Home
               </>
@@ -34,8 +34,8 @@ export function MobileTabBar() {
           <NavLink to="/menu" className={({ isActive }) => itemClass(isActive)}>
             {({ isActive }) => (
               <>
-                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
-                  <Coffee className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                <span className={cn('flex h-6 w-10 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
+                  <Coffee className="size-4.5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
                 </span>
                 Menu
               </>
@@ -47,12 +47,12 @@ export function MobileTabBar() {
             type="button"
             onClick={openDrawer}
             aria-label={`Open cart (${cart.total_items} items)`}
-            className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-500 transition-colors hover:text-brand-green-dark"
+            className="flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-ink-500 transition-colors hover:text-brand-green-dark"
           >
-            <span className="relative flex h-7 w-12 items-center justify-center rounded-full">
-              <ShoppingBag className="size-5" strokeWidth={1.8} aria-hidden />
+            <span className="relative flex h-6 w-10 items-center justify-center rounded-full">
+              <ShoppingBag className="size-4.5" strokeWidth={1.8} aria-hidden />
               {cart.total_items > 0 && (
-                <span className="absolute -top-0.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-green px-1 text-[10px] font-bold text-white">
+                <span className="absolute -top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-green px-1 text-[10px] font-bold text-white">
                   {cart.total_items > 99 ? '99+' : cart.total_items}
                 </span>
               )}
@@ -64,8 +64,8 @@ export function MobileTabBar() {
           <NavLink to="/orders" className={({ isActive }) => itemClass(isActive)}>
             {({ isActive }) => (
               <>
-                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
-                  <Receipt className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                <span className={cn('flex h-6 w-10 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
+                  <Receipt className="size-4.5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
                 </span>
                 Orders
               </>
@@ -77,8 +77,8 @@ export function MobileTabBar() {
             <NavLink to="/account" className={({ isActive }) => itemClass(isActive)}>
               {({ isActive }) => (
                 <>
-                  <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
-                    <User className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                  <span className={cn('flex h-6 w-10 items-center justify-center rounded-full transition-colors', isActive && 'bg-leaf-50')}>
+                    <User className="size-4.5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
                   </span>
                   Account
                 </>
@@ -88,10 +88,10 @@ export function MobileTabBar() {
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-500 transition-colors hover:text-brand-green-dark"
+              className="flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-ink-500 transition-colors hover:text-brand-green-dark"
             >
-              <span className="flex h-7 w-12 items-center justify-center rounded-full">
-                <User className="size-5" strokeWidth={1.8} aria-hidden />
+              <span className="flex h-6 w-10 items-center justify-center rounded-full">
+                <User className="size-4.5" strokeWidth={1.8} aria-hidden />
               </span>
               Sign In
             </button>

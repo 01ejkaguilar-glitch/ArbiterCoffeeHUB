@@ -271,7 +271,7 @@ export default function CheckoutPage() {
           </div>
 
           <form id="checkout-form" onSubmit={handlePlaceOrder} className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-            <div className="space-y-5 lg:col-span-7 lg:space-y-6">
+            <div className="space-y-3.5 lg:col-span-7 lg:space-y-6">
               {!onlineOrderingEnabled && (
                 <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
@@ -288,7 +288,7 @@ export default function CheckoutPage() {
               )}
 
               {/* Order Type */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+              <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
                 <h2 className="font-display text-xl font-bold">1. How would you like your order?</h2>
                 <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
                   {ORDER_TYPE_OPTIONS.map(({ value, label, desc, Icon }) => {
@@ -332,7 +332,7 @@ export default function CheckoutPage() {
 
               {/* Delivery Address */}
               {orderType === 'delivery' && (
-                <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+                <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="font-display text-xl font-bold">Delivery Address (Bongabong)</h2>
                     <Button type="button" variant="outline" size="sm" onClick={() => setShowNewAddress((v) => !v)}>
@@ -443,7 +443,7 @@ export default function CheckoutPage() {
               )}
 
               {/* Timing */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+              <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
                 <div className="flex items-center gap-2">
                   <Clock className="size-5 text-brand-green-dark" aria-hidden />
                   <h2 className="font-display text-xl font-bold">2. Timing</h2>
@@ -486,7 +486,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* Payment Method */}
-              <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+              <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
                 <h2 className="font-display text-xl font-bold">3. Payment Method</h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <button

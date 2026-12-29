@@ -13,11 +13,12 @@ import {
   Timer,
   TrendingUp,
   UserCheck,
-  X,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
+import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import {
@@ -570,13 +571,13 @@ export default function EmployeeSelfServicePage() {
 
       {/* Leave Requests */}
       {showLeave && (
-        <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
             <div>
-              <div className="flex items-center gap-2.5">
-                <h2 className="font-display text-xl font-bold sm:text-2xl">Leave Requests</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-lg font-bold sm:text-2xl">Leave Requests</h2>
                 {leaveCounts.pending > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300 sm:px-2.5 sm:text-[11px]">
                     {leaveCounts.pending} pending
                   </span>
                 )}
@@ -587,117 +588,25 @@ export default function EmployeeSelfServicePage() {
             </div>
             <Button
               size="sm"
-              variant={showLeaveForm ? 'light' : 'primary'}
               onClick={() => {
-                setShowLeaveForm((v) => !v);
+                setShowLeaveForm(true);
                 setLeaveErr(null);
               }}
             >
-              {showLeaveForm ? (
-                <>
-                  <X className="size-4" aria-hidden /> Cancel
-                </>
-              ) : (
-                <>
-                  <Plus className="size-4" aria-hidden /> Request Leave
-                </>
-              )}
+              <Plus className="size-4" aria-hidden /> Request Leave
             </Button>
           </div>
 
           {leaveSuccess && (
             <p
               role="status"
-              className="mt-4 flex items-center gap-2 rounded-xl border border-brand-green/30 bg-brand-green/15 px-4 py-2.5 text-sm text-emerald-200"
+              className="mt-3 flex items-center gap-2 rounded-xl border border-brand-green/30 bg-brand-green/15 px-3.5 py-2 text-xs text-emerald-200 sm:mt-4 sm:px-4 sm:py-2.5 sm:text-sm"
             >
               <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {leaveSuccess}
             </p>
           )}
 
-          {showLeaveForm && (
-            <form
-              onSubmit={handleLeaveSubmit}
-              className="mt-5 space-y-4 rounded-2xl border border-white/15 bg-brand-black p-4 sm:p-5"
-            >
-              {leaveErr && (
-                <p role="alert" className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">
-                  {leaveErr}
-                </p>
-              )}
-
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-white/75">Leave Type</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {LEAVE_TYPES.map((lt) => (
-                    <button
-                      key={lt.id}
-                      type="button"
-                      onClick={() => setLeaveForm((f) => ({ ...f, type: lt.id }))}
-                      className={cn(
-                        'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
-                        leaveForm.type === lt.id
-                          ? 'border-brand-green bg-brand-green text-white'
-                          : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white',
-                      )}
-                    >
-                      {lt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-white/75">Start Date</label>
-                  <input
-                    type="date"
-                    min={todayIso}
-                    value={leaveForm.start_date}
-                    onChange={(e) =>
-                      setLeaveForm((f) => ({
-                        ...f,
-                        start_date: e.target.value,
-                        end_date: f.end_date < e.target.value ? e.target.value : f.end_date,
-                      }))
-                    }
-                    className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-white/75">End Date</label>
-                  <input
-                    type="date"
-                    min={leaveForm.start_date}
-                    value={leaveForm.end_date}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, end_date: e.target.value }))}
-                    className="h-11 w-full rounded-xl border border-white/15 bg-white/5 px-3 text-sm text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-white/75">
-                  Reason ({daySpan(leaveForm.start_date, leaveForm.end_date)}{' '}
-                  {daySpan(leaveForm.start_date, leaveForm.end_date) === 1 ? 'day' : 'days'})
-                </label>
-                <textarea
-                  value={leaveForm.reason}
-                  onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
-                  maxLength={1000}
-                  placeholder="Brief details for your manager..."
-                  className="min-h-24 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white placeholder:text-white/40"
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <Button type="submit" loading={createLeave.isPending} className="w-full sm:w-auto">
-                  <Send className="size-4" aria-hidden /> Submit Request
-                </Button>
-              </div>
-            </form>
-          )}
-
-          <div className="mt-5 space-y-2.5">
+          <div className="mt-3.5 space-y-2 sm:mt-5 sm:space-y-2.5">
             {loadingLeaves ? (
               <Skeleton className="h-24 rounded-2xl bg-white/10" />
             ) : leaves.length === 0 ? (
@@ -737,6 +646,100 @@ export default function EmployeeSelfServicePage() {
           </div>
         </section>
       )}
+
+      <Modal
+        open={showLeaveForm}
+        onClose={() => { setShowLeaveForm(false); setLeaveErr(null); }}
+        title="Request Leave"
+        busy={createLeave.isPending}
+        asForm
+        onSubmit={handleLeaveSubmit}
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={createLeave.isPending} onClick={() => setShowLeaveForm(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={createLeave.isPending}>
+              <Send className="size-3.5" aria-hidden /> Submit Request
+            </Button>
+          </>
+        }
+      >
+        {leaveErr && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">
+            {leaveErr}
+          </p>
+        )}
+
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-ink-700">Leave Type</p>
+          <div className="flex flex-wrap gap-1.5">
+            {LEAVE_TYPES.map((lt) => (
+              <button
+                key={lt.id}
+                type="button"
+                onClick={() => setLeaveForm((f) => ({ ...f, type: lt.id }))}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                  leaveForm.type === lt.id
+                    ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                    : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
+                )}
+              >
+                {lt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Start Date" required>
+            {(p) => (
+              <Input
+                {...p}
+                type="date"
+                min={todayIso}
+                value={leaveForm.start_date}
+                onChange={(e) =>
+                  setLeaveForm((f) => ({
+                    ...f,
+                    start_date: e.target.value,
+                    end_date: f.end_date < e.target.value ? e.target.value : f.end_date,
+                  }))
+                }
+              />
+            )}
+          </Field>
+          <Field label="End Date" required>
+            {(p) => (
+              <Input
+                {...p}
+                type="date"
+                min={leaveForm.start_date}
+                value={leaveForm.end_date}
+                onChange={(e) => setLeaveForm((f) => ({ ...f, end_date: e.target.value }))}
+              />
+            )}
+          </Field>
+        </div>
+
+        <Field
+          label={`Reason (${daySpan(leaveForm.start_date, leaveForm.end_date)} ${daySpan(leaveForm.start_date, leaveForm.end_date) === 1 ? 'day' : 'days'})`}
+          required
+        >
+          {(p) => (
+            <Textarea
+              {...p}
+              required
+              maxLength={1000}
+              value={leaveForm.reason}
+              onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
+              placeholder="Brief details for your manager..."
+            />
+          )}
+        </Field>
+      </Modal>
     </div>
   );
 }

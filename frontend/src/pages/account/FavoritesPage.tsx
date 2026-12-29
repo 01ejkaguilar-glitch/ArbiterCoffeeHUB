@@ -101,13 +101,13 @@ export default function FavoritesPage() {
             />
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-5 xl:grid-cols-3">
             {filtered.map(({ id, product }) => {
               const justAdded = addedId === product.id;
               return (
                 <article
                   key={id}
-                  className="group flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all hover:border-brand-green/30 hover:shadow-lift"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden">
                     <Link to={`/menu/${product.id}`} className="block h-full w-full">

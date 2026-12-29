@@ -153,15 +153,15 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       <Seo title="Profile & Security" path="/account/profile" />
 
       {/* Profile Header Summary */}
-      <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
+      <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+          <div className="flex items-center gap-3 sm:gap-4">
             <div className="relative shrink-0">
-              <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-brand-green-dark to-brand-green font-display text-2xl font-bold text-white shadow-soft">
+              <div className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-brand-green-dark to-brand-green font-display text-xl font-bold text-white shadow-soft sm:size-20 sm:text-2xl">
                 {avatar ? (
                   <img
                     src={avatar}
@@ -192,7 +192,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="min-w-0">
-              <h2 className="truncate font-display text-2xl font-bold text-brand-black">
+              <h2 className="truncate font-display text-lg font-bold text-brand-black sm:text-2xl">
                 {profile?.name ?? 'Member'}
               </h2>
               {profile?.email && (

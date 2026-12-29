@@ -117,11 +117,11 @@ export default function ShiftSchedulerPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <Seo title="Weekly Shift Scheduler" path="/manage/workforce/shifts" />
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-3xl border border-ink-100 bg-white p-3 shadow-soft sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:gap-2.5 sm:rounded-3xl sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-full border border-ink-200 bg-ink-50 p-1">
             <button
@@ -260,7 +260,7 @@ export default function ShiftSchedulerPage() {
               const label = new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'short', day: 'numeric' }).format(activeMobileDay);
               const shifts = schedule[iso] ?? schedule[`${iso} 00:00:00`] ?? [];
               return (
-                <section className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+                <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
                   <div className="flex items-center justify-between border-b border-ink-100 pb-3">
                     <div>
                       <h3 className="font-display text-base font-bold text-brand-black">{label}</h3>

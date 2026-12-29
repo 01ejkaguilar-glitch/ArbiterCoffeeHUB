@@ -112,11 +112,11 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-3 sm:space-y-5">
       <Seo title="Users" path="/manage/admin/users" />
 
       {/* Toolbar */}
-      <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-3.5 shadow-soft sm:p-4">
+      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-1.5 rounded-full bg-ink-100 p-1 self-start">
             {(['active', 'inactive'] as const).map((s) => (

@@ -129,7 +129,7 @@ export function Header() {
           transparent ? 'bg-transparent' : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
         )}
       >
-      <div className="container-page flex h-16 items-center justify-between gap-3 lg:h-20 xl:gap-4">
+      <div className="container-page flex h-14 items-center justify-between gap-2 lg:h-20 lg:gap-3 xl:gap-4">
         <div className="shrink-0">
           <Logo variant={transparent ? 'white' : 'color'} />
         </div>
@@ -317,12 +317,12 @@ export function Header() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className={cn('flex size-11 items-center justify-center rounded-full lg:hidden', transparent ? 'text-white hover:bg-white/10' : 'text-brand-black hover:bg-ink-100')}
+            className={cn('flex size-9 items-center justify-center rounded-full lg:hidden', transparent ? 'text-white hover:bg-white/10' : 'text-brand-black hover:bg-ink-100')}
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
           >
-            {open ? <X className="size-6" /> : <Menu className="size-6" />}
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
       </div>
@@ -332,12 +332,12 @@ export function Header() {
         <>
           <div
             onClick={() => setOpen(false)}
-            className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] z-40 bg-brand-black/35 backdrop-blur-[2px] transition-opacity lg:hidden"
+            className="fixed inset-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-40 bg-brand-black/35 backdrop-blur-[2px] transition-opacity lg:hidden"
             aria-hidden
           />
           <div
             id="mobile-menu"
-            className="fixed inset-x-3 top-[calc(4.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] animate-fade-up overflow-y-auto rounded-3xl border border-ink-100 bg-white p-4 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] lg:hidden"
+            className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] animate-fade-up overflow-y-auto rounded-2xl border border-ink-100 bg-white p-3.5 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] sm:rounded-3xl sm:p-4 lg:hidden"
           >
               <nav aria-label="Mobile" className="space-y-3">
                 {/* Top row: status + compact Call pill */}

@@ -149,11 +149,11 @@ export default function WorkforceTeamPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <Seo title="Team & Approvals" path="/manage/workforce/team" />
 
       {/* Segmented Tab Strip */}
-      <div className="rounded-3xl border border-ink-100 bg-white p-2 shadow-soft">
+      <div className="rounded-2xl border border-ink-100 bg-white p-1.5 shadow-soft sm:rounded-3xl sm:p-2">
         <ScrollStrip fadeFrom="white">
           {(
             [

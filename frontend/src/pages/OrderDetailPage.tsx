@@ -102,9 +102,9 @@ export default function OrderDetailPage() {
   };
 
   return (
-    <section className="pt-24 pb-20 lg:pt-36">
+    <section className="pt-18 pb-18 lg:pt-32 lg:pb-20">
       <Seo title={`Order ${order.order_number}`} path={`/orders/${order.id}`} />
-      <div className="container-page max-w-4xl space-y-5 sm:space-y-6">
+      <div className="container-page max-w-4xl space-y-3.5 sm:space-y-6">
         <Link
           to="/orders"
           className="inline-flex min-h-10 items-center gap-2 rounded-full px-1 text-sm font-semibold text-ink-700 hover:text-brand-green-dark"
@@ -113,7 +113,7 @@ export default function OrderDetailPage() {
         </Link>
 
         {justPlaced && (
-          <div className="flex items-start gap-3 rounded-3xl border border-brand-green/30 bg-leaf-50 p-4 text-brand-green-dark sm:p-5">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-brand-green/30 bg-leaf-50 p-3.5 text-brand-green-dark sm:gap-3 sm:rounded-3xl sm:p-5">
             <CheckCircle2 className="mt-0.5 size-6 shrink-0" aria-hidden />
             <div>
               <h2 className="font-display text-lg font-bold sm:text-xl">Order received!</h2>

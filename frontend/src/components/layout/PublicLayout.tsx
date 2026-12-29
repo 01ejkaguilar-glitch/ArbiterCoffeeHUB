@@ -35,8 +35,8 @@ function MaintenanceBanner() {
       role="status"
       aria-live="polite"
       className={cn(
-        'border-b px-4 py-2 text-center text-xs font-semibold sm:text-sm',
-        isHome ? 'relative z-30 mt-16 lg:mt-20' : 'mt-16 lg:mt-20',
+        'border-b px-3 py-1.5 text-center text-xs font-semibold sm:px-4 sm:py-2 sm:text-sm',
+        isHome ? 'relative z-30 mt-14 lg:mt-20' : 'mt-14 lg:mt-20',
         BANNER_STYLES[tone],
       )}
     >
@@ -86,7 +86,7 @@ function DeferredOverlays() {
 
 function PageFallback() {
   return (
-    <div className="container-page space-y-6 pt-32 pb-20" aria-busy="true" aria-label="Loading page">
+    <div className="container-page space-y-4 pt-20 pb-14 sm:space-y-6 sm:pt-32 sm:pb-20" aria-busy="true" aria-label="Loading page">
       <Skeleton className="h-10 w-1/2" />
       <Skeleton className="h-5 w-2/3" />
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

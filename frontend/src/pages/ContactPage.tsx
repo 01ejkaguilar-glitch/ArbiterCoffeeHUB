@@ -71,7 +71,7 @@ function QuickFeedbackCard() {
 
   if (sent) {
     return (
-      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-8">
+      <div className="rounded-2xl border border-brand-green/30 bg-leaf-50 p-4 sm:rounded-3xl sm:p-8">
         <div className="flex items-center gap-3 text-brand-green-dark">
           <CheckCircle2 className="size-6 shrink-0" />
           <h3 className="font-display text-xl font-bold">Thank you for your feedback!</h3>
@@ -94,11 +94,11 @@ function QuickFeedbackCard() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8">
-      <h3 className="font-display text-xl font-bold">Quick Feedback</h3>
-      <p className="mt-1 text-sm text-ink-500">How was your recent visit or order?</p>
+    <form onSubmit={handleSubmit} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
+      <h3 className="font-display text-lg font-bold sm:text-xl">Quick Feedback</h3>
+      <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">How was your recent visit or order?</p>
 
-      <div className="mt-4 flex items-center gap-1" role="group" aria-label="Star rating">
+      <div className="mt-3 flex items-center gap-0.5 sm:mt-4 sm:gap-1" role="group" aria-label="Star rating">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
@@ -106,11 +106,11 @@ function QuickFeedbackCard() {
             onClick={() => setRating(star)}
             aria-label={`Rate ${star} out of 5`}
             aria-pressed={rating === star}
-            className="flex size-11 items-center justify-center rounded-full transition-transform hover:scale-110 active:scale-95"
+            className="flex size-9 items-center justify-center rounded-full transition-transform hover:scale-110 active:scale-95 sm:size-11"
           >
             <Star
               className={cn(
-                'size-7 transition-colors',
+                'size-6 transition-colors sm:size-7',
                 star <= rating ? 'fill-amber-400 text-amber-400' : 'text-ink-300',
               )}
             />

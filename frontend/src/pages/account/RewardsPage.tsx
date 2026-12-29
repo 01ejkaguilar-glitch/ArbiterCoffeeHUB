@@ -186,7 +186,7 @@ export default function RewardsPage() {
 
   if (isLoading || !data) {
     return (
-      <div className="min-w-0 space-y-4 sm:space-y-5">
+      <div className="min-w-0 space-y-3 sm:space-y-5">
         <Skeleton className="h-80 rounded-3xl" />
         <div className="grid gap-3 sm:grid-cols-2">
           <Skeleton className="h-36 rounded-3xl" />
@@ -219,7 +219,7 @@ export default function RewardsPage() {
         : `${card.max_stamps - card.stamps_count} more stamp${card.max_stamps - card.stamps_count === 1 ? '' : 's'} to unlock a Free Coffee`;
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-3 sm:space-y-5">
       <Seo title="Loyalty Card" path="/account/rewards" />
 
       {/* Flagship Interactive 10-Stamp Digital Loyalty Card */}

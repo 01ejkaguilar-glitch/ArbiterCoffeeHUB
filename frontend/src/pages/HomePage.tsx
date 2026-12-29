@@ -50,25 +50,25 @@ function Hero() {
         </svg>
       </div>
 
-      <div className="container-page grid min-h-[88svh] items-center gap-10 pt-24 pb-24 sm:min-h-svh sm:gap-12 sm:pt-28 lg:grid-cols-12 lg:pt-32">
+      <div className="container-page grid items-center gap-6 pt-20 pb-16 sm:min-h-svh sm:gap-12 sm:pt-28 sm:pb-24 lg:grid-cols-12 lg:pt-32">
         <div className="lg:col-span-7">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <OpenStatusBadge variant="glass" />
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-semibold text-white/85 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/85 backdrop-blur-xs sm:px-3 sm:text-xs">
               <Sparkles className="size-3.5 text-emerald-300" aria-hidden />
               Bongabong, Oriental Mindoro
             </span>
           </div>
 
-          <h1 className="mt-5 text-4xl leading-[1.05] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">
+          <h1 className="mt-3.5 text-3xl leading-[1.08] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">
             Be an <span className="italic text-emerald-400">Arbiter</span> of Coffee.
           </h1>
 
-          <p className="mt-5 max-w-xl text-base text-white/85 sm:mt-6 sm:text-xl">
+          <p className="mt-3 max-w-xl text-sm text-white/85 sm:mt-6 sm:text-xl">
             Hand-crafted espresso, single-origin brews and good food in the heart of Bongabong. Dine in, take out, or have it delivered to your door.
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:gap-3">
             <ButtonLink to="/menu" size="lg">
               Explore the Menu <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
@@ -82,7 +82,7 @@ function Hero() {
             </ButtonLink>
           </div>
 
-          <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6 sm:mt-12 sm:gap-6 sm:pt-8">
+          <dl className="mt-6 grid max-w-lg grid-cols-3 gap-3 border-t border-white/10 pt-4 sm:mt-12 sm:gap-6 sm:pt-8">
             {[
               ['6', 'Days a week'],
               ['12h', 'Daily service'],
@@ -90,8 +90,8 @@ function Hero() {
             ].map(([n, l]) => (
               <div key={l}>
                 <dt className="sr-only">{l}</dt>
-                <dd className="font-display text-2xl font-bold text-white tabular-nums sm:text-3xl">{n}</dd>
-                <dd className="mt-1 text-xs text-white/80 sm:text-sm">{l}</dd>
+                <dd className="font-display text-xl font-bold text-white tabular-nums sm:text-3xl">{n}</dd>
+                <dd className="mt-0.5 text-[11px] text-white/80 sm:mt-1 sm:text-sm">{l}</dd>
               </div>
             ))}
           </dl>
@@ -133,18 +133,18 @@ function ServiceModes() {
     { Icon: Bike, title: 'Delivery', text: 'Craving coffee at home? Delivered around Bongabong, hot or iced.' },
   ];
   return (
-    <section className="relative z-10 -mt-12">
+    <section className="relative z-10 -mt-8 sm:-mt-12">
       <div className="container-page">
         <h2 className="sr-only">How to order</h2>
-        <div className="grid gap-3 rounded-3xl bg-white p-3.5 shadow-lift ring-1 ring-ink-100 sm:gap-4 sm:p-6 md:grid-cols-3">
+        <div className="grid gap-1.5 rounded-2xl bg-white p-2.5 shadow-lift ring-1 ring-ink-100 sm:gap-4 sm:rounded-3xl sm:p-6 md:grid-cols-3">
           {modes.map(({ Icon, title, text }) => (
-            <div key={title} className="flex gap-3.5 rounded-2xl p-3.5 transition-colors hover:bg-leaf-50 sm:gap-4 sm:p-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-green-dark text-white sm:size-12">
-                <Icon className="size-5" aria-hidden />
+            <div key={title} className="flex gap-2.5 rounded-xl p-2.5 transition-colors hover:bg-leaf-50 sm:gap-4 sm:rounded-2xl sm:p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white sm:size-12 sm:rounded-2xl">
+                <Icon className="size-4.5 sm:size-5" aria-hidden />
               </span>
               <div>
-                <h3 className="font-sans text-base font-bold">{title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-ink-500 sm:text-sm">{text}</p>
+                <h3 className="font-sans text-sm font-bold sm:text-base">{title}</h3>
+                <p className="mt-0.5 text-xs leading-snug text-ink-500 sm:mt-1 sm:text-sm sm:leading-relaxed">{text}</p>
               </div>
             </div>
           ))}
@@ -156,13 +156,13 @@ function ServiceModes() {
 
 function LoyaltyBanner() {
   return (
-    <section className="pt-10 sm:pt-14">
+    <section className="pt-6 sm:pt-14">
       <div className="container-page">
-        <div className="relative overflow-hidden rounded-3xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-5 shadow-soft sm:p-8">
-          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-            <div className="flex items-start gap-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-green-dark text-white shadow-soft sm:size-14">
-                <Gift className="size-6" aria-hidden />
+        <div className="relative overflow-hidden rounded-2xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
+          <div className="flex flex-col justify-between gap-3 sm:gap-5 md:flex-row md:items-center">
+            <div className="flex items-start gap-3 sm:gap-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white shadow-soft sm:size-14 sm:rounded-2xl">
+                <Gift className="size-5 sm:size-6" aria-hidden />
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -467,7 +467,7 @@ function FeaturedBeans() {
 function Story() {
   return (
     <section className="section overflow-hidden">
-      <div className="container-page grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+      <div className="container-page grid items-center gap-6 lg:grid-cols-2 lg:gap-20">
         <div className="relative pb-6">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <SmartImage
@@ -560,7 +560,7 @@ function LatestNews() {
                     className="aspect-video w-full transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <div className="p-5 sm:p-6">
+                <div className="p-3.5 sm:p-6">
                   <div className="flex items-center gap-3 text-xs">
                     <Badge className="capitalize">{a.category}</Badge>
                     <span className="text-ink-500">{formatDate(a.published_at ?? a.created_at)}</span>
@@ -585,29 +585,29 @@ function VisitCta() {
   return (
     <section className="section">
       <div className="container-page">
-        <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-brand-green-dark via-[#0a4a27] to-brand-black text-white sm:rounded-4xl">
+        <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-[#0a4a27] to-brand-black text-white sm:rounded-4xl">
           <div aria-hidden className="absolute -top-20 -right-20 size-80 rounded-full bg-brand-green opacity-40 blur-3xl" />
-          <div className="relative grid gap-8 p-6 sm:gap-10 sm:p-12 lg:grid-cols-2 lg:p-16">
+          <div className="relative grid gap-5 p-4 sm:gap-10 sm:p-12 lg:grid-cols-2 lg:p-16">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/85">Come say hi</p>
-              <h2 className="mt-3 text-3xl font-bold sm:text-4xl lg:text-5xl">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/85 sm:text-xs">Come say hi</p>
+              <h2 className="mt-2 text-2xl font-bold sm:mt-3 sm:text-4xl lg:text-5xl">
                 Your next favorite cup is waiting.
               </h2>
-              <div className="mt-7 space-y-4 sm:mt-8 sm:space-y-5">
-                <p className="flex gap-3 text-sm sm:text-base">
-                  <MapPin className="mt-0.5 size-5 shrink-0 text-emerald-300" />
+              <div className="mt-4 space-y-2.5 sm:mt-8 sm:space-y-5">
+                <p className="flex gap-2.5 text-xs sm:gap-3 sm:text-base">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-emerald-300 sm:size-5" />
                   <span className="text-white/85">{formatAddress(contact.address)}</span>
                 </p>
                 {summarizeHours(hours).map((r) => (
-                  <p key={r.days} className="flex gap-3 text-sm sm:text-base">
-                    <Clock className="mt-0.5 size-5 shrink-0 text-emerald-300" />
+                  <p key={r.days} className="flex gap-2.5 text-xs sm:gap-3 sm:text-base">
+                    <Clock className="mt-0.5 size-4 shrink-0 text-emerald-300 sm:size-5" />
                     <span>
                       <strong>{r.days}:</strong> <span className="text-white/85">{r.time}</span>
                     </span>
                   </p>
                 ))}
               </div>
-              <div className="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:flex-wrap">
+              <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-10 sm:flex sm:flex-wrap sm:gap-3">
                 <a
                   href={mapsDirectionsUrl(contact.map_coordinates)}
                   target="_blank"
@@ -628,10 +628,10 @@ function VisitCta() {
                 </Link>
               </div>
             </div>
-            <div className="flex flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-brand-black/25 p-6 backdrop-blur sm:gap-8 sm:p-8">
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-brand-black/25 p-4 backdrop-blur sm:gap-8 sm:rounded-3xl sm:p-8">
               <div>
-                <h3 className="font-display text-2xl font-bold">Follow the brew</h3>
-                <p className="mt-2 text-sm text-white/85 sm:text-base">
+                <h3 className="font-display text-lg font-bold sm:text-2xl">Follow the brew</h3>
+                <p className="mt-1.5 text-xs text-white/85 sm:mt-2 sm:text-base">
                   New drinks, promos and behind-the-bar moments — follow @arbitercoffee.ph.
                 </p>
               </div>

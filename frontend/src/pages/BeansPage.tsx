@@ -48,16 +48,16 @@ export default function BeansPage() {
         title="Beans with a story"
         description="From Philippine highlands to celebrated global origins — discover the roasts behind your cup."
       >
-        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center">
+        <div className="mt-4 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-3">
           <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/60 sm:left-4 sm:size-5" aria-hidden />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by origin, tasting note, or process..."
               aria-label="Search coffee beans"
-              className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:text-base"
+              className="h-10 w-full rounded-full border border-white/20 bg-white/10 pr-9 pl-10 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:h-12 sm:pr-10 sm:pl-11 sm:text-base"
             />
             {search && (
               <button
@@ -79,18 +79,18 @@ export default function BeansPage() {
         </div>
       </PageHero>
 
-      <section className="section pt-8 sm:pt-12">
+      <section className="section pt-5 sm:pt-12">
         <div className="container-page">
           {originCounts.length > 0 && (
-            <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-              <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter by origin country" className="min-w-0 flex-1" contentClassName="gap-2 pb-1">
+            <div className="mb-4 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter by origin country" className="min-w-0 flex-1" contentClassName="gap-1.5 pb-1 sm:gap-2">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={origin === 'all'}
                   onClick={() => setOrigin('all')}
                   className={cn(
-                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                    'inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                     origin === 'all'
                       ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
                       : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
@@ -114,7 +114,7 @@ export default function BeansPage() {
                     aria-selected={origin === country}
                     onClick={() => setOrigin(country)}
                     className={cn(
-                      'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                      'inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                       origin === country
                         ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
                         : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
@@ -172,7 +172,7 @@ export default function BeansPage() {
             />
           )}
 
-          <div className="mt-14 flex flex-col items-start justify-between gap-6 rounded-3xl bg-linear-to-br from-brand-black via-brand-black to-brand-green-dark p-6 text-white shadow-soft sm:mt-16 sm:flex-row sm:items-center sm:p-10">
+          <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-black via-brand-black to-brand-green-dark p-4 text-white shadow-soft sm:mt-16 sm:flex-row sm:items-center sm:gap-6 sm:rounded-3xl sm:p-10">
             <div>
               <p className="eyebrow text-emerald-300">Learn the craft</p>
               <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">

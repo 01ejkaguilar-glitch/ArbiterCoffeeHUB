@@ -106,9 +106,9 @@ export default function NewsPage() {
         </div>
       </PageHero>
 
-      <section className="section pt-8 sm:pt-12">
+      <section className="section pt-5 sm:pt-12">
         <div className="container-page">
-          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter updates" className="mb-6 sm:mb-8" contentClassName="gap-2 pb-2">
+          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter updates" className="mb-4 sm:mb-8" contentClassName="gap-1.5 pb-1.5 sm:gap-2 sm:pb-2">
             {CATEGORIES.map((c) => {
               const count = counts[c.value] ?? 0;
               const isSelected = category === c.value;
@@ -152,7 +152,7 @@ export default function NewsPage() {
                 <article
                   key={item.id}
                   onClick={() => setActive(item)}
-                  className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift"
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
                 >
                   <div className="overflow-hidden">
                     <SmartImage
@@ -163,7 +163,7 @@ export default function NewsPage() {
                       className="aspect-[16/9] w-full transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>
-                  <div className="flex flex-1 flex-col p-5 sm:p-6">
+                  <div className="flex flex-1 flex-col p-3.5 sm:p-6">
                     <div className="flex items-center gap-3 text-xs">
                       <Badge className="capitalize">{item.category}</Badge>
                       <span className="text-ink-500">{formatDate(item.published_at ?? item.created_at)}</span>
@@ -230,7 +230,7 @@ export default function NewsPage() {
               label={active.category}
               className="aspect-[16/9] w-full"
             />
-            <div className="p-5 sm:p-8">
+            <div className="p-4 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 text-xs">
                   <Badge className="capitalize">{active.category}</Badge>

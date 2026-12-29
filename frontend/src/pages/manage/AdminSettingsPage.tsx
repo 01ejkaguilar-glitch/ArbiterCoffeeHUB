@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, Copy, KeyRound, MapPin, Save, Trash2 } from 'lucid
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge } from '@/components/ui/primitives';
 import { useContactInfo, useOperatingHours } from '@/lib/queries';
 import { useSystemConfigs } from '@/lib/manageQueries';
@@ -80,42 +81,44 @@ export default function AdminSettingsPage() {
       <Seo title="System Settings" path="/manage/admin/settings" />
 
       {/* Tab Bar */}
-      <div className="flex flex-wrap gap-2 rounded-3xl border border-ink-100 bg-white p-2 shadow-soft">
-        <button
-          type="button"
-          onClick={() => setTab('contact')}
-          className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
-            tab === 'contact' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-          )}
-        >
-          <MapPin className="size-4" aria-hidden /> Contact &amp; Socials
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('hours')}
-          className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
-            tab === 'hours' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-          )}
-        >
-          <Clock className="size-4" aria-hidden /> Operating Hours
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('keys')}
-          className={cn(
-            'inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
-            tab === 'keys' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-          )}
-        >
-          <KeyRound className="size-4" aria-hidden /> Config Keys
-          {configs.length > 0 && (
-            <span className="rounded-full bg-ink-200 px-1.5 py-0.5 text-[10px] font-bold text-ink-800 tabular-nums">
-              {configs.length}
-            </span>
-          )}
-        </button>
+      <div className="rounded-2xl border border-ink-100 bg-white p-1.5 shadow-soft sm:rounded-3xl sm:p-2">
+        <ScrollStrip fadeFrom="white" contentClassName="gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('contact')}
+            className={cn(
+              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
+              tab === 'contact' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
+            )}
+          >
+            <MapPin className="size-3.5 sm:size-4" aria-hidden /> Contact &amp; Socials
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('hours')}
+            className={cn(
+              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
+              tab === 'hours' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
+            )}
+          >
+            <Clock className="size-3.5 sm:size-4" aria-hidden /> Operating Hours
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('keys')}
+            className={cn(
+              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
+              tab === 'keys' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
+            )}
+          >
+            <KeyRound className="size-3.5 sm:size-4" aria-hidden /> Config Keys
+            {configs.length > 0 && (
+              <span className="rounded-full bg-ink-200 px-1.5 py-0.5 text-[10px] font-bold text-ink-800 tabular-nums">
+                {configs.length}
+              </span>
+            )}
+          </button>
+        </ScrollStrip>
       </div>
 
       {msg && (
@@ -132,14 +135,14 @@ export default function AdminSettingsPage() {
             e.preventDefault();
             void saveConfig('contact_info', contact, 'Public contact, address, map coordinates, and social links');
           }}
-          className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6"
+          className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6"
         >
           <div>
-            <h2 className="font-display text-xl font-bold sm:text-2xl">Contact, Address &amp; Socials</h2>
+            <h2 className="font-display text-lg font-bold sm:text-2xl">Contact, Address &amp; Socials</h2>
             <p className="text-xs text-ink-500">Updates feed the public Header, Footer, and Visit Us page immediately.</p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             <Field label="Phone">
               {(p) => <Input {...p} value={contact.phone} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} />}
             </Field>
@@ -237,7 +240,7 @@ export default function AdminSettingsPage() {
             e.preventDefault();
             void saveConfig('operating_hours', hours, 'Weekly cafe operating hours');
           }}
-          className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6"
+          className="space-y-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-4 sm:rounded-3xl sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -249,22 +252,44 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2 sm:space-y-2.5">
             {DAY_ORDER.map((day) => {
               const slot = hours[day];
               return (
                 <div
                   key={day}
                   className={cn(
-                    'flex flex-col gap-3 rounded-2xl border p-3.5 transition-colors sm:grid sm:grid-cols-[140px_110px_1fr_1fr] sm:items-center',
+                    'flex flex-col gap-2 rounded-2xl border p-2.5 transition-colors sm:grid sm:grid-cols-[140px_110px_1fr_1fr] sm:items-center sm:gap-3 sm:p-3.5',
                     slot.is_open ? 'border-ink-100 bg-ink-50/60' : 'border-dashed border-ink-200 bg-white opacity-75',
                   )}
                 >
-                  <div className="flex items-center justify-between sm:block">
-                    <span className="font-semibold text-brand-black">{DAY_LABEL[day]}</span>
-                    <Badge tone={slot.is_open ? 'green' : 'muted'} className="sm:hidden">
-                      {slot.is_open ? 'Open' : 'Closed'}
-                    </Badge>
+                  <div className="flex items-center justify-between gap-2 sm:block">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-brand-black sm:text-base">{DAY_LABEL[day]}</span>
+                      <Badge tone={slot.is_open ? 'green' : 'muted'} className="px-2 py-0.5 text-[10px] sm:hidden">
+                        {slot.is_open ? 'Open' : 'Closed'}
+                      </Badge>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={slot.is_open}
+                      aria-label={`Toggle ${DAY_LABEL[day]} open`}
+                      onClick={() =>
+                        setHours((h) => ({ ...h, [day]: { ...h[day], is_open: !h[day].is_open } }))
+                      }
+                      className={cn(
+                        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:hidden',
+                        slot.is_open ? 'bg-brand-green-dark' : 'bg-ink-300',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-block size-4.5 transform rounded-full bg-white shadow transition',
+                          slot.is_open ? 'translate-x-5.5' : 'translate-x-1',
+                        )}
+                      />
+                    </button>
                   </div>
 
                   <button
@@ -276,7 +301,7 @@ export default function AdminSettingsPage() {
                       setHours((h) => ({ ...h, [day]: { ...h[day], is_open: !h[day].is_open } }))
                     }
                     className={cn(
-                      'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                      'relative hidden h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:inline-flex',
                       slot.is_open ? 'bg-brand-green-dark' : 'bg-ink-300',
                     )}
                   >
@@ -288,14 +313,14 @@ export default function AdminSettingsPage() {
                     />
                   </button>
 
-                  <div className="grid grid-cols-2 gap-2 sm:contents">
+                  <div className={cn('grid-cols-2 gap-2 sm:contents', slot.is_open ? 'grid' : 'hidden')}>
                     <Input
                       type="time"
                       disabled={!slot.is_open}
                       aria-label={`${DAY_LABEL[day]} opening time`}
                       value={slot.open}
                       onChange={(e) => setHours((h) => ({ ...h, [day]: { ...h[day], open: e.target.value } }))}
-                      className="h-10"
+                      className="h-9 sm:h-10"
                     />
                     <Input
                       type="time"
@@ -303,7 +328,7 @@ export default function AdminSettingsPage() {
                       aria-label={`${DAY_LABEL[day]} closing time`}
                       value={slot.close}
                       onChange={(e) => setHours((h) => ({ ...h, [day]: { ...h[day], close: e.target.value } }))}
-                      className="h-10"
+                      className="h-9 sm:h-10"
                     />
                   </div>
                 </div>
@@ -321,16 +346,16 @@ export default function AdminSettingsPage() {
 
       {/* Stored Config Keys */}
       {tab === 'keys' && (
-        <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-          <h2 className="font-display text-xl font-bold">Stored Configuration Keys</h2>
+        <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+          <h2 className="font-display text-lg font-bold sm:text-xl">Stored Configuration Keys</h2>
           <p className="mt-0.5 text-xs text-ink-500">Raw JSON records managed in the `system_configs` table.</p>
 
           {configs.length === 0 ? (
-            <p className="mt-4 rounded-2xl bg-ink-50 p-6 text-center text-sm text-ink-500">No configuration keys stored yet.</p>
+            <p className="mt-3 rounded-2xl bg-ink-50 p-5 text-center text-sm text-ink-500 sm:mt-4 sm:p-6">No configuration keys stored yet.</p>
           ) : (
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-1.5 sm:mt-4 sm:space-y-2">
               {configs.map((c) => (
-                <div key={c.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ink-50 px-4 py-3 text-sm">
+                <div key={c.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-3 py-2 text-xs sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm">
                   <div className="min-w-0">
                     <span className="break-all font-mono font-semibold text-brand-black">{c.key}</span>
                     {c.description && <p className="text-xs text-ink-500">{c.description}</p>}

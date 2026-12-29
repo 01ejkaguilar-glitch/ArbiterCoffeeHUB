@@ -97,7 +97,7 @@ function BaristaTrainingForm() {
 
   if (done) {
     return (
-      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
+      <div className="rounded-2xl border border-brand-green/30 bg-leaf-50 p-4 sm:rounded-3xl sm:p-10">
         <CheckCircle2 className="size-12 text-brand-green-dark" />
         <h2 className="mt-4 font-display text-3xl font-bold">Training inquiry submitted!</h2>
         <p className="mt-3 text-ink-700">
@@ -112,7 +112,7 @@ function BaristaTrainingForm() {
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
+      className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-8"
     >
       <div>
         <h2 className="font-display text-2xl font-bold">Barista Training Inquiry</h2>
@@ -244,7 +244,7 @@ function ArbiterExpressForm() {
 
   if (done) {
     return (
-      <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
+      <div className="rounded-2xl border border-brand-green/30 bg-leaf-50 p-4 sm:rounded-3xl sm:p-10">
         <CheckCircle2 className="size-12 text-brand-green-dark" />
         <h2 className="mt-4 font-display text-3xl font-bold">Arbiter Express inquiry received!</h2>
         <p className="mt-3 text-ink-700">
@@ -259,7 +259,7 @@ function ArbiterExpressForm() {
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
+      className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-8"
     >
       <div>
         <h2 className="font-display text-2xl font-bold">Arbiter Express — Mobile Coffee Bar</h2>

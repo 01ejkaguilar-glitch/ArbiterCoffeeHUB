@@ -182,7 +182,7 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-3 sm:space-y-6">
       <Seo title="Admin Analytics" path="/manage/admin" />
 
       {/* Live Status & Control Toolbar */}
@@ -282,7 +282,7 @@ export default function AdminDashboardPage() {
             {/* Hero KPI */}
             <motion.div
               {...cardMotion(0)}
-              className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-4 text-white shadow-soft sm:col-span-1 sm:rounded-3xl sm:p-5"
+              className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3.5 text-white shadow-soft sm:col-span-1 sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -306,7 +306,7 @@ export default function AdminDashboardPage() {
             {/* Period Revenue */}
             <motion.div
               {...cardMotion(0.05)}
-              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
+              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
@@ -327,7 +327,7 @@ export default function AdminDashboardPage() {
             {/* This Month */}
             <motion.div
               {...cardMotion(0.1)}
-              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
+              className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">

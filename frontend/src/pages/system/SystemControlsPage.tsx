@@ -85,7 +85,7 @@ export default function SystemControlsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {feedback && (
         <div
           className={cn(
@@ -98,7 +98,7 @@ export default function SystemControlsPage() {
       )}
 
       {/* Maintenance Banner Editor */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex size-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
@@ -189,7 +189,7 @@ export default function SystemControlsPage() {
           {killSwitches.map((flag) => {
             const confirming = pendingDisable === flag.name;
             return (
-              <article key={flag.name} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+              <article key={flag.name} className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -263,7 +263,7 @@ export default function SystemControlsPage() {
       </section>
 
       {/* Safe Cache Maintenance */}
-      <section className="flex flex-col gap-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-3xl sm:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark">
             <ShieldCheck className="size-5" aria-hidden />

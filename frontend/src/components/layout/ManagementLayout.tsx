@@ -111,10 +111,10 @@ export function ManagementLayout() {
   };
 
   const renderSidebarNav = (onNavigate?: () => void) => (
-    <div className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
+    <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3 lg:space-y-6 lg:py-6">
       <div>
         <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
-        <nav aria-label="Workforce management" className="mt-2 space-y-1">
+        <nav aria-label="Workforce management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
           {WORKFORCE_LINKS.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
@@ -123,7 +123,7 @@ export function ManagementLayout() {
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                  'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
                   isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
                 )
               }
@@ -137,7 +137,7 @@ export function ManagementLayout() {
       {isAdmin && (
         <div>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
-          <nav aria-label="Admin management" className="mt-2 space-y-1">
+          <nav aria-label="Admin management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
             {ADMIN_LINKS.map(({ to, label, Icon, end }) => (
               <NavLink
                 key={to}
@@ -146,7 +146,7 @@ export function ManagementLayout() {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors',
+                    'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
                     isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
                   )
                 }
@@ -277,7 +277,7 @@ export function ManagementLayout() {
               transition={{ type: 'spring', stiffness: 360, damping: 36 }}
               className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-brand-black text-white shadow-2xl"
             >
-              <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+              <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
                 <Logo variant="white" />
                 <button
                   type="button"

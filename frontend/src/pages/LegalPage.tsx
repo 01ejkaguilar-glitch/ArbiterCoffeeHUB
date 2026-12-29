@@ -224,7 +224,7 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="min-w-0 space-y-6 lg:col-span-8 xl:col-span-9"
+            className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-8 xl:col-span-9"
           >
             <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8 lg:p-10">
               {/* Loyalty Highlights Bento */}

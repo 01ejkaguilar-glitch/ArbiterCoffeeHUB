@@ -88,7 +88,7 @@ export default function OrdersPage() {
       <PageHero eyebrow="Order History" title="My Orders" description="Track live preparation status or reorder your favorites in one tap." />
 
       <section className="section">
-        <div className="container-page max-w-4xl space-y-5">
+        <div className="container-page max-w-4xl space-y-3.5 sm:space-y-5">
           {/* Compact KPI Strip */}
           {!isLoading && orders.length > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -228,7 +228,7 @@ export default function OrdersPage() {
                   <article
                     key={order.id}
                     className={cn(
-                      'rounded-3xl border bg-white p-4 shadow-soft transition-shadow hover:shadow-lift sm:p-6',
+                      'rounded-2xl border bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-6',
                       isActive ? 'border-brand-green/35 ring-1 ring-brand-green/10' : 'border-ink-100',
                     )}
                   >

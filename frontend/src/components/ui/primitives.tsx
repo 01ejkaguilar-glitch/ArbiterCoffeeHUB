@@ -14,7 +14,7 @@ export function Badge({ children, tone = 'green', className }: { children: React
     muted: 'bg-ink-100 text-ink-700 ring-ink-200',
   } as const;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset', tones[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset sm:gap-1.5 sm:px-3 sm:py-1 sm:text-xs', tones[tone], className)}>
       {children}
     </span>
   );
@@ -87,11 +87,11 @@ export function SmartImage({
 
 export function SectionHeading({ eyebrow, title, description, align = 'left', action }: { eyebrow?: string; title: string; description?: string; align?: 'left' | 'center'; action?: ReactNode }) {
   return (
-    <div className={cn('mb-10 flex flex-col gap-4 sm:mb-12', align === 'center' ? 'items-center text-center' : 'sm:flex-row sm:items-end sm:justify-between')}>
+    <div className={cn('mb-5 flex flex-col gap-2.5 sm:mb-12 sm:gap-4', align === 'center' ? 'items-center text-center' : 'sm:flex-row sm:items-end sm:justify-between')}>
       <div className={cn('max-w-2xl', align === 'center' && 'mx-auto')}>
-        {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-        <h2 className="text-3xl font-bold text-brand-black sm:text-4xl lg:text-5xl">{title}</h2>
-        {description && <p className="mt-4 text-base text-ink-500 sm:text-lg">{description}</p>}
+        {eyebrow && <p className="eyebrow mb-1.5 sm:mb-3">{eyebrow}</p>}
+        <h2 className="text-2xl font-bold text-brand-black sm:text-4xl lg:text-5xl">{title}</h2>
+        {description && <p className="mt-2 text-sm text-ink-500 sm:mt-4 sm:text-lg">{description}</p>}
       </div>
       {action}
     </div>
@@ -100,11 +100,11 @@ export function SectionHeading({ eyebrow, title, description, align = 'left', ac
 
 export function EmptyState({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-dashed border-ink-200 bg-ink-50 px-6 py-14 text-center">
-      {icon && <div className="mb-4 rounded-full bg-white p-4 text-brand-green-dark shadow-soft">{icon}</div>}
-      <h3 className="font-display text-xl font-bold">{title}</h3>
-      {description && <p className="mt-2 max-w-md text-ink-500">{description}</p>}
-      {action && <div className="mt-6">{action}</div>}
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-ink-200 bg-ink-50 px-4 py-8 text-center sm:rounded-3xl sm:px-6 sm:py-14">
+      {icon && <div className="mb-3 rounded-full bg-white p-3 text-brand-green-dark shadow-soft sm:mb-4 sm:p-4">{icon}</div>}
+      <h3 className="font-display text-lg font-bold sm:text-xl">{title}</h3>
+      {description && <p className="mt-1.5 max-w-md text-sm text-ink-500 sm:mt-2 sm:text-base">{description}</p>}
+      {action && <div className="mt-4 sm:mt-6">{action}</div>}
     </div>
   );
 }

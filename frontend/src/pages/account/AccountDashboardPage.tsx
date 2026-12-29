@@ -127,12 +127,12 @@ export default function AccountDashboardPage() {
   const unclaimedRewards = rewards?.unclaimed_rewards ?? [];
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-3 sm:space-y-5">
       <Seo title="My Account" path="/account" />
 
       {/* Collapsible Profile Completion Banner */}
       {showProfilePrompt && (
-        <section className="min-w-0 rounded-2xl border border-brand-green/25 bg-leaf-50/75 p-3.5 shadow-soft sm:rounded-3xl sm:p-4">
+        <section className="min-w-0 rounded-2xl border border-brand-green/25 bg-leaf-50/75 p-3 shadow-soft sm:rounded-3xl sm:p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-green-dark shadow-xs">

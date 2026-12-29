@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Briefcase, Home, MapPin, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Briefcase, Home, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
 import { errorMessage, validationErrors } from '@/lib/api';
@@ -85,113 +86,28 @@ export default function AddressesPage() {
   const isSaving = create.isPending || update.isPending;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       <Seo title="Saved Addresses" path="/account/addresses" />
 
-      <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-2xl font-bold">Delivery Addresses</h2>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Delivery Addresses</h2>
               {addresses.length > 0 && (
                 <Badge tone="muted" className="tabular-nums">
                   {addresses.length}
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-500">Manage your Bongabong delivery locations for faster checkout.</p>
+            <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Manage your Bongabong delivery locations for faster checkout.</p>
           </div>
-          <Button size="sm" variant={showForm ? 'outline' : 'primary'} onClick={() => (showForm ? closeForm() : openCreate())}>
-            {showForm ? (
-              <>
-                <X className="size-4" aria-hidden /> Cancel
-              </>
-            ) : (
-              <>
-                <Plus className="size-4" aria-hidden /> Add Address
-              </>
-            )}
+          <Button size="sm" onClick={openCreate}>
+            <Plus className="size-4" aria-hidden /> Add Address
           </Button>
         </div>
 
-        {showForm && (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-ink-200/80 bg-ink-50 p-4 sm:p-5">
-            <p className="font-display text-lg font-bold text-brand-black">
-              {editingId !== null ? 'Edit Address' : 'New Delivery Address'}
-            </p>
-            {error && (
-              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-                {error}
-              </div>
-            )}
-
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-500">Address Label</p>
-              <div className="grid grid-cols-3 gap-2">
-                {ADDRESS_TYPES.map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setForm((f) => ({ ...f, type: id }))}
-                    className={cn(
-                      'inline-flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors',
-                      form.type === id
-                        ? 'border-brand-green-dark bg-brand-green-dark text-white'
-                        : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <Field label="Street / Barangay" required>
-              {(p) => (
-                <Input
-                  {...p}
-                  value={form.street}
-                  onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))}
-                  placeholder="146 Bagong Bayan 2"
-                />
-              )}
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Municipality / City" required>
-                {(p) => <Input {...p} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />}
-              </Field>
-              <Field label="Province" required>
-                {(p) => <Input {...p} value={form.province} onChange={(e) => setForm((f) => ({ ...f, province: e.target.value }))} />}
-              </Field>
-              <Field label="Postal Code" required>
-                {(p) => <Input {...p} value={form.postal_code} onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))} />}
-              </Field>
-            </div>
-
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-700">
-              <input
-                type="checkbox"
-                checked={form.is_default}
-                onChange={(e) => setForm((f) => ({ ...f, is_default: e.target.checked }))}
-                className="size-4 rounded accent-brand-green-dark"
-              />
-              Set as default delivery address
-            </label>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button type="submit" loading={isSaving}>
-                {editingId !== null ? 'Update Address' : 'Save Address'}
-              </Button>
-              <Button type="button" variant="ghost" onClick={closeForm} disabled={isSaving}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        )}
-
-        <div className="mt-6">
+        <div className="mt-4 sm:mt-6">
           {isLoading ? (
             <div className="space-y-3">
               <Skeleton className="h-24 rounded-2xl" />
@@ -320,6 +236,88 @@ export default function AddressesPage() {
           )}
         </div>
       </div>
+
+      <Modal
+        open={showForm}
+        onClose={closeForm}
+        title={editingId !== null ? 'Edit Address' : 'New Delivery Address'}
+        busy={isSaving}
+        asForm
+        onSubmit={handleSubmit}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={closeForm} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={isSaving}>
+              {editingId !== null ? 'Update Address' : 'Save Address'}
+            </Button>
+          </>
+        }
+      >
+        {error && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">
+            {error}
+          </div>
+        )}
+
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">Address Label</p>
+          <div className="grid grid-cols-3 gap-2">
+            {ADDRESS_TYPES.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, type: id }))}
+                className={cn(
+                  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors sm:h-10 sm:text-sm',
+                  form.type === id
+                    ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                    : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
+                )}
+              >
+                <Icon className="size-3.5 sm:size-4" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Field label="Street / Barangay" required>
+          {(p) => (
+            <Input
+              {...p}
+              required
+              value={form.street}
+              onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))}
+              placeholder="146 Bagong Bayan 2"
+            />
+          )}
+        </Field>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <Field label="Municipality / City" required className="col-span-2 sm:col-span-1">
+            {(p) => <Input {...p} required value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />}
+          </Field>
+          <Field label="Province" required>
+            {(p) => <Input {...p} required value={form.province} onChange={(e) => setForm((f) => ({ ...f, province: e.target.value }))} />}
+          </Field>
+          <Field label="Postal Code" required>
+            {(p) => <Input {...p} required value={form.postal_code} onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))} />}
+          </Field>
+        </div>
+
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700 sm:text-sm">
+          <input
+            type="checkbox"
+            checked={form.is_default}
+            onChange={(e) => setForm((f) => ({ ...f, is_default: e.target.checked }))}
+            className="size-4 rounded accent-brand-green-dark"
+          />
+          Set as default delivery address
+        </label>
+      </Modal>
     </div>
   );
 }

@@ -63,7 +63,7 @@ export default function SystemSessionsPage() {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />

@@ -170,33 +170,33 @@ export default function ProductPage() {
         path={`/menu/${product.id}`}
       />
 
-      <section className={cn('pt-24 lg:pt-36', available ? 'pb-28 lg:pb-16' : 'pb-16')}>
+      <section className={cn('pt-18 lg:pt-32', available ? 'pb-24 lg:pb-16' : 'pb-14')}>
         <div className="container-page">
-          <div className="mb-6 flex items-center justify-between gap-3 sm:mb-8">
+          <div className="mb-3 flex items-center justify-between gap-2 sm:mb-8 sm:gap-3">
             <Link
               to="/menu"
-              className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-ink-700 transition-colors hover:text-brand-green-dark"
+              className="inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-ink-700 transition-colors hover:text-brand-green-dark sm:min-h-10 sm:gap-2 sm:text-sm"
             >
-              <ArrowLeft className="size-4" aria-hidden /> Back to Menu
+              <ArrowLeft className="size-3.5 sm:size-4" aria-hidden /> Back to Menu
             </Link>
 
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3.5 text-xs font-semibold text-ink-700 hover:border-brand-green-dark hover:text-brand-green-dark"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 hover:border-brand-green-dark hover:text-brand-green-dark sm:min-h-10 sm:px-3.5"
             >
               {shared ? <Check className="size-3.5 text-brand-green-dark" /> : <Share2 className="size-3.5" />}
               {shared ? 'Link Copied' : 'Share'}
             </button>
           </div>
 
-          <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-14">
-            <div className="relative overflow-hidden rounded-3xl shadow-soft ring-1 ring-ink-100 lg:col-span-6">
+          <div className="grid items-start gap-4 sm:gap-8 lg:grid-cols-12 lg:gap-14">
+            <div className="relative overflow-hidden rounded-2xl shadow-soft ring-1 ring-ink-100 sm:rounded-3xl lg:col-span-6">
               <SmartImage
                 src={assetUrl(product.image_url)}
                 alt={product.name}
                 label={product.category?.name ?? 'Signature Craft'}
-                className="aspect-[4/3] w-full sm:aspect-square"
+                className="aspect-[4/3] max-h-72 w-full sm:max-h-none sm:aspect-square"
               />
               {!available && (
                 <div className="absolute inset-0 flex items-center justify-center bg-brand-black/60 backdrop-blur-xs">

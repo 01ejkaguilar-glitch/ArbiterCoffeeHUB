@@ -348,7 +348,7 @@ export default function WorkforceOverviewPage() {
   );
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-3 sm:space-y-6">
       <Seo title="Workforce Overview" path="/manage/workforce" />
 
       {/* Section 1 — Single-Row Compact Toolbar */}

@@ -81,11 +81,11 @@ export default function SystemOverviewPage() {
   const healthy = data.status === 'healthy';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Status Hero */}
       <section
         className={cn(
-          'rounded-3xl p-5 text-white shadow-soft sm:p-6',
+          'rounded-2xl p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-6',
           healthy ? 'bg-gradient-to-br from-brand-black via-[#162920] to-brand-green-dark' : 'bg-gradient-to-br from-brand-black via-red-950 to-red-900',
         )}
       >
@@ -167,7 +167,7 @@ export default function SystemOverviewPage() {
               <article
                 key={key}
                 className={cn(
-                  'rounded-3xl border bg-white p-4 shadow-soft',
+                  'rounded-2xl border bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4',
                   ok ? 'border-ink-100' : 'border-red-200 bg-red-50/40',
                 )}
               >
@@ -198,7 +198,7 @@ export default function SystemOverviewPage() {
 
       {/* Runtime & Security KPIs */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Memory Peak</span>
             <Server className="size-4 text-brand-green-dark" aria-hidden />
@@ -209,7 +209,7 @@ export default function SystemOverviewPage() {
           <p className="mt-1 text-xs text-ink-500 tabular-nums">Current: {data.runtime.memory_usage_mb} MB</p>
         </article>
 
-        <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Cache Hit Rate</span>
             <Activity className="size-4 text-brand-green-dark" aria-hidden />
@@ -224,7 +224,7 @@ export default function SystemOverviewPage() {
 
         <Link
           to="/system/sessions"
-          className="group rounded-3xl border border-ink-100 bg-white p-4 shadow-soft transition-colors hover:border-brand-green/40"
+          className="group rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-colors hover:border-brand-green/40 sm:rounded-3xl sm:p-4"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Active Sessions</span>
@@ -240,7 +240,7 @@ export default function SystemOverviewPage() {
 
         <Link
           to="/system/audit"
-          className="group rounded-3xl border border-ink-100 bg-white p-4 shadow-soft transition-colors hover:border-brand-green/40"
+          className="group rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-colors hover:border-brand-green/40 sm:rounded-3xl sm:p-4"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Audit Events (24h)</span>
@@ -257,7 +257,7 @@ export default function SystemOverviewPage() {
 
       {/* Governance Snapshot */}
       <section className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-brand-green-dark" aria-hidden />
             <h3 className="font-display text-lg font-bold text-brand-black">Security & Accounts</h3>
@@ -296,7 +296,7 @@ export default function SystemOverviewPage() {
           </dl>
         </article>
 
-        <article className="flex flex-col justify-between rounded-3xl border border-ink-100 bg-white p-5 shadow-soft">
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
           <div>
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="size-5 text-brand-green-dark" aria-hidden />

@@ -30,12 +30,12 @@ export function AccountLayout() {
   };
 
   return (
-    <div className="overflow-x-hidden bg-ink-50 pt-20 pb-20 lg:pt-28 lg:pb-24">
+    <div className="overflow-x-hidden bg-ink-50 pt-16 pb-18 lg:pt-28 lg:pb-24">
       <div className="container-page min-w-0">
         {/* Compact Account Hero Header */}
-        <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-4 text-white shadow-soft sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:rounded-3xl sm:p-6">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 font-display text-lg font-bold text-white ring-2 ring-white/25 sm:size-14 sm:text-xl">
+        <div className="mb-3 flex flex-col gap-2.5 rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3 text-white shadow-soft sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-3xl sm:p-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 font-display text-base font-bold text-white ring-2 ring-white/25 sm:size-14 sm:text-xl">
               {avatar ? (
                 <img src={avatar} alt={user?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
               ) : (
@@ -46,10 +46,10 @@ export function AccountLayout() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70 sm:text-xs">
                 Customer Account
               </p>
-              <h1 className="truncate font-display text-xl font-bold leading-tight sm:text-3xl">
+              <h1 className="truncate font-display text-lg font-bold leading-tight sm:text-3xl">
                 Hello, {user?.name ?? 'Coffee Lover'}
               </h1>
-              <p className="truncate text-xs text-white/75 sm:text-sm">{user?.email}</p>
+              <p className="truncate text-[11px] text-white/75 sm:text-sm">{user?.email}</p>
             </div>
           </div>
 
@@ -57,7 +57,7 @@ export function AccountLayout() {
             {hasAnyRole(user, MANAGER_ROLES) && (
               <Link
                 to={defaultManagePath(user)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-black px-3.5 text-xs font-semibold text-white transition-colors hover:bg-ink-700"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-brand-black px-3 text-[11px] font-semibold text-white transition-colors hover:bg-ink-700 sm:h-9 sm:px-3.5 sm:text-xs"
               >
                 Manage
               </Link>
@@ -65,7 +65,7 @@ export function AccountLayout() {
             {hasAnyRole(user, STAFF_ROLES) && (
               <Link
                 to={defaultStaffPath(user)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-brand-green-dark transition-colors hover:bg-leaf-50"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[11px] font-semibold text-brand-green-dark transition-colors hover:bg-leaf-50 sm:h-9 sm:px-3.5 sm:text-xs"
               >
                 <Briefcase className="size-3.5" aria-hidden /> Staff
               </Link>
@@ -73,7 +73,7 @@ export function AccountLayout() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/25 sm:h-9 sm:px-3.5 sm:text-xs"
             >
               <LogOut className="size-3.5" aria-hidden /> Sign Out
             </button>
@@ -81,7 +81,7 @@ export function AccountLayout() {
         </div>
 
         {/* Mobile scrollable tabs */}
-        <ScrollStrip as="nav" aria-label="Account sections" fadeFrom="ink-50" className="mb-4 lg:hidden" contentClassName="pb-1">
+        <ScrollStrip as="nav" aria-label="Account sections" fadeFrom="ink-50" className="mb-3 sm:mb-4 lg:hidden" contentClassName="pb-1">
           {ACCOUNT_LINKS.map(({ to, label, Icon, end }) => {
             const showBadge = to === '/account/notifications' && unreadCount > 0;
             return (

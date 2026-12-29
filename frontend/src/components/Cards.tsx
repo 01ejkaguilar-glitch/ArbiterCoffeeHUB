@@ -34,7 +34,7 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       to={`/menu/${product.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-transparent hover:shadow-lift"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-transparent hover:shadow-lift sm:rounded-3xl"
     >
       <div className="relative aspect-[4/3] overflow-hidden">
         <SmartImage
@@ -50,25 +50,25 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        {product.category && <p className="eyebrow mb-1.5 text-[10px]">{product.category.name}</p>}
-        <h3 className="font-display text-lg font-bold leading-snug text-brand-black">{product.name}</h3>
-        {product.description && <p className="mt-1.5 line-clamp-2 text-sm text-ink-500">{product.description}</p>}
-        <div className="mt-auto flex items-center justify-between pt-4">
-          <span className="text-lg font-bold text-brand-green-dark">{formatPrice(product.price)}</span>
+      <div className="flex flex-1 flex-col p-3 sm:p-5">
+        {product.category && <p className="eyebrow mb-1 text-[9px] sm:mb-1.5 sm:text-[10px]">{product.category.name}</p>}
+        <h3 className="font-display text-sm font-bold leading-snug text-brand-black sm:text-lg">{product.name}</h3>
+        {product.description && <p className="mt-1 line-clamp-2 text-xs text-ink-500 sm:mt-1.5 sm:text-sm">{product.description}</p>}
+        <div className="mt-auto flex items-center justify-between pt-2.5 sm:pt-4">
+          <span className="text-sm font-bold text-brand-green-dark sm:text-lg">{formatPrice(product.price)}</span>
           {available ? (
             <button
               type="button"
               onClick={handleQuickAdd}
               disabled={adding}
               aria-label={`Add ${product.name} to cart`}
-              className="flex size-10 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark transition-colors hover:bg-brand-green-dark hover:text-white disabled:opacity-60"
+              className="flex size-8 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark transition-colors hover:bg-brand-green-dark hover:text-white disabled:opacity-60 sm:size-10"
             >
-              {justAdded ? <Check className="size-4" /> : <Plus className="size-4" />}
+              {justAdded ? <Check className="size-3.5 sm:size-4" /> : <Plus className="size-3.5 sm:size-4" />}
             </button>
           ) : (
-            <span className="flex size-10 items-center justify-center rounded-full bg-ink-100 text-ink-500" aria-hidden>
-              <ArrowUpRight className="size-4" />
+            <span className="flex size-8 items-center justify-center rounded-full bg-ink-100 text-ink-500 sm:size-10" aria-hidden>
+              <ArrowUpRight className="size-3.5 sm:size-4" />
             </span>
           )}
         </div>
@@ -101,7 +101,7 @@ export function BeanCard({
   return (
     <article
       className={cn(
-        'group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift',
+        'group flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift sm:rounded-3xl',
         horizontal && 'md:grid md:grid-cols-12',
       )}
     >
@@ -120,7 +120,7 @@ export function BeanCard({
           className="transition-transform duration-500 group-hover:scale-[1.02]"
         />
       </div>
-      <div className={cn('flex flex-1 flex-col p-4 sm:p-5', horizontal && 'md:col-span-7 md:justify-center md:p-8')}>
+      <div className={cn('flex flex-1 flex-col p-3.5 sm:p-5', horizontal && 'md:col-span-7 md:justify-center md:p-8')}>
         {(resolvedBadge || servingWindow) && (
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             {resolvedBadge ? (
@@ -151,24 +151,24 @@ export function BeanCard({
           <MapPin className="size-4 shrink-0" aria-hidden />
           {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
         </p>
-        <h3 className={cn('mt-1.5 font-display font-bold', horizontal ? 'text-2xl sm:text-3xl' : 'text-xl')}>
+        <h3 className={cn('mt-1 font-display font-bold sm:mt-1.5', horizontal ? 'text-xl sm:text-3xl' : 'text-lg sm:text-xl')}>
           {bean.name}
         </h3>
         {(promotionText || specialNotes) && (
-          <div className="mt-3 rounded-2xl bg-leaf-50 px-3.5 py-2.5 text-xs text-brand-green-dark">
+          <div className="mt-2.5 rounded-xl bg-leaf-50 px-3 py-2 text-xs text-brand-green-dark sm:mt-3 sm:rounded-2xl sm:px-3.5 sm:py-2.5">
             {promotionText && <p className="font-semibold">{promotionText}</p>}
             {specialNotes && <p className={cn(promotionText && 'mt-0.5', 'text-ink-700')}>{specialNotes}</p>}
           </div>
         )}
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:mt-3.5 sm:gap-x-4 sm:gap-y-1.5 sm:text-sm">
           {bean.processing_method && (<><dt className="text-ink-500">Process</dt><dd className="text-right font-medium">{bean.processing_method}</dd></>)}
           {bean.elevation && (<><dt className="text-ink-500">Elevation</dt><dd className="text-right font-medium">{bean.elevation}</dd></>)}
           {bean.variety && (<><dt className="text-ink-500">Variety</dt><dd className="text-right font-medium">{bean.variety}</dd></>)}
           {bean.producer && (<><dt className="text-ink-500">Roast / Producer</dt><dd className="text-right font-medium">{bean.producer}</dd></>)}
         </dl>
         {notes.length > 0 && (
-          <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
-            {notes.map((n) => <Badge key={n} tone="green" className="px-2.5 py-0.5 text-[11px]">{n}</Badge>)}
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-3 sm:pt-4">
+            {notes.map((n) => <Badge key={n} tone="green" className="px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">{n}</Badge>)}
           </div>
         )}
       </div>

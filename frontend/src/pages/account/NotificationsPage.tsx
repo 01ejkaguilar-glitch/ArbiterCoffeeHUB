@@ -30,15 +30,15 @@ export default function NotificationsPage() {
   );
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       <Seo title="Notifications" path="/account/notifications" />
       <WebPushToggle variant="light" />
 
-      <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+        <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-2xl font-bold">Notifications</h2>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Notifications</h2>
               {unreadCount > 0 && (
                 <Badge tone="green" className="tabular-nums">
                   {unreadCount} new

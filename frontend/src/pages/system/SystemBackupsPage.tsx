@@ -57,7 +57,7 @@ export default function SystemBackupsPage() {
 
   return (
     <div className="space-y-4">
-      <section className="flex flex-col gap-3 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:rounded-3xl sm:p-5">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
             <DatabaseBackup className="size-5 text-brand-green-dark" aria-hidden />

@@ -42,7 +42,7 @@ export function CartDrawer() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             role="alert"
-            className="fixed right-4 bottom-20 z-40 flex max-w-sm items-center gap-2.5 rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white shadow-lift lg:bottom-6"
+            className="fixed right-3 bottom-16 z-40 flex max-w-sm items-center gap-2 rounded-full bg-red-600 px-3.5 py-2 text-xs font-medium text-white shadow-lift sm:right-4 sm:px-4 sm:py-2.5 sm:text-sm lg:bottom-6"
           >
             <AlertCircle className="size-4 shrink-0" aria-hidden />
             <span className="truncate">{cartError}</span>
@@ -62,7 +62,7 @@ export function CartDrawer() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             role="status"
-            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full bg-brand-black px-4 py-2.5 text-sm font-medium text-white shadow-lift lg:bottom-6"
+            className="fixed right-3 bottom-16 z-40 flex items-center gap-2 rounded-full bg-brand-black px-3.5 py-2 text-xs font-medium text-white shadow-lift sm:right-4 sm:px-4 sm:py-2.5 sm:text-sm lg:bottom-6"
           >
             <CheckCircle2 className="size-4 text-brand-green" aria-hidden />
             <span>Added {lastAddedName}</span>
@@ -88,13 +88,13 @@ export function CartDrawer() {
               transition={{ type: 'spring', stiffness: 360, damping: 36 }}
               className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
+              <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3 sm:px-5 sm:py-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark">
-                    <ShoppingBag className="size-5" aria-hidden />
+                  <span className="flex size-9 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark sm:size-10">
+                    <ShoppingBag className="size-4.5 sm:size-5" aria-hidden />
                   </span>
                   <div>
-                    <h2 className="font-display text-xl font-bold">Your Cart</h2>
+                    <h2 className="font-display text-lg font-bold sm:text-xl">Your Cart</h2>
                     <p className="text-xs text-ink-500">
                       {cart.total_items} {cart.total_items === 1 ? 'item' : 'items'}
                     </p>
@@ -110,7 +110,7 @@ export function CartDrawer() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-5">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
                 {cartError && (
                   <div role="alert" className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700">
                     <span className="flex items-center gap-2">
@@ -136,16 +136,16 @@ export function CartDrawer() {
                     </ButtonLink>
                   </div>
                 ) : (
-                  <ul className="space-y-4">
+                  <ul className="space-y-2.5 sm:space-y-4">
                     {cart.items.map((item) => (
                       <li
                         key={item.id}
-                        className="flex gap-3.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft"
+                        className="flex gap-2.5 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:gap-3.5 sm:p-3"
                       >
                         <Link
                           to={`/menu/${item.product_id}`}
                           onClick={closeDrawer}
-                          className="size-20 shrink-0 overflow-hidden rounded-xl"
+                          className="size-14 shrink-0 overflow-hidden rounded-xl sm:size-20"
                         >
                           <SmartImage
                             src={assetUrl(item.product?.image_url)}
@@ -212,7 +212,7 @@ export function CartDrawer() {
               </div>
 
               {cart.items.length > 0 && (
-                <div className="pb-safe border-t border-ink-100 bg-ink-50 p-5">
+                <div className="pb-safe border-t border-ink-100 bg-ink-50 p-3.5 sm:p-5">
                   <div className="flex items-center justify-between text-sm text-ink-500">
                     <span>Subtotal</span>
                     <span className="text-lg font-bold text-brand-black">{formatPrice(cart.subtotal)}</span>

@@ -96,9 +96,9 @@ export default function SystemRbacPage() {
   const activeMobileRole = roles.find((r) => r.id === activeRoleId) ?? roles[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Add Permission Bar */}
-      <section className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
+      <section className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-brand-black">
@@ -162,7 +162,7 @@ export default function SystemRbacPage() {
         </ScrollStrip>
 
         {activeMobileRole && (
-          <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">
+          <article className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
             <div className="flex items-center justify-between gap-2 border-b border-ink-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">

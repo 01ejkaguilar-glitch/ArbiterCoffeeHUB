@@ -57,17 +57,17 @@ export default function AboutPage() {
             title="Our craft & values"
             align="center"
           />
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <div className="grid gap-3 sm:gap-6 md:grid-cols-3">
             {VALUES.map(({ Icon, title, text }) => (
               <div
                 key={title}
-                className="group rounded-3xl border border-ink-100 bg-white p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:p-8"
+                className="group rounded-2xl border border-ink-100 bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl sm:p-8"
               >
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark transition-colors group-hover:bg-brand-green-dark group-hover:text-white">
-                  <Icon className="size-6" aria-hidden />
+                <span className="flex size-10 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark transition-colors group-hover:bg-brand-green-dark group-hover:text-white sm:size-12 sm:rounded-2xl">
+                  <Icon className="size-5 sm:size-6" aria-hidden />
                 </span>
-                <h3 className="mt-5 font-display text-2xl font-bold">{title}</h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-ink-500 sm:text-base">{text}</p>
+                <h3 className="mt-3 font-display text-lg font-bold sm:mt-5 sm:text-2xl">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-500 sm:mt-2.5 sm:text-base">{text}</p>
               </div>
             ))}
           </div>
@@ -90,14 +90,14 @@ export default function AboutPage() {
                 ))}
               </div>
             ) : (
-              <ol className="relative space-y-6 border-l-2 border-brand-green/25 pl-6 sm:space-y-8 sm:pl-9">
+              <ol className="relative space-y-4 border-l-2 border-brand-green/25 pl-4 sm:space-y-8 sm:pl-9">
                 {timeline.map((entry) => (
                   <li key={entry.id} className="relative">
                     <span
                       aria-hidden
-                      className="absolute top-6 -left-[33px] flex size-4 items-center justify-center rounded-full border-2 border-white bg-brand-green-dark shadow-xs sm:-left-[45px] sm:size-5"
+                      className="absolute top-5 -left-[25px] flex size-4 items-center justify-center rounded-full border-2 border-white bg-brand-green-dark shadow-xs sm:top-6 sm:-left-[45px] sm:size-5"
                     />
-                    <article className="grid overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft md:grid-cols-12">
+                    <article className="grid overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft sm:rounded-3xl md:grid-cols-12">
                       <div className="md:col-span-5 lg:col-span-4">
                         <SmartImage
                           src={assetUrl(entry.image_url)}
@@ -106,7 +106,7 @@ export default function AboutPage() {
                           className="aspect-[16/9] h-full w-full md:aspect-auto"
                         />
                       </div>
-                      <div className="flex flex-col justify-center p-5 sm:p-7 md:col-span-7 lg:col-span-8">
+                      <div className="flex flex-col justify-center p-3.5 sm:p-7 md:col-span-7 lg:col-span-8">
                         <Badge tone="green" className="self-start tabular-nums">
                           {entry.year}
                         </Badge>
@@ -144,7 +144,7 @@ export default function AboutPage() {
                 {team.map((member) => (
                   <article
                     key={member.id}
-                    className="group flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-lift"
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-lift sm:rounded-3xl"
                   >
                     <div className="overflow-hidden">
                       <SmartImage
@@ -154,10 +154,10 @@ export default function AboutPage() {
                         className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-105"
                       />
                     </div>
-                    <div className="flex flex-1 flex-col p-5 sm:p-6">
-                      <p className="eyebrow text-[11px]">{member.position}</p>
-                      <h3 className="mt-1.5 font-display text-2xl font-bold">{member.name}</h3>
-                      {member.bio && <p className="mt-2.5 text-sm leading-relaxed text-ink-500">{member.bio}</p>}
+                    <div className="flex flex-1 flex-col p-3.5 sm:p-6">
+                      <p className="eyebrow text-[10px] sm:text-[11px]">{member.position}</p>
+                      <h3 className="mt-1 font-display text-lg font-bold sm:mt-1.5 sm:text-2xl">{member.name}</h3>
+                      {member.bio && <p className="mt-1.5 text-sm leading-relaxed text-ink-500 sm:mt-2.5">{member.bio}</p>}
                       {member.specialties && member.specialties.length > 0 && (
                         <div className="mt-auto flex flex-wrap gap-1.5 pt-5">
                           {member.specialties.map((spec) => (

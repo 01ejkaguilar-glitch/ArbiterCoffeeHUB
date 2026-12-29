@@ -94,16 +94,16 @@ export default function MenuPage() {
         title="Our Menu"
         description="Handcrafted espresso, cold brews, non-coffee favorites, and bites made fresh to order."
       >
-        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center sm:gap-4">
+        <div className="mt-4 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-4">
           <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/60 sm:left-4 sm:size-5" aria-hidden />
             <input
               type="search"
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search drinks, pastries, beans..."
               aria-label="Search menu"
-              className="h-12 w-full rounded-full border border-white/20 bg-white/10 pr-10 pl-11 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:text-base"
+              className="h-10 w-full rounded-full border border-white/20 bg-white/10 pr-9 pl-10 text-sm text-white placeholder:text-white/60 backdrop-blur transition-colors focus:border-white focus:bg-white/15 focus:outline-none sm:h-12 sm:pr-10 sm:pl-11 sm:text-base"
             />
             {search && (
               <button
@@ -120,16 +120,16 @@ export default function MenuPage() {
         </div>
       </PageHero>
 
-      <div className="sticky top-16 z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-20">
-        <div className="container-page py-2.5 sm:py-3">
-          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Menu categories" contentClassName="gap-2 py-0.5">
+      <div className="sticky top-14 z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-20">
+        <div className="container-page py-2 sm:py-3">
+          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Menu categories" contentClassName="gap-1.5 py-0.5 sm:gap-2">
             <button
               type="button"
               role="tab"
               aria-selected={selectedCategory === undefined}
               onClick={() => handleCategoryChange(undefined)}
               className={cn(
-                'min-h-10 shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                'min-h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                 selectedCategory === undefined
                   ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
                   : 'border-ink-100 bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
@@ -149,7 +149,7 @@ export default function MenuPage() {
                       aria-selected={active}
                       onClick={() => handleCategoryChange(cat.id)}
                       className={cn(
-                        'min-h-10 shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
+                        'min-h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:px-5 sm:text-sm',
                         active
                           ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
                           : 'border-ink-100 bg-ink-50 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
@@ -163,10 +163,10 @@ export default function MenuPage() {
         </div>
       </div>
 
-      <section className="section pt-6 sm:pt-10">
+      <section className="section pt-4 sm:pt-10">
         <div className="container-page">
           {/* Toolbar */}
-          <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mb-4 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge tone="green">Dine-in · Take-out · Delivery</Badge>
               <span className="text-xs font-medium text-ink-500 tabular-nums sm:text-sm">
@@ -198,7 +198,7 @@ export default function MenuPage() {
                 aria-pressed={availableOnly}
                 onClick={() => setAvailableOnly((v) => !v)}
                 className={cn(
-                  'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors sm:text-sm',
+                  'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-10 sm:px-3.5 sm:text-sm',
                   availableOnly
                     ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark'
                     : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green-dark',
@@ -230,13 +230,13 @@ export default function MenuPage() {
           </div>
 
           {loadingProducts ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-3/4 rounded-3xl" />
+                <Skeleton key={i} className="aspect-3/4 rounded-2xl sm:rounded-3xl" />
               ))}
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

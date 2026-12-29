@@ -332,7 +332,7 @@ export function AuthModal() {
     <AnimatePresence>
       {authModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={heading}
@@ -352,8 +352,8 @@ export function AuthModal() {
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
             className={cn(
-              'relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-3xl border border-ink-100 bg-white p-6 shadow-2xl sm:p-8',
-              authModalMode === 'register' ? 'max-w-lg' : 'max-w-md',
+              'relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-ink-100 bg-white p-4 pb-safe shadow-2xl sm:rounded-3xl sm:p-8',
+              authModalMode === 'register' ? 'sm:max-w-lg' : 'sm:max-w-md',
             )}
           >
             <button
@@ -365,21 +365,21 @@ export function AuthModal() {
               <X className="size-5" />
             </button>
 
-            <div className="mb-5 flex flex-col items-center text-center">
+            <div className="mb-3.5 flex flex-col items-center text-center sm:mb-5">
               <Logo showText={false} />
-              <h2 className="mt-3 font-display text-2xl font-bold text-brand-black sm:text-3xl">{heading}</h2>
-              <p className="mt-1.5 text-sm text-ink-500">{subtitle}</p>
+              <h2 className="mt-2 font-display text-xl font-bold text-brand-black sm:mt-3 sm:text-3xl">{heading}</h2>
+              <p className="mt-1 text-xs text-ink-500 sm:mt-1.5 sm:text-sm">{subtitle}</p>
             </div>
 
             {showModeTabs && (
-              <div className="mb-5 grid grid-cols-2 rounded-full bg-ink-100 p-1" role="tablist" aria-label="Authentication mode">
+              <div className="mb-3.5 grid grid-cols-2 rounded-full bg-ink-100 p-1 sm:mb-5" role="tablist" aria-label="Authentication mode">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={authModalMode === 'login'}
                   onClick={() => setAuthModalMode('login')}
                   className={cn(
-                    'h-10 rounded-full text-sm font-semibold transition-all',
+                    'h-9 rounded-full text-xs font-semibold transition-all sm:h-10 sm:text-sm',
                     authModalMode === 'login' ? 'bg-white text-brand-black shadow-soft' : 'text-ink-500 hover:text-brand-black',
                   )}
                 >
@@ -391,7 +391,7 @@ export function AuthModal() {
                   aria-selected={authModalMode === 'register'}
                   onClick={() => setAuthModalMode('register')}
                   className={cn(
-                    'h-10 rounded-full text-sm font-semibold transition-all',
+                    'h-9 rounded-full text-xs font-semibold transition-all sm:h-10 sm:text-sm',
                     authModalMode === 'register' ? 'bg-white text-brand-black shadow-soft' : 'text-ink-500 hover:text-brand-black',
                   )}
                 >
