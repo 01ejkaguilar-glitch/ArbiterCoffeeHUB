@@ -107,8 +107,8 @@ export function BeanCard({
     >
       <div
         className={cn(
-          'relative overflow-hidden',
-          horizontal ? 'aspect-[16/10] md:col-span-5 md:aspect-auto md:min-h-[18rem]' : 'aspect-[16/10]',
+          'relative overflow-hidden bg-ink-50/70',
+          horizontal && 'md:col-span-5 md:flex md:items-center',
         )}
       >
         <SmartImage
@@ -116,37 +116,42 @@ export function BeanCard({
           alt={bean.name}
           kind="bean"
           label={bean.origin_country}
-          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          naturalAspect
+          className="transition-transform duration-500 group-hover:scale-[1.02]"
         />
-        {resolvedBadge && (
-          <Badge
-            tone={resolvedBadgeTone}
-            className={cn(
-              'absolute top-4 left-4 backdrop-blur-xs',
-              resolvedBadgeTone === 'green' ? 'bg-brand-green-dark/95 text-white' : 'bg-brand-black/85 text-white',
-            )}
-          >
-            {resolvedBadgeTone === 'green' && (
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" aria-hidden />
-            )}
-            {resolvedBadge}
-          </Badge>
-        )}
       </div>
-      <div className={cn('flex flex-1 flex-col p-6', horizontal && 'md:col-span-7 md:p-8')}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green-dark">
-            <MapPin className="size-4 shrink-0" aria-hidden />
-            {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
-          </p>
-          {servingWindow && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-[11px] font-semibold text-ink-700 tabular-nums">
-              <Clock className="size-3 text-brand-green-dark" aria-hidden />
-              {servingWindow}
-            </span>
-          )}
-        </div>
-        <h3 className={cn('mt-2 font-display font-bold', horizontal ? 'text-2xl sm:text-3xl' : 'text-xl')}>
+      <div className={cn('flex flex-1 flex-col p-4 sm:p-5', horizontal && 'md:col-span-7 md:justify-center md:p-8')}>
+        {(resolvedBadge || servingWindow) && (
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            {resolvedBadge ? (
+              <Badge
+                tone={resolvedBadgeTone}
+                className={cn(
+                  'px-2.5 py-0.5 text-[11px]',
+                  resolvedBadgeTone === 'green' ? 'bg-brand-green-dark text-white ring-brand-green-dark' : 'bg-brand-black text-white ring-brand-black',
+                )}
+              >
+                {resolvedBadgeTone === 'green' && (
+                  <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" aria-hidden />
+                )}
+                {resolvedBadge}
+              </Badge>
+            ) : (
+              <span />
+            )}
+            {servingWindow && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700 tabular-nums">
+                <Clock className="size-3 text-brand-green-dark" aria-hidden />
+                {servingWindow}
+              </span>
+            )}
+          </div>
+        )}
+        <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green-dark">
+          <MapPin className="size-4 shrink-0" aria-hidden />
+          {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
+        </p>
+        <h3 className={cn('mt-1.5 font-display font-bold', horizontal ? 'text-2xl sm:text-3xl' : 'text-xl')}>
           {bean.name}
         </h3>
         {(promotionText || specialNotes) && (
@@ -155,15 +160,15 @@ export function BeanCard({
             {specialNotes && <p className={cn(promotionText && 'mt-0.5', 'text-ink-700')}>{specialNotes}</p>}
           </div>
         )}
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
           {bean.processing_method && (<><dt className="text-ink-500">Process</dt><dd className="text-right font-medium">{bean.processing_method}</dd></>)}
           {bean.elevation && (<><dt className="text-ink-500">Elevation</dt><dd className="text-right font-medium">{bean.elevation}</dd></>)}
           {bean.variety && (<><dt className="text-ink-500">Variety</dt><dd className="text-right font-medium">{bean.variety}</dd></>)}
           {bean.producer && (<><dt className="text-ink-500">Roast / Producer</dt><dd className="text-right font-medium">{bean.producer}</dd></>)}
         </dl>
         {notes.length > 0 && (
-          <div className="mt-auto flex flex-wrap gap-2 pt-5">
-            {notes.map((n) => <Badge key={n} tone="green">{n}</Badge>)}
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
+            {notes.map((n) => <Badge key={n} tone="green" className="px-2.5 py-0.5 text-[11px]">{n}</Badge>)}
           </div>
         )}
       </div>

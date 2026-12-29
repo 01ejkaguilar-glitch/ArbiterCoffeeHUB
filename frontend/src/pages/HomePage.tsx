@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ButtonLink, buttonClasses } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { BeanCard, ProductCard } from '@/components/Cards';
 import { OpenStatusBadge } from '@/components/OpenStatus';
@@ -31,7 +33,7 @@ import {
 import { DEFAULT_CONTACT, DEFAULT_HOURS, formatAddress, mapsDirectionsUrl } from '@/config/brand';
 import { formatTime, summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
-import { excerpt, formatDate } from '@/lib/utils';
+import { cn, excerpt, formatDate } from '@/lib/utils';
 
 function Hero() {
   return (
@@ -242,13 +244,43 @@ function SignatureMenu() {
 function FeaturedBeans() {
   const { data: todayData, isLoading: loadingToday } = useTodayFeaturedOrigins();
   const { data: fallbackBeans = [], isLoading: loadingFallback } = useFeaturedBeans();
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const dailyOrigins = (todayData?.origins ?? []).filter((o) => Boolean(o.coffee_bean));
   const isLoading = loadingToday && loadingFallback;
 
   if (!isLoading && dailyOrigins.length === 0 && fallbackBeans.length === 0) return null;
 
+  const scrollToOrigin = (idx: number) => {
+    setActiveIndex(idx);
+    const el = cardRefs.current[idx];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  };
+
+  const handleCarouselScroll = () => {
+    const container = carouselRef.current;
+    if (!container) return;
+    const center = container.scrollLeft + container.clientWidth / 2;
+    let closest = 0;
+    let minDist = Number.POSITIVE_INFINITY;
+    cardRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const elCenter = el.offsetLeft + el.offsetWidth / 2;
+      const dist = Math.abs(center - elCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = idx;
+      }
+    });
+    if (closest !== activeIndex) setActiveIndex(closest);
+  };
+
   if (dailyOrigins.length > 0) {
+    const count = dailyOrigins.length;
     const anyServingNow = dailyOrigins.some((o) => o.is_serving_now);
     const hours = todayData?.operating_hours;
     const hoursLabel =
@@ -256,13 +288,20 @@ function FeaturedBeans() {
         ? `${formatTime(hours.open)} – ${formatTime(hours.close)}`
         : null;
 
+    const eyebrow = count === 1 ? "Today's Origin" : "Today's Origins";
+    const title = count === 2 ? 'Two origins brewing today' : 'Brewing on bar today';
+    const description =
+      count === 1
+        ? "Freshly dialed in for today's operating hours — explore the coffee bean origin available at the bar today."
+        : `Freshly dialed in for today's operating hours — explore the ${count} coffee bean origins available at the bar today.`;
+
     return (
       <section className="section bg-ink-50">
         <div className="container-page">
           <SectionHeading
-            eyebrow="Today's Origin"
-            title="Brewing on bar today"
-            description="Freshly dialed in for today's operating hours — explore the coffee bean origin available at the bar today."
+            eyebrow={eyebrow}
+            title={title}
+            description={description}
             action={
               <ButtonLink to="/beans" variant="outline">
                 All origins <ArrowRight className="size-4" />
@@ -270,7 +309,7 @@ function FeaturedBeans() {
             }
           />
 
-          <div className="mb-5 flex flex-wrap items-center gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-black shadow-xs ring-1 ring-ink-100">
               <span
                 className={
@@ -283,9 +322,14 @@ function FeaturedBeans() {
               {anyServingNow ? 'Serving Now' : 'Serving Today'}
               {hoursLabel && <span className="font-normal text-ink-500">· {hoursLabel}</span>}
             </span>
+            {count > 1 && (
+              <Badge tone="green" className="py-1.5 text-xs">
+                {count} Origins Available
+              </Badge>
+            )}
           </div>
 
-          {dailyOrigins.length === 1 ? (
+          {count === 1 ? (
             <div className="max-w-4xl">
               {(() => {
                 const origin = dailyOrigins[0];
@@ -307,31 +351,89 @@ function FeaturedBeans() {
               })()}
             </div>
           ) : (
-            <div
-              className={
-                dailyOrigins.length === 2
-                  ? 'grid gap-4 sm:grid-cols-2 sm:gap-6'
-                  : 'grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3'
-              }
-            >
-              {dailyOrigins.map((origin) => {
-                const windowLabel =
-                  origin.effective_start_time && origin.effective_end_time
-                    ? `${formatTime(origin.effective_start_time)} – ${formatTime(origin.effective_end_time)}`
-                    : hoursLabel;
-                return (
-                  <BeanCard
+            <>
+              {/* Mobile Origin Quick-Switcher */}
+              <div className="mb-3 md:hidden">
+                <ScrollStrip fadeFrom="ink-50" contentClassName="gap-2 pb-1">
+                  {dailyOrigins.map((origin, idx) => {
+                    const active = idx === activeIndex;
+                    return (
+                      <button
+                        key={origin.id}
+                        type="button"
+                        onClick={() => scrollToOrigin(idx)}
+                        className={cn(
+                          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors',
+                          active
+                            ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                            : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
+                        )}
+                      >
+                        <span className={cn('text-[11px] tabular-nums', active ? 'text-emerald-200' : 'text-ink-400')}>
+                          {idx + 1}
+                        </span>
+                        <span className="truncate">{origin.coffee_bean!.name}</span>
+                      </button>
+                    );
+                  })}
+                </ScrollStrip>
+              </div>
+
+              {/* Mobile Snap Carousel / Desktop Balanced Grid */}
+              <div
+                ref={carouselRef}
+                onScroll={handleCarouselScroll}
+                className={cn(
+                  'no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:gap-6 md:overflow-visible md:px-0',
+                  count === 2 ? 'md:max-w-5xl md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3',
+                )}
+              >
+                {dailyOrigins.map((origin, idx) => {
+                  const windowLabel =
+                    origin.effective_start_time && origin.effective_end_time
+                      ? `${formatTime(origin.effective_start_time)} – ${formatTime(origin.effective_end_time)}`
+                      : hoursLabel;
+                  return (
+                    <div
+                      key={origin.id}
+                      ref={(el) => {
+                        cardRefs.current[idx] = el;
+                      }}
+                      className="w-[84vw] max-w-sm shrink-0 snap-center md:w-auto md:max-w-none"
+                    >
+                      <BeanCard
+                        bean={origin.coffee_bean!}
+                        badgeText={origin.is_serving_now ? 'Serving Now' : 'Serving Today'}
+                        badgeTone={origin.is_serving_now ? 'green' : 'dark'}
+                        servingWindow={windowLabel}
+                        promotionText={origin.promotion_text}
+                        specialNotes={origin.special_notes}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Mobile Carousel Dots */}
+              <div className="mt-3 flex items-center justify-center gap-2 md:hidden" aria-label="Slide pagination">
+                {dailyOrigins.map((origin, idx) => (
+                  <button
                     key={origin.id}
-                    bean={origin.coffee_bean!}
-                    badgeText={origin.is_serving_now ? 'Serving Now' : 'Serving Today'}
-                    badgeTone={origin.is_serving_now ? 'green' : 'dark'}
-                    servingWindow={windowLabel}
-                    promotionText={origin.promotion_text}
-                    specialNotes={origin.special_notes}
+                    type="button"
+                    aria-label={`Show ${origin.coffee_bean!.name}`}
+                    aria-current={idx === activeIndex}
+                    onClick={() => scrollToOrigin(idx)}
+                    className={cn(
+                      'h-2 rounded-full transition-all',
+                      idx === activeIndex ? 'w-6 bg-brand-green-dark' : 'w-2 bg-ink-300',
+                    )}
                   />
-                );
-              })}
-            </div>
+                ))}
+                <span className="ml-1 text-[11px] font-semibold text-ink-500 tabular-nums">
+                  {activeIndex + 1} / {count}
+                </span>
+              </div>
+            </>
           )}
         </div>
       </section>

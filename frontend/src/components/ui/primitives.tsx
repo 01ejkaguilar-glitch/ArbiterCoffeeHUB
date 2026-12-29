@@ -32,12 +32,14 @@ export function SmartImage({
   className,
   kind = 'coffee',
   label,
+  naturalAspect = false,
 }: {
   src?: string;
   alt: string;
   className?: string;
   kind?: keyof typeof PLACEHOLDER_ICONS;
   label?: string;
+  naturalAspect?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = Boolean(src && failedSrc === src);
@@ -51,6 +53,7 @@ export function SmartImage({
         aria-label={alt}
         className={cn(
           'relative flex items-center justify-center overflow-hidden bg-linear-to-br from-brand-green-dark via-[#005a2f] to-[#004d28] text-white',
+          naturalAspect && 'aspect-square w-full',
           className,
         )}
       >
@@ -77,7 +80,7 @@ export function SmartImage({
       loading="lazy"
       decoding="async"
       onError={() => setFailedSrc(src ?? null)}
-      className={cn('object-cover', className)}
+      className={cn(naturalAspect ? 'block h-auto w-full object-contain' : 'object-cover', className)}
     />
   );
 }
