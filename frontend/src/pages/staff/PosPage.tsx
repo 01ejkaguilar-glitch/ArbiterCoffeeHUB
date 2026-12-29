@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Banknote,
+  Camera,
   CheckCircle2,
   ChevronDown,
   CreditCard,
@@ -26,8 +27,10 @@ import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
+import { QrScannerModal } from '@/components/staff/QrScannerModal';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
 import { enqueuePosOrder, flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
+import { extractLoyaltyScanValue } from '@/lib/qrScanner';
 import { errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
 import type {
@@ -77,6 +80,7 @@ export default function PosPage() {
   const [loyaltyMsg, setLoyaltyMsg] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
   const [showLoyaltyBox, setShowLoyaltyBox] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const [modal, setModal] = useState<'none' | 'held' | 'history'>('none');
   const [receipt, setReceipt] = useState<PosOrderReceipt | null>(null);
@@ -157,8 +161,8 @@ export default function PosPage() {
     setMobilePane('menu');
   };
 
-  const handleLoyaltyLookup = async () => {
-    const q = loyaltyQuery.trim();
+  const handleLoyaltyLookup = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? loyaltyQuery).trim();
     if (!q) return;
     setError(null);
     setLoyaltyMsg(null);
@@ -176,6 +180,18 @@ export default function PosPage() {
     } finally {
       setLoyaltyLoading(false);
     }
+  };
+
+  const handleQrScan = (rawValue: string) => {
+    const parsed = extractLoyaltyScanValue(rawValue);
+    setScannerOpen(false);
+    if (!parsed) {
+      setError('QR code was empty or unreadable.');
+      return;
+    }
+    setShowLoyaltyBox(true);
+    setLoyaltyQuery(parsed);
+    void handleLoyaltyLookup(parsed);
   };
 
   const handleLoyaltyClaim = async (cardId: number, rewardType: 'starter' | 'coffee') => {
@@ -539,35 +555,49 @@ export default function PosPage() {
 
           {/* Collapsible Loyalty Card Lookup */}
           <div className="mt-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <button
-              type="button"
-              onClick={() => setShowLoyaltyBox((v) => !v)}
-              aria-expanded={showLoyaltyBox || Boolean(attachedLoyalty)}
-              className="flex h-7 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-white/80"
-            >
-              <span className="flex min-w-0 items-center gap-1.5">
-                <QrCode className="size-3.5 shrink-0 text-brand-green" aria-hidden />
-                <span className="truncate">
-                  {attachedLoyalty
-                    ? `${attachedLoyalty.customer.name} (${attachedLoyalty.card.stamps_count}/${attachedLoyalty.card.max_stamps})`
-                    : 'Loyalty Card (₱600 = 1 stamp)'}
+            <div className="flex h-7 w-full items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLoyaltyBox((v) => !v)}
+                aria-expanded={showLoyaltyBox || Boolean(attachedLoyalty)}
+                className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-xs font-semibold text-white/80"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <QrCode className="size-3.5 shrink-0 text-brand-green" aria-hidden />
+                  <span className="truncate">
+                    {attachedLoyalty
+                      ? `${attachedLoyalty.customer.name} (${attachedLoyalty.card.stamps_count}/${attachedLoyalty.card.max_stamps})`
+                      : 'Loyalty Card (₱600 = 1 stamp)'}
+                  </span>
                 </span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brand-green">
-                {showLoyaltyBox || attachedLoyalty ? 'Hide' : 'Attach'}
-                <ChevronDown
-                  className={cn(
-                    'size-3.5 transition-transform',
-                    (showLoyaltyBox || attachedLoyalty) && 'rotate-180',
-                  )}
-                  aria-hidden
-                />
-              </span>
-            </button>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brand-green">
+                  {showLoyaltyBox || attachedLoyalty ? 'Hide' : 'Attach'}
+                  <ChevronDown
+                    className={cn(
+                      'size-3.5 transition-transform',
+                      (showLoyaltyBox || attachedLoyalty) && 'rotate-180',
+                    )}
+                    aria-hidden
+                  />
+                </span>
+              </button>
+
+              {!attachedLoyalty && (
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  aria-label="Scan loyalty QR with camera"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-brand-green/40 bg-brand-green/15 px-2.5 text-[11px] font-semibold text-emerald-200 transition-colors hover:bg-brand-green/25"
+                >
+                  <Camera className="size-3" aria-hidden />
+                  <span>Scan</span>
+                </button>
+              )}
+            </div>
 
             {(showLoyaltyBox || attachedLoyalty) && (
               <div className="mt-2 border-t border-white/10 pt-2">
-                <div className="flex gap-2">
+                <div className="flex gap-1.5 sm:gap-2">
                   <input
                     type="text"
                     value={loyaltyQuery}
@@ -581,6 +611,15 @@ export default function PosPage() {
                     placeholder="Card No. or email"
                     className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    aria-label="Scan loyalty QR with camera"
+                    title="Scan QR with camera"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-green/40 bg-brand-green/15 text-emerald-200 transition-colors hover:bg-brand-green/25"
+                  >
+                    <Camera className="size-4" aria-hidden />
+                  </button>
                   {attachedLoyalty ? (
                     <button
                       type="button"
@@ -981,6 +1020,12 @@ export default function PosPage() {
           </div>
         </div>
       )}
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={handleQrScan}
+      />
     </div>
   );
 }
