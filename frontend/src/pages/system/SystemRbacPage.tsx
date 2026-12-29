@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Lock, Plus, RotateCcw, Save, Shield, Users } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Input } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useSystemControlMutations, useSystemRbac } from '@/lib/systemQueries';
@@ -138,7 +139,7 @@ export default function SystemRbacPage() {
 
       {/* Mobile: Role Switcher + Card */}
       <div className="space-y-3 lg:hidden">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <ScrollStrip fadeFrom="ink-50" contentClassName="pb-1">
           {roles.map((role) => {
             const active = activeMobileRole?.id === role.id;
             const dirty = dirtyRoleIds.has(role.id);
@@ -158,7 +159,7 @@ export default function SystemRbacPage() {
               </button>
             );
           })}
-        </div>
+        </ScrollStrip>
 
         {activeMobileRole && (
           <article className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft">

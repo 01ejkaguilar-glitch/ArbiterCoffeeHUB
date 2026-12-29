@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import {
   useBaristaBeans,
@@ -520,7 +521,7 @@ export default function BaristaConsolePage() {
 
       {/* Interactive Queue Filter Bar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        <ScrollStrip fadeFrom="dark" className="min-w-0 flex-1" contentClassName="pb-0.5">
           {TYPE_FILTERS.map((f) => (
             <button
               key={f}
@@ -544,7 +545,7 @@ export default function BaristaConsolePage() {
               </span>
             </button>
           ))}
-        </div>
+        </ScrollStrip>
 
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-white/45" aria-hidden />

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useKitchenDashboard, useKitchenQueue, useUpdateKitchenOrderStatus } from '@/lib/staffQueries';
 import { cn, elapsedMinutes, playChime } from '@/lib/utils';
@@ -339,7 +340,7 @@ export default function KitchenDisplayPage() {
 
       {/* Interactive KDS Filter Bar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        <ScrollStrip fadeFrom="dark" className="min-w-0 flex-1" contentClassName="pb-0.5">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f}
@@ -363,7 +364,7 @@ export default function KitchenDisplayPage() {
               </span>
             </button>
           ))}
-        </div>
+        </ScrollStrip>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <select

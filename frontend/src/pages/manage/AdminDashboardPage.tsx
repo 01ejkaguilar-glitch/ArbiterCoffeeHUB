@@ -29,6 +29,7 @@ import {
   type DonutDatum,
 } from '@/components/manage/DashboardCharts';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import {
   useAdminAnalyticsDashboard,
   useAdminContacts,
@@ -186,7 +187,7 @@ export default function AdminDashboardPage() {
 
       {/* Live Status & Control Toolbar */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
+        <ScrollStrip fadeFrom="ink-50" className="min-w-0 flex-1" contentClassName="gap-2 pb-0.5">
           <Link
             to="/manage/admin/orders"
             className={cn(
@@ -236,7 +237,7 @@ export default function AdminDashboardPage() {
               {pendingLeaves.length} Leave Request{pendingLeaves.length === 1 ? '' : 's'}
             </Link>
           )}
-        </div>
+        </ScrollStrip>
 
         <div className="flex items-center gap-2 sm:justify-end">
           <div className="grid flex-1 grid-cols-4 rounded-full border border-ink-200 bg-white p-0.5 shadow-xs sm:inline-flex sm:flex-none">
@@ -636,7 +637,7 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <div className="no-scrollbar -mx-3.5 mb-3 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-4 sm:px-0">
+          <ScrollStrip fadeFrom="white" className="mb-3 sm:mb-4" contentClassName="pb-1">
             {ORDER_FILTERS.map((f) => (
               <button
                 key={f}
@@ -652,7 +653,7 @@ export default function AdminDashboardPage() {
                 {f}
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
           {loadingStats ? (
             <Skeleton className="h-56 rounded-2xl" />

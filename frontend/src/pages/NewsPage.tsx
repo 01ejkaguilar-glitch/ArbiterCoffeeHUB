@@ -3,6 +3,7 @@ import { Check, Megaphone, Search, Share2, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { useAnnouncements } from '@/lib/queries';
 import { assetUrl } from '@/lib/api';
@@ -107,7 +108,7 @@ export default function NewsPage() {
 
       <section className="section pt-8 sm:pt-12">
         <div className="container-page">
-          <div className="no-scrollbar mb-6 flex items-center gap-2 overflow-x-auto pb-2 sm:mb-8" role="tablist" aria-label="Filter updates">
+          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter updates" className="mb-6 sm:mb-8" contentClassName="gap-2 pb-2">
             {CATEGORIES.map((c) => {
               const count = counts[c.value] ?? 0;
               const isSelected = category === c.value;
@@ -137,7 +138,7 @@ export default function NewsPage() {
                 </button>
               );
             })}
-          </div>
+          </ScrollStrip>
 
           {isLoading ? (
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">

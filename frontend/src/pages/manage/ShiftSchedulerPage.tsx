@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, Trash2 } from 'lu
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useEmployees, useWeeklySchedule } from '@/lib/manageQueries';
 import { deleteData, errorMessage, postData, validationErrors } from '@/lib/api';
@@ -154,45 +155,63 @@ export default function ShiftSchedulerPage() {
           <Badge tone="green">{totalWeeklyShifts} shift(s)</Badge>
         </div>
 
-        <Button size="sm" onClick={() => setShowForm((v) => !v)}>
-          <Plus className="size-4" aria-hidden /> {showForm ? 'Close' : 'Assign Shift'}
+        <Button size="sm" onClick={() => { setError(null); setShowForm(true); }}>
+          <Plus className="size-4" aria-hidden /> Assign Shift
         </Button>
       </div>
 
-      {error && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && !showForm && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      {showForm && (
-        <form onSubmit={handleAssign} className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-          <h2 className="font-display text-xl font-bold">Assign New Shift</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Employee" required>
-              {(p) => (
-                <Select {...p} value={form.employee_id} onChange={(e) => setForm((f) => ({ ...f, employee_id: e.target.value }))}>
-                  <option value="">Choose employee...</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.user?.name ?? emp.employee_number ?? `EMP #${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field label="Date" required>
-              {(p) => <Input {...p} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />}
-            </Field>
-            <Field label="Start" required>
-              {(p) => <Input {...p} type="time" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />}
-            </Field>
-            <Field label="End" required>
-              {(p) => <Input {...p} type="time" value={form.end_time} onChange={(e) => setForm((f) => ({ ...f, end_time: e.target.value }))} />}
-            </Field>
-            <Field label="Position">
-              {(p) => <Input {...p} value={form.position} onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))} />}
-            </Field>
-          </div>
-          <Button type="submit" loading={submitting}>Save Shift</Button>
-        </form>
-      )}
+      <Modal
+        open={showForm}
+        onClose={() => { setShowForm(false); setError(null); }}
+        title="Assign New Shift"
+        busy={submitting}
+        asForm
+        onSubmit={handleAssign}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={() => setShowForm(false)} className="h-8 px-3 text-xs">
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={submitting} className="h-9 px-4 text-xs sm:text-sm">
+              <Plus className="size-4" aria-hidden /> Save Shift
+            </Button>
+          </>
+        }
+      >
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">{error}</div>}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Employee" required className="col-span-2 space-y-1">
+            {(p) => (
+              <Select {...p} required value={form.employee_id} onChange={(e) => setForm((f) => ({ ...f, employee_id: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+                <option value="">Choose employee...</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.user?.name ?? emp.employee_number ?? `EMP #${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Date" required className="space-y-1">
+            {(p) => <Input {...p} required type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Position" className="space-y-1">
+            {(p) => <Input {...p} value={form.position} onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Start Time" required className="space-y-1">
+            {(p) => <Input {...p} required type="time" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="End Time" required className="space-y-1">
+            {(p) => <Input {...p} required type="time" value={form.end_time} onChange={(e) => setForm((f) => ({ ...f, end_time: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Notes" className="col-span-2 space-y-1">
+            {(p) => <Input {...p} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Optional shift notes..." className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+        </div>
+      </Modal>
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-7">

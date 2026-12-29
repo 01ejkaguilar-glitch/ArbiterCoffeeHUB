@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -16,6 +16,8 @@ import {
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useInventoryItems, useInventoryLogs, useLowStockItems } from '@/lib/manageQueries';
 import { deleteData, errorMessage, postData, validationErrors } from '@/lib/api';
@@ -59,15 +61,6 @@ export default function InventoryPage() {
   const [adjustNotes, setAdjustNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!adjustItem) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAdjustItem(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [adjustItem]);
 
   const outOfStockCount = useMemo(
     () => items.filter((i) => Number(i.quantity) <= 0).length,
@@ -339,38 +332,10 @@ export default function InventoryPage() {
           </button>
         </div>
 
-        <Button size="sm" variant={showAdd ? 'outline' : 'primary'} onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? <><X className="size-4" aria-hidden /> Cancel</> : <><Plus className="size-4" aria-hidden /> Add Item</>}
+        <Button size="sm" onClick={() => { setError(null); setShowAdd(true); }}>
+          <Plus className="size-4" aria-hidden /> Add Item
         </Button>
       </div>
-
-      {showAdd && (
-        <form onSubmit={handleAdd} className="space-y-4 rounded-3xl border border-ink-200 bg-white p-5 shadow-soft sm:p-6">
-          <h2 className="font-display text-xl font-bold">New Inventory Item</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Item Name" required>{(p) => <Input {...p} value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} />}</Field>
-            <Field label="Type" required>
-              {(p) => (
-                <Select {...p} value={newItem.type} onChange={(e) => setNewItem((n) => ({ ...n, type: e.target.value as InventoryItemType }))}>
-                  {TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
-                </Select>
-              )}
-            </Field>
-            <Field label="Unit" required>{(p) => <Input {...p} value={newItem.unit} onChange={(e) => setNewItem((n) => ({ ...n, unit: e.target.value }))} placeholder="kg, L, pcs" />}</Field>
-            <Field label="Initial Quantity" required>{(p) => <Input {...p} type="number" min={0} step="0.1" value={newItem.quantity} onChange={(e) => setNewItem((n) => ({ ...n, quantity: Number(e.target.value) }))} />}</Field>
-            <Field label="Reorder Level" required>{(p) => <Input {...p} type="number" min={0} step="0.1" value={newItem.reorder_level} onChange={(e) => setNewItem((n) => ({ ...n, reorder_level: Number(e.target.value) }))} />}</Field>
-            <Field label="Source">
-              {(p) => (
-                <Select {...p} value={newItem.source} onChange={(e) => setNewItem((n) => ({ ...n, source: e.target.value }))}>
-                  <option value="Wet Market">Wet Market</option>
-                  <option value="Online">Online</option>
-                </Select>
-              )}
-            </Field>
-          </div>
-          <Button type="submit" loading={busy}>Create Item</Button>
-        </form>
-      )}
 
       {tab === 'items' && (
         <div className="space-y-3">
@@ -395,7 +360,7 @@ export default function InventoryPage() {
             )}
           </div>
 
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+          <ScrollStrip fadeFrom="ink-50" contentClassName="pb-1">
             <button
               type="button"
               onClick={() => setTypeFilter('all')}
@@ -423,7 +388,7 @@ export default function InventoryPage() {
                 {t} ({typeCounts[t] ?? 0})
               </button>
             ))}
-          </div>
+          </ScrollStrip>
         </div>
       )}
 
@@ -566,35 +531,85 @@ export default function InventoryPage() {
         </>
       )}
 
-      {/* Adjust Stock Modal */}
-      {adjustItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="adjust-stock-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/60 p-4 backdrop-blur-xs"
-          onClick={() => setAdjustItem(null)}
-        >
-          <form
-            onSubmit={handleAdjust}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Stock Adjustment</p>
-                <h2 id="adjust-stock-title" className="font-display text-xl font-bold">{adjustItem.name}</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAdjustItem(null)}
-                aria-label="Close adjust dialog"
-                className="rounded-full p-1.5 text-ink-500 hover:bg-ink-100"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
+      {/* Add Inventory Item Modal */}
+      <Modal
+        open={showAdd}
+        onClose={() => { setShowAdd(false); setError(null); }}
+        title="New Inventory Item"
+        busy={busy}
+        asForm
+        onSubmit={handleAdd}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setShowAdd(false)} className="h-8 px-3 text-xs">
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">
+              <Plus className="size-4" aria-hidden /> Create Item
+            </Button>
+          </>
+        }
+      >
+        {error && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">
+            {error}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Item Name" required className="col-span-2 space-y-1">
+            {(p) => <Input {...p} required value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Type" required className="space-y-1">
+            {(p) => (
+              <Select {...p} value={newItem.type} onChange={(e) => setNewItem((n) => ({ ...n, type: e.target.value as InventoryItemType }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+                {TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Unit" required className="space-y-1">
+            {(p) => <Input {...p} required value={newItem.unit} onChange={(e) => setNewItem((n) => ({ ...n, unit: e.target.value }))} placeholder="kg, L, pcs" className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Initial Quantity" required className="space-y-1">
+            {(p) => <Input {...p} required type="number" min={0} step="0.1" value={newItem.quantity} onChange={(e) => setNewItem((n) => ({ ...n, quantity: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Reorder Level" required className="space-y-1">
+            {(p) => <Input {...p} required type="number" min={0} step="0.1" value={newItem.reorder_level} onChange={(e) => setNewItem((n) => ({ ...n, reorder_level: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Source" className="col-span-2 space-y-1">
+            {(p) => (
+              <Select {...p} value={newItem.source} onChange={(e) => setNewItem((n) => ({ ...n, source: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+                <option value="Wet Market">Wet Market</option>
+                <option value="Online">Online</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+      </Modal>
 
+      {/* Adjust Stock Modal */}
+      <Modal
+        open={adjustItem !== null}
+        onClose={() => setAdjustItem(null)}
+        title={adjustItem?.name ?? 'Adjust Stock'}
+        subtitle="Stock Adjustment"
+        busy={busy}
+        asForm
+        onSubmit={handleAdjust}
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setAdjustItem(null)} className="h-8 px-3 text-xs">
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">
+              Save Adjustment
+            </Button>
+          </>
+        }
+      >
+        {adjustItem && (
+          <>
             <div className="flex items-center justify-between rounded-2xl bg-ink-50 px-4 py-3 text-sm">
               <div>
                 <p className="text-[11px] text-ink-500">Current</p>
@@ -616,7 +631,7 @@ export default function InventoryPage() {
                   type="button"
                   onClick={() => setAdjustType(m.id)}
                   className={cn(
-                    'h-10 rounded-xl border text-xs font-semibold transition-colors',
+                    'h-9 rounded-xl border text-xs font-semibold transition-colors sm:h-10',
                     adjustType === m.id
                       ? 'border-brand-green-dark bg-brand-green-dark text-white'
                       : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
@@ -628,7 +643,7 @@ export default function InventoryPage() {
             </div>
 
             <div className="space-y-2">
-              <Field label={`Quantity (${adjustItem.unit})`} required>
+              <Field label={`Quantity (${adjustItem.unit})`} required className="space-y-1">
                 {(p) => (
                   <Input
                     {...p}
@@ -637,6 +652,7 @@ export default function InventoryPage() {
                     step="0.1"
                     value={adjustQty}
                     onChange={(e) => setAdjustQty(Number(e.target.value))}
+                    className="h-9 px-3 py-1.5 text-sm sm:h-10"
                   />
                 )}
               </Field>
@@ -654,20 +670,20 @@ export default function InventoryPage() {
               </div>
             </div>
 
-            <Field label="Notes">
+            <Field label="Notes" className="space-y-1">
               {(p) => (
                 <Input
                   {...p}
                   value={adjustNotes}
                   onChange={(e) => setAdjustNotes(e.target.value)}
                   placeholder="Delivery note or count reason"
+                  className="h-9 px-3 py-1.5 text-sm sm:h-10"
                 />
               )}
             </Field>
-            <Button type="submit" loading={busy} className="w-full">Save Adjustment</Button>
-          </form>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

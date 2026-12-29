@@ -12,6 +12,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Settings,
   ShieldCheck,
@@ -40,7 +41,8 @@ const ADMIN_LINKS = [
   { to: '/manage/admin/orders', label: 'Orders', pageTitle: 'Orders Management', Icon: ShoppingBag },
   { to: '/manage/admin/users', label: 'Users', pageTitle: 'Users & Roles', Icon: UserCog },
   { to: '/manage/admin/inbox', label: 'Inbox', pageTitle: 'Customer Inbox', Icon: Inbox },
-  { to: '/manage/admin/catalog', label: 'Catalog CRUD', pageTitle: 'Menu, Beans & Announcements', Icon: ClipboardCheck },
+  { to: '/manage/admin/catalog', label: 'Catalog CRUD', pageTitle: 'Menu, Categories & Coffee Beans', Icon: ClipboardCheck },
+  { to: '/manage/admin/announcements', label: 'Announcements', pageTitle: 'Announcements & Updates', Icon: Megaphone },
   { to: '/manage/admin/reports', label: 'Reports & CSV', pageTitle: 'Operational Reports & Export', Icon: FileSpreadsheet },
   { to: '/manage/admin/settings', label: 'System Settings', pageTitle: 'Business Info & System Settings', Icon: Settings },
 ];

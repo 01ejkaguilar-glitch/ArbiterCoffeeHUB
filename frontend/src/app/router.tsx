@@ -71,6 +71,7 @@ const InventoryPage = lazy(() => import('@/pages/manage/InventoryPage'));
 // Admin Console
 const AdminDashboardPage = lazy(() => import('@/pages/manage/AdminDashboardPage'));
 const AdminCatalogPage = lazy(() => import('@/pages/manage/AdminCatalogPage'));
+const AdminAnnouncementsPage = lazy(() => import('@/pages/manage/AdminAnnouncementsPage'));
 const AdminOrdersPage = lazy(() => import('@/pages/manage/AdminOrdersPage'));
 const AdminUsersPage = lazy(() => import('@/pages/manage/AdminUsersPage'));
 const AdminInboxPage = lazy(() => import('@/pages/manage/AdminInboxPage'));
@@ -225,6 +226,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireRole roles={ADMIN_ROLES}>
             <AdminCatalogPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/announcements',
+        element: (
+          <RequireRole roles={ADMIN_ROLES}>
+            <AdminAnnouncementsPage />
           </RequireRole>
         ),
       },

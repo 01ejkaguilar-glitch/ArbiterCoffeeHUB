@@ -95,6 +95,7 @@ export function BeanCard({ bean }: { bean: CoffeeBean }) {
           {bean.processing_method && (<><dt className="text-ink-500">Process</dt><dd className="text-right font-medium">{bean.processing_method}</dd></>)}
           {bean.elevation && (<><dt className="text-ink-500">Elevation</dt><dd className="text-right font-medium">{bean.elevation}</dd></>)}
           {bean.variety && (<><dt className="text-ink-500">Variety</dt><dd className="text-right font-medium">{bean.variety}</dd></>)}
+          {bean.producer && (<><dt className="text-ink-500">Roast / Producer</dt><dd className="text-right font-medium">{bean.producer}</dd></>)}
         </dl>
         {notes.length > 0 && (
           <div className="mt-auto flex flex-wrap gap-2 pt-5">

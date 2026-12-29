@@ -7,6 +7,7 @@ use App\Http\Middleware\CacheResponse;
 use App\Models\CoffeeBean;
 use App\Services\AuditLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use App\Http\Requests\StoreCoffeeBeanRequest;
 use App\Http\Requests\UpdateCoffeeBeanRequest;
 use App\Traits\HasSorting;
@@ -88,9 +89,9 @@ class CoffeeBeanController extends BaseController
         // Handle file upload
         if ($request->hasFile('image')) {
             $image = $request->file('image');
-            $imageName = time() . '_' . $image->getClientOriginalName();
-            $image->move(public_path('storage/coffee-beans'), $imageName);
-            $validated['image_url'] = '/storage/coffee-beans/' . $imageName;
+            $imageName = time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $imagePath = $image->storeAs('coffee-beans', $imageName, 'public');
+            $validated['image_url'] = '/storage/' . $imagePath;
         }
 
         // Remove the image field from validated data as we don't store it directly
@@ -143,15 +144,18 @@ class CoffeeBeanController extends BaseController
 
         // Handle file upload
         if ($request->hasFile('image')) {
-            // Delete old image if exists
-            if ($bean->image_url && file_exists(public_path($bean->image_url))) {
-                unlink(public_path($bean->image_url));
+            // Delete old image from public disk if stored locally
+            if ($bean->image_url && str_starts_with($bean->image_url, '/storage/')) {
+                $oldPath = ltrim(substr($bean->image_url, strlen('/storage/')), '/');
+                if ($oldPath !== '') {
+                    Storage::disk('public')->delete($oldPath);
+                }
             }
 
             $image = $request->file('image');
-            $imageName = time() . '_' . $image->getClientOriginalName();
-            $image->move(public_path('storage/coffee-beans'), $imageName);
-            $validated['image_url'] = '/storage/coffee-beans/' . $imageName;
+            $imageName = time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $imagePath = $image->storeAs('coffee-beans', $imageName, 'public');
+            $validated['image_url'] = '/storage/' . $imagePath;
         }
 
         // Remove the image field from validated data as we don't store it directly
@@ -187,6 +191,12 @@ class CoffeeBeanController extends BaseController
         }
 
         $name = $bean->name;
+        if ($bean->image_url && str_starts_with($bean->image_url, '/storage/')) {
+            $oldPath = ltrim(substr($bean->image_url, strlen('/storage/')), '/');
+            if ($oldPath !== '') {
+                Storage::disk('public')->delete($oldPath);
+            }
+        }
         $bean->delete();
         CacheResponse::invalidate();
 

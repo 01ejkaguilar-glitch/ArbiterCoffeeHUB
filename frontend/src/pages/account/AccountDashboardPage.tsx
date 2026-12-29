@@ -22,6 +22,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge, OrderStepper } from '@/components/orders/OrderStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Field, Input } from '@/components/ui/Field';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import {
@@ -406,7 +407,7 @@ export default function AccountDashboardPage() {
         </div>
 
         {recentOrders.length > 0 && (
-          <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+          <ScrollStrip fadeFrom="white" className="mb-3" contentClassName="pb-1">
             {ORDER_FILTERS.map((f) => (
               <button
                 key={f}
@@ -422,7 +423,7 @@ export default function AccountDashboardPage() {
                 {f}
               </button>
             ))}
-          </div>
+          </ScrollStrip>
         )}
 
         {recentOrders.length === 0 ? (

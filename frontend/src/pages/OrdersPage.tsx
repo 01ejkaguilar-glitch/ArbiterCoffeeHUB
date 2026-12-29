@@ -17,6 +17,7 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { isActiveOrderStatus, useOrders } from '@/lib/customerQueries';
 import { errorMessage, postData } from '@/lib/api';
@@ -142,7 +143,7 @@ export default function OrdersPage() {
           </div>
 
           {/* Filter Pills with Counts */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter orders">
+          <ScrollStrip fadeFrom="ink-50" role="tablist" aria-label="Filter orders" contentClassName="gap-2 pb-1">
             {FILTERS.map((f) => {
               const count =
                 f.id === 'all'
@@ -179,7 +180,7 @@ export default function OrdersPage() {
                 </button>
               );
             })}
-          </div>
+          </ScrollStrip>
 
           {error && (
             <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

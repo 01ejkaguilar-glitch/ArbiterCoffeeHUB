@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, CheckSquare, Clock, Info, Users, X } from 'lucide-react';
+import { CalendarClock, Check, CheckSquare, Clock, Info, Plus, Users, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
@@ -72,6 +74,9 @@ export default function WorkforceTeamPage() {
   });
 
   const [busy, setBusy] = useState(false);
+  const [showAttModal, setShowAttModal] = useState(false);
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
 
   const handleMarkAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +88,7 @@ export default function WorkforceTeamPage() {
         date: markAtt.date,
         status: markAtt.status,
       });
+      setShowAttModal(false);
       await queryClient.invalidateQueries({ queryKey: ['manage', 'attendance'] });
     } catch (err) {
       const fields = validationErrors(err);
@@ -112,6 +118,7 @@ export default function WorkforceTeamPage() {
         assigned_to: Number(taskForm.assigned_to),
       });
       setTaskForm((t) => ({ ...t, title: '', description: '' }));
+      setShowTaskModal(false);
       await queryClient.invalidateQueries({ queryKey: ['manage', 'tasks'] });
     } catch (err) {
       const fields = validationErrors(err);
@@ -131,6 +138,7 @@ export default function WorkforceTeamPage() {
         employee_id: Number(reviewForm.employee_id),
       });
       setReviewForm((r) => ({ ...r, comments: '' }));
+      setShowReviewModal(false);
       await queryClient.invalidateQueries({ queryKey: ['manage', 'reviews'] });
     } catch (err) {
       const fields = validationErrors(err);
@@ -145,47 +153,51 @@ export default function WorkforceTeamPage() {
       <Seo title="Team & Approvals" path="/manage/workforce/team" />
 
       {/* Segmented Tab Strip */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-3xl border border-ink-100 bg-white p-2 shadow-soft">
-        {(
-          [
-            { k: 'employees', label: `Employees`, count: employees.length, Icon: Users },
-            { k: 'attendance', label: 'Attendance', count: attendance.length, Icon: Clock },
-            { k: 'leaves', label: 'Leave Requests', count: pendingLeaves, highlight: pendingLeaves > 0, Icon: CalendarClock },
-            { k: 'tasks', label: 'Tasks & Reviews', count: tasks.length, Icon: CheckSquare },
-          ] as const
-        ).map(({ k, label, count, Icon, ...rest }) => {
-          const active = tab === k;
-          const highlight = 'highlight' in rest && rest.highlight;
-          return (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setTab(k)}
-              className={cn(
-                'inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-semibold transition-colors sm:text-sm',
-                active ? 'bg-brand-black text-white shadow-sm' : 'text-ink-600 hover:bg-ink-100',
-              )}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden />
-              <span>{label}</span>
-              <span
+      <div className="rounded-3xl border border-ink-100 bg-white p-2 shadow-soft">
+        <ScrollStrip fadeFrom="white">
+          {(
+            [
+              { k: 'employees', label: `Employees`, count: employees.length, Icon: Users },
+              { k: 'attendance', label: 'Attendance', count: attendance.length, Icon: Clock },
+              { k: 'leaves', label: 'Leave Requests', count: pendingLeaves, highlight: pendingLeaves > 0, Icon: CalendarClock },
+              { k: 'tasks', label: 'Tasks & Reviews', count: tasks.length, Icon: CheckSquare },
+            ] as const
+          ).map(({ k, label, count, Icon, ...rest }) => {
+            const active = tab === k;
+            const highlight = 'highlight' in rest && rest.highlight;
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setTab(k)}
                 className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                  highlight
-                    ? 'bg-amber-500 text-white'
-                    : active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-ink-100 text-ink-600',
+                  'inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-semibold transition-colors sm:text-sm',
+                  active ? 'bg-brand-black text-white shadow-sm' : 'text-ink-600 hover:bg-ink-100',
                 )}
               >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+                <Icon className="size-4 shrink-0" aria-hidden />
+                <span>{label}</span>
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                    highlight
+                      ? 'bg-amber-500 text-white'
+                      : active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-ink-100 text-ink-600',
+                  )}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </ScrollStrip>
       </div>
 
-      {error && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && !showAttModal && !showTaskModal && !showReviewModal && (
+        <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+      )}
 
       {tab === 'employees' && (
         <div className="space-y-4">
@@ -245,32 +257,12 @@ export default function WorkforceTeamPage() {
 
       {tab === 'attendance' && (
         <div className="space-y-4">
-          <form onSubmit={handleMarkAttendance} className="grid gap-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:grid-cols-4 sm:items-end sm:p-5">
-            <Field label="Employee" required>
-              {(p) => (
-                <Select {...p} value={markAtt.employee_id} onChange={(e) => setMarkAtt((m) => ({ ...m, employee_id: e.target.value }))}>
-                  <option value="">Select employee...</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.user?.name ?? `#${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field label="Date" required>{(p) => <Input {...p} type="date" value={markAtt.date} onChange={(e) => setMarkAtt((m) => ({ ...m, date: e.target.value }))} />}</Field>
-            <Field label="Status" required>
-              {(p) => (
-                <Select {...p} value={markAtt.status} onChange={(e) => setMarkAtt((m) => ({ ...m, status: e.target.value }))}>
-                  <option value="present">Present</option>
-                  <option value="late">Late</option>
-                  <option value="absent">Absent</option>
-                  <option value="on_leave">On Leave</option>
-                </Select>
-              )}
-            </Field>
-            <Button type="submit" loading={busy} className="h-12">Mark Attendance</Button>
-          </form>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-ink-500 sm:text-sm">{attendance.length} attendance record(s)</p>
+            <Button size="sm" onClick={() => { setError(null); setShowAttModal(true); }}>
+              <Plus className="size-4" aria-hidden /> Mark Attendance
+            </Button>
+          </div>
 
           {loadingAtt ? (
             <Skeleton className="h-40 rounded-3xl" />
@@ -349,103 +341,206 @@ export default function WorkforceTeamPage() {
       )}
 
       {tab === 'tasks' && (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-            <h2 className="font-display text-xl font-bold">Assign Staff Task</h2>
-            <form onSubmit={handleCreateTask} className="space-y-3">
-              <Field label="Assign To" required>
-                {(p) => (
-                  <Select {...p} value={taskForm.assigned_to} onChange={(e) => setTaskForm((t) => ({ ...t, assigned_to: e.target.value }))}>
-                    <option value="">Select employee...</option>
-                    {employees.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Task Title" required>{(p) => <Input {...p} value={taskForm.title} onChange={(e) => setTaskForm((t) => ({ ...t, title: e.target.value }))} />}</Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Due Date" required>{(p) => <Input {...p} type="date" value={taskForm.due_date} onChange={(e) => setTaskForm((t) => ({ ...t, due_date: e.target.value }))} />}</Field>
-                <Field label="Priority">
-                  {(p) => (
-                    <Select {...p} value={taskForm.priority} onChange={(e) => setTaskForm((t) => ({ ...t, priority: e.target.value }))}>
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </Select>
-                  )}
-                </Field>
-              </div>
-              <Button type="submit" size="sm" loading={busy}>Assign Task</Button>
-            </form>
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+          <div className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold sm:text-xl">Staff Tasks</h2>
+              <Button size="sm" onClick={() => { setError(null); setShowTaskModal(true); }}>
+                <Plus className="size-4" aria-hidden /> Assign Task
+              </Button>
+            </div>
 
-            <div className="space-y-2 border-t border-ink-100 pt-4">
-              {tasks.slice(0, 6).map((t) => {
-                const assigneeName =
-                  (typeof t.assigned_to === 'object' && t.assigned_to !== null
-                    ? t.assigned_to.user?.name
-                    : undefined) ??
-                  t.assignee?.user?.name ??
-                  '';
-                return (
-                  <div key={t.id} className="flex items-center justify-between rounded-2xl bg-ink-50 p-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{t.title}</p>
-                      <p className="text-xs text-ink-500">{assigneeName}</p>
+            <div className="space-y-2">
+              {tasks.length === 0 ? (
+                <p className="py-8 text-center text-xs text-ink-400">No tasks assigned yet.</p>
+              ) : (
+                tasks.slice(0, 10).map((t) => {
+                  const assigneeName =
+                    (typeof t.assigned_to === 'object' && t.assigned_to !== null
+                      ? t.assigned_to.user?.name
+                      : undefined) ??
+                    t.assignee?.user?.name ??
+                    '';
+                  return (
+                    <div key={t.id} className="flex items-center justify-between gap-2 rounded-2xl bg-ink-50 p-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{t.title}</p>
+                        <p className="truncate text-xs text-ink-500">{assigneeName}</p>
+                      </div>
+                      <Badge tone={t.status === 'completed' ? 'green' : 'muted'} className="shrink-0 capitalize">{t.status.replace('_', ' ')}</Badge>
                     </div>
-                    <Badge tone={t.status === 'completed' ? 'green' : 'muted'} className="shrink-0 capitalize">{t.status.replace('_', ' ')}</Badge>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
-          <div className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-            <h2 className="font-display text-xl font-bold">Performance Reviews</h2>
-            <form onSubmit={handleCreateReview} className="space-y-3">
-              <Field label="Employee" required>
-                {(p) => (
-                  <Select {...p} value={reviewForm.employee_id} onChange={(e) => setReviewForm((r) => ({ ...r, employee_id: e.target.value }))}>
-                    <option value="">Select employee...</option>
-                    {employees.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Period Start">{(p) => <Input {...p} type="date" value={reviewForm.review_period_start} onChange={(e) => setReviewForm((r) => ({ ...r, review_period_start: e.target.value }))} />}</Field>
-                <Field label="Period End">{(p) => <Input {...p} type="date" value={reviewForm.review_period_end} onChange={(e) => setReviewForm((r) => ({ ...r, review_period_end: e.target.value }))} />}</Field>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <Field label="Speed (0–5)">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.speed_score} onChange={(e) => setReviewForm((r) => ({ ...r, speed_score: Number(e.target.value) }))} />}</Field>
-                <Field label="Quality (0–5)">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.quality_score} onChange={(e) => setReviewForm((r) => ({ ...r, quality_score: Number(e.target.value) }))} />}</Field>
-                <Field label="Teamwork (0–5)">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.teamwork_score} onChange={(e) => setReviewForm((r) => ({ ...r, teamwork_score: Number(e.target.value) }))} />}</Field>
-                <Field label="Attendance (0–5)">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.attendance_score} onChange={(e) => setReviewForm((r) => ({ ...r, attendance_score: Number(e.target.value) }))} />}</Field>
-                <Field label="Service (0–5)">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.customer_service_score} onChange={(e) => setReviewForm((r) => ({ ...r, customer_service_score: Number(e.target.value) }))} />}</Field>
-              </div>
-              <Field label="Comments">{(p) => <Textarea {...p} value={reviewForm.comments} onChange={(e) => setReviewForm((r) => ({ ...r, comments: e.target.value }))} className="min-h-20" />}</Field>
-              <Button type="submit" size="sm" loading={busy}>Submit Review</Button>
-            </form>
+          <div className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold sm:text-xl">Performance Reviews</h2>
+              <Button size="sm" onClick={() => { setError(null); setShowReviewModal(true); }}>
+                <Plus className="size-4" aria-hidden /> Add Review
+              </Button>
+            </div>
 
-            <div className="space-y-2 border-t border-ink-100 pt-4">
-              {reviews.slice(0, 5).map((r) => (
-                <div key={r.id} className="flex items-center justify-between rounded-2xl bg-ink-50 p-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{r.employee?.user?.name ?? `Emp #${r.employee_id}`}</p>
-                    <p className="text-xs text-ink-500">{formatDate(r.review_period_start)} – {formatDate(r.review_period_end)}</p>
+            <div className="space-y-2">
+              {reviews.length === 0 ? (
+                <p className="py-8 text-center text-xs text-ink-400">No performance reviews yet.</p>
+              ) : (
+                reviews.slice(0, 10).map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 rounded-2xl bg-ink-50 p-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{r.employee?.user?.name ?? `Emp #${r.employee_id}`}</p>
+                      <p className="text-xs text-ink-500">{formatDate(r.review_period_start)} – {formatDate(r.review_period_end)}</p>
+                    </div>
+                    <Badge tone="green" className="shrink-0 tabular-nums">{r.overall_score ?? r.quality_score} / 5</Badge>
                   </div>
-                  <Badge tone="green" className="shrink-0 tabular-nums">{r.overall_score ?? r.quality_score} / 5</Badge>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
+
+      {/* Mark Attendance Modal */}
+      <Modal
+        open={showAttModal}
+        onClose={() => { setShowAttModal(false); setError(null); }}
+        title="Mark Attendance"
+        busy={busy}
+        asForm
+        onSubmit={handleMarkAttendance}
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setShowAttModal(false)} className="h-8 px-3 text-xs">Cancel</Button>
+            <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">Save Attendance</Button>
+          </>
+        }
+      >
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+        <Field label="Employee" required className="space-y-1">
+          {(p) => (
+            <Select {...p} required value={markAtt.employee_id} onChange={(e) => setMarkAtt((m) => ({ ...m, employee_id: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+              <option value="">Select employee...</option>
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.user?.name ?? `#${emp.id}`}{emp.position ? ` — ${emp.position}` : ''}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Date" required className="space-y-1">
+            {(p) => <Input {...p} required type="date" value={markAtt.date} onChange={(e) => setMarkAtt((m) => ({ ...m, date: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Status" required className="space-y-1">
+            {(p) => (
+              <Select {...p} value={markAtt.status} onChange={(e) => setMarkAtt((m) => ({ ...m, status: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+                <option value="present">Present</option>
+                <option value="late">Late</option>
+                <option value="absent">Absent</option>
+                <option value="on_leave">On Leave</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+      </Modal>
+
+      {/* Assign Task Modal */}
+      <Modal
+        open={showTaskModal}
+        onClose={() => { setShowTaskModal(false); setError(null); }}
+        title="Assign Staff Task"
+        busy={busy}
+        asForm
+        onSubmit={handleCreateTask}
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setShowTaskModal(false)} className="h-8 px-3 text-xs">Cancel</Button>
+            <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">Assign Task</Button>
+          </>
+        }
+      >
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+        <Field label="Assign To" required className="space-y-1">
+          {(p) => (
+            <Select {...p} required value={taskForm.assigned_to} onChange={(e) => setTaskForm((t) => ({ ...t, assigned_to: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+              <option value="">Select employee...</option>
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Task Title" required className="space-y-1">
+          {(p) => <Input {...p} required value={taskForm.title} onChange={(e) => setTaskForm((t) => ({ ...t, title: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+        </Field>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Due Date" required className="space-y-1">
+            {(p) => <Input {...p} required type="date" value={taskForm.due_date} onChange={(e) => setTaskForm((t) => ({ ...t, due_date: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}
+          </Field>
+          <Field label="Priority" className="space-y-1">
+            {(p) => (
+              <Select {...p} value={taskForm.priority} onChange={(e) => setTaskForm((t) => ({ ...t, priority: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+        <Field label="Description" className="space-y-1">
+          {(p) => <Textarea {...p} rows={2} value={taskForm.description} onChange={(e) => setTaskForm((t) => ({ ...t, description: e.target.value }))} className="min-h-[60px] px-3 py-2 text-sm" />}
+        </Field>
+      </Modal>
+
+      {/* Performance Review Modal */}
+      <Modal
+        open={showReviewModal}
+        onClose={() => { setShowReviewModal(false); setError(null); }}
+        title="New Performance Review"
+        busy={busy}
+        asForm
+        onSubmit={handleCreateReview}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setShowReviewModal(false)} className="h-8 px-3 text-xs">Cancel</Button>
+            <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">Submit Review</Button>
+          </>
+        }
+      >
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+        <Field label="Employee" required className="space-y-1">
+          {(p) => (
+            <Select {...p} required value={reviewForm.employee_id} onChange={(e) => setReviewForm((r) => ({ ...r, employee_id: e.target.value }))} className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10">
+              <option value="">Select employee...</option>
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.user?.name ?? `#${e.id}`}{e.position ? ` — ${e.position}` : ''}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Period Start" className="space-y-1">{(p) => <Input {...p} type="date" value={reviewForm.review_period_start} onChange={(e) => setReviewForm((r) => ({ ...r, review_period_start: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}</Field>
+          <Field label="Period End" className="space-y-1">{(p) => <Input {...p} type="date" value={reviewForm.review_period_end} onChange={(e) => setReviewForm((r) => ({ ...r, review_period_end: e.target.value }))} className="h-9 px-3 py-1.5 text-sm sm:h-10" />}</Field>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Field label="Speed (0–5)" className="space-y-1">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.speed_score} onChange={(e) => setReviewForm((r) => ({ ...r, speed_score: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm" />}</Field>
+          <Field label="Quality (0–5)" className="space-y-1">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.quality_score} onChange={(e) => setReviewForm((r) => ({ ...r, quality_score: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm" />}</Field>
+          <Field label="Teamwork (0–5)" className="space-y-1">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.teamwork_score} onChange={(e) => setReviewForm((r) => ({ ...r, teamwork_score: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm" />}</Field>
+          <Field label="Attendance (0–5)" className="space-y-1">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.attendance_score} onChange={(e) => setReviewForm((r) => ({ ...r, attendance_score: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm" />}</Field>
+          <Field label="Service (0–5)" className="space-y-1">{(p) => <Input {...p} type="number" min={0} max={5} step="0.5" value={reviewForm.customer_service_score} onChange={(e) => setReviewForm((r) => ({ ...r, customer_service_score: Number(e.target.value) }))} className="h-9 px-3 py-1.5 text-sm" />}</Field>
+        </div>
+        <Field label="Comments" className="space-y-1">{(p) => <Textarea {...p} value={reviewForm.comments} onChange={(e) => setReviewForm((r) => ({ ...r, comments: e.target.value }))} className="min-h-20 px-3 py-2 text-sm" />}</Field>
+      </Modal>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ChefHat, Clock, Coffee, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { useAuth } from '@/context/AuthContext';
 import { MANAGER_ROLES, defaultManagePath, hasAnyRole } from '@/lib/auth';
 import { postData } from '@/lib/api';
@@ -171,7 +172,12 @@ export function StaffLayout() {
         </div>
 
         {/* Mobile / narrow tablet tab strip */}
-        <nav aria-label="Staff workspaces mobile" className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-white/10 px-3 py-1.5 md:hidden">
+        <ScrollStrip
+          as="nav"
+          aria-label="Staff workspaces mobile"
+          fadeFrom="dark"
+          className="border-t border-white/10 px-3 py-1.5 md:hidden"
+        >
           {visibleTabs.map(({ to, mobileLabel, Icon }) => (
             <NavLink
               key={to}
@@ -187,7 +193,7 @@ export function StaffLayout() {
               {mobileLabel}
             </NavLink>
           ))}
-        </nav>
+        </ScrollStrip>
       </header>
 
       <main id="main" className="min-w-0 flex-1 overflow-x-hidden">

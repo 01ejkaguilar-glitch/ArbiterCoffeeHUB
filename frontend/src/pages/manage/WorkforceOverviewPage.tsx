@@ -21,6 +21,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { InteractiveDonutChart, type DonutDatum } from '@/components/manage/DashboardCharts';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import {
   useAttendanceSummary,
@@ -352,7 +353,7 @@ export default function WorkforceOverviewPage() {
 
       {/* Section 1 — Single-Row Compact Toolbar */}
       <div className="flex items-center gap-2">
-        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+        <ScrollStrip fadeFrom="ink-50" className="min-w-0 flex-1" contentClassName="py-0.5">
           <Link
             to="/manage/workforce/team"
             className={cn(
@@ -417,7 +418,7 @@ export default function WorkforceOverviewPage() {
             <ClipboardList className="size-3" aria-hidden />
             {taskCounts.open} Tasks
           </Link>
-        </div>
+        </ScrollStrip>
 
         <button
           type="button"
@@ -842,7 +843,7 @@ export default function WorkforceOverviewPage() {
             </Link>
           </div>
 
-          <div className="no-scrollbar -mx-3.5 mb-3 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-4 sm:px-0">
+          <ScrollStrip fadeFrom="white" className="mb-3 sm:mb-4" contentClassName="pb-1">
             {LEAVE_FILTERS.map((f) => (
               <button
                 key={f}
@@ -866,7 +867,7 @@ export default function WorkforceOverviewPage() {
                 </span>
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
           {loadingLeaves ? (
             <Skeleton className="h-44 rounded-2xl" />
@@ -944,7 +945,7 @@ export default function WorkforceOverviewPage() {
             </Link>
           </div>
 
-          <div className="no-scrollbar -mx-3.5 mb-3 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-4 sm:px-0">
+          <ScrollStrip fadeFrom="white" className="mb-3 sm:mb-4" contentClassName="pb-1">
             {TASK_FILTERS.map((f) => (
               <button
                 key={f}
@@ -968,7 +969,7 @@ export default function WorkforceOverviewPage() {
                 </span>
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
           {loadingTasks ? (
             <Skeleton className="h-44 rounded-2xl" />

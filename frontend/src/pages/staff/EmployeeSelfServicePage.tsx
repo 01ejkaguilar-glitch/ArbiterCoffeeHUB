@@ -18,6 +18,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import {
   useClockIn,
@@ -291,7 +292,7 @@ export default function EmployeeSelfServicePage() {
       </section>
 
       {/* Section Filter Pills (handy on mobile, subtle on desktop) */}
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Workspace sections">
+      <ScrollStrip fadeFrom="dark" role="tablist" aria-label="Workspace sections" contentClassName="gap-2 pb-1">
         {(
           [
             { id: 'all', label: 'Overview', count: null },
@@ -326,7 +327,7 @@ export default function EmployeeSelfServicePage() {
             )}
           </button>
         ))}
-      </div>
+      </ScrollStrip>
 
       {/* Tasks + Shifts Grid */}
       {(showTasks || showShifts) && (
@@ -363,7 +364,7 @@ export default function EmployeeSelfServicePage() {
                       style={{ width: `${taskCounts.pct}%` }}
                     />
                   </div>
-                  <div className="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <ScrollStrip fadeFrom="dark" className="mt-4" contentClassName="pb-1">
                     {(
                       [
                         { id: 'all', label: 'All', count: tasks.length },
@@ -386,7 +387,7 @@ export default function EmployeeSelfServicePage() {
                         {f.label} ({f.count})
                       </button>
                     ))}
-                  </div>
+                  </ScrollStrip>
                 </>
               )}
 

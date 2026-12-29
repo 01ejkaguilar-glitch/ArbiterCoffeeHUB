@@ -5,11 +5,13 @@ import { CalendarDays, CheckSquare, Coffee, Download, FileSpreadsheet, Users } f
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Skeleton } from '@/components/ui/primitives';
 import { api, errorMessage, getData } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 type ReportType = 'attendance' | 'leave_ot' | 'task_completion' | 'bean_usage';
+type DatePreset = 'week' | 'month' | 'last30' | 'custom';
 
 const REPORT_CARDS: Array<{ id: ReportType; label: string; desc: string; Icon: typeof Users; endpoint: string }> = [
   { id: 'attendance', label: 'Attendance', desc: 'Present, late & hours', Icon: Users, endpoint: '/admin/reports/attendance' },
@@ -33,6 +35,7 @@ function isoDate(d: Date): string {
 
 export default function AdminReportsPage() {
   const [reportType, setReportType] = useState<ReportType>('attendance');
+  const [preset, setPreset] = useState<DatePreset>('month');
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     d.setDate(1);
@@ -53,17 +56,18 @@ export default function AdminReportsPage() {
       }),
   });
 
-  const applyPreset = (preset: 'week' | 'month' | 'last30') => {
+  const applyPreset = (nextPreset: Exclude<DatePreset, 'custom'>) => {
     const today = new Date();
     const start = new Date(today);
-    if (preset === 'week') {
+    if (nextPreset === 'week') {
       const day = today.getDay();
       start.setDate(today.getDate() - (day === 0 ? 6 : day - 1));
-    } else if (preset === 'month') {
+    } else if (nextPreset === 'month') {
       start.setDate(1);
     } else {
       start.setDate(today.getDate() - 29);
     }
+    setPreset(nextPreset);
     setStartDate(isoDate(start));
     setEndDate(isoDate(today));
   };
@@ -112,11 +116,11 @@ export default function AdminReportsPage() {
   const stats = (data?.stats ?? data?.summary ?? null) as Record<string, unknown> | null;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-3 sm:space-y-4">
       <Seo title="Reports & CSV Export" path="/manage/admin/reports" />
 
-      {/* Interactive Report Selector Cards */}
-      <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+      {/* Compact Report Selector Cards */}
+      <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {REPORT_CARDS.map(({ id, label, desc, Icon }) => {
           const active = reportType === id;
           return (
@@ -125,31 +129,37 @@ export default function AdminReportsPage() {
               type="button"
               onClick={() => setReportType(id)}
               className={cn(
-                'flex flex-col items-start rounded-2xl border p-4 text-left transition-all sm:rounded-3xl',
+                'min-w-0 rounded-2xl border p-2.5 text-left transition-all sm:rounded-3xl sm:p-4',
                 active
                   ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
                   : 'border-ink-100 bg-white text-brand-black hover:border-brand-green/40',
               )}
             >
-              <span
-                className={cn(
-                  'flex size-9 items-center justify-center rounded-xl',
-                  active ? 'bg-white/15 text-white' : 'bg-leaf-50 text-brand-green-dark',
-                )}
-              >
-                <Icon className="size-4.5" aria-hidden />
-              </span>
-              <span className="mt-2.5 font-display text-sm font-bold sm:text-base">{label}</span>
-              <span className={cn('text-[11px]', active ? 'text-white/75' : 'text-ink-500')}>{desc}</span>
+              <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-2">
+                <span
+                  className={cn(
+                    'flex size-7 shrink-0 items-center justify-center rounded-lg sm:size-9 sm:rounded-xl',
+                    active ? 'bg-white/15 text-white' : 'bg-leaf-50 text-brand-green-dark',
+                  )}
+                >
+                  <Icon className="size-3.5 sm:size-4.5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-bold leading-tight sm:text-base">{label}</p>
+                  <p className={cn('line-clamp-1 text-[10px] sm:text-[11px]', active ? 'text-white/75' : 'text-ink-500')}>
+                    {desc}
+                  </p>
+                </div>
+              </div>
             </button>
           );
         })}
       </section>
 
-      {/* Date Filters + Presets + Export */}
-      <section className="space-y-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+      {/* Compact Date Filters + Presets + Export */}
+      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <ScrollStrip fadeFrom="white" className="min-w-0 flex-1" contentClassName="gap-1.5">
             {(
               [
                 ['week', 'This Week'],
@@ -161,49 +171,82 @@ export default function AdminReportsPage() {
                 key={k}
                 type="button"
                 onClick={() => applyPreset(k)}
-                className="rounded-full bg-ink-100 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark"
+                className={cn(
+                  'shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-xs',
+                  preset === k
+                    ? 'bg-brand-black text-white'
+                    : 'bg-ink-100 text-ink-700 hover:bg-leaf-50 hover:text-brand-green-dark',
+                )}
               >
                 {lbl}
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
-          <Button size="sm" onClick={() => void handleExportCsv()} loading={exporting}>
-            <Download className="size-4" aria-hidden /> Export CSV
+          <Button size="sm" onClick={() => void handleExportCsv()} loading={exporting} className="h-8 shrink-0 px-3 text-xs">
+            <Download className="size-3.5" aria-hidden />
+            <span>Export</span>
+            <span className="hidden sm:inline">CSV</span>
           </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Start Date">
-            {(p) => <Input {...p} type="date" className="h-11" value={startDate} onChange={(e) => setStartDate(e.target.value)} />}
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          <Field label="Start Date" className="space-y-1 text-xs">
+            {(p) => (
+              <Input
+                {...p}
+                type="date"
+                className="h-9 px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
+                value={startDate}
+                onChange={(e) => {
+                  setPreset('custom');
+                  setStartDate(e.target.value);
+                }}
+              />
+            )}
           </Field>
-          <Field label="End Date">
-            {(p) => <Input {...p} type="date" className="h-11" value={endDate} onChange={(e) => setEndDate(e.target.value)} />}
+          <Field label="End Date" className="space-y-1 text-xs">
+            {(p) => (
+              <Input
+                {...p}
+                type="date"
+                className="h-9 px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
+                value={endDate}
+                onChange={(e) => {
+                  setPreset('custom');
+                  setEndDate(e.target.value);
+                }}
+              />
+            )}
           </Field>
         </div>
       </section>
 
       {exportError && <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{exportError}</div>}
 
-      <section className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-6">
-        <div className="flex items-center gap-2.5">
-          <FileSpreadsheet className="size-5 text-brand-green-dark" aria-hidden />
-          <h2 className="font-display text-lg font-bold capitalize sm:text-xl">{activeCard.label} Summary</h2>
+      <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-5">
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
+          <h2 className="font-display text-base font-bold capitalize sm:text-xl">{activeCard.label} Summary</h2>
         </div>
 
         {isLoading ? (
-          <Skeleton className="mt-4 h-36 rounded-2xl" />
+          <Skeleton className="mt-3 h-32 rounded-2xl sm:mt-4 sm:h-36" />
         ) : stats ? (
-          <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <dl className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 lg:grid-cols-4">
             {Object.entries(stats).map(([k, v]) => (
-              <div key={k} className="rounded-2xl bg-ink-50 p-3.5 sm:p-4">
-                <dt className="truncate text-[11px] font-semibold uppercase tracking-wider text-ink-500">{k.replace(/_/g, ' ')}</dt>
-                <dd className="mt-1 font-display text-xl font-bold tabular-nums text-brand-green-dark sm:text-2xl">{formatReportStatValue(v)}</dd>
+              <div key={k} className="min-w-0 rounded-2xl bg-ink-50 p-3 sm:p-4">
+                <dt className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500 sm:text-[11px]">
+                  {k.replace(/_/g, ' ')}
+                </dt>
+                <dd className="mt-1 truncate font-display text-lg font-bold tabular-nums text-brand-green-dark sm:text-2xl">
+                  {formatReportStatValue(v)}
+                </dd>
               </div>
             ))}
           </dl>
         ) : (
-          <pre className="mt-4 max-h-96 overflow-auto rounded-2xl bg-brand-black p-4 text-xs text-leaf-100">
+          <pre className="mt-3 max-h-96 overflow-auto rounded-2xl bg-brand-black p-4 text-xs text-leaf-100 sm:mt-4">
             {JSON.stringify(data ?? {}, null, 2)}
           </pre>
         )}

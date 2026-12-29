@@ -4,6 +4,7 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { BeanCard } from '@/components/Cards';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useCoffeeBeans } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -82,7 +83,7 @@ export default function BeansPage() {
         <div className="container-page">
           {originCounts.length > 0 && (
             <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by origin country">
+              <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter by origin country" className="min-w-0 flex-1" contentClassName="gap-2 pb-1">
                 <button
                   type="button"
                   role="tab"
@@ -130,7 +131,7 @@ export default function BeansPage() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </ScrollStrip>
 
               {!isLoading && (
                 <Badge tone="muted" className="w-fit shrink-0 tabular-nums">

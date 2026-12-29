@@ -6,6 +6,7 @@ import { PageHero } from '@/components/PageHero';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { ProductCard } from '@/components/Cards';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useCategories, useProducts } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -121,7 +122,7 @@ export default function MenuPage() {
 
       <div className="sticky top-16 z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-20">
         <div className="container-page py-2.5 sm:py-3">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5" role="tablist" aria-label="Menu categories">
+          <ScrollStrip fadeFrom="white" role="tablist" aria-label="Menu categories" contentClassName="gap-2 py-0.5">
             <button
               type="button"
               role="tab"
@@ -158,7 +159,7 @@ export default function MenuPage() {
                     </button>
                   );
                 })}
-          </div>
+          </ScrollStrip>
         </div>
       </div>
 

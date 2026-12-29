@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, RefreshCw, Search, UserCheck, UserX, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { hasAnyRole } from '@/lib/auth';
@@ -153,7 +154,7 @@ export default function AdminUsersPage() {
           </Button>
         </div>
 
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        <ScrollStrip fadeFrom="white" contentClassName="pb-0.5">
           <button
             type="button"
             onClick={() => setRoleFilter('all')}
@@ -177,7 +178,7 @@ export default function AdminUsersPage() {
               {r.label} <span className="tabular-nums opacity-80">{roleCounts[r.value] ?? 0}</span>
             </button>
           ))}
-        </div>
+        </ScrollStrip>
       </section>
 
       {notice && (

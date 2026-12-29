@@ -5,6 +5,7 @@ import { useNotifications } from '@/lib/customerQueries';
 import { assetUrl } from '@/lib/api';
 import { MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 
 const ACCOUNT_LINKS = [
   { to: '/account', label: 'Overview', Icon: LayoutDashboard, end: true },
@@ -80,7 +81,7 @@ export function AccountLayout() {
         </div>
 
         {/* Mobile scrollable tabs */}
-        <nav aria-label="Account sections" className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+        <ScrollStrip as="nav" aria-label="Account sections" fadeFrom="ink-50" className="mb-4 lg:hidden" contentClassName="pb-1">
           {ACCOUNT_LINKS.map(({ to, label, Icon, end }) => {
             const showBadge = to === '/account/notifications' && unreadCount > 0;
             return (
@@ -116,7 +117,7 @@ export function AccountLayout() {
               </NavLink>
             );
           })}
-        </nav>
+        </ScrollStrip>
 
         <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
           <aside className="hidden lg:col-span-3 lg:block">

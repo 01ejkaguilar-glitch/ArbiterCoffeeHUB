@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PageHero } from '@/components/PageHero';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Seo } from '@/components/Seo';
 import {
   LEGAL_CONTACT,
@@ -137,9 +138,12 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
 
       <div className="container-page min-w-0 py-8 sm:py-12">
         {/* Mobile Section Quick-Jump Strip */}
-        <nav
+        <ScrollStrip
+          as="nav"
           aria-label="Jump to section"
-          className="no-scrollbar -mx-4 mb-5 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:hidden"
+          fadeFrom="white"
+          className="mb-5 lg:hidden"
+          contentClassName="pb-1"
         >
           {doc.sections.map((section) => (
             <a
@@ -150,7 +154,7 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
               {section.title}
             </a>
           ))}
-        </nav>
+        </ScrollStrip>
 
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Desktop Sticky Table of Contents Sidebar */}

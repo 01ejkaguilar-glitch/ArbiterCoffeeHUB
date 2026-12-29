@@ -13,6 +13,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAdminOrders } from '@/lib/manageQueries';
 import { errorMessage, patchData } from '@/lib/api';
@@ -151,7 +152,7 @@ export default function AdminOrdersPage() {
           </Button>
         </div>
 
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        <ScrollStrip fadeFrom="white" contentClassName="pb-0.5">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt}
@@ -175,7 +176,7 @@ export default function AdminOrdersPage() {
               </span>
             </button>
           ))}
-        </div>
+        </ScrollStrip>
       </div>
 
       {error && (

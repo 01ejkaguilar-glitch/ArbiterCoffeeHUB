@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
@@ -422,7 +423,7 @@ export default function PosPage() {
           </div>
 
           {/* Categories */}
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+          <ScrollStrip fadeFrom="dark" contentClassName="pb-0.5">
             <button
               type="button"
               onClick={() => setSelectedCat('all')}
@@ -446,7 +447,7 @@ export default function PosPage() {
                 {cat.name}
               </button>
             ))}
-          </div>
+          </ScrollStrip>
 
           {isLoading ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 xl:grid-cols-4">
