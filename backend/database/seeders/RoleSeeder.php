@@ -34,6 +34,7 @@ class RoleSeeder extends Seeder
 
         // Create basic permissions
         $permissions = [
+            'use pos',
             'view products',
             'manage products',
             'view orders',
@@ -57,6 +58,7 @@ class RoleSeeder extends Seeder
 
         $admin = Role::findByName('admin');
         $admin->givePermissionTo([
+            'use pos',
             'view products', 'manage products',
             'view orders', 'manage orders',
             'view customers', 'manage customers',
@@ -72,6 +74,7 @@ class RoleSeeder extends Seeder
 
         $barista = Role::findByName('barista');
         $barista->givePermissionTo([
+            'use pos',
             'view products', 'view orders', 'manage orders'
         ]);
 

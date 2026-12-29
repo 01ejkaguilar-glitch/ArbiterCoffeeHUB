@@ -11,6 +11,13 @@ export function hasAnyRole(user: AuthUser | null | undefined, allowed: readonly 
   return (user.roles ?? []).some((r) => allowed.includes(r));
 }
 
+export function hasPermission(user: AuthUser | null | undefined, permission: string): boolean {
+  if (!user) return false;
+  if (hasAnyRole(user, SUPER_ADMIN_ROLES)) return true;
+  if (user.permissions === undefined) return true;
+  return user.permissions.includes(permission);
+}
+
 export function defaultStaffPath(user: AuthUser | null | undefined): string {
   if (hasAnyRole(user, ['barista', 'admin', 'super-admin'])) return '/staff/barista';
   if (hasAnyRole(user, ['kitchen-staff'])) return '/staff/kitchen';

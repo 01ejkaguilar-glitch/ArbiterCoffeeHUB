@@ -28,6 +28,89 @@ class SystemControlController extends BaseController
     private const MANAGED_STORAGE_FOLDERS = ['products', 'profiles', 'coffee-beans', 'announcements'];
     private const LOG_TAIL_BYTES = 524288; // 512 KB
 
+    private const PERMISSION_CATALOG = [
+        'use pos' => [
+            'group' => 'Staff Operations',
+            'label' => 'POS — Register & Loyalty Scanner',
+            'description' => 'Take walk-in sales, hold/resume, void, view POS summary, and scan/claim Loyalty QR',
+            'order' => 10,
+        ],
+        'view orders' => [
+            'group' => 'Staff Operations',
+            'label' => 'Orders, Barista & Kitchen — View',
+            'description' => 'View Orders, Barista Queue, and Kitchen KDS',
+            'order' => 20,
+        ],
+        'manage orders' => [
+            'group' => 'Staff Operations',
+            'label' => 'Orders, Barista & Kitchen — Update Status',
+            'description' => 'Advance, complete, or cancel orders across queues',
+            'order' => 30,
+        ],
+        'view products' => [
+            'group' => 'Admin Console',
+            'label' => 'Catalog CRUD — View',
+            'description' => 'View Menu items, categories, and coffee beans',
+            'order' => 40,
+        ],
+        'manage products' => [
+            'group' => 'Admin Console',
+            'label' => 'Catalog CRUD — Edit & Upload',
+            'description' => "Add, edit, or delete products, categories, beans, and Today's Origin",
+            'order' => 50,
+        ],
+        'view customers' => [
+            'group' => 'Admin Console',
+            'label' => 'Users — View',
+            'description' => 'View Users & Roles directory and account stats',
+            'order' => 60,
+        ],
+        'manage customers' => [
+            'group' => 'Admin Console',
+            'label' => 'Users — Manage Accounts & Roles',
+            'description' => 'Create/edit accounts, assign roles, deactivate/reactivate users',
+            'order' => 70,
+        ],
+        'view analytics' => [
+            'group' => 'Admin Console',
+            'label' => 'Analytics & Reports (CSV)',
+            'description' => 'View Analytics dashboard and export Operational Reports',
+            'order' => 80,
+        ],
+        'manage settings' => [
+            'group' => 'Admin Console',
+            'label' => 'Settings, Announcements & Inbox',
+            'description' => 'Edit System Settings, post Announcements, and reply to Customer Inbox',
+            'order' => 90,
+        ],
+        'view employees' => [
+            'group' => 'Workforce Manager',
+            'label' => 'Team, Shifts & Inventory — View',
+            'description' => 'View Team & Approvals, Attendance, Shift Scheduler, Tasks, and Inventory',
+            'order' => 100,
+        ],
+        'manage employees' => [
+            'group' => 'Workforce Manager',
+            'label' => 'Team, Shifts & Inventory — Manage',
+            'description' => 'Schedule shifts, mark attendance, assign tasks, approve leaves, and adjust Inventory',
+            'order' => 110,
+        ],
+    ];
+
+    private function formatPermissionMeta(Permission $perm): array
+    {
+        $meta = self::PERMISSION_CATALOG[$perm->name] ?? null;
+
+        return [
+            'id' => $perm->id,
+            'name' => $perm->name,
+            'label' => $meta['label'] ?? ucwords(str_replace(['-', '_', '.'], ' ', $perm->name)),
+            'group' => $meta['group'] ?? 'Custom Permissions',
+            'description' => $meta['description'] ?? 'Custom permission',
+            '_order' => $meta['order'] ?? 999,
+        ];
+    }
+
     /* ----------------------------------------------------------------------
      | RBAC Role & Permission Matrix
      | -------------------------------------------------------------------- */
@@ -53,10 +136,15 @@ class SystemControlController extends BaseController
 
         $permissions = Permission::orderBy('name')
             ->get(['id', 'name'])
-            ->map(fn (Permission $perm) => [
-                'id' => $perm->id,
-                'name' => $perm->name,
+            ->map(fn (Permission $perm) => $this->formatPermissionMeta($perm))
+            ->sortBy([
+                ['_order', 'asc'],
+                ['name', 'asc'],
             ])
+            ->map(function (array $item) {
+                unset($item['_order']);
+                return $item;
+            })
             ->values();
 
         return $this->sendResponse([
@@ -153,10 +241,10 @@ class SystemControlController extends BaseController
             'info'
         );
 
-        return $this->sendCreated([
-            'id' => $permission->id,
-            'name' => $permission->name,
-        ], "Permission \"{$name}\" created");
+        $formatted = $this->formatPermissionMeta($permission);
+        unset($formatted['_order']);
+
+        return $this->sendCreated($formatted, "Permission \"{$name}\" created");
     }
 
     /* ----------------------------------------------------------------------

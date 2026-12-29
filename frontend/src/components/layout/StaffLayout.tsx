@@ -5,19 +5,26 @@ import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { useAuth } from '@/context/AuthContext';
-import { MANAGER_ROLES, defaultManagePath, hasAnyRole } from '@/lib/auth';
+import { MANAGER_ROLES, defaultManagePath, hasAnyRole, hasPermission } from '@/lib/auth';
 import { postData } from '@/lib/api';
 import { flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
 import { cn } from '@/lib/utils';
 
 export const POS_QUEUE_EVENT = 'arbiter:pos-queue-changed';
 
-const STAFF_TABS = [
+const STAFF_TABS: Array<{
+  to: string;
+  label: string;
+  mobileLabel: string;
+  Icon: typeof Coffee;
+  roles: readonly string[];
+  permission?: string;
+}> = [
   { to: '/staff/barista', label: 'Barista Queue', mobileLabel: 'Barista', Icon: Coffee, roles: ['barista', 'admin', 'super-admin'] },
-  { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'] },
+  { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'], permission: 'use pos' },
   { to: '/staff/kitchen', label: 'Kitchen KDS', mobileLabel: 'Kitchen', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'] },
   { to: '/staff/me', label: 'My Shift & Tasks', mobileLabel: 'My Shift', Icon: Clock, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
-] as const;
+];
 
 function StaffFallback() {
   return (
@@ -69,7 +76,9 @@ export function StaffLayout() {
     };
   }, [syncQueue]);
 
-  const visibleTabs = STAFF_TABS.filter((t) => hasAnyRole(user, t.roles));
+  const visibleTabs = STAFF_TABS.filter(
+    (t) => hasAnyRole(user, t.roles) && (!t.permission || hasPermission(user, t.permission)),
+  );
 
   const handleLogout = async () => {
     await logout();

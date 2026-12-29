@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Lock, Plus, RotateCcw, Save, Shield, Users } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
@@ -7,6 +7,96 @@ import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useSystemControlMutations, useSystemRbac } from '@/lib/systemQueries';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import type { SystemRbacPermission } from '@/types/api';
+
+const ROLE_LABELS: Record<string, string> = {
+  'super-admin': 'Super Admin',
+  admin: 'Admin',
+  'workforce-manager': 'Workforce Manager',
+  barista: 'Barista',
+  'kitchen-staff': 'Kitchen Staff',
+  customer: 'Customer',
+};
+
+const GROUP_ORDER = [
+  'Staff Operations',
+  'Admin Console',
+  'Workforce Manager',
+  'Custom Permissions',
+] as const;
+
+const PERMISSION_FALLBACKS: Record<string, { label: string; group: string; description: string }> = {
+  'use pos': {
+    group: 'Staff Operations',
+    label: 'POS — Register & Loyalty Scanner',
+    description: 'Take walk-in sales, hold/resume, void, view POS summary, and scan/claim Loyalty QR',
+  },
+  'view orders': {
+    group: 'Staff Operations',
+    label: 'Orders, Barista & Kitchen — View',
+    description: 'View Orders, Barista Queue, and Kitchen KDS',
+  },
+  'manage orders': {
+    group: 'Staff Operations',
+    label: 'Orders, Barista & Kitchen — Update Status',
+    description: 'Advance, complete, or cancel orders across queues',
+  },
+  'view products': {
+    group: 'Admin Console',
+    label: 'Catalog CRUD — View',
+    description: 'View Menu items, categories, and coffee beans',
+  },
+  'manage products': {
+    group: 'Admin Console',
+    label: 'Catalog CRUD — Edit & Upload',
+    description: "Add, edit, or delete products, categories, beans, and Today's Origin",
+  },
+  'view customers': {
+    group: 'Admin Console',
+    label: 'Users — View',
+    description: 'View Users & Roles directory and account stats',
+  },
+  'manage customers': {
+    group: 'Admin Console',
+    label: 'Users — Manage Accounts & Roles',
+    description: 'Create/edit accounts, assign roles, deactivate/reactivate users',
+  },
+  'view analytics': {
+    group: 'Admin Console',
+    label: 'Analytics & Reports (CSV)',
+    description: 'View Analytics dashboard and export Operational Reports',
+  },
+  'manage settings': {
+    group: 'Admin Console',
+    label: 'Settings, Announcements & Inbox',
+    description: 'Edit System Settings, post Announcements, and reply to Customer Inbox',
+  },
+  'view employees': {
+    group: 'Workforce Manager',
+    label: 'Team, Shifts & Inventory — View',
+    description: 'View Team & Approvals, Attendance, Shift Scheduler, Tasks, and Inventory',
+  },
+  'manage employees': {
+    group: 'Workforce Manager',
+    label: 'Team, Shifts & Inventory — Manage',
+    description: 'Schedule shifts, mark attendance, assign tasks, approve leaves, and adjust Inventory',
+  },
+};
+
+function roleLabel(name: string): string {
+  return ROLE_LABELS[name] ?? name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function resolvePermissionMeta(perm: SystemRbacPermission) {
+  const fb = PERMISSION_FALLBACKS[perm.name];
+  return {
+    id: perm.id,
+    name: perm.name,
+    label: perm.label ?? fb?.label ?? perm.name.replace(/[-_.]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    group: perm.group ?? fb?.group ?? 'Custom Permissions',
+    description: perm.description ?? fb?.description ?? 'Custom permission',
+  };
+}
 
 export default function SystemRbacPage() {
   const { data, isLoading } = useSystemRbac();
@@ -18,7 +108,26 @@ export default function SystemRbacPage() {
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
   const roles = data?.roles ?? [];
-  const permissions = data?.permissions ?? [];
+
+  const groupedPermissions = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof resolvePermissionMeta>[]>();
+    for (const raw of data?.permissions ?? []) {
+      const meta = resolvePermissionMeta(raw);
+      const list = map.get(meta.group) ?? [];
+      list.push(meta);
+      map.set(meta.group, list);
+    }
+
+    const orderedKeys = [
+      ...GROUP_ORDER.filter((g) => map.has(g)),
+      ...Array.from(map.keys()).filter((g) => !(GROUP_ORDER as readonly string[]).includes(g)),
+    ];
+
+    return orderedKeys.map((group) => ({
+      group,
+      items: map.get(group) ?? [],
+    }));
+  }, [data?.permissions]);
 
   useEffect(() => {
     if (!data) return;
@@ -60,7 +169,7 @@ export default function SystemRbacPage() {
         roleId,
         permissions: drafts[roleId] ?? [],
       });
-      setFeedback({ tone: 'green', text: `Saved permissions for "${roleName}".` });
+      setFeedback({ tone: 'green', text: `Saved permissions for "${roleLabel(roleName)}".` });
     } catch (err) {
       setFeedback({ tone: 'red', text: errorMessage(err) });
     }
@@ -78,7 +187,7 @@ export default function SystemRbacPage() {
     try {
       await createPermission.mutateAsync(cleaned);
       setNewPermName('');
-      setFeedback({ tone: 'green', text: `Permission "${cleaned}" created and granted to super-admin.` });
+      setFeedback({ tone: 'green', text: `Permission "${cleaned}" created and granted to Super Admin.` });
     } catch (err) {
       setFeedback({ tone: 'red', text: errorMessage(err) });
     }
@@ -103,10 +212,10 @@ export default function SystemRbacPage() {
           <div>
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-black sm:text-lg">
               <Shield className="size-4.5 text-brand-green-dark sm:size-5" aria-hidden />
-              Spatie Role &amp; Permission Matrix
+              Role &amp; Permission Matrix
             </h2>
             <p className="text-[11px] text-ink-500 sm:text-xs">
-              Toggle role permissions live. Every edit is audit-logged and flushes Spatie permission cache automatically.
+              Grouped by sidebar tab. Toggle role access live — changes are audit-logged and flush permission caches immediately.
             </p>
           </div>
 
@@ -137,7 +246,7 @@ export default function SystemRbacPage() {
         </div>
       )}
 
-      {/* Mobile: Role Switcher + Card */}
+      {/* Mobile: Role Switcher + Grouped Card */}
       <div className="space-y-2.5 lg:hidden">
         <ScrollStrip fadeFrom="ink-50" contentClassName="pb-1">
           {roles.map((role) => {
@@ -154,7 +263,7 @@ export default function SystemRbacPage() {
                 )}
               >
                 {role.locked && <Lock className="size-3" aria-hidden />}
-                <span>{role.name}</span>
+                <span>{roleLabel(role.name)}</span>
                 {dirty && <span className="size-2 rounded-full bg-amber-400" aria-label="Unsaved changes" />}
               </button>
             );
@@ -166,7 +275,7 @@ export default function SystemRbacPage() {
             <div className="flex items-center justify-between gap-2 border-b border-ink-100 pb-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-display text-base font-bold sm:text-lg">{activeMobileRole.name}</h3>
+                  <h3 className="font-display text-base font-bold sm:text-lg">{roleLabel(activeMobileRole.name)}</h3>
                   {activeMobileRole.locked && <Badge tone="dark"><Lock className="size-3" aria-hidden /> Locked</Badge>}
                 </div>
                 <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-500 sm:text-xs">
@@ -196,48 +305,61 @@ export default function SystemRbacPage() {
               )}
             </div>
 
-            <div className="mt-2 divide-y divide-ink-100">
-              {permissions.map((perm) => {
-                const checked = activeMobileRole.locked || (drafts[activeMobileRole.id] ?? []).includes(perm.name);
-                return (
-                  <label
-                    key={perm.id}
-                    className={cn(
-                      'flex items-center justify-between py-2 text-xs sm:text-sm',
-                      activeMobileRole.locked ? 'opacity-70' : 'cursor-pointer',
-                    )}
-                  >
-                    <span className="font-medium text-ink-800">{perm.name}</span>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={activeMobileRole.locked}
-                      onChange={() => togglePermission(activeMobileRole.id, perm.name)}
-                      className="size-4 accent-brand-green-dark"
-                    />
-                  </label>
-                );
-              })}
+            <div className="mt-2.5 space-y-3">
+              {groupedPermissions.map(({ group, items }) => (
+                <div key={group} className="space-y-1">
+                  <p className="rounded-lg bg-ink-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-green-dark">
+                    {group}
+                  </p>
+                  <div className="divide-y divide-ink-100">
+                    {items.map((perm) => {
+                      const checked = activeMobileRole.locked || (drafts[activeMobileRole.id] ?? []).includes(perm.name);
+                      return (
+                        <label
+                          key={perm.id}
+                          className={cn(
+                            'flex items-start justify-between gap-3 px-1 py-2',
+                            activeMobileRole.locked ? 'opacity-70' : 'cursor-pointer',
+                          )}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold leading-snug text-brand-black sm:text-sm">{perm.label}</p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-ink-500">{perm.description}</p>
+                            <code className="mt-0.5 inline-block font-mono text-[10px] text-ink-400">{perm.name}</code>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={activeMobileRole.locked}
+                            onChange={() => togglePermission(activeMobileRole.id, perm.name)}
+                            className="mt-0.5 size-4 shrink-0 accent-brand-green-dark"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </article>
         )}
       </div>
 
-      {/* Desktop: Matrix Table */}
+      {/* Desktop: Grouped Matrix Table */}
       <div className="hidden overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft lg:block">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-ink-100 bg-ink-50">
-                <th className="sticky left-0 z-10 min-w-52 bg-ink-50 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-ink-500">
-                  Permission
+                <th className="sticky left-0 z-10 min-w-72 bg-ink-50 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-ink-500">
+                  Sidebar Feature / Permission
                 </th>
                 {roles.map((role) => (
-                  <th key={role.id} className="min-w-36 px-3 py-3 text-center align-top">
+                  <th key={role.id} className="min-w-32 px-3 py-3 text-center align-top">
                     <div className="flex flex-col items-center gap-1">
                       <span className="inline-flex items-center gap-1 font-bold text-brand-black">
                         {role.locked && <Lock className="size-3.5 text-brand-green-dark" aria-hidden />}
-                        {role.name}
+                        {roleLabel(role.name)}
                       </span>
                       <span className="text-[11px] font-medium text-ink-500 tabular-nums">
                         {role.users_count} user(s)
@@ -273,27 +395,41 @@ export default function SystemRbacPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
-              {permissions.map((perm) => (
-                <tr key={perm.id} className="hover:bg-ink-50/60">
-                  <td className="sticky left-0 z-10 bg-white px-5 py-3 font-medium text-ink-800">
-                    {perm.name}
-                  </td>
-                  {roles.map((role) => {
-                    const checked = role.locked || (drafts[role.id] ?? []).includes(perm.name);
-                    return (
-                      <td key={role.id} className="px-3 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={role.locked}
-                          aria-label={`${perm.name} for ${role.name}`}
-                          onChange={() => togglePermission(role.id, perm.name)}
-                          className="size-4 cursor-pointer accent-brand-green-dark disabled:cursor-not-allowed disabled:opacity-60"
-                        />
+              {groupedPermissions.map(({ group, items }) => (
+                <Fragment key={group}>
+                  <tr className="bg-ink-50/80">
+                    <td
+                      colSpan={roles.length + 1}
+                      className="sticky left-0 z-10 bg-ink-50/80 px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-brand-green-dark"
+                    >
+                      {group}
+                    </td>
+                  </tr>
+                  {items.map((perm) => (
+                    <tr key={perm.id} className="hover:bg-ink-50/60">
+                      <td className="sticky left-0 z-10 bg-white px-5 py-3">
+                        <p className="font-semibold text-brand-black">{perm.label}</p>
+                        <p className="mt-0.5 text-xs text-ink-500">{perm.description}</p>
+                        <code className="mt-0.5 inline-block font-mono text-[10px] text-ink-400">{perm.name}</code>
                       </td>
-                    );
-                  })}
-                </tr>
+                      {roles.map((role) => {
+                        const checked = role.locked || (drafts[role.id] ?? []).includes(perm.name);
+                        return (
+                          <td key={role.id} className="px-3 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={role.locked}
+                              aria-label={`${perm.label} for ${roleLabel(role.name)}`}
+                              onChange={() => togglePermission(role.id, perm.name)}
+                              className="size-4 cursor-pointer accent-brand-green-dark disabled:cursor-not-allowed disabled:opacity-60"
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
             </tbody>
           </table>

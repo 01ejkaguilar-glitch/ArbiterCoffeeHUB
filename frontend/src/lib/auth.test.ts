@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_ROLES, MANAGER_ROLES, PASSWORD_REGEX, STAFF_ROLES, checkPasswordStrength, defaultManagePath, defaultStaffPath, hasAnyRole, safeRedirectPath } from './auth';
+import { ADMIN_ROLES, MANAGER_ROLES, PASSWORD_REGEX, STAFF_ROLES, checkPasswordStrength, defaultManagePath, defaultStaffPath, hasAnyRole, hasPermission, safeRedirectPath } from './auth';
 
 describe('password strength', () => {
   it('accepts strong 8+ char passwords matching backend RegisterUserRequest', () => {
@@ -48,5 +48,13 @@ describe('role helpers', () => {
     expect(defaultManagePath({ id: 4, name: 'A', email: 'a@b.com', role: 'admin', roles: ['admin'] })).toBe('/manage/admin');
     expect(hasAnyRole({ id: 4, name: 'A', email: 'a@b.com', role: 'admin', roles: ['admin'] }, ADMIN_ROLES)).toBe(true);
     expect(hasAnyRole({ id: 3, name: 'W', email: 'w@b.com', role: 'workforce-manager', roles: ['workforce-manager'] }, MANAGER_ROLES)).toBe(true);
+  });
+
+  it('checks permissions with super-admin bypass and undefined fallback', () => {
+    expect(hasPermission(null, 'use pos')).toBe(false);
+    expect(hasPermission({ id: 1, name: 'S', email: 's@b.com', role: 'super-admin', roles: ['super-admin'], permissions: [] }, 'use pos')).toBe(true);
+    expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'], permissions: ['use pos'] }, 'use pos')).toBe(true);
+    expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'], permissions: ['view orders'] }, 'use pos')).toBe(false);
+    expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'] }, 'use pos')).toBe(true);
   });
 });

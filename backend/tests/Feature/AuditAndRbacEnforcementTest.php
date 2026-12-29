@@ -24,6 +24,7 @@ class AuditAndRbacEnforcementTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $permissions = [
+            'use pos',
             'view products', 'manage products',
             'view orders', 'manage orders',
             'view customers', 'manage customers',
@@ -38,7 +39,7 @@ class AuditAndRbacEnforcementTest extends TestCase
             'super-admin' => $permissions,
             'admin' => $permissions,
             'workforce-manager' => ['view employees', 'manage employees', 'view analytics'],
-            'barista' => ['view products', 'view orders', 'manage orders'],
+            'barista' => ['use pos', 'view products', 'view orders', 'manage orders'],
             'kitchen-staff' => ['view products', 'view orders', 'manage orders'],
             'customer' => ['view products', 'view orders'],
         ];
@@ -199,5 +200,59 @@ class AuditAndRbacEnforcementTest extends TestCase
         $this->actingAs($barista->fresh(), 'sanctum')
             ->postJson('/api/v1/barista/pos/orders/hold', ['items' => []])
             ->assertStatus(403);
+    }
+
+    public function test_use_pos_permission_controls_pos_endpoints_independently_and_returns_friendly_rbac_labels(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super-admin');
+
+        $barista = User::factory()->create();
+        $barista->assignRole('barista');
+
+        // RBAC API returns friendly sidebar-aligned metadata for 'use pos'
+        $rbacRes = $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/system/rbac')
+            ->assertOk();
+
+        $usePosMeta = collect($rbacRes->json('data.permissions'))->firstWhere('name', 'use pos');
+        $this->assertNotNull($usePosMeta);
+        $this->assertSame('POS — Register & Loyalty Scanner', $usePosMeta['label']);
+        $this->assertSame('Staff Operations', $usePosMeta['group']);
+
+        // Barista initially has 'use pos'
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($barista, 'sanctum')
+            ->getJson('/api/v1/barista/pos/products')
+            ->assertOk();
+        $this->actingAs($barista, 'sanctum')
+            ->getJson('/api/v1/barista/pos/summary')
+            ->assertOk();
+
+        // Super Admin revokes 'use pos' from barista while keeping order queue permissions
+        $baristaRole = Role::findByName('barista', 'web');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson("/api/v1/system/rbac/roles/{$baristaRole->id}/permissions", [
+                'permissions' => ['view products', 'view orders', 'manage orders'],
+            ])
+            ->assertOk();
+
+        // POS endpoints are now blocked with 403 and denial is logged, while queue still works
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($barista->fresh(), 'sanctum')
+            ->getJson('/api/v1/barista/pos/products')
+            ->assertStatus(403);
+        $this->actingAs($barista->fresh(), 'sanctum')
+            ->getJson('/api/v1/barista/pos/summary')
+            ->assertStatus(403);
+        $this->actingAs($barista->fresh(), 'sanctum')
+            ->getJson('/api/v1/barista/orders/queue')
+            ->assertOk();
+
+        $this->assertTrue(
+            AuditLog::where('action', 'permission_denied')->get()
+                ->contains(fn (AuditLog $log) => ($log->metadata['permission'] ?? null) === 'use pos')
+        );
     }
 }

@@ -555,17 +555,17 @@ Route::prefix('v1')->group(function () {
                 Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
 
                 // POS (Point of Sale)
-                Route::prefix('pos')->group(function () {
+                Route::prefix('pos')->middleware('perm.enforce:use pos')->group(function () {
                     Route::get('/products', [PosController::class, 'getProducts']);
-                    Route::post('/orders', [PosController::class, 'createOrder'])->middleware('perm.enforce:manage orders');
-                    Route::post('/orders/hold', [PosController::class, 'holdOrder'])->middleware('perm.enforce:manage orders');
-                    Route::get('/orders/held', [PosController::class, 'getHeldOrders'])->middleware('perm.enforce:view orders');
-                    Route::post('/orders/held/{id}/resume', [PosController::class, 'resumeHeldOrder'])->middleware('perm.enforce:manage orders');
-                    Route::post('/orders/{id}/void', [PosController::class, 'voidOrder'])->middleware('perm.enforce:manage orders');
-                    Route::get('/summary', [PosController::class, 'getDailySummary'])->middleware('perm.enforce:view orders');
-                    Route::get('/transactions', [PosController::class, 'getRecentTransactions'])->middleware('perm.enforce:view orders');
+                    Route::post('/orders', [PosController::class, 'createOrder']);
+                    Route::post('/orders/hold', [PosController::class, 'holdOrder']);
+                    Route::get('/orders/held', [PosController::class, 'getHeldOrders']);
+                    Route::post('/orders/held/{id}/resume', [PosController::class, 'resumeHeldOrder']);
+                    Route::post('/orders/{id}/void', [PosController::class, 'voidOrder']);
+                    Route::get('/summary', [PosController::class, 'getDailySummary']);
+                    Route::get('/transactions', [PosController::class, 'getRecentTransactions']);
                     Route::get('/loyalty/lookup', [PosController::class, 'lookupLoyaltyCard']);
-                    Route::post('/loyalty/claim', [PosController::class, 'claimLoyaltyReward'])->middleware('perm.enforce:manage orders');
+                    Route::post('/loyalty/claim', [PosController::class, 'claimLoyaltyReward']);
                 });
             });
 

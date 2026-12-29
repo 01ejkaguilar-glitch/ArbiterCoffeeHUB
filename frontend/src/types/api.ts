@@ -854,6 +854,9 @@ export interface SystemRbacRole {
 export interface SystemRbacPermission {
   id: number;
   name: string;
+  label?: string;
+  group?: string;
+  description?: string;
 }
 
 export interface SystemRbacMatrix {
