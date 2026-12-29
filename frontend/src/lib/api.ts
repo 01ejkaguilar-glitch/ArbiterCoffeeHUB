@@ -12,6 +12,7 @@ export const API_ORIGIN = (() => {
 })();
 
 export const TOKEN_KEY = 'arbiter.token';
+export const IMPERSONATOR_TOKEN_KEY = 'arbiter.impersonator.token';
 export const AUTH_EXPIRED_EVENT = 'arbiter:auth-expired';
 export const AUTH_REFRESHED_EVENT = 'arbiter:auth-refreshed';
 
@@ -77,6 +78,14 @@ api.interceptors.response.use(
     const shouldSkip = AUTH_SKIP_REFRESH.some((path) => url.includes(path));
 
     if (error.response?.status === 401 && config && !config._retry && !shouldSkip && localStorage.getItem(TOKEN_KEY)) {
+      const isImpersonating =
+        typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem(IMPERSONATOR_TOKEN_KEY));
+      if (isImpersonating) {
+        localStorage.removeItem(TOKEN_KEY);
+        window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        return Promise.reject(error);
+      }
+
       config._retry = true;
       const nextToken = await silentRefresh();
       if (nextToken) {

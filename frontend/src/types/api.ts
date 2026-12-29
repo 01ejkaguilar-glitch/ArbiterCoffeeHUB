@@ -329,6 +329,7 @@ export interface OrderQueueData {
   confirmed_orders: Order[];
   preparing_orders: Order[];
   ready_orders: Order[];
+  cancellation_requested_orders?: Order[];
   total_queue: number;
 }
 

@@ -584,55 +584,99 @@ class SystemAdvancedController extends BaseController
     {
         $driver = DB::connection()->getDriverName();
         $tableNames = $this->discoverTables($driver);
+        $createdAt = now()->toISOString();
+        $filename = 'arbiter-backup-' . now()->format('Ymd-His') . '-' . Str::lower(Str::random(4)) . '.json.gz';
+        $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
-        $tables = [];
-        $totalRows = 0;
-
-        foreach ($tableNames as $table) {
-            if (in_array($table, self::BACKUP_SKIP_TABLES, true)) {
-                continue;
-            }
-            try {
-                $rows = DB::table($table)->get()->map(fn ($row) => (array) $row)->all();
-                $tables[$table] = $rows;
-                $totalRows += count($rows);
-            } catch (\Throwable $e) {
-                Log::warning("Backup skipped table {$table}", ['error' => $e->getMessage()]);
-            }
+        $tmpPath = tempnam(sys_get_temp_dir(), 'arbiter_bk_');
+        if ($tmpPath === false) {
+            return $this->sendError('Failed to allocate temporary backup file.', 500);
         }
 
-        $snapshot = [
-            'meta' => [
+        $gz = null;
+        $readStream = null;
+        $tableCount = 0;
+        $totalRows = 0;
+
+        try {
+            $gz = gzopen($tmpPath, 'wb6');
+            if ($gz === false) {
+                return $this->sendError('Failed to open compressed backup stream.', 500);
+            }
+
+            gzwrite($gz, '{"tables":{');
+
+            foreach ($tableNames as $table) {
+                if (in_array($table, self::BACKUP_SKIP_TABLES, true)) {
+                    continue;
+                }
+
+                try {
+                    $cursor = DB::table($table)->cursor();
+                    $prefix = ($tableCount > 0 ? ',' : '') . json_encode($table, $jsonFlags) . ':[';
+                    gzwrite($gz, $prefix);
+
+                    $rowIdx = 0;
+                    foreach ($cursor as $row) {
+                        $encoded = json_encode((array) $row, $jsonFlags);
+                        if ($encoded === false) {
+                            continue;
+                        }
+                        gzwrite($gz, ($rowIdx > 0 ? ',' : '') . $encoded);
+                        $rowIdx++;
+                        $totalRows++;
+                    }
+
+                    gzwrite($gz, ']');
+                    $tableCount++;
+                } catch (\Throwable $e) {
+                    Log::warning("Backup skipped table {$table}", ['error' => $e->getMessage()]);
+                }
+            }
+
+            $meta = [
                 'app' => 'Arbiter Coffee Shop',
                 'environment' => (string) config('app.env'),
                 'driver' => $driver,
-                'created_at' => now()->toISOString(),
-                'table_count' => count($tables),
+                'created_at' => $createdAt,
+                'table_count' => $tableCount,
                 'row_count' => $totalRows,
                 'skipped_tables' => self::BACKUP_SKIP_TABLES,
-            ],
-            'tables' => $tables,
-        ];
+            ];
 
-        $json = json_encode($snapshot, JSON_UNESCAPED_UNICODE);
-        if ($json === false) {
-            return $this->sendError('Failed to encode backup snapshot.', 500);
+            gzwrite($gz, '},"meta":' . json_encode($meta, $jsonFlags) . '}');
+            gzclose($gz);
+            $gz = null;
+
+            $sizeBytes = (int) (filesize($tmpPath) ?: 0);
+
+            $readStream = fopen($tmpPath, 'rb');
+            if ($readStream === false) {
+                return $this->sendError('Failed to read generated backup snapshot.', 500);
+            }
+
+            Storage::disk('local')->writeStream(self::BACKUP_DIR . '/' . $filename, $readStream);
+            fclose($readStream);
+            $readStream = null;
+        } catch (\Throwable $e) {
+            Log::error('Failed to create database backup snapshot', ['error' => $e->getMessage()]);
+            return $this->sendError('Failed to create database backup snapshot.', 500);
+        } finally {
+            if (is_resource($gz)) {
+                gzclose($gz);
+            }
+            if (is_resource($readStream)) {
+                fclose($readStream);
+            }
+            if (file_exists($tmpPath)) {
+                @unlink($tmpPath);
+            }
         }
-
-        $compressed = gzencode($json, 6);
-        if ($compressed === false) {
-            return $this->sendError('Failed to compress backup snapshot.', 500);
-        }
-
-        $filename = 'arbiter-backup-' . now()->format('Ymd-His') . '-' . Str::lower(Str::random(4)) . '.json.gz';
-        Storage::disk('local')->put(self::BACKUP_DIR . '/' . $filename, $compressed);
-
-        $sizeBytes = strlen($compressed);
 
         app(AuditLogService::class)->record(
             'system',
             'database_backup_created',
-            "Created database snapshot {$filename} ({$snapshot['meta']['table_count']} tables, {$totalRows} rows)",
+            "Created database snapshot {$filename} ({$tableCount} tables, {$totalRows} rows)",
             $request,
             $request->user(),
             'backup',
@@ -640,7 +684,7 @@ class SystemAdvancedController extends BaseController
             [
                 'filename' => $filename,
                 'size_bytes' => $sizeBytes,
-                'table_count' => $snapshot['meta']['table_count'],
+                'table_count' => $tableCount,
                 'row_count' => $totalRows,
             ],
             'warning'
@@ -649,9 +693,9 @@ class SystemAdvancedController extends BaseController
         return $this->sendCreated([
             'filename' => $filename,
             'size_bytes' => $sizeBytes,
-            'table_count' => $snapshot['meta']['table_count'],
+            'table_count' => $tableCount,
             'row_count' => $totalRows,
-            'created_at' => $snapshot['meta']['created_at'],
+            'created_at' => $createdAt,
         ], 'Database snapshot created');
     }
 

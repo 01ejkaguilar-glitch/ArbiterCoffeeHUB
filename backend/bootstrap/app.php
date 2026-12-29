@@ -67,28 +67,43 @@ $app = Application::configure(basePath: dirname(__DIR__))
             return 500;
         };
 
-        $exceptions->report(function (Throwable $e) {
-            // Temporarily disabled to debug container resolution issues
-            // $errorTracking = app(\App\Services\ErrorTrackingService::class);
-            // $req = app()->bound('request') ? request() : null;
-            // $errorTracking->logException($e, app()->bound('request') ? request() : null);
-            // Don't exit early - let the exception bubble up for debugging
-            // return; // Exit early to avoid the error
+        $exceptions->report(function (Throwable $e) use ($getStatusCode) {
+            if (
+                $e instanceof \Illuminate\Validation\ValidationException
+                || $e instanceof \Illuminate\Auth\AuthenticationException
+                || $e instanceof \Illuminate\Auth\Access\AuthorizationException
+                || $e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException
+                || $getStatusCode($e) < 500
+            ) {
+                return;
+            }
+
+            try {
+                (new \App\Services\ErrorTrackingService())->logException(
+                    $e,
+                    app()->bound('request') ? request() : null
+                );
+            } catch (\Throwable) {
+                // Never allow error tracking failures to break exception handling
+            }
         });
 
         // Customize exception rendering for API requests
         $exceptions->render(function (Throwable $e, $request) use ($getStatusCode) {
             if ($request->is('api/*')) {
-                // Temporarily disabled to debug container resolution issues
-                // $errorTracking = app(\App\Services\ErrorTrackingService::class);
-
-                // Log API errors
-                // $errorTracking->logApiError(
-                //     $e->getMessage(),
-                //     $getStatusCode($e),
-                //     ['exception' => get_class($e)],
-                //     $request
-                // );
+                $statusCode = $getStatusCode($e);
+                if ($statusCode >= 500) {
+                    try {
+                        (new \App\Services\ErrorTrackingService())->logApiError(
+                            $e->getMessage(),
+                            $statusCode,
+                            ['exception' => get_class($e)],
+                            $request
+                        );
+                    } catch (\Throwable) {
+                        // Never allow error tracking failures to break JSON responses
+                    }
+                }
 
                 // Handle ValidationException with standard API validation error format
                 if ($e instanceof \Illuminate\Validation\ValidationException) {
@@ -109,7 +124,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 return response()->json([
                     'success' => false,
                     'message' => $message,
-                ], $getStatusCode($e));
+                ], $statusCode);
             }
         });
     })->withSchedule(function ($schedule): void {

@@ -55,6 +55,7 @@ export interface ContactInfo {
     [key: string]: string | undefined;
   };
   map_coordinates: { latitude: number; longitude: number };
+  delivery_fee?: number;
 }
 
 const OPEN: DayHours = { open: '09:00', close: '21:00', is_open: true };
@@ -85,6 +86,7 @@ export const DEFAULT_CONTACT: ContactInfo = {
     tiktok: 'https://tiktok.com/@arbitercoffee.ph',
   },
   map_coordinates: { latitude: 12.751724280270828, longitude: 121.48253475276138 },
+  delivery_fee: 50,
 };
 
 export const DAY_ORDER: DayKey[] = [

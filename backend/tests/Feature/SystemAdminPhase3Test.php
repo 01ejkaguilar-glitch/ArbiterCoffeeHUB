@@ -99,6 +99,33 @@ class SystemAdminPhase3Test extends TestCase
         $this->assertTrue(AuditLog::where('action', 'impersonation_ended')->exists());
     }
 
+    public function test_impersonation_token_cannot_be_refreshed(): void
+    {
+        $superAdmin = User::factory()->create(['email' => 'root-refresh@arbiter.com']);
+        $superAdmin->assignRole('super-admin');
+
+        $customer = User::factory()->create(['email' => 'target-refresh@arbiter.com']);
+        $customer->assignRole('customer');
+
+        $impRes = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/system/impersonate/{$customer->id}", ['reason' => 'Checking refresh guard'])
+            ->assertOk();
+
+        $impToken = $impRes->json('data.token');
+        $this->assertNotEmpty($impToken);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeaders(['Authorization' => 'Bearer ' . $impToken])
+            ->postJson('/api/v1/auth/refresh-token')
+            ->assertStatus(403)
+            ->assertJsonPath('success', false);
+
+        // Customer must have no escalated normal auth_token; only the original impersonation token remains
+        $this->assertSame(0, $customer->tokens()->where('name', 'auth_token')->count());
+        $this->assertSame(1, $customer->tokens()->where('name', 'like', 'impersonation:%')->count());
+    }
+
     public function test_security_overview_and_account_unlock(): void
     {
         $superAdmin = User::factory()->create();
@@ -237,6 +264,17 @@ class SystemAdminPhase3Test extends TestCase
 
         $filename = $createRes->json('data.filename');
         $this->assertStringEndsWith('.json.gz', $filename);
+
+        // Verify streamed backup is valid gzipped JSON with expected tables and metadata
+        $rawGz = Storage::disk('local')->get('backups/' . $filename);
+        $this->assertNotEmpty($rawGz);
+        $decodedJson = gzdecode($rawGz);
+        $this->assertNotFalse($decodedJson);
+        $snapshot = json_decode($decodedJson, true);
+        $this->assertIsArray($snapshot);
+        $this->assertNotEmpty($snapshot['tables']['users'] ?? []);
+        $this->assertSame($createRes->json('data.table_count'), $snapshot['meta']['table_count'] ?? null);
+        $this->assertSame($createRes->json('data.row_count'), $snapshot['meta']['row_count'] ?? null);
 
         $this->actingAs($superAdmin, 'sanctum')
             ->getJson('/api/v1/system/backups')

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  AlertTriangle,
   Bell,
   BellOff,
   Check,
@@ -14,6 +15,7 @@ import {
   Search,
   Sparkles,
   TrendingUp,
+  XCircle,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
@@ -236,6 +238,7 @@ export default function BaristaConsolePage() {
   );
   const rawPreparingOrders = queue?.preparing_orders ?? [];
   const rawReadyOrders = queue?.ready_orders ?? [];
+  const rawCancelRequestOrders = queue?.cancellation_requested_orders ?? [];
   const allActiveOrders = useMemo(
     () => [...rawNewOrders, ...rawPreparingOrders, ...rawReadyOrders],
     [rawNewOrders, rawPreparingOrders, rawReadyOrders],
@@ -278,6 +281,7 @@ export default function BaristaConsolePage() {
   const newOrders = useMemo(() => filterList(rawNewOrders), [filterList, rawNewOrders]);
   const preparingOrders = useMemo(() => filterList(rawPreparingOrders), [filterList, rawPreparingOrders]);
   const readyOrders = useMemo(() => filterList(rawReadyOrders), [filterList, rawReadyOrders]);
+  const cancelRequestOrders = useMemo(() => filterList(rawCancelRequestOrders), [filterList, rawCancelRequestOrders]);
 
   useEffect(() => {
     const count = rawNewOrders.length;
@@ -559,6 +563,63 @@ export default function BaristaConsolePage() {
         <div role="alert" className="rounded-2xl bg-red-500/20 px-4 py-3 text-sm text-red-200">
           {actionError}
         </div>
+      )}
+
+      {cancelRequestOrders.length > 0 && (
+        <section
+          aria-label="Cancellation requests"
+          className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3.5 sm:rounded-3xl sm:p-4"
+        >
+          <div className="mb-2.5 flex items-center gap-2 text-amber-200">
+            <AlertTriangle className="size-4 shrink-0 text-amber-300" aria-hidden />
+            <h2 className="font-display text-sm font-bold sm:text-base">
+              Cancellation Requests ({cancelRequestOrders.length})
+            </h2>
+          </div>
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {cancelRequestOrders.map((order) => (
+              <div
+                key={order.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-red-400/25 bg-brand-black/60 p-3 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-bold text-white sm:text-base">
+                    {order.order_number}
+                  </p>
+                  <p className="truncate text-xs text-white/65 capitalize">
+                    {order.user?.name ? `${order.user.name} · ` : ''}
+                    {order.order_type} · {formatPrice(order.total_amount)}
+                  </p>
+                  {order.notes && (
+                    <p className="mt-1 line-clamp-2 text-[11px] text-amber-200/90">{order.notes}</p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={busyId === order.id}
+                    disabled={busyId === order.id}
+                    onClick={() => void handleTransition(order.id, 'cancelled')}
+                    className="h-8 border border-red-400/40 bg-red-500/20 px-3 text-xs text-red-100 hover:bg-red-500/35"
+                  >
+                    <XCircle className="size-3.5" aria-hidden /> Approve Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="light"
+                    loading={busyId === order.id}
+                    disabled={busyId === order.id}
+                    onClick={() => void handleTransition(order.id, 'preparing')}
+                    className="h-8 px-3 text-xs"
+                  >
+                    <Coffee className="size-3.5" aria-hidden /> Resume Prep
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Mobile column switcher */}

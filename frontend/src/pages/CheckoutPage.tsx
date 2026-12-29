@@ -26,15 +26,17 @@ import { Field, Input, Textarea } from '@/components/ui/Field';
 import { EmptyState, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
+import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
+import { DEFAULT_CONTACT } from '@/config/brand';
 import { assetUrl, errorMessage, postData, validationErrors } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
 import type { Order, OrderType, PaymentMethod } from '@/types/api';
 
-const ORDER_TYPES: Array<{ value: OrderType; label: string; desc: string; Icon: typeof Store }> = [
+const ORDER_TYPE_OPTIONS: Array<{ value: OrderType; label: string; desc?: string; Icon: typeof Store }> = [
   { value: 'dine-in', label: 'Dine-in', desc: 'Enjoy at the café', Icon: Store },
   { value: 'take-out', label: 'Take-out', desc: 'Pick up at counter', Icon: ShoppingBag },
-  { value: 'delivery', label: 'Delivery', desc: '+₱50 in Bongabong', Icon: Bike },
+  { value: 'delivery', label: 'Delivery', Icon: Bike },
 ];
 
 const ADDR_TYPES: Array<{ id: 'home' | 'work' | 'other'; label: string; Icon: typeof Home }> = [
@@ -43,18 +45,21 @@ const ADDR_TYPES: Array<{ id: 'home' | 'work' | 'other'; label: string; Icon: ty
   { id: 'other', label: 'Other', Icon: MapPin },
 ];
 
-const GCASH_NUMBER = '0977 278 8903';
-
 export default function CheckoutPage() {
   const { cart, clearCart } = useCart();
   const openStatus = useOpenStatus();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: contactInfo } = useContactInfo();
   const { data: addresses = [], isLoading: loadingAddresses } = useAddresses();
   const addressMutations = useAddressMutations();
   const { data: platformStatus } = usePublicPlatformStatus();
   const onlineOrderingEnabled = platformStatus?.switches.online_ordering_enabled ?? true;
   const deliveryEnabled = platformStatus?.switches.delivery_enabled ?? true;
+  const gcashNumber = contactInfo?.phone || DEFAULT_CONTACT.phone;
+  const configuredDeliveryFee = Number.isFinite(Number(contactInfo?.delivery_fee))
+    ? Math.max(0, Number(contactInfo?.delivery_fee))
+    : 50;
 
   const [orderType, setOrderType] = useState<OrderType>('take-out');
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
@@ -92,13 +97,13 @@ export default function CheckoutPage() {
     }
   }, [deliveryEnabled, orderType]);
 
-  const deliveryFee = orderType === 'delivery' ? 50 : 0;
+  const deliveryFee = orderType === 'delivery' ? configuredDeliveryFee : 0;
   const total = cart.subtotal + deliveryFee;
   const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
 
   const handleCopyGcash = async () => {
     try {
-      await navigator.clipboard.writeText(GCASH_NUMBER.replace(/\s+/g, ''));
+      await navigator.clipboard.writeText(gcashNumber.replace(/\s+/g, ''));
       setCopiedGcash(true);
       window.setTimeout(() => setCopiedGcash(false), 1800);
     } catch {
@@ -286,9 +291,13 @@ export default function CheckoutPage() {
               <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
                 <h2 className="font-display text-xl font-bold">1. How would you like your order?</h2>
                 <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-                  {ORDER_TYPES.map(({ value, label, desc, Icon }) => {
+                  {ORDER_TYPE_OPTIONS.map(({ value, label, desc, Icon }) => {
                     const disabled = value === 'delivery' && !deliveryEnabled;
                     const active = orderType === value;
+                    const displayDesc =
+                      value === 'delivery'
+                        ? `+${formatPrice(configuredDeliveryFee)} in Bongabong`
+                        : desc;
                     return (
                       <button
                         key={value}
@@ -313,7 +322,7 @@ export default function CheckoutPage() {
                         </div>
                         <span className="mt-2 text-sm font-semibold text-brand-black sm:text-base">{label}</span>
                         <span className="hidden text-xs text-ink-500 sm:block">
-                          {disabled ? 'Temporarily unavailable' : desc}
+                          {disabled ? 'Temporarily unavailable' : displayDesc}
                         </span>
                       </button>
                     );
@@ -519,7 +528,7 @@ export default function CheckoutPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Send GCash to</p>
-                        <p className="font-mono text-base font-bold text-brand-black">{GCASH_NUMBER}</p>
+                        <p className="font-mono text-base font-bold text-brand-black">{gcashNumber}</p>
                       </div>
                       <button
                         type="button"

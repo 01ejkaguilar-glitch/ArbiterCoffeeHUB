@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AxiosError } from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -240,7 +241,8 @@ export default function PosPage() {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
     } catch (err) {
       // Network failure -> queue offline rather than losing the sale
-      if (errorMessage(err).includes('offline')) {
+      const isNetworkError = (err instanceof AxiosError && !err.response) || err instanceof TypeError;
+      if (isNetworkError) {
         enqueuePosOrder(payload, total);
         setQueuedCount(readPosQueue().length);
         window.dispatchEvent(new Event(POS_QUEUE_EVENT));

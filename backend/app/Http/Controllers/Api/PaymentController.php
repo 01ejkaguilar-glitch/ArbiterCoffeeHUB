@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends BaseController
 {
@@ -29,25 +30,58 @@ class PaymentController extends BaseController
             $user = Auth::user();
 
             $orderId = $request->input('order_id');
-            $order = Order::where('user_id', $user->id)
-                ->where('id', $orderId)
-                ->first();
+            $gcashReference = (string) $request->input('gcash_reference');
 
-            if (!$order) {
+            $result = DB::transaction(function () use ($user, $orderId, $gcashReference) {
+                $order = Order::where('user_id', $user->id)
+                    ->where('id', $orderId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$order) {
+                    return ['error' => 'not_found'];
+                }
+
+                if ($order->payment_status === 'paid') {
+                    return ['error' => 'already_paid'];
+                }
+
+                $payment = Payment::where('order_id', $order->id)
+                    ->where('method', 'gcash')
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($payment) {
+                    $payment->update([
+                        'transaction_id' => $gcashReference,
+                        'amount' => $order->total_amount,
+                    ]);
+                } else {
+                    $payment = Payment::create([
+                        'order_id' => $order->id,
+                        'amount' => $order->total_amount,
+                        'method' => 'gcash',
+                        'transaction_id' => $gcashReference,
+                        'status' => 'pending',
+                    ]);
+                }
+
+                return ['order' => $order, 'payment' => $payment];
+            });
+
+            if (($result['error'] ?? null) === 'not_found') {
                 return $this->sendError('Order not found', 404);
             }
 
-            if ($order->payment_status === 'paid') {
+            if (($result['error'] ?? null) === 'already_paid') {
                 return $this->sendError('Order already paid', 400);
             }
 
-            $payment = Payment::create([
-                'order_id' => $order->id,
-                'amount' => $order->total_amount,
-                'method' => 'gcash',
-                'transaction_id' => $request->input('gcash_reference'),
-                'status' => 'pending',
-            ]);
+            /** @var Order $order */
+            $order = $result['order'];
+            /** @var Payment $payment */
+            $payment = $result['payment'];
 
             $order->load('orderItems.product');
 
@@ -142,34 +176,63 @@ class PaymentController extends BaseController
             $user = Auth::user();
 
             $orderId = $request->input('order_id');
-            $order = Order::where('user_id', $user->id)
-                ->where('id', $orderId)
-                ->first();
 
-            if (!$order) {
+            $result = DB::transaction(function () use ($user, $orderId) {
+                $order = Order::where('user_id', $user->id)
+                    ->where('id', $orderId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$order) {
+                    return ['error' => 'not_found'];
+                }
+
+                if ($order->payment_method !== 'cash') {
+                    return ['error' => 'wrong_method'];
+                }
+
+                if ($order->payment_status === 'paid') {
+                    return ['error' => 'already_paid'];
+                }
+
+                $payment = Payment::firstOrCreate(
+                    [
+                        'order_id' => $order->id,
+                        'method' => 'cash',
+                        'status' => 'pending',
+                    ],
+                    [
+                        'amount' => $order->total_amount,
+                        'transaction_id' => 'CASH-' . $order->order_number,
+                        'paid_at' => null, // Will be updated when staff confirms receipt
+                    ]
+                );
+
+                // Keep payment status as pending for cash until confirmed by staff
+                if ($order->payment_status !== 'pending') {
+                    $order->payment_status = 'pending';
+                    $order->save();
+                }
+
+                return ['order' => $order, 'payment' => $payment];
+            });
+
+            if (($result['error'] ?? null) === 'not_found') {
                 return $this->sendError('Order not found', 404);
             }
 
-            if ($order->payment_method !== 'cash') {
+            if (($result['error'] ?? null) === 'wrong_method') {
                 return $this->sendError('Order payment method is not cash', 400);
             }
 
-            if ($order->payment_status === 'paid') {
+            if (($result['error'] ?? null) === 'already_paid') {
                 return $this->sendError('Order already marked as paid', 400);
             }
 
-            $payment = Payment::create([
-                'order_id' => $order->id,
-                'amount' => $order->total_amount,
-                'method' => 'cash',
-                'transaction_id' => 'CASH-' . $order->order_number,
-                'status' => 'pending',
-                'paid_at' => null, // Will be updated when staff confirms receipt
-            ]);
-
-            // Keep payment status as pending for cash until confirmed by staff
-            $order->payment_status = 'pending';
-            $order->save();
+            /** @var Order $order */
+            $order = $result['order'];
+            /** @var Payment $payment */
+            $payment = $result['payment'];
 
             $order->load('orderItems.product');
 

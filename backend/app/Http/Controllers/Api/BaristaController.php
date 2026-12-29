@@ -7,13 +7,16 @@ use App\Models\DailyFeaturedOrigin;
 use App\Models\Order;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
+use App\Services\OrderStockService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Requests\UpdateOrderStatusRequest;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\StoreCoffeeBeanByBaristaRequest;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class BaristaController extends BaseController
@@ -27,7 +30,7 @@ class BaristaController extends BaseController
     public function getOrderQueue()
     {
         try {
-            $orders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])
+            $orders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready', 'cancellation_requested'])
                 ->where('order_number', 'NOT LIKE', 'HOLD-%')
                 ->with(['orderItems.product', 'user'])
                 ->orderBy('created_at', 'asc')
@@ -38,6 +41,7 @@ class BaristaController extends BaseController
                 'confirmed_orders' => $orders->where('status', 'confirmed')->values()->toArray(),
                 'preparing_orders' => $orders->where('status', 'preparing')->values()->toArray(),
                 'ready_orders' => $orders->where('status', 'ready')->values()->toArray(),
+                'cancellation_requested_orders' => $orders->where('status', 'cancellation_requested')->values()->toArray(),
                 'total_queue' => $orders->count(),
             ];
 
@@ -57,9 +61,7 @@ class BaristaController extends BaseController
     public function updateOrderStatus(UpdateOrderStatusRequest $request, $id)
     {
         try {
-            $order = Order::findOrFail($id);
-
-            // Validate status transition
+            $newStatus = (string) $request->input('status');
             $validTransitions = [
                 'pending'   => ['confirmed', 'preparing', 'cancelled'],
                 'confirmed' => ['preparing', 'cancelled'],
@@ -70,38 +72,65 @@ class BaristaController extends BaseController
                 'cancelled' => [],
             ];
 
-            $allowed = $validTransitions[$order->status] ?? [];
-            if (!in_array($request->input('status'), $allowed)) {
+            $result = DB::transaction(function () use ($request, $id, $newStatus, $validTransitions) {
+                $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
+
+                $allowed = $validTransitions[$order->status] ?? [];
+                if (!in_array($newStatus, $allowed, true)) {
+                    return [
+                        'invalid' => true,
+                        'current_status' => $order->status,
+                        'requested_status' => $newStatus,
+                    ];
+                }
+
+                $oldStatus = $order->status;
+                $order->status = $newStatus;
+                if (!$order->barista_id) {
+                    $order->barista_id = Auth::id();
+                }
+
+                // Set timestamps based on status
+                if ($newStatus === 'preparing' && !$order->prepared_at) {
+                    $order->prepared_at = now();
+                } elseif ($newStatus === 'ready' && !$order->completed_at) {
+                    // ready is not a terminal state — leave completed_at unset
+                } elseif (in_array($newStatus, ['completed', 'cancelled'], true) && !$order->completed_at) {
+                    $order->completed_at = now();
+                }
+
+                if ($request->input('notes')) {
+                    $order->notes = $request->input('notes');
+                }
+
+                if ($request->input('estimated_completion_time')) {
+                    $order->estimated_completion_time = $request->input('estimated_completion_time');
+                }
+
+                $order->save();
+
+                if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+                    app(OrderStockService::class)->restoreStock($order);
+                }
+
+                return [
+                    'invalid' => false,
+                    'order' => $order,
+                    'old_status' => $oldStatus,
+                ];
+            });
+
+            if ($result['invalid']) {
                 return $this->sendError('Invalid status transition', 400, [
-                    'current_status' => $order->status,
-                    'requested_status' => $request->input('status')
+                    'current_status' => $result['current_status'],
+                    'requested_status' => $result['requested_status'],
                 ]);
             }
 
-            $oldStatus = $order->status;
-            $order->status = $request->input('status');
-            if (!$order->barista_id) {
-                $order->barista_id = Auth::id();
-            }
+            /** @var Order $order */
+            $order = $result['order'];
+            $oldStatus = $result['old_status'];
 
-            // Set timestamps based on status
-            if ($request->input('status') === 'preparing' && !$order->prepared_at) {
-                $order->prepared_at = now();
-            } elseif ($request->input('status') === 'ready' && !$order->completed_at) {
-                // ready is not a terminal state — leave completed_at unset
-            } elseif (in_array($request->input('status'), ['completed', 'cancelled']) && !$order->completed_at) {
-                $order->completed_at = now();
-            }
-
-            if ($request->input('notes')) {
-                $order->notes = $request->input('notes');
-            }
-
-            if ($request->input('estimated_completion_time')) {
-                $order->estimated_completion_time = $request->input('estimated_completion_time');
-            }
-
-            $order->save();
             $this->clearTaggedCache(['orders']);
 
             app(AuditLogService::class)->record(
@@ -120,10 +149,10 @@ class BaristaController extends BaseController
 
             // Broadcast real-time event and send notification to customer
             try {
-                event(new OrderStatusUpdated($order, $oldStatus, $request->input('status'), Auth::user()));
+                event(new OrderStatusUpdated($order, $oldStatus, $newStatus, Auth::user()));
 
                 if ($order->user) {
-                    $notifType = match ($request->input('status')) {
+                    $notifType = match ($newStatus) {
                         'preparing' => 'status_update',
                         'ready'     => 'order_ready',
                         'completed' => 'order_completed',
@@ -140,7 +169,9 @@ class BaristaController extends BaseController
             }
 
             return $this->sendResponse($order, 'Order status updated successfully');
-        } catch (\Exception $e) {
+        } catch (ModelNotFoundException) {
+            return $this->sendNotFound('Order not found');
+        } catch (\Throwable $e) {
             return $this->sendError('Failed to update order status', 500, ['error' => $e->getMessage()]);
         }
     }

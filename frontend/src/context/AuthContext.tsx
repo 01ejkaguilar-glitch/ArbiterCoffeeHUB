@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Navigate, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AUTH_EXPIRED_EVENT, AUTH_REFRESHED_EVENT, TOKEN_KEY, getData, postData } from '@/lib/api';
+import { AUTH_EXPIRED_EVENT, AUTH_REFRESHED_EVENT, IMPERSONATOR_TOKEN_KEY, TOKEN_KEY, getData, postData } from '@/lib/api';
 import { hasAnyRole } from '@/lib/auth';
 import { detachPushSubscriptionOnLogout } from '@/lib/webPush';
 import { ButtonLink } from '@/components/ui/Button';
@@ -49,8 +49,6 @@ interface AuthContextValue {
   startImpersonation: (nextToken: string, nextUser: AuthUser) => void;
   exitImpersonation: () => Promise<void>;
 }
-
-const IMPERSONATOR_TOKEN_KEY = 'arbiter.impersonator.token';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -109,6 +107,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onExpired = () => {
+      const savedAdminToken = sessionStorage.getItem(IMPERSONATOR_TOKEN_KEY);
+      if (savedAdminToken) {
+        sessionStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
+        queryClient.clear();
+        localStorage.setItem(TOKEN_KEY, savedAdminToken);
+        setToken(savedAdminToken);
+        void refreshUser();
+        return;
+      }
       clearSession();
       setIsLoading(false);
     };
@@ -122,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
       window.removeEventListener(AUTH_REFRESHED_EVENT, onRefreshed);
     };
-  }, [clearSession]);
+  }, [clearSession, queryClient, refreshUser]);
 
   const persistAuth = useCallback((nextToken: string, nextUser: AuthUser) => {
     localStorage.setItem(TOKEN_KEY, nextToken);

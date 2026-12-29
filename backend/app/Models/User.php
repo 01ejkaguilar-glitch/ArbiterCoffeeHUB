@@ -6,8 +6,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Traits\HasRoles;
 use App\Notifications\ResetPasswordNotification;
@@ -114,6 +117,38 @@ class User extends Authenticatable
             'recovery_codes' => 'array',
             'recovery_codes_updated_at' => 'datetime'
         ];
+    }
+
+    /**
+     * Transparently encrypt two-factor secrets at rest while remaining compatible
+     * with legacy plaintext values stored before encryption was enabled.
+     */
+    protected function twoFactorSecret(): Attribute
+    {
+        return Attribute::make(
+            get: static function (?string $value): ?string {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                try {
+                    return Crypt::decryptString($value);
+                } catch (DecryptException) {
+                    // Backward compatibility for legacy plaintext secrets already in DB
+                    return $value;
+                }
+            },
+            set: static function (?string $value): ?string {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                try {
+                    Crypt::decryptString($value);
+                    return $value;
+                } catch (DecryptException) {
+                    return Crypt::encryptString($value);
+                }
+            },
+        );
     }
 
     /**

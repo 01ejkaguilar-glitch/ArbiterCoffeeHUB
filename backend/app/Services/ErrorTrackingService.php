@@ -29,7 +29,7 @@ class ErrorTrackingService
 
         try {
             Log::error('Exception: ' . $e->getMessage(), $context);
-        } catch (\Exception $ex) {
+        } catch (\Throwable $ex) {
             // Fallback to error_log if logging fails
             error_log('Exception logging failed: ' . $ex->getMessage());
             error_log('Original exception: ' . $e->getMessage());
@@ -58,17 +58,11 @@ class ErrorTrackingService
         }
 
         try {
-            try {
             Log::channel('stack')->error("API Error [{$statusCode}]: {$message}", $context);
-        } catch (\Exception $ex) {
+        } catch (\Throwable $ex) {
             // Fallback to error_log if logging fails
             error_log('API error logging failed: ' . $ex->getMessage());
             error_log('Original API error: ' . $message . ' (Status: ' . $statusCode . ')');
-        }
-        } catch (\Exception $e) {
-            // Fallback to error_log if logging fails
-            error_log('API error logging failed: ' . $e->getMessage());
-            error_log('Failed to log API error: [' . $statusCode . '] ' . $message);
         }
     }
 }

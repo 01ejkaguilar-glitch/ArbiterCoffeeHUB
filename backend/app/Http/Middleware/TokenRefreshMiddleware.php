@@ -52,6 +52,16 @@ class TokenRefreshMiddleware
             ], 403);
         }
 
+        if (
+            str_starts_with((string) $accessToken->name, 'impersonation:') ||
+            in_array('impersonate', (array) ($accessToken->abilities ?? []), true)
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Impersonation tokens cannot be refreshed.'
+            ], 403);
+        }
+
         if ($accessToken->expires_at && $accessToken->expires_at->lt(now()->subDays(self::MAX_REFRESH_GRACE_DAYS))) {
             $accessToken->delete();
 

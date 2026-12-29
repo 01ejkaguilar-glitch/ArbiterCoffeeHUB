@@ -7,11 +7,13 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
+use App\Services\OrderStockService;
 use App\Events\OrderStatusUpdated;
 use App\Notifications\OrderStatusNotification;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
 use App\Http\Requests\GetUsersRequest;
 use App\Http\Requests\GetAllOrdersRequest;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -492,9 +494,34 @@ class AdminController extends BaseController
                 return $this->sendValidationError($validator->errors()->toArray());
             }
 
-            $order = Order::findOrFail($id);
-            $oldStatus = $order->status;
-            $newStatus = $request->input('status');
+            $newStatus = (string) $request->input('status');
+
+            [$order, $oldStatus] = DB::transaction(function () use ($id, $newStatus) {
+                $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
+                $oldStatus = $order->status;
+
+                $order->status = $newStatus;
+
+                // Set completed_at timestamp when status is completed or cancelled
+                if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+                    $order->completed_at = now();
+                } elseif ($newStatus === 'cancelled' && !$order->completed_at) {
+                    $order->completed_at = now();
+                }
+
+                // Set prepared_at timestamp when status is ready
+                if ($newStatus === 'ready' && $oldStatus !== 'ready') {
+                    $order->prepared_at = now();
+                }
+
+                $order->save();
+
+                if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+                    app(OrderStockService::class)->restoreStock($order);
+                }
+
+                return [$order, $oldStatus];
+            });
 
             // Create status history entry (store as JSON in a note or just log it)
             $statusHistory = [
@@ -504,23 +531,8 @@ class AdminController extends BaseController
                 'updated_by' => Auth::user()?->name ?? 'Admin'
             ];
 
-            // For now, we'll just log the status change since status_history column doesn't exist
-            // You might want to add a status_history column or use a separate table for this
             Log::info('Order status changed', $statusHistory);
 
-            $order->status = $newStatus;
-
-            // Set completed_at timestamp when status is completed
-            if ($newStatus === 'completed' && $oldStatus !== 'completed') {
-                $order->completed_at = now();
-            }
-
-            // Set prepared_at timestamp when status is ready
-            if ($newStatus === 'ready' && $oldStatus !== 'ready') {
-                $order->prepared_at = now();
-            }
-
-            $order->save();
             $this->clearTaggedCache(['orders']);
 
             app(AuditLogService::class)->record(
@@ -563,7 +575,9 @@ class AdminController extends BaseController
             return $this->sendResponse($order->load(['user', 'orderItems.product']), 'Order status updated successfully');
         } catch (\Illuminate\Validation\ValidationException $e) {
             return $this->sendValidationError($e->errors());
-        } catch (\Exception $e) {
+        } catch (ModelNotFoundException) {
+            return $this->sendNotFound('Order not found');
+        } catch (\Throwable $e) {
             return $this->sendError('Failed to update order status', 500, ['error' => $e->getMessage()]);
         }
     }

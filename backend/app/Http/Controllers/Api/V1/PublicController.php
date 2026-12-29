@@ -55,6 +55,11 @@ class PublicController extends Controller
             ],
         ]);
 
+        if (is_array($contactInfo) && !array_key_exists('delivery_fee', $contactInfo)) {
+            $fee = SystemConfig::getValue('delivery_fee', 50.00);
+            $contactInfo['delivery_fee'] = is_numeric($fee) ? max(0.0, (float) $fee) : 50.00;
+        }
+
         return $this->sendResponse($contactInfo, 'Contact information retrieved successfully');
     }
 

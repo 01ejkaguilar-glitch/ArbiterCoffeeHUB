@@ -365,9 +365,18 @@ class AuthController extends BaseController
             return $this->sendError('Unable to authenticate user', 401);
         }
 
+        $currentToken = $user->currentAccessToken();
+        if (
+            $currentToken &&
+            (str_starts_with((string) $currentToken->name, 'impersonation:') ||
+                in_array('impersonate', (array) ($currentToken->abilities ?? []), true))
+        ) {
+            return $this->sendError('Impersonation tokens cannot be refreshed.', 403);
+        }
+
         try {
             // Delete current token
-            $user->currentAccessToken()->delete();
+            $currentToken?->delete();
 
             // Create new token with 7-day expiration
             $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;

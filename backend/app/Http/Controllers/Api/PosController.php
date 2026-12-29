@@ -13,6 +13,8 @@ use App\Models\LoyaltyCard;
 use App\Models\LoyaltyStamp;
 use App\Services\AuditLogService;
 use App\Services\LoyaltyCardService;
+use App\Services\OrderStockService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,10 @@ class PosController extends BaseController
                 ->orderBy('sort_order')
                 ->with(['products' => function ($q) {
                     $q->where('is_available', true)
-                      ->where('stock_quantity', '>', 0)
+                      ->where(function ($sq) {
+                          $sq->whereNull('stock_quantity')
+                             ->orWhere('stock_quantity', '>', 0);
+                      })
                       ->orderBy('name');
                 }])
                 ->get()
@@ -54,7 +59,7 @@ class PosController extends BaseController
 
             return $this->sendResponse($categories, 'Products loaded');
         } catch (\Exception $e) {
-            return $this->sendError('Failed to load products: ' . $e->getMessage(), 500);
+            return $this->sendError('Failed to load products', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -102,20 +107,32 @@ class PosController extends BaseController
             $items = $request->input('items');
             $subtotal = 0;
             $orderItems = [];
+            $requestedTotals = [];
+
+            // Batch-load all products with pessimistic lock in deterministic order
+            $productIds = array_values(array_unique(array_map('intval', array_column($items, 'product_id'))));
+            sort($productIds);
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
 
             foreach ($items as $item) {
-                $product = Product::find($item['product_id']);
+                $product = $products->get((int) $item['product_id']);
                 if (!$product || !$product->is_available) {
                     DB::rollBack();
                     return $this->sendError('Product unavailable: ' . ($product->name ?? 'Unknown'), 400);
                 }
-                if ($product->stock_quantity < $item['quantity']) {
+
+                $quantity = (int) $item['quantity'];
+                $requestedTotals[$product->id] = ($requestedTotals[$product->id] ?? 0) + $quantity;
+
+                if ($product->stock_quantity !== null && $product->stock_quantity < $requestedTotals[$product->id]) {
                     DB::rollBack();
-                    return $this->sendError("Insufficient stock for {$product->name}", 400);
+                    return $this->sendError("Insufficient stock for {$product->name}", 422, [
+                        'product' => $product->name,
+                        'available_stock' => $product->stock_quantity,
+                    ]);
                 }
 
                 $unitPrice = (float) $product->price;
-                $quantity = $item['quantity'];
                 $subtotal += $unitPrice * $quantity;
 
                 $orderItems[] = [
@@ -124,9 +141,15 @@ class PosController extends BaseController
                     'unit_price' => $unitPrice,
                     'special_instructions' => $item['special_instructions'] ?? null,
                 ];
+            }
 
-                // Decrement stock
-                $product->decrement('stock_quantity', $quantity);
+            // Decrement stock once per product in deterministic lock order
+            ksort($requestedTotals);
+            foreach ($requestedTotals as $productId => $totalQty) {
+                $product = $products->get($productId);
+                if ($product && $product->stock_quantity !== null) {
+                    $product->decrement('stock_quantity', $totalQty);
+                }
             }
 
             // Apply discount
@@ -294,9 +317,11 @@ class PosController extends BaseController
                 ],
                 'loyalty' => $loyaltyReceipt,
             ], 'Order created successfully', 201);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->sendError('Failed to create order: ' . $e->getMessage(), 500);
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            return $this->sendError('Failed to create order', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -399,9 +424,11 @@ class PosController extends BaseController
                 'total_amount' => (float) $order->total_amount,
                 'created_at' => $order->created_at->toDateTimeString(),
             ], 'Order held successfully', 201);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->sendError('Failed to hold order: ' . $e->getMessage(), 500);
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            return $this->sendError('Failed to hold order', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -443,7 +470,7 @@ class PosController extends BaseController
 
             return $this->sendResponse($orders, 'Held orders loaded');
         } catch (\Exception $e) {
-            return $this->sendError('Failed to load held orders: ' . $e->getMessage(), 500);
+            return $this->sendError('Failed to load held orders', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -485,8 +512,10 @@ class PosController extends BaseController
             $this->clearTaggedCache(['orders']);
 
             return $this->sendResponse($data, 'Held order resumed');
+        } catch (ModelNotFoundException) {
+            return $this->sendNotFound('Held order not found');
         } catch (\Exception $e) {
-            return $this->sendError('Failed to resume held order: ' . $e->getMessage(), 500);
+            return $this->sendError('Failed to resume held order', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -504,36 +533,62 @@ class PosController extends BaseController
         }
 
         try {
-            $order = Order::where('id', $id)
-                ->where(function ($q) {
-                    $q->where('order_number', 'like', 'POS-%')
-                      ->orWhere('order_number', 'like', 'HOLD-%');
-                })
-                ->firstOrFail();
+            $reason = (string) $request->input('reason');
+            $result = DB::transaction(function () use ($id, $reason) {
+                $order = Order::where('id', $id)
+                    ->where(function ($q) {
+                        $q->where('order_number', 'like', 'POS-%')
+                          ->orWhere('order_number', 'like', 'HOLD-%');
+                    })
+                    ->lockForUpdate()
+                    ->first();
 
-            $order->update([
-                'status' => 'cancelled',
-                'notes' => $order->notes . ' | VOIDED: ' . $request->input('reason'),
-            ]);
-
-            // Restore stock for non-held orders that had stock decremented
-            if (str_starts_with($order->order_number, 'POS-')) {
-                foreach ($order->orderItems as $item) {
-                    Product::where('id', $item->product_id)
-                        ->increment('stock_quantity', $item->quantity);
+                if (!$order) {
+                    return ['error' => 'not_found'];
                 }
 
-                // Mark payment as refunded
-                Payment::where('order_id', $order->id)->update(['status' => 'refunded']);
-                $order->update(['payment_status' => 'refunded']);
+                if ($order->status === 'cancelled') {
+                    return ['error' => 'already_cancelled'];
+                }
+
+                $notes = trim((string) $order->notes);
+                $order->status = 'cancelled';
+                if (!$order->completed_at) {
+                    $order->completed_at = now();
+                }
+                $order->notes = $notes !== '' ? ($notes . ' | VOIDED: ' . $reason) : ('VOIDED: ' . $reason);
+
+                // Restore stock for non-held orders that had stock decremented
+                if (str_starts_with($order->order_number, 'POS-')) {
+                    app(OrderStockService::class)->restoreStock($order);
+
+                    // Mark payment as refunded
+                    Payment::where('order_id', $order->id)->update(['status' => 'refunded']);
+                    $order->payment_status = 'refunded';
+                }
+
+                $order->save();
+
+                return ['order' => $order];
+            });
+
+            if (($result['error'] ?? null) === 'not_found') {
+                return $this->sendNotFound('Order not found');
             }
+
+            if (($result['error'] ?? null) === 'already_cancelled') {
+                return $this->sendError('Order is already voided or cancelled.', 422);
+            }
+
+            /** @var Order $order */
+            $order = $result['order'];
 
             $this->clearTaggedCache(['orders']);
 
             app(AuditLogService::class)->record(
                 'data_change',
                 'pos_order_voided',
-                "POS voided {$order->order_number} (₱" . number_format((float) $order->total_amount, 2) . ') — Reason: ' . $request->input('reason'),
+                "POS voided {$order->order_number} (₱" . number_format((float) $order->total_amount, 2) . ') — Reason: ' . $reason,
                 $request,
                 Auth::user(),
                 Order::class,
@@ -541,14 +596,14 @@ class PosController extends BaseController
                 [
                     'order_number' => $order->order_number,
                     'total_amount' => (float) $order->total_amount,
-                    'reason' => $request->input('reason'),
+                    'reason' => $reason,
                 ],
                 'warning'
             );
 
             return $this->sendResponse(null, 'Order voided successfully');
-        } catch (\Exception $e) {
-            return $this->sendError('Failed to void order: ' . $e->getMessage(), 500);
+        } catch (\Throwable $e) {
+            return $this->sendError('Failed to void order', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -596,7 +651,7 @@ class PosController extends BaseController
                     ->count(),
             ], 'Daily summary loaded');
         } catch (\Exception $e) {
-            return $this->sendError('Failed to load daily summary: ' . $e->getMessage(), 500);
+            return $this->sendError('Failed to load daily summary', 500, ['error' => $e->getMessage()]);
         }
     }
 
@@ -628,7 +683,7 @@ class PosController extends BaseController
 
             return $this->sendResponse($transactions, 'Recent transactions loaded');
         } catch (\Exception $e) {
-            return $this->sendError('Failed to load transactions: ' . $e->getMessage(), 500);
+            return $this->sendError('Failed to load transactions', 500, ['error' => $e->getMessage()]);
         }
     }
 

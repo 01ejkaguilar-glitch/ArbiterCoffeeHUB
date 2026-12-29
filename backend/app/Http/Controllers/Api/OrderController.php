@@ -96,7 +96,8 @@ class OrderController extends BaseController
             $deliveryFee = 0;
             $orderType = $request->input('order_type');
             if ($orderType === 'delivery') {
-                $deliveryFee = 50.00; // Fixed delivery fee, can be made dynamic later
+                $configuredFee = \App\Models\SystemConfig::getValue('delivery_fee', 50.00);
+                $deliveryFee = is_numeric($configuredFee) ? max(0.0, (float) $configuredFee) : 50.00;
             }
 
             $totalAmount = $subtotal + $deliveryFee;
