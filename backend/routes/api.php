@@ -146,6 +146,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/announcements/{id}', [AnnouncementController::class, 'show']);
     });
 
+    // Today's Daily Featured Origin (public, short cache)
+    Route::middleware('cache.response:60')->group(function () {
+        Route::get('/featured-origins/today', [FeaturedOriginController::class, 'getPublicToday']);
+    });
+
     // Contact Form (public submission)
     Route::post('/contact', [ContactController::class, 'store'])
         ->middleware('throttle.user:5,1');

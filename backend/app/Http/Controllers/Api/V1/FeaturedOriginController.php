@@ -3,52 +3,168 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
-use App\Models\DailyFeaturedOrigin;
+use App\Http\Middleware\CacheResponse;
 use App\Models\CoffeeBean;
+use App\Models\DailyFeaturedOrigin;
+use App\Models\SystemConfig;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 class FeaturedOriginController extends BaseController
 {
     /**
-     * Get today's active featured origins (time-filtered)
-     * Returns only origins active at current time
+     * Get the shop's configured operating hours for a given calendar date (Asia/Manila).
+     */
+    protected function getOperatingHoursForDate(string $dateString): array
+    {
+        $allHours = SystemConfig::getValue('operating_hours', [
+            'monday' => ['open' => '00:00', 'close' => '00:00', 'is_open' => false],
+            'tuesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+            'wednesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+            'thursday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+            'friday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+            'saturday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+            'sunday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
+        ]);
+
+        $day = strtolower(Carbon::parse($dateString, DailyFeaturedOrigin::SHOP_TIMEZONE)->format('l'));
+        $dayHours = is_array($allHours) && isset($allHours[$day]) && is_array($allHours[$day])
+            ? $allHours[$day]
+            : ['open' => '09:00', 'close' => '21:00', 'is_open' => $day !== 'monday'];
+
+        return [
+            'day' => $day,
+            'is_open' => (bool) ($dayHours['is_open'] ?? false),
+            'open' => substr((string) ($dayHours['open'] ?? '09:00'), 0, 5),
+            'close' => substr((string) ($dayHours['close'] ?? '21:00'), 0, 5),
+        ];
+    }
+
+    /**
+     * Normalize an optional H:i or H:i:s time string into H:i:s.
+     */
+    protected function normalizeTime(?string $time): ?string
+    {
+        if ($time === null) {
+            return null;
+        }
+        $trimmed = trim($time);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (preg_match('/^\d{2}:\d{2}$/', $trimmed) === 1) {
+            return $trimmed . ':00';
+        }
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $trimmed) === 1) {
+            return $trimmed;
+        }
+        return $trimmed;
+    }
+
+    /**
+     * Format a DailyFeaturedOrigin entry with effective serving hours and live serving status.
+     */
+    protected function formatOriginForPublic(DailyFeaturedOrigin $origin, array $todayHours, Carbon $shopNow): array
+    {
+        $effectiveStart = substr((string) ($origin->start_time ?: ($todayHours['open'] ?? '09:00')), 0, 5);
+        $effectiveEnd = substr((string) ($origin->end_time ?: ($todayHours['close'] ?? '21:00')), 0, 5);
+        $nowHm = $shopNow->format('H:i');
+
+        $isServingNow = (bool) $origin->is_active
+            && (bool) ($todayHours['is_open'] ?? false)
+            && $nowHm >= $effectiveStart
+            && $nowHm < $effectiveEnd;
+
+        $featureDate = $origin->feature_date instanceof \DateTimeInterface
+            ? $origin->feature_date->format('Y-m-d')
+            : substr((string) $origin->feature_date, 0, 10);
+
+        return [
+            'id' => $origin->id,
+            'coffee_bean_id' => $origin->coffee_bean_id,
+            'feature_date' => $featureDate,
+            'start_time' => $origin->start_time ? substr((string) $origin->start_time, 0, 5) : null,
+            'end_time' => $origin->end_time ? substr((string) $origin->end_time, 0, 5) : null,
+            'effective_start_time' => $effectiveStart,
+            'effective_end_time' => $effectiveEnd,
+            'is_serving_now' => $isServingNow,
+            'special_notes' => $origin->special_notes,
+            'promotion_text' => $origin->promotion_text,
+            'is_active' => (bool) $origin->is_active,
+            'coffee_bean' => $origin->coffeeBean,
+        ];
+    }
+
+    /**
+     * Public endpoint for the Home Page: returns today's scheduled featured origins and shop hours.
+     */
+    public function getPublicToday()
+    {
+        try {
+            $shopNow = DailyFeaturedOrigin::shopNow();
+            $todayStr = $shopNow->toDateString();
+            $todayHours = $this->getOperatingHoursForDate($todayStr);
+
+            $origins = DailyFeaturedOrigin::with('coffeeBean')
+                ->whereHas('coffeeBean')
+                ->scheduledToday()
+                ->orderBy('start_time')
+                ->orderBy('id')
+                ->get();
+
+            return $this->sendResponse([
+                'date' => $todayStr,
+                'timezone' => DailyFeaturedOrigin::SHOP_TIMEZONE,
+                'operating_hours' => $todayHours,
+                'origins' => $origins
+                    ->map(fn (DailyFeaturedOrigin $origin) => $this->formatOriginForPublic($origin, $todayHours, $shopNow))
+                    ->values(),
+            ], "Today's featured origins retrieved successfully");
+        } catch (\Exception $e) {
+            return $this->sendError("Failed to retrieve today's featured origins", 500, ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Get today's active featured origins (time-filtered).
      */
     public function getToday()
     {
         try {
             $featuredOrigins = DailyFeaturedOrigin::with('coffeeBean')
+                ->whereHas('coffeeBean')
                 ->activeToday()
                 ->orderBy('start_time')
                 ->get();
 
-            return $this->sendResponse($featuredOrigins, 'Today\'s featured origins retrieved successfully');
+            return $this->sendResponse($featuredOrigins, "Today's featured origins retrieved successfully");
         } catch (\Exception $e) {
-            return $this->sendError('Failed to retrieve today\'s featured origins', 500, ['error' => $e->getMessage()]);
+            return $this->sendError("Failed to retrieve today's featured origins", 500, ['error' => $e->getMessage()]);
         }
     }
 
     /**
-     * Get all featured origins scheduled for today (ignores time)
-     * Returns all origins scheduled for today regardless of start/end time
+     * Get all featured origins scheduled for today (ignores time).
      */
     public function getTodayScheduled()
     {
         try {
             $featuredOrigins = DailyFeaturedOrigin::with('coffeeBean')
+                ->whereHas('coffeeBean')
                 ->scheduledToday()
                 ->orderBy('start_time')
                 ->get();
 
-            return $this->sendResponse($featuredOrigins, 'Today\'s scheduled featured origins retrieved successfully');
+            return $this->sendResponse($featuredOrigins, "Today's scheduled featured origins retrieved successfully");
         } catch (\Exception $e) {
-            return $this->sendError('Failed to retrieve today\'s scheduled featured origins', 500, ['error' => $e->getMessage()]);
+            return $this->sendError("Failed to retrieve today's scheduled featured origins", 500, ['error' => $e->getMessage()]);
         }
     }
 
     /**
-     * Get featured origins by date
+     * Get featured origins by date.
      */
     public function getByDate(Request $request)
     {
@@ -62,6 +178,7 @@ class FeaturedOriginController extends BaseController
             }
 
             $featuredOrigins = DailyFeaturedOrigin::with('coffeeBean')
+                ->whereHas('coffeeBean')
                 ->byDate($request->input('date'))
                 ->orderBy('start_time')
                 ->get();
@@ -73,30 +190,31 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Get all featured origins with pagination
+     * Get all featured origins with pagination.
      */
     public function index(Request $request)
     {
         try {
-            $query = DailyFeaturedOrigin::with(['coffeeBean', 'creator']);
+            $query = DailyFeaturedOrigin::with(['coffeeBean', 'creator'])
+                ->whereHas('coffeeBean');
 
-            // Filter by date range
-            if ($request->has('start_date')) {
-                $query->where('feature_date', '>=', $request->input('start_date'));
+            if ($request->filled('start_date')) {
+                $query->whereDate('feature_date', '>=', $request->input('start_date'));
             }
 
-            if ($request->has('end_date')) {
-                $query->where('feature_date', '<=', $request->input('end_date'));
+            if ($request->filled('end_date')) {
+                $query->whereDate('feature_date', '<=', $request->input('end_date'));
             }
 
-            // Filter by active status
             if ($request->has('is_active')) {
                 $query->where('is_active', $request->boolean('is_active'));
             }
 
-            $featuredOrigins = $query->orderBy('feature_date', 'desc')
+            $perPage = max(1, min((int) $request->input('per_page', 50), 100));
+
+            $featuredOrigins = $query->orderBy('feature_date', 'asc')
                 ->orderBy('start_time')
-                ->paginate(20);
+                ->paginate($perPage);
 
             return $this->sendResponse($featuredOrigins, 'Featured origins retrieved successfully');
         } catch (\Exception $e) {
@@ -105,46 +223,72 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Create a new featured origin
+     * Create a new featured origin.
      */
     public function store(Request $request)
     {
         try {
-            $validator = Validator::make($request->all(), [
+            $shopToday = DailyFeaturedOrigin::shopNow()->toDateString();
+            $normalizedStart = $this->normalizeTime($request->input('start_time'));
+            $normalizedEnd = $this->normalizeTime($request->input('end_time'));
+
+            $payload = $request->all();
+            $payload['start_time'] = $normalizedStart;
+            $payload['end_time'] = $normalizedEnd;
+
+            $validator = Validator::make($payload, [
                 'coffee_bean_id' => 'required|exists:coffee_beans,id',
-                'feature_date' => 'required|date|after_or_equal:today',
-                'start_time' => 'nullable|date_format:H:i',
-                'end_time' => 'nullable|date_format:H:i|after:start_time',
+                'feature_date' => ['required', 'date', "after_or_equal:{$shopToday}"],
+                'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}:\d{2}$/'],
+                'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}:\d{2}$/'],
                 'special_notes' => 'nullable|string|max:1000',
                 'promotion_text' => 'nullable|string|max:500',
                 'is_active' => 'boolean',
             ]);
 
+            $validator->after(function ($v) use ($normalizedStart, $normalizedEnd) {
+                if ($normalizedStart !== null && $normalizedEnd !== null && $normalizedEnd <= $normalizedStart) {
+                    $v->errors()->add('end_time', 'End time must be after start time.');
+                }
+            });
+
             if ($validator->fails()) {
                 return $this->sendValidationError($validator->errors()->toArray());
             }
 
+            $featureDate = Carbon::parse($request->input('feature_date'), DailyFeaturedOrigin::SHOP_TIMEZONE)->toDateString();
+
             // Check if this bean is already featured on this date
             $existing = DailyFeaturedOrigin::where('coffee_bean_id', $request->input('coffee_bean_id'))
-                ->where('feature_date', $request->input('feature_date'))
+                ->whereDate('feature_date', $featureDate)
                 ->first();
 
             if ($existing) {
-                return $this->sendError('This coffee bean is already featured on this date', 422);
+                return $this->sendError('This coffee bean is already scheduled for this date.', 422);
+            }
+
+            // Default serving window from operating hours when both times are omitted
+            if ($normalizedStart === null && $normalizedEnd === null) {
+                $dayHours = $this->getOperatingHoursForDate($featureDate);
+                if ($dayHours['is_open']) {
+                    $normalizedStart = $this->normalizeTime($dayHours['open']);
+                    $normalizedEnd = $this->normalizeTime($dayHours['close']);
+                }
             }
 
             $featuredOrigin = DailyFeaturedOrigin::create([
                 'coffee_bean_id' => $request->input('coffee_bean_id'),
-                'feature_date' => $request->input('feature_date'),
-                'start_time' => $request->input('start_time'),
-                'end_time' => $request->input('end_time'),
+                'feature_date' => $featureDate,
+                'start_time' => $normalizedStart,
+                'end_time' => $normalizedEnd,
                 'special_notes' => $request->input('special_notes'),
                 'promotion_text' => $request->input('promotion_text'),
-                'is_active' => $request->input('is_active', true),
+                'is_active' => $request->boolean('is_active', true),
                 'created_by' => Auth::id(),
             ]);
 
             $featuredOrigin->load('coffeeBean');
+            CacheResponse::invalidate();
 
             return $this->sendCreated($featuredOrigin, 'Featured origin created successfully');
         } catch (\Exception $e) {
@@ -153,7 +297,7 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Get a specific featured origin
+     * Get a specific featured origin.
      */
     public function show($id)
     {
@@ -171,7 +315,7 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Update a featured origin
+     * Update a featured origin.
      */
     public function update(Request $request, $id)
     {
@@ -182,46 +326,75 @@ class FeaturedOriginController extends BaseController
                 return $this->sendNotFound('Featured origin not found');
             }
 
-            $validator = Validator::make($request->all(), [
+            $shopToday = DailyFeaturedOrigin::shopNow()->toDateString();
+            $hasStart = $request->has('start_time');
+            $hasEnd = $request->has('end_time');
+            $normalizedStart = $hasStart ? $this->normalizeTime($request->input('start_time')) : $featuredOrigin->start_time;
+            $normalizedEnd = $hasEnd ? $this->normalizeTime($request->input('end_time')) : $featuredOrigin->end_time;
+
+            $payload = $request->all();
+            if ($hasStart) {
+                $payload['start_time'] = $normalizedStart;
+            }
+            if ($hasEnd) {
+                $payload['end_time'] = $normalizedEnd;
+            }
+
+            $validator = Validator::make($payload, [
                 'coffee_bean_id' => 'sometimes|exists:coffee_beans,id',
-                'feature_date' => 'sometimes|date|after_or_equal:today',
-                'start_time' => 'nullable|date_format:H:i',
-                'end_time' => 'nullable|date_format:H:i|after:start_time',
+                'feature_date' => ['sometimes', 'date', "after_or_equal:{$shopToday}"],
+                'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}:\d{2}$/'],
+                'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}:\d{2}$/'],
                 'special_notes' => 'nullable|string|max:1000',
                 'promotion_text' => 'nullable|string|max:500',
                 'is_active' => 'boolean',
             ]);
 
+            $validator->after(function ($v) use ($normalizedStart, $normalizedEnd) {
+                if ($normalizedStart !== null && $normalizedEnd !== null && $normalizedEnd <= $normalizedStart) {
+                    $v->errors()->add('end_time', 'End time must be after start time.');
+                }
+            });
+
             if ($validator->fails()) {
                 return $this->sendValidationError($validator->errors()->toArray());
             }
 
-            // Check for conflicts if changing bean or date
-            if ($request->has('coffee_bean_id') || $request->has('feature_date')) {
-                $beanId = $request->input('coffee_bean_id', $featuredOrigin->coffee_bean_id);
-                $date = $request->input('feature_date', $featuredOrigin->feature_date);
+            $beanId = $request->input('coffee_bean_id', $featuredOrigin->coffee_bean_id);
+            $rawDate = $request->input('feature_date', $featuredOrigin->feature_date);
+            $date = Carbon::parse($rawDate, DailyFeaturedOrigin::SHOP_TIMEZONE)->toDateString();
 
+            if ($request->has('coffee_bean_id') || $request->has('feature_date')) {
                 $existing = DailyFeaturedOrigin::where('coffee_bean_id', $beanId)
-                    ->where('feature_date', $date)
+                    ->whereDate('feature_date', $date)
                     ->where('id', '!=', $id)
                     ->first();
 
                 if ($existing) {
-                    return $this->sendError('This coffee bean is already featured on this date', 422);
+                    return $this->sendError('This coffee bean is already scheduled for this date.', 422);
                 }
             }
 
-            $featuredOrigin->update($request->only([
+            $updates = $request->only([
                 'coffee_bean_id',
-                'feature_date',
-                'start_time',
-                'end_time',
                 'special_notes',
                 'promotion_text',
                 'is_active',
-            ]));
+            ]);
 
+            if ($request->has('feature_date')) {
+                $updates['feature_date'] = $date;
+            }
+            if ($hasStart) {
+                $updates['start_time'] = $normalizedStart;
+            }
+            if ($hasEnd) {
+                $updates['end_time'] = $normalizedEnd;
+            }
+
+            $featuredOrigin->update($updates);
             $featuredOrigin->load('coffeeBean');
+            CacheResponse::invalidate();
 
             return $this->sendResponse($featuredOrigin, 'Featured origin updated successfully');
         } catch (\Exception $e) {
@@ -230,7 +403,7 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Delete a featured origin
+     * Delete a featured origin.
      */
     public function destroy($id)
     {
@@ -242,6 +415,7 @@ class FeaturedOriginController extends BaseController
             }
 
             $featuredOrigin->delete();
+            CacheResponse::invalidate();
 
             return $this->sendResponse(null, 'Featured origin deleted successfully');
         } catch (\Exception $e) {
@@ -250,14 +424,13 @@ class FeaturedOriginController extends BaseController
     }
 
     /**
-     * Get available coffee beans for featuring
+     * Get all available coffee beans that can be scheduled for daily origin.
      */
     public function getAvailableBeans()
     {
         try {
-            $beans = CoffeeBean::where('is_featured', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'origin_country', 'region']);
+            $beans = CoffeeBean::orderBy('name')
+                ->get(['id', 'name', 'origin_country', 'region', 'image_url', 'is_featured']);
 
             return $this->sendResponse($beans, 'Available coffee beans retrieved successfully');
         } catch (\Exception $e) {

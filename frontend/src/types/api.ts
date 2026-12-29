@@ -45,6 +45,34 @@ export interface CoffeeBean {
   image_url?: string | null;
 }
 
+export interface DailyFeaturedOrigin {
+  id: number;
+  coffee_bean_id: number;
+  feature_date: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  effective_start_time?: string | null;
+  effective_end_time?: string | null;
+  is_serving_now?: boolean;
+  special_notes?: string | null;
+  promotion_text?: string | null;
+  is_active: boolean;
+  coffee_bean?: CoffeeBean | null;
+  creator?: { id: number; name: string } | null;
+}
+
+export interface TodayFeaturedOriginsData {
+  date: string;
+  timezone: string;
+  operating_hours: {
+    day: string;
+    is_open: boolean;
+    open: string;
+    close: string;
+  };
+  origins: DailyFeaturedOrigin[];
+}
+
 export interface Announcement {
   id: number;
   title: string;

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarDays,
+  Clock,
   Coffee,
+  Eye,
+  EyeOff,
   ImagePlus,
   Leaf,
   Pencil,
@@ -13,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/FeaturedOriginModal';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -22,10 +27,14 @@ import {
   useAdminBeans,
   useAdminCategories,
   useAdminProducts,
+  useDailyFeaturedOrigins,
 } from '@/lib/manageQueries';
+import { useOperatingHours } from '@/lib/queries';
+import { DEFAULT_HOURS, SITE, type DayKey } from '@/config/brand';
+import { formatTime } from '@/lib/hours';
 import { assetUrl, deleteData, errorMessage, postData, putData, validationErrors } from '@/lib/api';
-import { cn, formatPrice } from '@/lib/utils';
-import type { Category, CoffeeBean, Product } from '@/types/api';
+import { cn, formatDate, formatPrice } from '@/lib/utils';
+import type { Category, CoffeeBean, DailyFeaturedOrigin, Product } from '@/types/api';
 
 type Tab = 'products' | 'categories' | 'beans';
 
@@ -61,6 +70,36 @@ export default function AdminCatalogPage() {
   const { data: products = [], isLoading: loadingProducts } = useAdminProducts();
   const { data: categories = [] } = useAdminCategories();
   const { data: beans = [] } = useAdminBeans();
+  const { data: hours = DEFAULT_HOURS } = useOperatingHours();
+
+  const shopToday = useMemo(() => getShopTodayIso(), []);
+  const { data: dailyOrigins = [] } = useDailyFeaturedOrigins(shopToday);
+
+  const todayHours = useMemo(() => {
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: SITE.timezone })
+      .format(new Date())
+      .toLowerCase() as DayKey;
+    return hours[weekday] ?? DEFAULT_HOURS[weekday];
+  }, [hours]);
+
+  const todaysOrigins = useMemo(
+    () => dailyOrigins.filter((o) => String(o.feature_date).slice(0, 10) === shopToday),
+    [dailyOrigins, shopToday],
+  );
+  const upcomingOrigins = useMemo(
+    () => dailyOrigins.filter((o) => String(o.feature_date).slice(0, 10) > shopToday),
+    [dailyOrigins, shopToday],
+  );
+  const todayOriginByBeanId = useMemo(() => {
+    const map = new Map<number, DailyFeaturedOrigin>();
+    for (const o of todaysOrigins) map.set(o.coffee_bean_id, o);
+    return map;
+  }, [todaysOrigins]);
+
+  // Daily origin schedule modal state
+  const [showOriginModal, setShowOriginModal] = useState(false);
+  const [editingOrigin, setEditingOrigin] = useState<DailyFeaturedOrigin | null>(null);
+  const [defaultOriginBeanId, setDefaultOriginBeanId] = useState<number | null>(null);
 
   // Product modal state
   const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 9999 });
@@ -419,6 +458,26 @@ export default function AdminCatalogPage() {
     }
   };
 
+  const handleToggleOriginActive = async (origin: DailyFeaturedOrigin) => {
+    setError(null);
+    try {
+      await putData(`/barista/featured-origins/${origin.id}`, { is_active: !origin.is_active });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['manage', 'featured-origins'] }),
+        queryClient.invalidateQueries({ queryKey: ['featured-origins', 'today'] }),
+      ]);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const openScheduleOrigin = (beanId?: number | null, existing?: DailyFeaturedOrigin | null) => {
+    setEditingOrigin(existing ?? null);
+    setDefaultOriginBeanId(beanId ?? null);
+    setError(null);
+    setShowOriginModal(true);
+  };
+
   const tabs: Array<{ id: Tab; label: string; count: number; Icon: typeof Coffee }> = [
     { id: 'products', label: 'Products', count: products.length, Icon: Coffee },
     { id: 'categories', label: 'Categories', count: categories.length, Icon: Tag },
@@ -739,7 +798,205 @@ export default function AdminCatalogPage() {
       {/* Coffee Beans Tab */}
       {tab === 'beans' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          {/* Today's Serving Origin (Home Page) Card */}
+          <section className="min-w-0 space-y-3 rounded-2xl border border-brand-green/25 bg-leaf-50/60 p-4 shadow-soft sm:rounded-3xl sm:p-5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CalendarDays className="size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                  <h2 className="font-display text-base font-bold text-brand-black sm:text-lg">
+                    Today&apos;s Serving Origin (Home Page)
+                  </h2>
+                  <Badge tone={todayHours.is_open ? 'green' : 'muted'} className="text-[10px]">
+                    {todayHours.is_open
+                      ? `${formatTime(todayHours.open)} – ${formatTime(todayHours.close)}`
+                      : 'Closed today'}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-xs text-ink-600">
+                  Set which coffee bean origin is served during today&apos;s operating hours ({formatDate(shopToday)}).
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => openScheduleOrigin(null, null)}
+                disabled={beans.length === 0}
+                className="self-start sm:self-auto"
+              >
+                <CalendarDays className="size-4" aria-hidden /> Set Today&apos;s Origin
+              </Button>
+            </div>
+
+            {todaysOrigins.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-brand-green/30 bg-white/80 px-4 py-4 text-xs text-ink-600 sm:text-sm">
+                No daily origin is scheduled for today yet. The Home Page will fall back to beans marked <strong>Featured Origin</strong> until you set today&apos;s serving bean.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {todaysOrigins.map((origin) => {
+                  const bean = origin.coffee_bean;
+                  const delKey = `origin-${origin.id}`;
+                  const confirming = confirmDeleteKey === delKey;
+                  const start = origin.start_time ? formatTime(origin.start_time.slice(0, 5)) : todayHours.is_open ? formatTime(todayHours.open) : null;
+                  const end = origin.end_time ? formatTime(origin.end_time.slice(0, 5)) : todayHours.is_open ? formatTime(todayHours.close) : null;
+                  return (
+                    <div
+                      key={origin.id}
+                      className={cn(
+                        'flex min-w-0 items-center justify-between gap-3 rounded-2xl border bg-white p-3 shadow-xs',
+                        origin.is_active ? 'border-brand-green/30' : 'border-ink-200 opacity-75',
+                      )}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-ink-50">
+                          <SmartImage
+                            src={assetUrl(bean?.image_url)}
+                            alt={bean?.name ?? 'Origin'}
+                            kind="bean"
+                            className="h-full w-full"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-display text-sm font-bold text-brand-black sm:text-base">
+                              {bean?.name ?? `Bean #${origin.coffee_bean_id}`}
+                            </p>
+                            <Badge tone={origin.is_active ? 'green' : 'muted'} className="px-1.5 py-0.5 text-[10px]">
+                              {origin.is_active ? 'Live' : 'Paused'}
+                            </Badge>
+                          </div>
+                          {start && end && (
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-ink-600 tabular-nums">
+                              <Clock className="size-3 text-brand-green-dark" aria-hidden />
+                              {start} – {end}
+                            </p>
+                          )}
+                          {(origin.promotion_text || origin.special_notes) && (
+                            <p className="mt-0.5 truncate text-[11px] text-ink-500">
+                              {origin.promotion_text || origin.special_notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {confirming ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button type="button" onClick={() => setConfirmDeleteKey(null)} className="rounded-lg bg-ink-100 px-2 py-1 text-[11px] font-semibold text-ink-700">No</button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDelete(`/barista/featured-origins/${origin.id}`, [
+                                ['manage', 'featured-origins'],
+                                ['featured-origins', 'today'],
+                              ])
+                            }
+                            className="rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleOriginActive(origin)}
+                            title={origin.is_active ? 'Pause on Home Page' : 'Activate on Home Page'}
+                            aria-label={origin.is_active ? 'Pause origin' : 'Activate origin'}
+                            className="flex size-8 items-center justify-center rounded-full border border-ink-200 text-ink-500 hover:border-brand-green-dark hover:text-brand-green-dark"
+                          >
+                            {origin.is_active ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openScheduleOrigin(null, origin)}
+                            aria-label={`Edit ${bean?.name ?? 'origin'} schedule`}
+                            className="flex size-8 items-center justify-center rounded-full border border-ink-200 text-ink-500 hover:border-brand-green-dark hover:text-brand-green-dark"
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(delKey)}
+                            aria-label={`Remove ${bean?.name ?? 'origin'} from today`}
+                            className="flex size-8 items-center justify-center rounded-full border border-ink-200 text-ink-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {upcomingOrigins.length > 0 && (
+              <div className="border-t border-brand-green/15 pt-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                  Upcoming Schedule ({upcomingOrigins.length})
+                </p>
+                <div className="space-y-1.5">
+                  {upcomingOrigins.slice(0, 6).map((origin) => {
+                    const delKey = `origin-${origin.id}`;
+                    const confirming = confirmDeleteKey === delKey;
+                    const dateStr = String(origin.feature_date).slice(0, 10);
+                    return (
+                      <div key={origin.id} className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-white/85 px-3 py-2 text-xs">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="shrink-0 font-semibold text-brand-green-dark tabular-nums">{formatDate(dateStr)}</span>
+                          <span className="truncate font-bold text-brand-black">{origin.coffee_bean?.name ?? `Bean #${origin.coffee_bean_id}`}</span>
+                          {origin.start_time && origin.end_time && (
+                            <span className="text-ink-500 tabular-nums">
+                              {formatTime(origin.start_time.slice(0, 5))} – {formatTime(origin.end_time.slice(0, 5))}
+                            </span>
+                          )}
+                        </div>
+                        {confirming ? (
+                          <div className="flex shrink-0 gap-1">
+                            <button type="button" onClick={() => setConfirmDeleteKey(null)} className="rounded bg-ink-100 px-2 py-0.5 font-semibold">No</button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleDelete(`/barista/featured-origins/${origin.id}`, [
+                                  ['manage', 'featured-origins'],
+                                  ['featured-origins', 'today'],
+                                ])
+                              }
+                              className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white"
+                            >
+                              Yes
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex shrink-0 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openScheduleOrigin(null, origin)}
+                              aria-label="Edit upcoming origin"
+                              className="rounded-full p-1 text-ink-500 hover:bg-ink-100 hover:text-brand-green-dark"
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(delKey)}
+                              aria-label="Delete upcoming origin"
+                              className="rounded-full p-1 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-brand-black sm:text-lg">Bean Library ({beans.length})</h2>
             <Button size="sm" onClick={openCreateBean}>
               <Plus className="size-4" /> Add Coffee Bean
             </Button>
@@ -819,9 +1076,26 @@ export default function AdminCatalogPage() {
                     )}
 
                     <div className="flex items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/40 px-3.5 py-2.5">
-                      <span className="truncate text-[11px] font-medium text-ink-500">
-                        {b.is_featured ? 'Featured origin' : 'Standard origin'}
-                      </span>
+                      {(() => {
+                        const scheduledToday = todayOriginByBeanId.get(b.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => openScheduleOrigin(b.id, scheduledToday ?? null)}
+                            className={cn(
+                              'inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors',
+                              scheduledToday
+                                ? scheduledToday.is_active
+                                  ? 'bg-brand-green-dark text-white hover:bg-brand-green'
+                                  : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                : 'border border-brand-green/30 bg-white text-brand-green-dark hover:bg-leaf-50',
+                            )}
+                          >
+                            <CalendarDays className="size-3" aria-hidden />
+                            {scheduledToday ? (scheduledToday.is_active ? 'On Bar Today' : 'Paused Today') : 'Serve Today'}
+                          </button>
+                        );
+                      })()}
 
                       {confirming ? (
                         <div className="flex shrink-0 items-center gap-1">
@@ -1330,6 +1604,19 @@ export default function AdminCatalogPage() {
           </div>
         </div>
       </Modal>
+
+      <FeaturedOriginModal
+        open={showOriginModal}
+        onClose={() => {
+          setShowOriginModal(false);
+          setEditingOrigin(null);
+          setDefaultOriginBeanId(null);
+        }}
+        beans={beans}
+        editing={editingOrigin}
+        defaultBeanId={defaultOriginBeanId}
+        defaultDate={shopToday}
+      />
     </div>
   );
 }

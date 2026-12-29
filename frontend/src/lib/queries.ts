@@ -15,6 +15,7 @@ import type {
   Recipe,
   TeamMember,
   TimelineEntry,
+  TodayFeaturedOriginsData,
 } from '@/types/api';
 
 const HOUR = 60 * 60 * 1000;
@@ -111,6 +112,14 @@ export function useFeaturedBeans() {
     queryKey: ['coffee-beans', 'featured'],
     queryFn: async () => toList<CoffeeBean>(await getData('/coffee-beans/featured')),
     staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useTodayFeaturedOrigins() {
+  return useQuery({
+    queryKey: ['featured-origins', 'today'],
+    queryFn: () => getData<TodayFeaturedOriginsData>('/featured-origins/today'),
+    staleTime: 2 * 60 * 1000,
   });
 }
 

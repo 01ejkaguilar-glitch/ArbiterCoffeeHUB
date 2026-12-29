@@ -10,6 +10,7 @@ import type {
   Category,
   CoffeeBean,
   ContactRecord,
+  DailyFeaturedOrigin,
   EmployeeRecord,
   EmployeeStats,
   InquiryRecord,
@@ -188,6 +189,21 @@ export function useAdminBeans() {
   return useQuery({
     queryKey: ['manage', 'admin', 'beans'],
     queryFn: async () => toList<CoffeeBean & { stock_quantity?: number }>(await getData('/coffee-beans', { per_page: 100 })),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useDailyFeaturedOrigins(startDate?: string) {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'featured-origins', startDate ?? 'all'],
+    queryFn: async () =>
+      toList<DailyFeaturedOrigin>(
+        await getData('/barista/featured-origins', {
+          ...(startDate ? { start_date: startDate } : {}),
+          per_page: 50,
+        }),
+      ),
     enabled: isAuthenticated,
   });
 }

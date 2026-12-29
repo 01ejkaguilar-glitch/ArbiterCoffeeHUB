@@ -1,9 +1,9 @@
 import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, MapPin, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Clock, MapPin, Plus } from 'lucide-react';
 import type { CoffeeBean, Product } from '@/types/api';
 import { assetUrl } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 import { Badge, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
 
@@ -77,20 +77,84 @@ export function ProductCard({ product }: { product: Product }) {
   );
 }
 
-export function BeanCard({ bean }: { bean: CoffeeBean }) {
-  const notes = (bean.tasting_notes ?? '').split(/[,;•]/).map((n) => n.trim()).filter(Boolean).slice(0, 3);
+export function BeanCard({
+  bean,
+  badgeText,
+  badgeTone,
+  servingWindow,
+  promotionText,
+  specialNotes,
+  horizontal = false,
+}: {
+  bean: CoffeeBean;
+  badgeText?: string;
+  badgeTone?: 'dark' | 'green';
+  servingWindow?: string | null;
+  promotionText?: string | null;
+  specialNotes?: string | null;
+  horizontal?: boolean;
+}) {
+  const notes = (bean.tasting_notes ?? '').split(/[,;•]/).map((n) => n.trim()).filter(Boolean).slice(0, 4);
+  const resolvedBadge = badgeText ?? (bean.is_featured ? '★ Featured' : null);
+  const resolvedBadgeTone = badgeTone ?? 'dark';
+
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
-      <div className="relative aspect-[16/10] overflow-hidden">
-        <SmartImage src={assetUrl(bean.image_url)} alt={bean.name} kind="bean" label={bean.origin_country} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-        {bean.is_featured && <Badge tone="dark" className="absolute top-4 left-4 bg-brand-black/85 backdrop-blur-xs">★ Featured</Badge>}
+    <article
+      className={cn(
+        'group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift',
+        horizontal && 'md:grid md:grid-cols-12',
+      )}
+    >
+      <div
+        className={cn(
+          'relative overflow-hidden',
+          horizontal ? 'aspect-[16/10] md:col-span-5 md:aspect-auto md:min-h-[18rem]' : 'aspect-[16/10]',
+        )}
+      >
+        <SmartImage
+          src={assetUrl(bean.image_url)}
+          alt={bean.name}
+          kind="bean"
+          label={bean.origin_country}
+          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+        />
+        {resolvedBadge && (
+          <Badge
+            tone={resolvedBadgeTone}
+            className={cn(
+              'absolute top-4 left-4 backdrop-blur-xs',
+              resolvedBadgeTone === 'green' ? 'bg-brand-green-dark/95 text-white' : 'bg-brand-black/85 text-white',
+            )}
+          >
+            {resolvedBadgeTone === 'green' && (
+              <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" aria-hidden />
+            )}
+            {resolvedBadge}
+          </Badge>
+        )}
       </div>
-      <div className="flex flex-1 flex-col p-6">
-        <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green-dark">
-          <MapPin className="size-4" aria-hidden />
-          {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
-        </p>
-        <h3 className="mt-2 font-display text-xl font-bold">{bean.name}</h3>
+      <div className={cn('flex flex-1 flex-col p-6', horizontal && 'md:col-span-7 md:p-8')}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-brand-green-dark">
+            <MapPin className="size-4 shrink-0" aria-hidden />
+            {[bean.region, bean.origin_country].filter(Boolean).join(', ')}
+          </p>
+          {servingWindow && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-[11px] font-semibold text-ink-700 tabular-nums">
+              <Clock className="size-3 text-brand-green-dark" aria-hidden />
+              {servingWindow}
+            </span>
+          )}
+        </div>
+        <h3 className={cn('mt-2 font-display font-bold', horizontal ? 'text-2xl sm:text-3xl' : 'text-xl')}>
+          {bean.name}
+        </h3>
+        {(promotionText || specialNotes) && (
+          <div className="mt-3 rounded-2xl bg-leaf-50 px-3.5 py-2.5 text-xs text-brand-green-dark">
+            {promotionText && <p className="font-semibold">{promotionText}</p>}
+            {specialNotes && <p className={cn(promotionText && 'mt-0.5', 'text-ink-700')}>{specialNotes}</p>}
+          </div>
+        )}
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {bean.processing_method && (<><dt className="text-ink-500">Process</dt><dd className="text-right font-medium">{bean.processing_method}</dd></>)}
           {bean.elevation && (<><dt className="text-ink-500">Elevation</dt><dd className="text-right font-medium">{bean.elevation}</dd></>)}

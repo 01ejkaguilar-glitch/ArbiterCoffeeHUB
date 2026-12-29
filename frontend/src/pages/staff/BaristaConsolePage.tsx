@@ -1,26 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
   Bell,
   BellOff,
+  CalendarDays,
   Check,
   CheckCircle2,
   Clock,
   Coffee,
   Leaf,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   TrendingUp,
   XCircle,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/FeaturedOriginModal';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { useDailyFeaturedOrigins } from '@/lib/manageQueries';
 import {
   useBaristaBeans,
   useBaristaDashboard,
@@ -28,9 +34,10 @@ import {
   useUpdateBaristaOrderStatus,
   useUpdateBeanStock,
 } from '@/lib/staffQueries';
+import { formatTime } from '@/lib/hours';
 import { cn, elapsedMinutes, formatPrice, playChime } from '@/lib/utils';
-import { errorMessage } from '@/lib/api';
-import type { Order, OrderStatus } from '@/types/api';
+import { deleteData, errorMessage } from '@/lib/api';
+import type { DailyFeaturedOrigin, Order, OrderStatus } from '@/types/api';
 
 type TypeFilter = 'all' | 'dine-in' | 'take-out' | 'delivery';
 const TYPE_FILTERS: readonly TypeFilter[] = ['all', 'dine-in', 'take-out', 'delivery'];
@@ -211,14 +218,25 @@ function TicketCard({
 }
 
 export default function BaristaConsolePage() {
+  const queryClient = useQueryClient();
+  const shopToday = useMemo(() => getShopTodayIso(), []);
   const { data: stats } = useBaristaDashboard();
   const { data: queue, isLoading, refetch, isFetching, dataUpdatedAt } = useBaristaQueue();
   const updateStatus = useUpdateBaristaOrderStatus();
   const { data: beans = [] } = useBaristaBeans();
+  const { data: scheduledOrigins = [] } = useDailyFeaturedOrigins(shopToday);
   const updateBeanStock = useUpdateBeanStock();
+
+  const todaysOrigins = useMemo(
+    () => scheduledOrigins.filter((o) => String(o.feature_date).slice(0, 10) === shopToday),
+    [scheduledOrigins, shopToday],
+  );
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [showBeans, setShowBeans] = useState(false);
+  const [showOriginModal, setShowOriginModal] = useState(false);
+  const [editingOrigin, setEditingOrigin] = useState<DailyFeaturedOrigin | null>(null);
+  const [defaultOriginBeanId, setDefaultOriginBeanId] = useState<number | null>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [search, setSearch] = useState('');
   const [mobileCol, setMobileCol] = useState<'new' | 'preparing' | 'ready'>('new');
@@ -451,10 +469,92 @@ export default function BaristaConsolePage() {
         </div>
       </div>
 
-      {/* Collapsible Bean Stock Panel */}
+      {/* Collapsible Bean Stock & Today's Origin Panel */}
       {showBeans && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5">
+          {/* Today's Serving Origin (Home Page) */}
+          <div className="rounded-2xl border border-brand-green/30 bg-brand-green-dark/15 p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="size-4 text-brand-green" aria-hidden />
+                <h2 className="font-display text-sm font-bold text-white sm:text-base">
+                  Today&apos;s Origin on Home Page
+                </h2>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingOrigin(null);
+                  setDefaultOriginBeanId(null);
+                  setShowOriginModal(true);
+                }}
+                disabled={beans.length === 0}
+                className="h-8 px-3 text-xs"
+              >
+                <Plus className="size-3.5" aria-hidden /> Set Today&apos;s Origin
+              </Button>
+            </div>
+
+            {todaysOrigins.length === 0 ? (
+              <p className="mt-2 text-xs text-white/65">
+                No bean origin scheduled for today yet. Tap &ldquo;Set Today&apos;s Origin&rdquo; to display today&apos;s serving bean on the Home Page.
+              </p>
+            ) : (
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                {todaysOrigins.map((origin) => (
+                  <div
+                    key={origin.id}
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-white/10 bg-brand-black/80 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {origin.coffee_bean?.name ?? `Bean #${origin.coffee_bean_id}`}
+                      </p>
+                      <p className="text-[11px] text-emerald-300 tabular-nums">
+                        {origin.start_time && origin.end_time
+                          ? `${formatTime(origin.start_time.slice(0, 5))} – ${formatTime(origin.end_time.slice(0, 5))}`
+                          : 'All operating hours'}
+                        {!origin.is_active && ' · Paused'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingOrigin(origin);
+                          setDefaultOriginBeanId(null);
+                          setShowOriginModal(true);
+                        }}
+                        aria-label="Edit today's origin"
+                        className="flex size-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                      >
+                        <Pencil className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void deleteData(`/barista/featured-origins/${origin.id}`)
+                            .then(() =>
+                              Promise.all([
+                                queryClient.invalidateQueries({ queryKey: ['manage', 'featured-origins'] }),
+                                queryClient.invalidateQueries({ queryKey: ['featured-origins', 'today'] }),
+                              ]),
+                            )
+                            .catch((err) => setActionError(errorMessage(err)));
+                        }}
+                        aria-label="Remove today's origin"
+                        className="flex size-7 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-red-500/30 hover:text-red-200"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-white sm:text-lg">Coffee Bean Stock</h2>
             {lowBeanCount > 0 && (
               <Badge tone="muted" className="bg-amber-500/20 text-amber-200">
@@ -699,6 +799,19 @@ export default function BaristaConsolePage() {
           ))}
         </div>
       )}
+
+      <FeaturedOriginModal
+        open={showOriginModal}
+        onClose={() => {
+          setShowOriginModal(false);
+          setEditingOrigin(null);
+          setDefaultOriginBeanId(null);
+        }}
+        beans={beans}
+        editing={editingOrigin}
+        defaultBeanId={defaultOriginBeanId}
+        defaultDate={shopToday}
+      />
     </div>
   );
 }

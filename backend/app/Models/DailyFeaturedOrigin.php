@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class DailyFeaturedOrigin extends Model
 {
     use HasFactory;
+
+    public const SHOP_TIMEZONE = 'Asia/Manila';
 
     protected $fillable = [
         'coffee_bean_id',
@@ -25,11 +28,19 @@ class DailyFeaturedOrigin extends Model
         'is_active' => 'boolean',
     ];
 
-    // Note: start_time and end_time are TIME fields, not DATETIME
-    // They will be returned as strings in 'H:i:s' format
+    // Note: start_time and end_time are TIME fields, not DATETIME.
+    // They are stored/returned as strings in 'H:i:s' format.
 
     /**
-     * Get the coffee bean for this featured origin
+     * Current timestamp in the shop's operating timezone (Asia/Manila).
+     */
+    public static function shopNow(): Carbon
+    {
+        return Carbon::now(self::SHOP_TIMEZONE);
+    }
+
+    /**
+     * Get the coffee bean for this featured origin.
      */
     public function coffeeBean()
     {
@@ -37,7 +48,7 @@ class DailyFeaturedOrigin extends Model
     }
 
     /**
-     * Get the user who created this featured origin
+     * Get the user who created this featured origin.
      */
     public function creator()
     {
@@ -45,40 +56,40 @@ class DailyFeaturedOrigin extends Model
     }
 
     /**
-     * Scope to get active featured origins for today (time-filtered)
-     * Only returns origins that are active at the current time
+     * Scope to get active featured origins for today (time-filtered in shop timezone).
      */
     public function scopeActiveToday($query)
     {
-        $currentTime = now()->format('H:i:s');
-        
-        return $query->where('feature_date', today())
-                    ->where('is_active', true)
-                    ->where(function ($q) use ($currentTime) {
-                        $q->whereNull('start_time')
-                          ->orWhereRaw('start_time <= ?', [$currentTime]);
-                    })
-                    ->where(function ($q) use ($currentTime) {
-                        $q->whereNull('end_time')
-                          ->orWhereRaw('end_time >= ?', [$currentTime]);
-                    });
+        $now = self::shopNow();
+        $today = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
+
+        return $query->whereDate('feature_date', $today)
+            ->where('is_active', true)
+            ->where(function ($q) use ($currentTime) {
+                $q->whereNull('start_time')
+                    ->orWhere('start_time', '<=', $currentTime);
+            })
+            ->where(function ($q) use ($currentTime) {
+                $q->whereNull('end_time')
+                    ->orWhere('end_time', '>=', $currentTime);
+            });
     }
 
     /**
-     * Scope to get all featured origins scheduled for today (ignores time)
-     * Returns all origins for today regardless of start/end time
+     * Scope to get all active featured origins scheduled for today (ignores time).
      */
     public function scopeScheduledToday($query)
     {
-        return $query->where('feature_date', today())
-                    ->where('is_active', true);
+        return $query->whereDate('feature_date', self::shopNow()->toDateString())
+            ->where('is_active', true);
     }
 
     /**
-     * Scope to get featured origins by date
+     * Scope to get featured origins by date.
      */
     public function scopeByDate($query, $date)
     {
-        return $query->where('feature_date', $date);
+        return $query->whereDate('feature_date', $date);
     }
 }

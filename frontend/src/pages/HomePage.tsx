@@ -26,9 +26,10 @@ import {
   useHomepageRecommendations,
   useOperatingHours,
   useProducts,
+  useTodayFeaturedOrigins,
 } from '@/lib/queries';
 import { DEFAULT_CONTACT, DEFAULT_HOURS, formatAddress, mapsDirectionsUrl } from '@/config/brand';
-import { summarizeHours } from '@/lib/hours';
+import { formatTime, summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
 import { excerpt, formatDate } from '@/lib/utils';
 
@@ -239,8 +240,104 @@ function SignatureMenu() {
 }
 
 function FeaturedBeans() {
-  const { data = [], isLoading } = useFeaturedBeans();
-  if (!isLoading && data.length === 0) return null;
+  const { data: todayData, isLoading: loadingToday } = useTodayFeaturedOrigins();
+  const { data: fallbackBeans = [], isLoading: loadingFallback } = useFeaturedBeans();
+
+  const dailyOrigins = (todayData?.origins ?? []).filter((o) => Boolean(o.coffee_bean));
+  const isLoading = loadingToday && loadingFallback;
+
+  if (!isLoading && dailyOrigins.length === 0 && fallbackBeans.length === 0) return null;
+
+  if (dailyOrigins.length > 0) {
+    const anyServingNow = dailyOrigins.some((o) => o.is_serving_now);
+    const hours = todayData?.operating_hours;
+    const hoursLabel =
+      hours?.is_open && hours.open && hours.close
+        ? `${formatTime(hours.open)} – ${formatTime(hours.close)}`
+        : null;
+
+    return (
+      <section className="section bg-ink-50">
+        <div className="container-page">
+          <SectionHeading
+            eyebrow="Today's Origin"
+            title="Brewing on bar today"
+            description="Freshly dialed in for today's operating hours — explore the coffee bean origin available at the bar today."
+            action={
+              <ButtonLink to="/beans" variant="outline">
+                All origins <ArrowRight className="size-4" />
+              </ButtonLink>
+            }
+          />
+
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-black shadow-xs ring-1 ring-ink-100">
+              <span
+                className={
+                  anyServingNow
+                    ? 'size-2 animate-pulse rounded-full bg-brand-green'
+                    : 'size-2 rounded-full bg-ink-400'
+                }
+                aria-hidden
+              />
+              {anyServingNow ? 'Serving Now' : 'Serving Today'}
+              {hoursLabel && <span className="font-normal text-ink-500">· {hoursLabel}</span>}
+            </span>
+          </div>
+
+          {dailyOrigins.length === 1 ? (
+            <div className="max-w-4xl">
+              {(() => {
+                const origin = dailyOrigins[0];
+                const windowLabel =
+                  origin.effective_start_time && origin.effective_end_time
+                    ? `${formatTime(origin.effective_start_time)} – ${formatTime(origin.effective_end_time)}`
+                    : hoursLabel;
+                return (
+                  <BeanCard
+                    bean={origin.coffee_bean!}
+                    badgeText={origin.is_serving_now ? 'Serving Now' : 'Serving Today'}
+                    badgeTone={origin.is_serving_now ? 'green' : 'dark'}
+                    servingWindow={windowLabel}
+                    promotionText={origin.promotion_text}
+                    specialNotes={origin.special_notes}
+                    horizontal
+                  />
+                );
+              })()}
+            </div>
+          ) : (
+            <div
+              className={
+                dailyOrigins.length === 2
+                  ? 'grid gap-4 sm:grid-cols-2 sm:gap-6'
+                  : 'grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3'
+              }
+            >
+              {dailyOrigins.map((origin) => {
+                const windowLabel =
+                  origin.effective_start_time && origin.effective_end_time
+                    ? `${formatTime(origin.effective_start_time)} – ${formatTime(origin.effective_end_time)}`
+                    : hoursLabel;
+                return (
+                  <BeanCard
+                    key={origin.id}
+                    bean={origin.coffee_bean!}
+                    badgeText={origin.is_serving_now ? 'Serving Now' : 'Serving Today'}
+                    badgeTone={origin.is_serving_now ? 'green' : 'dark'}
+                    servingWindow={windowLabel}
+                    promotionText={origin.promotion_text}
+                    specialNotes={origin.special_notes}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="section bg-ink-50">
       <div className="container-page">
@@ -257,7 +354,7 @@ function FeaturedBeans() {
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {isLoading
             ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-96 rounded-3xl" />)
-            : data.slice(0, 3).map((b) => <BeanCard key={b.id} bean={b} />)}
+            : fallbackBeans.slice(0, 3).map((b) => <BeanCard key={b.id} bean={b} />)}
         </div>
       </div>
     </section>
