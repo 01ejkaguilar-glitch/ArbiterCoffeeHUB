@@ -102,7 +102,7 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
         description={doc.heroSubtitle}
         className="pb-10 sm:pb-14"
       >
-        <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-2 sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           {/* Unified 3-Tab Segmented Switcher */}
           <nav
             aria-label="Legal documents"
@@ -136,13 +136,13 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
         </div>
       </PageHero>
 
-      <div className="container-page min-w-0 py-8 sm:py-12">
+      <div className="container-page min-w-0 py-5 sm:py-12">
         {/* Mobile Section Quick-Jump Strip */}
         <ScrollStrip
           as="nav"
           aria-label="Jump to section"
           fadeFrom="white"
-          className="mb-5 lg:hidden"
+          className="mb-3.5 lg:hidden"
           contentClassName="pb-1"
         >
           {doc.sections.map((section) => (
@@ -226,10 +226,10 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
             transition={{ duration: 0.22 }}
             className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-8 xl:col-span-9"
           >
-            <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8 lg:p-10">
+            <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-8 lg:p-10">
               {/* Loyalty Highlights Bento */}
               {doc.highlights && doc.highlights.length > 0 && (
-                <div className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                <div className="mb-5 grid grid-cols-2 gap-2 sm:mb-8 sm:grid-cols-4 sm:gap-3">
                   {doc.highlights.map((h) => (
                     <div
                       key={h.value}

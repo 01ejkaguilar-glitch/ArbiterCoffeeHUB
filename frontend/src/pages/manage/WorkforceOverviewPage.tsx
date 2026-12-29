@@ -872,7 +872,7 @@ export default function WorkforceOverviewPage() {
           {loadingLeaves ? (
             <Skeleton className="h-44 rounded-2xl" />
           ) : filteredLeaves.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-xs text-ink-500 sm:text-sm">
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-6 text-center text-xs text-ink-500 sm:py-10 sm:text-sm">
               No {leaveFilter === 'all' ? '' : `${leaveFilter} `}leave requests right now.
             </p>
           ) : (
@@ -974,7 +974,7 @@ export default function WorkforceOverviewPage() {
           {loadingTasks ? (
             <Skeleton className="h-44 rounded-2xl" />
           ) : filteredTasks.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-xs text-ink-500 sm:text-sm">
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-6 text-center text-xs text-ink-500 sm:py-10 sm:text-sm">
               No {taskFilter.replace('_', ' ')} tasks right now.
             </p>
           ) : (

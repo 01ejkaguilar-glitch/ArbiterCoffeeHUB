@@ -223,25 +223,25 @@ export default function WorkforceTeamPage() {
           {loadingEmp ? (
             <Skeleton className="h-48 rounded-3xl" />
           ) : employees.length === 0 ? (
-            <p className="rounded-3xl border border-ink-100 bg-white p-8 text-center text-sm text-ink-500">
+            <p className="rounded-2xl border border-ink-100 bg-white p-5 text-center text-xs text-ink-500 sm:rounded-3xl sm:p-8 sm:text-sm">
               No employees yet. Assign a user the Barista, Kitchen Staff, or Workforce Manager role to list them here.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
               {employees.map((emp) => (
-                <article key={emp.id} className="rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-leaf-50 text-sm font-bold text-brand-green-dark">
+                <article key={emp.id} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-xs font-bold text-brand-green-dark sm:size-11 sm:rounded-2xl sm:text-sm">
                       {initialsOf(emp.user?.name ?? 'S')}
                     </span>
                     <div className="min-w-0">
-                      <h2 className="truncate font-display text-base font-bold text-brand-black">
+                      <h2 className="truncate font-display text-sm font-bold text-brand-black sm:text-base">
                         {emp.user?.name ?? 'Staff'}
                       </h2>
-                      <p className="truncate text-xs text-ink-500">{emp.user?.email}</p>
+                      <p className="truncate text-[11px] text-ink-500 sm:text-xs">{emp.user?.email}</p>
                     </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-3 text-xs">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-2.5 text-xs sm:mt-3 sm:pt-3">
                     <Badge tone="green">{emp.employee_number ?? `#${emp.id}`}</Badge>
                     <span className="font-medium text-brand-green-dark">
                       {emp.position ?? 'Team Member'}
@@ -316,17 +316,17 @@ export default function WorkforceTeamPage() {
           {loadingLeaves ? (
             <Skeleton className="h-44 rounded-3xl" />
           ) : leaves.length === 0 ? (
-            <p className="rounded-3xl border border-ink-100 bg-white p-8 text-center text-sm text-ink-500">No leave requests submitted.</p>
+            <p className="rounded-2xl border border-ink-100 bg-white p-5 text-center text-xs text-ink-500 sm:rounded-3xl sm:p-8 sm:text-sm">No leave requests submitted.</p>
           ) : (
             leaves.map((l) => (
-              <div key={l.id} className="flex flex-col gap-3 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div key={l.id} className="flex flex-col gap-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-3xl sm:p-5">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-lg font-bold">{l.employee?.user?.name ?? `Employee #${l.employee_id ?? l.id}`}</span>
+                    <span className="font-display text-base font-bold sm:text-lg">{l.employee?.user?.name ?? `Employee #${l.employee_id ?? l.id}`}</span>
                     <Badge tone={l.status === 'approved' ? 'green' : l.status === 'rejected' ? 'dark' : 'muted'} className="capitalize">{l.status}</Badge>
                   </div>
-                  <p className="mt-1 text-xs text-ink-500 capitalize">{l.type} · {formatDate(l.start_date)} – {formatDate(l.end_date)}</p>
-                  <p className="mt-1.5 text-sm text-ink-700">{l.reason}</p>
+                  <p className="mt-0.5 text-xs text-ink-500 capitalize sm:mt-1">{l.type} · {formatDate(l.start_date)} – {formatDate(l.end_date)}</p>
+                  <p className="mt-1 text-xs text-ink-700 sm:mt-1.5 sm:text-sm">{l.reason}</p>
                 </div>
                 {l.status === 'pending' && (
                   <div className="flex gap-2">

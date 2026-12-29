@@ -154,12 +154,12 @@ export default function AboutPage() {
                         className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-105"
                       />
                     </div>
-                    <div className="flex flex-1 flex-col p-3.5 sm:p-6">
+                    <div className="flex flex-1 flex-col p-3 sm:p-6">
                       <p className="eyebrow text-[10px] sm:text-[11px]">{member.position}</p>
                       <h3 className="mt-1 font-display text-lg font-bold sm:mt-1.5 sm:text-2xl">{member.name}</h3>
-                      {member.bio && <p className="mt-1.5 text-sm leading-relaxed text-ink-500 sm:mt-2.5">{member.bio}</p>}
+                      {member.bio && <p className="mt-1.5 text-xs leading-relaxed text-ink-500 sm:mt-2.5 sm:text-sm">{member.bio}</p>}
                       {member.specialties && member.specialties.length > 0 && (
-                        <div className="mt-auto flex flex-wrap gap-1.5 pt-5">
+                        <div className="mt-auto flex flex-wrap gap-1.5 pt-3 sm:pt-5">
                           {member.specialties.map((spec) => (
                             <Badge key={spec} tone="green">
                               {spec}

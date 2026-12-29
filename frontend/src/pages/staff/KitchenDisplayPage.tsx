@@ -406,7 +406,7 @@ export default function KitchenDisplayPage() {
           ))}
         </div>
       ) : visibleTickets.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-white/15 px-4 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center sm:rounded-3xl sm:py-12">
           <ChefHat className="mx-auto size-10 text-brand-green" aria-hidden />
           <p className="mt-3 font-display text-xl font-bold text-white sm:text-2xl">
             {allTickets.length === 0 ? 'Kitchen rail is clear' : 'No tickets match your filters'}

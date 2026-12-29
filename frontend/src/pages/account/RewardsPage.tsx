@@ -761,7 +761,7 @@ export default function RewardsPage() {
 
         {historyTab === 'stamps' ? (
           card.stamps.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 px-4 py-8 text-center text-xs text-ink-500 sm:text-sm">
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 px-3.5 py-5 text-center text-xs text-ink-500 sm:px-4 sm:py-8 sm:text-sm">
               No stamps on this card yet. Place a dine-in or take-out order of {formatPrice(rules.min_order_amount)} or more to earn your first stamp!
             </p>
           ) : (
@@ -830,7 +830,7 @@ export default function RewardsPage() {
               exit={{ opacity: 0, scale: 0.94, y: 8 }}
               transition={{ duration: 0.18 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-brand-black shadow-2xl"
+              className="w-full max-w-sm rounded-2xl bg-white p-4 text-center text-brand-black shadow-2xl sm:rounded-3xl sm:p-6"
             >
               <div className="flex items-center justify-between">
                 <p id="loyalty-qr-title" className="font-display text-lg font-bold text-brand-black">

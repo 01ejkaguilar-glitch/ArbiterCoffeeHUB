@@ -434,7 +434,7 @@ export default function AccountDashboardPage() {
             action={<ButtonLink to="/menu" size="sm">Order Now</ButtonLink>}
           />
         ) : filteredOrders.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-8 text-center text-xs text-ink-500 sm:text-sm">
+          <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-5 text-center text-xs text-ink-500 sm:py-8 sm:text-sm">
             No {orderFilter} orders in your recent feed.
           </p>
         ) : (

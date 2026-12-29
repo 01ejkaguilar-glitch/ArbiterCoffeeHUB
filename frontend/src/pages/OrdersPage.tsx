@@ -110,35 +110,37 @@ export default function OrdersPage() {
           )}
 
           {/* Search + Refresh */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search order # or drink name..."
-                className="h-11 w-full rounded-full border border-ink-200 bg-white pr-9 pl-10 text-sm text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:outline-none"
+                className="h-9 w-full rounded-full border border-ink-200 bg-white pr-9 pl-9 text-xs text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:outline-none sm:h-11 sm:pl-10 sm:text-sm"
               />
               {search && (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setSearch('')}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-0.5 text-ink-400 hover:text-brand-black"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-ink-400 hover:text-brand-black sm:right-3"
                 >
-                  <X className="size-4" />
+                  <X className="size-3.5 sm:size-4" />
                 </button>
               )}
             </div>
             <Button
               variant="outline"
               size="sm"
+              aria-label="Refresh orders"
               onClick={() => void refetch()}
               disabled={isFetching}
-              className="h-11 shrink-0 self-start sm:self-auto"
+              className="size-9 shrink-0 p-0 sm:h-11 sm:w-auto sm:px-4"
             >
-              <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden /> Refresh
+              <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden />
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
           </div>
 

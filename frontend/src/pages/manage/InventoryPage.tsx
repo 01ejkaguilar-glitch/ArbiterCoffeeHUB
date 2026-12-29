@@ -215,7 +215,7 @@ export default function InventoryPage() {
       {lowStock.length > 0 && (
         <section
           aria-label="Low stock alert"
-          className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-amber-950 shadow-xs sm:px-4"
+          className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/90 p-3 text-amber-950 shadow-xs sm:px-4"
         >
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
@@ -398,7 +398,7 @@ export default function InventoryPage() {
             {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
+          <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-5 text-center text-xs text-ink-500 sm:p-8 sm:text-sm">
             No inventory items match the current filters.
           </div>
         ) : (
@@ -479,7 +479,7 @@ export default function InventoryPage() {
           </div>
         )
       ) : logs.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center text-sm text-ink-500">
+        <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-5 text-center text-xs text-ink-500 sm:p-8 sm:text-sm">
           No inventory adjustments recorded yet.
         </div>
       ) : (

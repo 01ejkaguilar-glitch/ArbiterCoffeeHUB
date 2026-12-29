@@ -539,7 +539,7 @@ export default function AdminDashboardPage() {
 
           {performerTab === 'products' ? (
             topProducts.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-xs text-ink-500 sm:text-sm">
+              <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-6 text-center text-xs text-ink-500 sm:py-10 sm:text-sm">
                 No product sales recorded in the last {days} days.
               </p>
             ) : (
@@ -583,7 +583,7 @@ export default function AdminDashboardPage() {
               </div>
             )
           ) : topCategories.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-xs text-ink-500 sm:text-sm">
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-6 text-center text-xs text-ink-500 sm:py-10 sm:text-sm">
               No category revenue recorded in the last {days} days.
             </p>
           ) : (
@@ -658,7 +658,7 @@ export default function AdminDashboardPage() {
           {loadingStats ? (
             <Skeleton className="h-56 rounded-2xl" />
           ) : recentOrders.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-xs text-ink-500 sm:text-sm">
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-6 text-center text-xs text-ink-500 sm:py-10 sm:text-sm">
               {orderFilter === 'all' ? 'No orders placed yet.' : `No ${orderFilter} orders in the latest feed.`}
             </p>
           ) : (

@@ -232,24 +232,24 @@ export default function ProfilePage() {
       </div>
 
       {tab === 'details' ? (
-        <form onSubmit={handleSaveProfile} className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+        <form onSubmit={handleSaveProfile} className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6">
           <div>
-            <h3 className="font-display text-xl font-bold">Personal Information</h3>
-            <p className="mt-1 text-sm text-ink-500">Keep your contact details updated for order pickup and delivery.</p>
+            <h3 className="font-display text-lg font-bold sm:text-xl">Personal Information</h3>
+            <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Keep your contact details updated for order pickup and delivery.</p>
           </div>
 
           {profileMsg && (
-            <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
+            <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-3.5 py-2.5 text-xs font-medium text-brand-green-dark sm:px-4 sm:py-3 sm:text-sm">
               <CheckCircle2 className="size-4 shrink-0" /> {profileMsg}
             </div>
           )}
           {profileErr && (
-            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 sm:px-4 sm:py-3 sm:text-sm">
               {profileErr}
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             <Field label="Full Name" required>
               {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
             </Field>
@@ -284,10 +284,10 @@ export default function ProfilePage() {
           </Button>
         </form>
       ) : (
-        <form onSubmit={handlePasswordChange} className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
+        <form onSubmit={handlePasswordChange} className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6">
           <div>
-            <h3 className="font-display text-xl font-bold">Change Password</h3>
-            <p className="mt-1 text-sm text-ink-500">Use a strong password you don't use anywhere else.</p>
+            <h3 className="font-display text-lg font-bold sm:text-xl">Change Password</h3>
+            <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Use a strong password you don't use anywhere else.</p>
           </div>
 
           <input

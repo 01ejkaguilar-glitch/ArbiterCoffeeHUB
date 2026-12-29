@@ -125,7 +125,7 @@ function BaristaTrainingForm() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-5">
         <Field label="Full Name" required error={errors.full_name?.message}>
           {(p) => <Input {...p} {...register('full_name')} placeholder="Maria Santos" />}
         </Field>
@@ -146,7 +146,7 @@ function BaristaTrainingForm() {
               type="button"
               onClick={() => setValue('experience_level', lv.value, { shouldValidate: true })}
               className={cn(
-                'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                'min-h-8 rounded-xl border px-2.5 text-xs font-semibold transition-colors sm:min-h-10 sm:px-3 sm:text-sm',
                 exp === lv.value
                   ? 'border-brand-green-dark bg-brand-green-dark text-white'
                   : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
@@ -170,7 +170,7 @@ function BaristaTrainingForm() {
               type="button"
               onClick={() => setValue('preferred_schedule', sc.value, { shouldValidate: true })}
               className={cn(
-                'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                'min-h-8 rounded-xl border px-2.5 text-xs font-semibold transition-colors sm:min-h-10 sm:px-3 sm:text-sm',
                 sched === sc.value
                   ? 'border-brand-green-dark bg-brand-green-dark text-white'
                   : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
@@ -272,7 +272,7 @@ function ArbiterExpressForm() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-5">
         <Field label="Full Name" required error={errors.full_name?.message}>
           {(p) => <Input {...p} {...register('full_name')} placeholder="Carlos Reyes" />}
         </Field>
@@ -284,7 +284,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-5">
         <Field label="Event Date" required error={errors.event_date?.message}>
           {(p) => <Input {...p} {...register('event_date')} type="date" />}
         </Field>
@@ -296,7 +296,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
         <Field label="Event Location" required error={errors.location?.message}>
           {(p) => <Input {...p} {...register('location')} placeholder="Bongabong / Oriental Mindoro venue" />}
         </Field>
@@ -312,7 +312,7 @@ function ArbiterExpressForm() {
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
         <Field label="Menu Preferences" hint="Optional" error={errors.menu_preferences?.message}>
           {(p) => <Input {...p} {...register('menu_preferences')} placeholder="Iced Spanish Latte, Matcha, Americano..." />}
         </Field>
@@ -353,18 +353,18 @@ export default function InquiriesPage() {
         title="Training & Arbiter Express"
         description="Learn specialty coffee craft with our baristas or bring the Arbiter experience straight to your event."
       >
-        <div className="mt-7 inline-flex w-full rounded-full bg-white/15 p-1 backdrop-blur sm:mt-8 sm:w-auto" role="tablist" aria-label="Inquiry type">
+        <div className="mt-4 inline-flex w-full rounded-full bg-white/15 p-1 backdrop-blur sm:mt-8 sm:w-auto" role="tablist" aria-label="Inquiry type">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'training'}
             onClick={() => setTab('training')}
             className={cn(
-              'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
+              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
               tab === 'training' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
-            <GraduationCap className="size-4" aria-hidden /> Barista Training
+            <GraduationCap className="size-3.5 sm:size-4" aria-hidden /> Barista Training
           </button>
           <button
             type="button"
@@ -372,16 +372,16 @@ export default function InquiriesPage() {
             aria-selected={tab === 'express'}
             onClick={() => setTab('express')}
             className={cn(
-              'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
+              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
               tab === 'express' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
-            <Truck className="size-4" aria-hidden /> Arbiter Express
+            <Truck className="size-3.5 sm:size-4" aria-hidden /> Arbiter Express
           </button>
         </div>
       </PageHero>
 
-      <section className="section pt-8 sm:pt-12">
+      <section className="section pt-5 sm:pt-12">
         <div className="container-page max-w-4xl space-y-5">
           {/* Quick Highlights Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

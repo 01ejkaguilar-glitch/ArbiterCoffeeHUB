@@ -185,19 +185,19 @@ export default function EmployeeSelfServicePage() {
   const showLeave = view === 'all' || view === 'leave';
 
   return (
-    <div className="container-page max-w-6xl space-y-5 py-5 sm:space-y-6 sm:py-6">
+    <div className="container-page max-w-6xl space-y-3.5 py-3.5 sm:space-y-6 sm:py-6">
       <Seo title="My Shift & Tasks" path="/staff/me" />
 
       {/* Attendance Clock Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-linear-to-br from-brand-green-dark via-[#0a3c20] to-brand-black p-5 shadow-soft sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-brand-green-dark via-[#0a3c20] to-brand-black p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-brand-green/20 blur-3xl"
         />
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+        <div className="relative flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center sm:gap-5">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/70 sm:text-[11px]">
                 Time & Attendance · {formatManilaDate(now)}
               </span>
               <span
@@ -224,10 +224,10 @@ export default function EmployeeSelfServicePage() {
               </span>
             </div>
 
-            <p className="mt-2 font-mono text-4xl font-bold tracking-tight text-white tabular-nums sm:text-5xl">
+            <p className="mt-1.5 font-mono text-3xl font-bold tracking-tight text-white tabular-nums sm:mt-2 sm:text-5xl">
               {formatClock(now)}
             </p>
-            <p className="mt-1.5 text-sm text-white/75">
+            <p className="mt-1 text-xs text-white/75 sm:mt-1.5 sm:text-sm">
               {loadingAtt
                 ? 'Checking today’s attendance...'
                 : isClockedOut
@@ -332,17 +332,17 @@ export default function EmployeeSelfServicePage() {
 
       {/* Tasks + Shifts Grid */}
       {(showTasks || showShifts) && (
-        <div className={cn('grid gap-5 sm:gap-6', showTasks && showShifts ? 'lg:grid-cols-2' : 'grid-cols-1')}>
+        <div className={cn('grid gap-3.5 sm:gap-6', showTasks && showShifts ? 'lg:grid-cols-2' : 'grid-cols-1')}>
           {/* Tasks */}
           {showTasks && (
-            <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+            <section className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="flex size-8 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green sm:size-9">
                     <ClipboardList className="size-4" aria-hidden />
                   </span>
                   <div>
-                    <h2 className="font-display text-xl font-bold sm:text-2xl">My Tasks</h2>
+                    <h2 className="font-display text-lg font-bold sm:text-2xl">My Tasks</h2>
                     <p className="text-xs text-white/55">
                       {tasks.length === 0
                         ? 'Nothing assigned'
@@ -399,7 +399,7 @@ export default function EmployeeSelfServicePage() {
                     <Skeleton className="h-20 rounded-2xl bg-white/10" />
                   </>
                 ) : filteredTasks.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 py-10 text-center text-sm text-white/55">
+                  <div className="rounded-2xl border border-dashed border-white/15 py-6 text-center text-xs text-white/55 sm:py-10 sm:text-sm">
                     {tasks.length === 0 ? 'No tasks assigned right now.' : 'No tasks match this filter.'}
                   </div>
                 ) : (
@@ -407,7 +407,7 @@ export default function EmployeeSelfServicePage() {
                     <div
                       key={task.id}
                       className={cn(
-                        'rounded-2xl border p-4 transition-colors',
+                        'rounded-2xl border p-3 transition-colors sm:p-4',
                         task.status === 'completed'
                           ? 'border-brand-green/25 bg-brand-green/8'
                           : task.status === 'in_progress'
@@ -495,14 +495,14 @@ export default function EmployeeSelfServicePage() {
 
           {/* Shifts */}
           {showShifts && (
-            <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+            <section className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-6">
+              <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="flex size-8 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green sm:size-9">
                     <Calendar className="size-4" aria-hidden />
                   </span>
                   <div>
-                    <h2 className="font-display text-xl font-bold sm:text-2xl">My Shifts</h2>
+                    <h2 className="font-display text-lg font-bold sm:text-2xl">My Shifts</h2>
                     <p className="text-xs text-white/55">Upcoming schedule (Manila time)</p>
                   </div>
                 </div>
@@ -513,14 +513,14 @@ export default function EmployeeSelfServicePage() {
                 )}
               </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                 {loadingShifts ? (
                   <>
                     <Skeleton className="h-20 rounded-2xl bg-white/10" />
                     <Skeleton className="h-20 rounded-2xl bg-white/10" />
                   </>
                 ) : shifts.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 py-10 text-center text-sm text-white/55">
+                  <div className="rounded-2xl border border-dashed border-white/15 py-6 text-center text-xs text-white/55 sm:py-10 sm:text-sm">
                     <Coffee className="mx-auto mb-2 size-6 text-white/30" aria-hidden />
                     No shifts scheduled yet.
                   </div>
@@ -531,7 +531,7 @@ export default function EmployeeSelfServicePage() {
                       <div
                         key={shift.id}
                         className={cn(
-                          'flex items-center justify-between gap-3 rounded-2xl border p-4 transition-colors',
+                          'flex items-center justify-between gap-3 rounded-2xl border p-3 transition-colors sm:p-4',
                           isToday
                             ? 'border-brand-green/50 bg-brand-green/12'
                             : 'border-white/10 bg-brand-black',

@@ -209,17 +209,17 @@ export default function ContactPage() {
         description="Have a question about our beans, delivery area, or upcoming workshops? Drop us a line."
       />
 
-      <section className="section pt-8 sm:pt-12">
-        <div className="container-page grid gap-6 lg:grid-cols-12 lg:gap-10">
+      <section className="section pt-5 sm:pt-12">
+        <div className="container-page grid gap-4 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
             {submitted ? (
-              <div className="rounded-3xl border border-brand-green/30 bg-leaf-50 p-6 sm:p-10">
-                <CheckCircle2 className="size-12 text-brand-green-dark" aria-hidden />
-                <h2 className="mt-4 font-display text-3xl font-bold text-brand-black">Message received!</h2>
-                <p className="mt-3 text-ink-700">
+              <div className="rounded-2xl border border-brand-green/30 bg-leaf-50 p-4 sm:rounded-3xl sm:p-10">
+                <CheckCircle2 className="size-10 text-brand-green-dark sm:size-12" aria-hidden />
+                <h2 className="mt-3 font-display text-2xl font-bold text-brand-black sm:mt-4 sm:text-3xl">Message received!</h2>
+                <p className="mt-2 text-sm text-ink-700 sm:mt-3 sm:text-base">
                   Thank you for reaching out to Arbiter Coffee Shop. Our team will get back to you shortly.
                 </p>
-                <Button className="mt-6" onClick={() => setSubmitted(false)}>
+                <Button className="mt-4 sm:mt-6" onClick={() => setSubmitted(false)}>
                   Send another message
                 </Button>
               </div>
@@ -227,29 +227,29 @@ export default function ContactPage() {
               <form
                 onSubmit={handleSubmit(onSubmit)}
                 noValidate
-                className="space-y-5 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8"
+                className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-8"
               >
                 <div>
-                  <h2 className="font-display text-2xl font-bold">Send us a message</h2>
-                  <p className="mt-1 text-sm text-ink-500">We reply during shop hours (Tuesday–Sunday, 9AM–9PM).</p>
+                  <h2 className="font-display text-xl font-bold sm:text-2xl">Send us a message</h2>
+                  <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">We reply during shop hours (Tuesday–Sunday, 9AM–9PM).</p>
                 </div>
 
                 {serverError && (
-                  <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 sm:px-4 sm:py-3 sm:text-sm">
                     {serverError}
                   </div>
                 )}
 
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">Topic</p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-600 sm:mb-2">Topic</p>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
                     {TOPICS.map((t) => (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => setValue('inquiry_type', t.id, { shouldValidate: true })}
                         className={cn(
-                          'min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                          'min-h-8 rounded-xl border px-2.5 text-xs font-semibold transition-colors sm:min-h-10 sm:px-3 sm:text-sm',
                           activeTopic === t.id
                             ? 'border-brand-green-dark bg-brand-green-dark text-white'
                             : 'border-ink-200 bg-ink-50 text-ink-700 hover:bg-leaf-50',
@@ -261,7 +261,7 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
                   <Field label="Your Name" required error={errors.name?.message}>
                     {(p) => <Input {...p} {...register('name')} placeholder="Juan Dela Cruz" autoComplete="name" />}
                   </Field>
@@ -270,7 +270,7 @@ export default function ContactPage() {
                   </Field>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
                   <Field label="Mobile Number" hint="Optional (e.g. 09772788903)" error={errors.phone?.message}>
                     {(p) => <Input {...p} {...register('phone')} type="tel" placeholder="0977 278 8903" autoComplete="tel" />}
                   </Field>
@@ -290,10 +290,10 @@ export default function ContactPage() {
             )}
           </div>
 
-          <div className="space-y-5 lg:col-span-5 lg:space-y-6">
-            <div className="rounded-3xl bg-linear-to-br from-brand-black to-[#0d2417] p-5 text-white shadow-soft sm:p-8">
-              <h2 className="font-display text-2xl font-bold">Direct Contact</h2>
-              <ul className="mt-5 space-y-3 text-sm text-white/85">
+          <div className="space-y-3.5 lg:col-span-5 lg:space-y-6">
+            <div className="rounded-2xl bg-linear-to-br from-brand-black to-[#0d2417] p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-8">
+              <h2 className="font-display text-xl font-bold sm:text-2xl">Direct Contact</h2>
+              <ul className="mt-3.5 space-y-2 text-xs text-white/85 sm:mt-5 sm:space-y-3 sm:text-sm">
                 <li>
                   <a
                     href={mapsDirectionsUrl(contact.map_coordinates)}

@@ -131,8 +131,8 @@ export default function OrderDetailPage() {
         )}
 
         {/* Order Header + Stepper */}
-        <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
+          <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start sm:gap-4">
             <div>
               <div className="flex items-center gap-2">
                 <p className="eyebrow">Order Status</p>
@@ -143,7 +143,7 @@ export default function OrderDetailPage() {
                 )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-2xl font-bold sm:text-3xl">{order.order_number}</h1>
+                <h1 className="font-display text-xl font-bold sm:text-3xl">{order.order_number}</h1>
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
@@ -153,7 +153,7 @@ export default function OrderDetailPage() {
                   {copied ? <Check className="size-3.5 text-brand-green-dark" /> : <Copy className="size-3.5" />}
                 </button>
               </div>
-              <p className="mt-1 text-sm text-ink-500">Placed {formatDate(order.created_at)}</p>
+              <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Placed {formatDate(order.created_at)}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -164,14 +164,14 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          <div className="mt-7 sm:mt-8">
+          <div className="mt-4 sm:mt-8">
             <OrderStepper status={order.status} />
           </div>
 
-          <div className="mt-7 border-t border-ink-100 pt-5 sm:mt-8 sm:pt-6">
+          <div className="mt-4 border-t border-ink-100 pt-3.5 sm:mt-8 sm:pt-6">
             {confirmCancel ? (
-              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
-                <p className="text-sm font-medium text-red-800">
+              <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+                <p className="text-xs font-medium text-red-800 sm:text-sm">
                   Submit a cancellation request for {order.order_number}?
                 </p>
                 <div className="flex gap-2">
@@ -189,19 +189,19 @@ export default function OrderDetailPage() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-                <Button variant="primary" size="md" loading={busy} onClick={() => void handleReorder()}>
-                  <RotateCcw className="size-4" aria-hidden /> Reorder
+              <div className="flex flex-wrap gap-2 sm:gap-2.5">
+                <Button variant="primary" size="sm" loading={busy} onClick={() => void handleReorder()} className="sm:h-11 sm:px-6 sm:text-sm">
+                  <RotateCcw className="size-3.5 sm:size-4" aria-hidden /> Reorder
                 </Button>
                 {canCancel && (
                   <Button
                     variant="outline"
-                    size="md"
+                    size="sm"
                     disabled={busy}
                     onClick={() => setConfirmCancel(true)}
-                    className="border-red-300 text-red-700 hover:bg-red-600 hover:text-white"
+                    className="border-red-300 text-red-700 hover:bg-red-600 hover:text-white sm:h-11 sm:px-6 sm:text-sm"
                   >
-                    <XCircle className="size-4" aria-hidden /> Request Cancellation
+                    <XCircle className="size-3.5 sm:size-4" aria-hidden /> Request Cancellation
                   </Button>
                 )}
               </div>
@@ -209,11 +209,11 @@ export default function OrderDetailPage() {
           </div>
         </div>
 
-        <div className="grid gap-5 sm:gap-6 md:grid-cols-12">
+        <div className="grid gap-3.5 sm:gap-6 md:grid-cols-12">
           {/* Items Breakdown */}
-          <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6 md:col-span-7">
+          <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6 md:col-span-7">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">Items</h2>
+              <h2 className="font-display text-lg font-bold sm:text-xl">Items</h2>
               <Badge tone="muted" className="tabular-nums">
                 {order.order_items?.length ?? 0} {(order.order_items?.length ?? 0) === 1 ? 'item' : 'items'}
               </Badge>
@@ -257,11 +257,11 @@ export default function OrderDetailPage() {
           </div>
 
           {/* Fulfillment & Payment */}
-          <div className="space-y-4 rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6 md:col-span-5">
-            <h2 className="font-display text-xl font-bold">Fulfillment & Payment</h2>
+          <div className="space-y-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-4 sm:rounded-3xl sm:p-6 md:col-span-5">
+            <h2 className="font-display text-lg font-bold sm:text-xl">Fulfillment & Payment</h2>
 
-            <div className="space-y-3 text-sm">
-              <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
+            <div className="space-y-2 text-xs sm:space-y-3 sm:text-sm">
+              <div className="flex items-start gap-2.5 rounded-xl bg-ink-50 p-3 sm:gap-3 sm:rounded-2xl sm:p-3.5">
                 <CreditCard className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Payment</p>

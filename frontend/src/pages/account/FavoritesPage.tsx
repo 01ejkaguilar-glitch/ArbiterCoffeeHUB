@@ -28,41 +28,41 @@ export default function FavoritesPage() {
 
   if (isLoading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-72 rounded-3xl" />
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-52 rounded-2xl sm:h-72 sm:rounded-3xl" />
         ))}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Seo title="Favorites" path="/account/favorites" />
 
-      <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-6">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+        <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-2xl font-bold">Saved Favorites</h2>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Saved Favorites</h2>
               {favorites.length > 0 && (
                 <Badge tone="green" className="tabular-nums">
                   {favorites.length}
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-500">Quickly add your go-to drinks back to your cart.</p>
+            <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Quickly add your go-to drinks back to your cart.</p>
           </div>
 
           {favorites.length > 2 && (
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-400 sm:size-4" aria-hidden />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter favorites..."
-                className="h-10 w-full rounded-full border border-ink-200 bg-ink-50 pr-8 pl-9 text-sm text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:bg-white focus:outline-none"
+                className="h-9 w-full rounded-full border border-ink-200 bg-ink-50 pr-8 pl-9 text-xs text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:bg-white focus:outline-none sm:h-10 sm:text-sm"
               />
               {search && (
                 <button

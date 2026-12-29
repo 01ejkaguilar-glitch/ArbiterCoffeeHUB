@@ -262,9 +262,9 @@ export default function ProductPage() {
               )}
 
               {available && (
-                <div className="mt-6 space-y-4 rounded-3xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
+                <div className="mt-4 space-y-3 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:mt-6 sm:space-y-4 sm:rounded-3xl sm:p-5">
                   <div>
-                    <label htmlFor="special-instructions" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-600">
+                    <label htmlFor="special-instructions" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-600 sm:mb-1.5">
                       Special Instructions <span className="font-normal text-ink-400">(optional)</span>
                     </label>
                     <input
@@ -274,28 +274,28 @@ export default function ProductPage() {
                       value={instructions}
                       onChange={(e) => setInstructions(e.target.value)}
                       placeholder="e.g. Less ice, oat milk, half sweet"
-                      className="h-11 w-full rounded-xl border border-ink-200 bg-ink-50 px-4 text-sm text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:bg-white focus:outline-none"
+                      className="h-9 w-full rounded-xl border border-ink-200 bg-ink-50 px-3 text-xs text-brand-black placeholder:text-ink-400 focus:border-brand-green-dark focus:bg-white focus:outline-none sm:h-11 sm:px-4 sm:text-sm"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 p-1">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 p-0.5 sm:p-1">
                       <button
                         type="button"
                         onClick={() => setQty((q) => Math.max(1, q - 1))}
                         aria-label="Decrease quantity"
-                        className="flex size-10 items-center justify-center rounded-full text-brand-black transition-colors hover:bg-white"
+                        className="flex size-8 items-center justify-center rounded-full text-brand-black transition-colors hover:bg-white sm:size-10"
                       >
-                        <Minus className="size-4" />
+                        <Minus className="size-3.5 sm:size-4" />
                       </button>
-                      <span className="min-w-9 text-center text-base font-bold tabular-nums">{qty}</span>
+                      <span className="min-w-8 text-center text-sm font-bold tabular-nums sm:min-w-9 sm:text-base">{qty}</span>
                       <button
                         type="button"
                         onClick={() => setQty((q) => Math.min(99, q + 1))}
                         aria-label="Increase quantity"
-                        className="flex size-10 items-center justify-center rounded-full text-brand-black transition-colors hover:bg-white"
+                        className="flex size-8 items-center justify-center rounded-full text-brand-black transition-colors hover:bg-white sm:size-10"
                       >
-                        <Plus className="size-4" />
+                        <Plus className="size-3.5 sm:size-4" />
                       </button>
                     </div>
 
@@ -312,32 +312,32 @@ export default function ProductPage() {
                 </div>
               )}
 
-              <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-                <a href={toTelHref(contact.phone)} className={buttonClasses(available ? 'outline' : 'primary', 'md')}>
-                  <Phone className="size-4" aria-hidden /> Order by Phone ({contact.phone})
+              <div className="mt-3.5 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5">
+                <a href={toTelHref(contact.phone)} className={buttonClasses(available ? 'outline' : 'primary', 'sm')}>
+                  <Phone className="size-3.5 sm:size-4" aria-hidden /> Order by Phone ({contact.phone})
                 </a>
-                <ButtonLink to="/visit" variant="ghost" size="md">
-                  <MapPin className="size-4" aria-hidden /> Visit the Café
+                <ButtonLink to="/visit" variant="ghost" size="sm">
+                  <MapPin className="size-3.5 sm:size-4" aria-hidden /> Visit the Café
                 </ButtonLink>
               </div>
             </div>
           </div>
 
           {hasRecipe && recipe && (
-            <div className="mt-12 rounded-3xl border border-brand-green/20 bg-leaf-50/70 p-5 sm:mt-14 sm:p-10">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-brand-green-dark text-white">
-                  <Sparkles className="size-5" aria-hidden />
+            <div className="mt-7 rounded-2xl border border-brand-green/20 bg-leaf-50/70 p-3.5 sm:mt-14 sm:rounded-3xl sm:p-10">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green-dark text-white sm:size-10">
+                  <Sparkles className="size-4 sm:size-5" aria-hidden />
                 </span>
                 <div>
                   <p className="eyebrow">Barista Notes</p>
-                  <h2 className="font-display text-2xl font-bold">Brewing Guide</h2>
+                  <h2 className="font-display text-xl font-bold sm:text-2xl">Brewing Guide</h2>
                 </div>
               </div>
 
-              <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+              <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-4 lg:grid-cols-5">
                 {recipe.brewing_method && (
-                  <div className="rounded-2xl bg-white p-4 shadow-soft">
+                  <div className="rounded-xl bg-white p-3 shadow-soft sm:rounded-2xl sm:p-4">
                     <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
                       <Coffee className="size-3.5 text-brand-green" /> Method
                     </dt>

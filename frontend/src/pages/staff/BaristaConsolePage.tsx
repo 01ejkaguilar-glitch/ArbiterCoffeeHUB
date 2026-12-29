@@ -779,7 +779,7 @@ export default function BaristaConsolePage() {
                 <Badge tone={col.tone}>{col.items.length}</Badge>
               </div>
               {col.items.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-white/10 py-10 text-center text-xs text-white/45 sm:text-sm">
+                <p className="rounded-2xl border border-dashed border-white/10 py-6 text-center text-xs text-white/45 sm:py-10 sm:text-sm">
                   No orders in this column
                 </p>
               ) : (

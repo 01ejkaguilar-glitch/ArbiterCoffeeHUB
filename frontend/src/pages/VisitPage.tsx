@@ -123,19 +123,19 @@ export default function VisitPage() {
             </div>
           </div>
 
-          <div className="space-y-5 lg:col-span-5 lg:space-y-6">
-            <div className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft sm:p-8">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
+          <div className="space-y-3.5 lg:col-span-5 lg:space-y-6">
+            <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
+              <div className="flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="flex size-8 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-9">
                     <Clock className="size-4" aria-hidden />
                   </span>
-                  <h2 className="font-display text-xl font-bold sm:text-2xl">Operating Hours</h2>
+                  <h2 className="font-display text-lg font-bold sm:text-2xl">Operating Hours</h2>
                 </div>
                 <OpenStatusBadge showDetail={false} />
               </div>
 
-              <dl className="mt-5 divide-y divide-ink-100">
+              <dl className="mt-3 divide-y divide-ink-100 sm:mt-5">
                 {DAY_ORDER.map((day) => {
                   const slot = hours[day];
                   const isToday = status.today === day;
@@ -143,8 +143,8 @@ export default function VisitPage() {
                     <div
                       key={day}
                       className={cn(
-                        'flex items-center justify-between py-3 text-sm',
-                        isToday && 'my-1 rounded-xl bg-leaf-50 px-3 font-semibold text-brand-green-dark ring-1 ring-brand-green/20',
+                        'flex items-center justify-between py-2 text-xs sm:py-3 sm:text-sm',
+                        isToday && 'my-1 rounded-xl bg-leaf-50 px-2.5 font-semibold text-brand-green-dark ring-1 ring-brand-green/20 sm:px-3',
                       )}
                     >
                       <dt className="flex items-center gap-2">
@@ -160,15 +160,15 @@ export default function VisitPage() {
               </dl>
             </div>
 
-            <div className="rounded-3xl bg-linear-to-br from-brand-black to-[#0d2417] p-5 text-white shadow-soft sm:p-8">
-              <h2 className="font-display text-xl font-bold sm:text-2xl">Contact & Services</h2>
-              <div className="mt-4 flex flex-wrap gap-2">
+            <div className="rounded-2xl bg-linear-to-br from-brand-black to-[#0d2417] p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-8">
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Contact & Services</h2>
+              <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
                 <Badge tone="light">Dine-in</Badge>
                 <Badge tone="light">Take-out</Badge>
                 <Badge tone="light">Delivery</Badge>
               </div>
 
-              <ul className="mt-6 space-y-3 text-sm text-white/85">
+              <ul className="mt-4 space-y-2 text-xs text-white/85 sm:mt-6 sm:space-y-3 sm:text-sm">
                 <li>
                   <a
                     href={toTelHref(contact.phone)}

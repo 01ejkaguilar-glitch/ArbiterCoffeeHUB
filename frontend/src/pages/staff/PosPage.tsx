@@ -838,11 +838,11 @@ export default function PosPage() {
       {/* Receipt Modal */}
       {receipt && (
         <div role="dialog" aria-modal="true" aria-labelledby="pos-receipt-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-brand-black shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 text-brand-black shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-brand-green-dark">
-                <CheckCircle2 className="size-6" />
-                <h2 id="pos-receipt-title" className="font-display text-2xl font-bold">Sale Completed</h2>
+                <CheckCircle2 className="size-5 sm:size-6" />
+                <h2 id="pos-receipt-title" className="font-display text-lg font-bold sm:text-2xl">Sale Completed</h2>
               </div>
               <button type="button" onClick={() => setReceipt(null)} aria-label="Close receipt" className="rounded-full p-1 text-ink-500 hover:bg-ink-100">
                 <X className="size-5" />
@@ -895,19 +895,19 @@ export default function PosPage() {
       {/* Held Orders Modal */}
       {modal === 'held' && (
         <div role="dialog" aria-modal="true" aria-labelledby="pos-held-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setModal('none')}>
-          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-brand-black p-6 text-white ring-1 ring-white/15" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-brand-black p-4 text-white ring-1 ring-white/15 sm:rounded-3xl sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h2 id="pos-held-title" className="font-display text-2xl font-bold">Held Orders</h2>
+              <h2 id="pos-held-title" className="font-display text-lg font-bold sm:text-2xl">Held Orders</h2>
               <button type="button" onClick={() => setModal('none')} aria-label="Close held orders" className="rounded-full p-1 text-white/60 hover:bg-white/10">
                 <X className="size-5" />
               </button>
             </div>
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
               {heldOrders.length === 0 ? (
-                <p className="py-8 text-center text-sm text-white/50">No held orders today.</p>
+                <p className="py-5 text-center text-xs text-white/50 sm:py-8 sm:text-sm">No held orders today.</p>
               ) : (
                 heldOrders.map((h) => (
-                  <div key={h.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <div key={h.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4">
                     <div>
                       <p className="font-semibold">{h.customer_name || h.order_number}</p>
                       <p className="text-xs text-white/60">
@@ -928,9 +928,9 @@ export default function PosPage() {
       {/* Shift Summary & Transactions Modal */}
       {modal === 'history' && (
         <div role="dialog" aria-modal="true" aria-labelledby="pos-history-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setModal('none')}>
-          <div className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-brand-black p-6 text-white ring-1 ring-white/15" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-brand-black p-4 text-white ring-1 ring-white/15 sm:rounded-3xl sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h2 id="pos-history-title" className="font-display text-2xl font-bold">Today's POS Summary</h2>
+              <h2 id="pos-history-title" className="font-display text-lg font-bold sm:text-2xl">Today's POS Summary</h2>
               <button type="button" onClick={() => setModal('none')} aria-label="Close POS summary" className="rounded-full p-1 text-white/60 hover:bg-white/10">
                 <X className="size-5" />
               </button>
