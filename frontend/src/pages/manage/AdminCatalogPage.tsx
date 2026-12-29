@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Coffee,
   ImagePlus,
@@ -51,7 +52,7 @@ export default function AdminCatalogPage() {
   const { data: beans = [] } = useAdminBeans();
   const { data: announcements = [] } = useAdminAnnouncements();
 
-  const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 50 });
+  const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 9999 });
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -126,22 +127,38 @@ export default function AdminCatalogPage() {
     clearSelectedImage();
     setShowProdForm(true);
     setError(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const cancelEditProduct = () => {
+  const cancelEditProduct = useCallback(() => {
     setEditingProductId(null);
     setExistingImageUrl(null);
     setShowProdForm(false);
     clearSelectedImage();
+    setError(null);
     setProdForm((f) => ({
       name: '',
       description: '',
       price: 150,
       category_id: f.category_id || (categories[0]?.id ? String(categories[0].id) : ''),
-      stock_quantity: 50,
+      stock_quantity: 9999,
     }));
-  };
+  }, [categories]);
+
+  useEffect(() => {
+    if (!showProdForm) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) {
+        cancelEditProduct();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showProdForm, busy, cancelEditProduct]);
 
   const handleSubmitProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,12 +188,12 @@ export default function AdminCatalogPage() {
       formData.append('description', trimmedDescription);
       formData.append('price', String(prodForm.price));
       formData.append('category_id', String(Number(prodForm.category_id)));
-      formData.append('stock_quantity', String(prodForm.stock_quantity));
       if (imageFile) {
         formData.append('image', imageFile);
       }
 
       if (editingProductId === null) {
+        formData.append('stock_quantity', '9999');
         formData.append('is_available', '1');
         await postData('/products', formData);
       } else {
@@ -321,7 +338,7 @@ export default function AdminCatalogPage() {
         })}
       </div>
 
-      {error && (
+      {error && !showProdForm && (
         <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
@@ -376,18 +393,16 @@ export default function AdminCatalogPage() {
               </div>
               <Button
                 size="sm"
-                variant={showProdForm ? 'outline' : 'primary'}
-                onClick={() => (showProdForm ? cancelEditProduct() : setShowProdForm(true))}
+                variant="primary"
+                onClick={() => {
+                  setEditingProductId(null);
+                  setExistingImageUrl(null);
+                  clearSelectedImage();
+                  setError(null);
+                  setShowProdForm(true);
+                }}
               >
-                {showProdForm ? (
-                  <>
-                    <X className="size-4" /> Close Form
-                  </>
-                ) : (
-                  <>
-                    <Plus className="size-4" /> Add Product
-                  </>
-                )}
+                <Plus className="size-4" /> Add Product
               </Button>
             </div>
           </div>
@@ -424,73 +439,219 @@ export default function AdminCatalogPage() {
             </div>
           )}
 
-          {showProdForm && (
-            <form onSubmit={handleSubmitProduct} className="space-y-4 rounded-3xl border border-ink-200 bg-white p-5 shadow-soft sm:p-6">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="font-display text-xl font-bold">{editingProductId ? 'Edit Product' : 'Add Product'}</h2>
-                <Button type="button" variant="ghost" size="sm" onClick={cancelEditProduct}>
-                  Cancel
-                </Button>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Name" required>{(p) => <Input {...p} required minLength={2} value={prodForm.name} onChange={(e) => setProdForm((f) => ({ ...f, name: e.target.value }))} />}</Field>
-                <Field label="Category" required>
-                  {(p) => (
-                    <Select {...p} required value={prodForm.category_id} onChange={(e) => setProdForm((f) => ({ ...f, category_id: e.target.value }))}>
-                      <option value="">Select category...</option>
-                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </Select>
-                  )}
-                </Field>
-                <Field label="Price (₱)" required>{(p) => <Input {...p} required type="number" min={0} step="0.01" value={prodForm.price} onChange={(e) => setProdForm((f) => ({ ...f, price: Number(e.target.value) }))} />}</Field>
-                <Field label="Stock">{(p) => <Input {...p} type="number" min={0} value={prodForm.stock_quantity} onChange={(e) => setProdForm((f) => ({ ...f, stock_quantity: Number(e.target.value) }))} />}</Field>
-              </div>
-              <Field label="Description" required>{(p) => <Input {...p} required value={prodForm.description} onChange={(e) => setProdForm((f) => ({ ...f, description: e.target.value }))} />}</Field>
-              <div className="space-y-2">
-                <label htmlFor="product-image-upload" className="block text-sm font-medium text-ink-800">
-                  Product Image
-                </label>
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-ink-200 bg-ink-50">
-                    {imagePreview ? (
-                      <img src={imagePreview} alt={prodForm.name || 'Selected product preview'} className="h-full w-full object-cover" />
-                    ) : editingProductId !== null && existingImageUrl ? (
-                      <SmartImage src={assetUrl(existingImageUrl)} alt={prodForm.name || 'Product preview'} className="h-full w-full" />
-                    ) : (
-                      <ImagePlus className="size-6 text-ink-400" aria-hidden />
-                    )}
+          <AnimatePresence>
+            {showProdForm && (
+              <div
+                className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="product-modal-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={() => {
+                    if (!busy) cancelEditProduct();
+                  }}
+                  className="fixed inset-0 bg-brand-black/55 backdrop-blur-xs"
+                />
+
+                <motion.form
+                  initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 16, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  onSubmit={handleSubmitProduct}
+                  className="relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-xl sm:rounded-3xl"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 sm:px-5">
+                    <h2 id="product-modal-title" className="font-display text-base font-bold sm:text-lg">
+                      {editingProductId ? 'Edit Product' : 'Add Product'}
+                    </h2>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={cancelEditProduct}
+                      aria-label="Close modal"
+                      className="flex size-8 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-black disabled:opacity-50"
+                    >
+                      <X className="size-4" />
+                    </button>
                   </div>
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <input
-                      ref={fileInputRef}
-                      id="product-image-upload"
-                      type="file"
-                      accept="image/jpeg,image/png,image/gif,image/webp"
-                      onChange={handleImageChange}
-                      className="block w-full text-sm text-ink-600 file:mr-3 file:rounded-full file:border file:border-ink-200 file:bg-white file:px-4 file:py-2 file:text-xs file:font-semibold file:text-ink-700 hover:file:bg-ink-50"
-                    />
-                    <p className="text-xs text-ink-500">JPEG, PNG, GIF, or WebP · Max 2 MB</p>
-                    {imageFile && (
-                      <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-ink-100 px-3 py-1 text-xs text-ink-700">
-                        <span className="truncate">{imageFile.name}</span>
-                        <button
-                          type="button"
-                          onClick={clearSelectedImage}
-                          aria-label="Clear selected image"
-                          className="rounded-full p-0.5 text-ink-500 hover:text-red-600"
-                        >
-                          <X className="size-3.5" />
-                        </button>
+
+                  <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+                    {error && (
+                      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">
+                        {error}
                       </div>
                     )}
+
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-5">
+                      {/* 1. Product Image */}
+                      <div className="space-y-1 md:w-36 md:shrink-0">
+                        <label htmlFor="product-image-upload" className="block text-sm font-medium text-ink-700">
+                          Image
+                        </label>
+                        <input
+                          ref={fileInputRef}
+                          id="product-image-upload"
+                          type="file"
+                          accept="image/jpeg,image/png,image/gif,image/webp"
+                          onChange={handleImageChange}
+                          className="sr-only"
+                        />
+                        <div className="flex items-center gap-3 md:flex-col md:items-stretch md:gap-2">
+                          <label
+                            htmlFor="product-image-upload"
+                            className="flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-ink-200 bg-ink-50 transition-colors hover:border-brand-green-dark md:h-28 md:w-full"
+                          >
+                            {imagePreview ? (
+                              <img
+                                src={imagePreview}
+                                alt={prodForm.name || 'Selected product preview'}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : editingProductId !== null && existingImageUrl ? (
+                              <SmartImage
+                                src={assetUrl(existingImageUrl)}
+                                alt={prodForm.name || 'Product preview'}
+                                className="h-full w-full"
+                              />
+                            ) : (
+                              <ImagePlus className="size-5 text-ink-400" aria-hidden />
+                            )}
+                          </label>
+
+                          <div className="min-w-0 flex-1 space-y-1 md:flex-none">
+                            <label
+                              htmlFor="product-image-upload"
+                              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-ink-50 md:w-full"
+                            >
+                              <ImagePlus className="size-3.5" aria-hidden />
+                              {imagePreview || (editingProductId !== null && existingImageUrl) ? 'Change Image' : 'Upload Image'}
+                            </label>
+                            <p className="text-[11px] leading-tight text-ink-500">JPG, PNG, GIF, WebP · 2MB</p>
+                            {imageFile && (
+                              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] text-ink-700">
+                                <span className="truncate">{imageFile.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={clearSelectedImage}
+                                  aria-label="Clear selected image"
+                                  className="rounded-full p-0.5 text-ink-500 hover:text-red-600"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 2. Name, 3. Price (+ Category & disabled Stock), 4. Description */}
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        <Field label="Name" required className="space-y-1">
+                          {(p) => (
+                            <Input
+                              {...p}
+                              required
+                              minLength={2}
+                              placeholder="e.g. Spanish Latte"
+                              value={prodForm.name}
+                              onChange={(e) => setProdForm((f) => ({ ...f, name: e.target.value }))}
+                              className="h-9 px-3 py-1.5 text-sm sm:h-10"
+                            />
+                          )}
+                        </Field>
+
+                        <div className="grid grid-cols-12 gap-2.5">
+                          <Field label="Price (₱)" required className="col-span-5 space-y-1 sm:col-span-3">
+                            {(p) => (
+                              <Input
+                                {...p}
+                                required
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={prodForm.price}
+                                onChange={(e) => setProdForm((f) => ({ ...f, price: Number(e.target.value) }))}
+                                className="h-9 px-3 py-1.5 text-sm sm:h-10"
+                              />
+                            )}
+                          </Field>
+
+                          <Field label="Category" required className="col-span-7 space-y-1 sm:col-span-6">
+                            {(p) => (
+                              <Select
+                                {...p}
+                                required
+                                value={prodForm.category_id}
+                                onChange={(e) => setProdForm((f) => ({ ...f, category_id: e.target.value }))}
+                                className="h-9 px-3 py-1.5 pr-8 text-sm sm:h-10"
+                              >
+                                <option value="">Select category...</option>
+                                {categories.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </Select>
+                            )}
+                          </Field>
+
+                          <Field label="Stock" className="col-span-12 space-y-1 sm:col-span-3">
+                            {(p) => (
+                              <Input
+                                {...p}
+                                type="text"
+                                value="Disabled"
+                                disabled
+                                aria-disabled="true"
+                                title="Stock counting is disabled for now"
+                                className="h-9 cursor-not-allowed bg-ink-100/70 px-3 py-1.5 text-sm text-ink-400 sm:h-10"
+                              />
+                            )}
+                          </Field>
+                        </div>
+
+                        <Field label="Description" required className="space-y-1">
+                          {(p) => (
+                            <Textarea
+                              {...p}
+                              rows={2}
+                              required
+                              placeholder="Short tasting notes or ingredients..."
+                              value={prodForm.description}
+                              onChange={(e) => setProdForm((f) => ({ ...f, description: e.target.value }))}
+                              className="min-h-[60px] px-3 py-2 text-sm"
+                            />
+                          )}
+                        </Field>
+                      </div>
+                    </div>
                   </div>
-                </div>
+
+                  <div className="flex items-center justify-end gap-2 border-t border-ink-100 bg-ink-50/60 px-4 py-3 pb-safe sm:px-5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={cancelEditProduct}
+                      className="h-8 px-3 text-xs"
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" loading={busy} className="h-9 px-4 text-xs sm:text-sm">
+                      <Plus className="size-4" /> {editingProductId ? 'Save Changes' : 'Create Product'}
+                    </Button>
+                  </div>
+                </motion.form>
               </div>
-              <Button type="submit" size="sm" loading={busy}>
-                <Plus className="size-4" /> {editingProductId ? 'Save Changes' : 'Create Product'}
-              </Button>
-            </form>
-          )}
+            )}
+          </AnimatePresence>
 
           {loadingProducts ? (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
