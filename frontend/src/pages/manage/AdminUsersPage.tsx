@@ -116,9 +116,9 @@ export default function AdminUsersPage() {
       <Seo title="Users" path="/manage/admin/users" />
 
       {/* Toolbar */}
-      <section className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-1.5 rounded-full bg-ink-100 p-1 self-start">
+      <section className="space-y-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:space-y-3 sm:rounded-3xl sm:p-4">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="order-1 flex items-center gap-1 rounded-full bg-ink-100 p-0.5 sm:p-1">
             {(['active', 'inactive'] as const).map((s) => (
               <button
                 key={s}
@@ -128,7 +128,7 @@ export default function AdminUsersPage() {
                   setRoleFilter('all');
                 }}
                 className={cn(
-                  'h-8 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  'h-7 rounded-full px-3 text-[11px] font-semibold transition-colors sm:h-8 sm:px-3.5 sm:text-xs',
                   userStatus === s ? 'bg-brand-black text-white shadow-sm' : 'text-ink-600 hover:text-brand-black',
                 )}
               >
@@ -137,21 +137,28 @@ export default function AdminUsersPage() {
             ))}
           </div>
 
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="order-2 ml-auto h-8 shrink-0 px-2.5 text-xs sm:order-3 sm:ml-0 sm:h-10 sm:px-4"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className={cn('size-3.5 sm:size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+          </Button>
+
+          <div className="relative order-3 w-full sm:order-2 sm:w-auto sm:flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, email, or role..."
               aria-label="Search users"
-              className="h-10 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:text-sm"
+              className="h-9 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-9 pr-3 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:h-10 sm:pl-10 sm:pr-4 sm:text-sm"
             />
           </div>
-
-          <Button type="button" variant="outline" size="sm" className="h-10 shrink-0" disabled={isFetching} onClick={() => void refetch()}>
-            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
-          </Button>
         </div>
 
         <ScrollStrip fadeFrom="white" contentClassName="pb-0.5">
@@ -159,7 +166,7 @@ export default function AdminUsersPage() {
             type="button"
             onClick={() => setRoleFilter('all')}
             className={cn(
-              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors sm:h-8 sm:px-3 sm:text-xs',
               roleFilter === 'all' ? 'bg-brand-green-dark text-white' : 'bg-ink-100 text-ink-700 hover:bg-ink-200/70',
             )}
           >
@@ -171,7 +178,7 @@ export default function AdminUsersPage() {
               type="button"
               onClick={() => setRoleFilter(r.value)}
               className={cn(
-                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors sm:h-8 sm:px-3 sm:text-xs',
                 roleFilter === r.value ? 'bg-brand-green-dark text-white' : 'bg-ink-100 text-ink-700 hover:bg-ink-200/70',
               )}
             >

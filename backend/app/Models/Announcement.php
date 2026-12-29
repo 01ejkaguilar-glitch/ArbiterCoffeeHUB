@@ -47,12 +47,19 @@ class Announcement extends Model
         'content',
         'category',
         'featured_image',
+        'images',
+        'layout',
         'is_published',
         'published_at',
         'created_by',
     ];
 
+    protected $attributes = [
+        'layout' => 'classic',
+    ];
+
     protected $casts = [
+        'images' => 'array',
         'is_published' => 'boolean',
         'published_at' => 'datetime',
     ];

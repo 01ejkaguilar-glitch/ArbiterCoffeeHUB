@@ -6,10 +6,13 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
 use App\Models\Announcement;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class AnnouncementController extends BaseController
 {
+    private const LAYOUTS = ['classic', 'columns', 'banner', 'frame', 'grid'];
+    private const MAX_PHOTOS = 8;
     /**
      * Display a listing of published announcements (public).
      */
@@ -87,17 +90,39 @@ class AnnouncementController extends BaseController
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'category' => 'required|in:promo,event,news,update',
+            'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
             'published_at' => 'nullable|date',
+            'new_images' => 'nullable|array|max:' . self::MAX_PHOTOS,
+            'new_images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:4096',
+            'photo_manifest' => 'nullable',
         ]);
 
         if ($validator->fails()) {
             return $this->sendValidationError($validator->errors()->toArray());
         }
 
-        $data = $request->all();
-        $data['created_by'] = $request->user()->id ?? null;
+        $validated = $validator->validated();
+        $data = [
+            'title' => $validated['title'],
+            'content' => $validated['content'],
+            'category' => $validated['category'],
+            'layout' => !empty($validated['layout']) ? $validated['layout'] : 'classic',
+            'is_published' => array_key_exists('is_published', $validated) ? (bool) $validated['is_published'] : false,
+            'published_at' => $validated['published_at'] ?? null,
+            'created_by' => $request->user()->id ?? null,
+        ];
+
+        if (array_key_exists('featured_image', $validated)) {
+            $data['featured_image'] = $validated['featured_image'];
+        }
+
+        $media = $this->resolveAnnouncementMedia($request, null);
+        if ($media !== null) {
+            $data['images'] = $media['images'];
+            $data['featured_image'] = $media['featured_image'];
+        }
 
         $announcement = Announcement::create($data);
         CacheResponse::invalidate();
@@ -120,19 +145,153 @@ class AnnouncementController extends BaseController
             'title' => 'sometimes|string|max:255',
             'content' => 'sometimes|string',
             'category' => 'sometimes|in:promo,event,news,update',
+            'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
             'published_at' => 'nullable|date',
+            'new_images' => 'nullable|array|max:' . self::MAX_PHOTOS,
+            'new_images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:4096',
+            'photo_manifest' => 'nullable',
         ]);
 
         if ($validator->fails()) {
             return $this->sendValidationError($validator->errors()->toArray());
         }
 
-        $announcement->update($request->all());
+        $validated = $validator->validated();
+        $data = [];
+        foreach (['title', 'content', 'category', 'featured_image', 'published_at'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $data[$field] = $validated[$field];
+            }
+        }
+        if (array_key_exists('layout', $validated)) {
+            $data['layout'] = !empty($validated['layout']) ? $validated['layout'] : 'classic';
+        }
+        if (array_key_exists('is_published', $validated)) {
+            $data['is_published'] = (bool) $validated['is_published'];
+        }
+
+        $media = $this->resolveAnnouncementMedia($request, $announcement);
+        if ($media !== null) {
+            $data['images'] = $media['images'];
+            $data['featured_image'] = $media['featured_image'];
+        }
+
+        $announcement->update($data);
         CacheResponse::invalidate();
 
         return $this->sendResponse($announcement, 'Announcement updated successfully');
+    }
+
+    /**
+     * Resolve uploaded photos and manifest ordering for an announcement.
+     *
+     * Returns null when the request does not include any media instructions,
+     * preserving existing images on partial updates (e.g. publish toggles).
+     *
+     * @return array{images: array<int, string>, featured_image: string|null}|null
+     */
+    private function resolveAnnouncementMedia(Request $request, ?Announcement $existing): ?array
+    {
+        $hasManifest = $request->exists('photo_manifest');
+        $uploadedFiles = $request->file('new_images', []);
+        if (!is_array($uploadedFiles)) {
+            $uploadedFiles = $uploadedFiles ? [$uploadedFiles] : [];
+        }
+        $hasNewImages = count($uploadedFiles) > 0;
+
+        if (!$hasManifest && !$hasNewImages) {
+            return null;
+        }
+
+        $storedNewUrls = [];
+        foreach (array_values($uploadedFiles) as $file) {
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $filename = time() . '_' . uniqid() . '.' . $ext;
+            $path = $file->storeAs('announcements', $filename, 'public');
+            $storedNewUrls[] = '/storage/' . $path;
+        }
+
+        $previousUrls = [];
+        if ($existing) {
+            if (is_array($existing->images)) {
+                foreach ($existing->images as $url) {
+                    if (is_string($url) && $url !== '') {
+                        $previousUrls[] = $url;
+                    }
+                }
+            }
+            if (is_string($existing->featured_image) && $existing->featured_image !== '' && !in_array($existing->featured_image, $previousUrls, true)) {
+                $previousUrls[] = $existing->featured_image;
+            }
+        }
+
+        $finalUrls = [];
+        if ($hasManifest) {
+            $rawManifest = $request->input('photo_manifest');
+            if (is_string($rawManifest)) {
+                $decoded = json_decode($rawManifest, true);
+                $manifest = is_array($decoded) ? $decoded : [];
+            } elseif (is_array($rawManifest)) {
+                $manifest = $rawManifest;
+            } else {
+                $manifest = [];
+            }
+
+            foreach ($manifest as $token) {
+                if (!is_string($token)) {
+                    continue;
+                }
+                if (str_starts_with($token, 'existing:')) {
+                    $url = substr($token, strlen('existing:'));
+                    if ($url !== '' && in_array($url, $previousUrls, true) && !in_array($url, $finalUrls, true)) {
+                        $finalUrls[] = $url;
+                    }
+                } elseif (str_starts_with($token, 'new:')) {
+                    $idxStr = substr($token, strlen('new:'));
+                    if (ctype_digit($idxStr)) {
+                        $idx = (int) $idxStr;
+                        if (isset($storedNewUrls[$idx]) && !in_array($storedNewUrls[$idx], $finalUrls, true)) {
+                            $finalUrls[] = $storedNewUrls[$idx];
+                        }
+                    }
+                }
+            }
+        } else {
+            $finalUrls = $storedNewUrls;
+        }
+
+        $finalUrls = array_values(array_slice($finalUrls, 0, self::MAX_PHOTOS));
+
+        if ($existing) {
+            foreach ($previousUrls as $oldUrl) {
+                if (!in_array($oldUrl, $finalUrls, true) && str_starts_with($oldUrl, '/storage/announcements/')) {
+                    $diskPath = ltrim(substr($oldUrl, strlen('/storage/')), '/');
+                    if ($diskPath !== '') {
+                        Storage::disk('public')->delete($diskPath);
+                    }
+                }
+            }
+        }
+
+        // Clean up any newly uploaded files that were excluded by manifest or max limit.
+        foreach ($storedNewUrls as $newUrl) {
+            if (!in_array($newUrl, $finalUrls, true) && str_starts_with($newUrl, '/storage/announcements/')) {
+                $diskPath = ltrim(substr($newUrl, strlen('/storage/')), '/');
+                if ($diskPath !== '') {
+                    Storage::disk('public')->delete($diskPath);
+                }
+            }
+        }
+
+        return [
+            'images' => $finalUrls,
+            'featured_image' => $finalUrls[0] ?? null,
+        ];
     }
 
     /**

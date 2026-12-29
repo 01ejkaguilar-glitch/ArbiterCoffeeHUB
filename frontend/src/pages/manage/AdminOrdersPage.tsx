@@ -127,28 +127,30 @@ export default function AdminOrdersPage() {
       </section>
 
       {/* Filter & Search Bar */}
-      <div className="space-y-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      <div className="space-y-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:space-y-2.5 sm:rounded-3xl sm:p-4">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-400 sm:left-3.5 sm:size-4" aria-hidden />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search order # or customer..."
               aria-label="Search orders"
-              className="h-10 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-10 pr-4 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:text-sm"
+              className="h-9 w-full rounded-full border border-ink-200 bg-ink-50/60 pl-9 pr-3 text-xs text-ink-800 placeholder:text-ink-400 focus:border-brand-green focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-green/20 sm:h-10 sm:pl-10 sm:pr-4 sm:text-sm"
             />
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-10 shrink-0"
+            aria-label="Refresh orders"
+            className="size-9 shrink-0 p-0 sm:h-10 sm:w-auto sm:px-4"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
-            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden /> Refresh
+            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} aria-hidden />
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>
 

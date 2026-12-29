@@ -4,15 +4,28 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { BeanCard } from '@/components/Cards';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
-import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
+import { Badge, EmptyState, Skeleton, SmartImage } from '@/components/ui/primitives';
+import { assetUrl } from '@/lib/api';
 import { useCoffeeBeans } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import type { CoffeeBean } from '@/types/api';
 
 export default function BeansPage() {
   const { data: beans = [], isLoading } = useCoffeeBeans();
   const [search, setSearch] = useState('');
   const [origin, setOrigin] = useState<string>('all');
+  const [selectedBean, setSelectedBean] = useState<CoffeeBean | null>(null);
+
+  const selectedNotes = useMemo(
+    () =>
+      (selectedBean?.tasting_notes ?? '')
+        .split(/[,;•]/)
+        .map((n) => n.trim())
+        .filter(Boolean),
+    [selectedBean],
+  );
 
   const originCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -82,7 +95,7 @@ export default function BeansPage() {
       <section className="section pt-5 sm:pt-12">
         <div className="container-page">
           {originCounts.length > 0 && (
-            <div className="mb-4 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="mb-3 flex flex-col gap-1.5 sm:mb-7 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <ScrollStrip fadeFrom="white" role="tablist" aria-label="Filter by origin country" className="min-w-0 flex-1" contentClassName="gap-1.5 pb-1 sm:gap-2">
                 <button
                   type="button"
@@ -134,23 +147,30 @@ export default function BeansPage() {
               </ScrollStrip>
 
               {!isLoading && (
-                <Badge tone="muted" className="w-fit shrink-0 tabular-nums">
-                  Showing {filtered.length} of {beans.length}
-                </Badge>
+                <>
+                  {filtered.length !== beans.length && (
+                    <p className="text-[11px] font-medium text-ink-500 tabular-nums sm:hidden">
+                      Showing {filtered.length} of {beans.length} origins
+                    </p>
+                  )}
+                  <Badge tone="muted" className="hidden w-fit shrink-0 tabular-nums sm:inline-flex">
+                    Showing {filtered.length} of {beans.length}
+                  </Badge>
+                </>
               )}
             </div>
           )}
 
           {isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-96 rounded-3xl" />
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="aspect-[3/4] rounded-2xl sm:rounded-3xl" />
               ))}
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
               {filtered.map((bean) => (
-                <BeanCard key={bean.id} bean={bean} />
+                <BeanCard key={bean.id} bean={bean} compact onSelect={setSelectedBean} />
               ))}
             </div>
           ) : (
@@ -193,6 +213,109 @@ export default function BeansPage() {
           </div>
         </div>
       </section>
+
+      <Modal
+        open={selectedBean !== null}
+        onClose={() => setSelectedBean(null)}
+        title={selectedBean?.name ?? ''}
+        subtitle={
+          selectedBean
+            ? [selectedBean.region, selectedBean.origin_country].filter(Boolean).join(', ')
+            : undefined
+        }
+        maxWidthClass="sm:max-w-lg"
+        bodyClassName="space-y-4"
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setSelectedBean(null)}>
+              Close
+            </Button>
+            <ButtonLink to="/menu" size="sm">
+              Explore Menu <ArrowRight className="size-3.5" aria-hidden />
+            </ButtonLink>
+          </>
+        }
+      >
+        {selectedBean && (
+          <>
+            <div className="overflow-hidden rounded-2xl bg-ink-50/70 ring-1 ring-ink-100">
+              <SmartImage
+                src={assetUrl(selectedBean.image_url)}
+                alt={selectedBean.name}
+                kind="bean"
+                label={selectedBean.origin_country}
+                naturalAspect
+              />
+            </div>
+
+            {selectedBean.is_featured && (
+              <Badge tone="dark" className="w-fit">
+                ★ Featured Origin
+              </Badge>
+            )}
+
+            <div className="rounded-2xl bg-ink-50/70 p-3.5 ring-1 ring-ink-100">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:text-sm">
+                {[selectedBean.region, selectedBean.origin_country].filter(Boolean).length > 0 && (
+                  <>
+                    <dt className="text-ink-500">Origin</dt>
+                    <dd className="text-right font-medium text-brand-black">
+                      {[selectedBean.region, selectedBean.origin_country].filter(Boolean).join(', ')}
+                    </dd>
+                  </>
+                )}
+                {selectedBean.processing_method && (
+                  <>
+                    <dt className="text-ink-500">Process</dt>
+                    <dd className="text-right font-medium text-brand-black">
+                      {selectedBean.processing_method}
+                    </dd>
+                  </>
+                )}
+                {selectedBean.elevation && (
+                  <>
+                    <dt className="text-ink-500">Elevation</dt>
+                    <dd className="text-right font-medium text-brand-black">
+                      {selectedBean.elevation}
+                    </dd>
+                  </>
+                )}
+                {selectedBean.variety && (
+                  <>
+                    <dt className="text-ink-500">Variety</dt>
+                    <dd className="text-right font-medium text-brand-black">
+                      {selectedBean.variety}
+                    </dd>
+                  </>
+                )}
+                {selectedBean.producer && (
+                  <>
+                    <dt className="text-ink-500">Roast / Producer</dt>
+                    <dd className="text-right font-medium text-brand-black">
+                      {selectedBean.producer}
+                    </dd>
+                  </>
+                )}
+              </dl>
+            </div>
+
+            {selectedNotes.length > 0 && (
+              <div>
+                <p className="mb-2 text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                  Tasting Notes
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedNotes.map((n) => (
+                    <Badge key={n} tone="green">
+                      {n}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
     </>
   );
 }

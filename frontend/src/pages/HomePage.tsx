@@ -20,6 +20,7 @@ import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { BeanCard, ProductCard } from '@/components/Cards';
 import { OpenStatusBadge } from '@/components/OpenStatus';
+import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
 import { SocialLinks } from '@/components/SocialLinks';
 import {
   useAnnouncements,
@@ -544,35 +545,41 @@ function LatestNews() {
             </ButtonLink>
           }
         />
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-          {data.map((a) => (
-            <article
-              key={a.id}
-              className="group overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift"
-            >
-              <Link to="/news" className="block">
-                <div className="overflow-hidden">
-                  <SmartImage
-                    src={assetUrl(a.featured_image)}
-                    alt={a.title}
-                    kind="news"
-                    label={a.category}
-                    className="aspect-video w-full transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-3.5 sm:p-6">
-                  <div className="flex items-center gap-3 text-xs">
-                    <Badge className="capitalize">{a.category}</Badge>
-                    <span className="text-ink-500">{formatDate(a.published_at ?? a.created_at)}</span>
+        <div className="grid gap-3 sm:gap-6 md:grid-cols-3">
+          {data.map((a) => {
+            const imgs = getAnnouncementImages(a)
+              .map((u) => assetUrl(u))
+              .filter((u): u is string => Boolean(u));
+            return (
+              <article
+                key={a.id}
+                className="group overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
+              >
+                <Link to="/news" className="block">
+                  {imgs.length > 0 && (
+                    <AnnouncementMedia
+                      images={imgs}
+                      layout={a.layout ?? 'classic'}
+                      alt={a.title}
+                      compact
+                    />
+                  )}
+                  <div className="p-3.5 sm:p-5">
+                    <div className="flex items-center gap-2 text-[11px] sm:gap-3 sm:text-xs">
+                      <Badge className="capitalize">{a.category}</Badge>
+                      <span className="text-ink-500">{formatDate(a.published_at ?? a.created_at)}</span>
+                    </div>
+                    <h3 className="mt-2 line-clamp-2 font-display text-base font-bold text-brand-black group-hover:text-brand-green-dark sm:mt-3 sm:text-xl">
+                      {a.title}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-2 text-xs text-ink-500 sm:mt-2 sm:text-sm">
+                      {excerpt(a.content, 120)}
+                    </p>
                   </div>
-                  <h3 className="mt-3 font-display text-xl font-bold text-brand-black group-hover:text-brand-green-dark">
-                    {a.title}
-                  </h3>
-                  <p className="mt-2 text-sm text-ink-500">{excerpt(a.content, 120)}</p>
-                </div>
-              </Link>
-            </article>
-          ))}
+                </Link>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

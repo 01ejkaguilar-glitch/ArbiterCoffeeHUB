@@ -85,6 +85,8 @@ export function BeanCard({
   promotionText,
   specialNotes,
   horizontal = false,
+  compact = false,
+  onSelect,
 }: {
   bean: CoffeeBean;
   badgeText?: string;
@@ -93,10 +95,102 @@ export function BeanCard({
   promotionText?: string | null;
   specialNotes?: string | null;
   horizontal?: boolean;
+  compact?: boolean;
+  onSelect?: (bean: CoffeeBean) => void;
 }) {
-  const notes = (bean.tasting_notes ?? '').split(/[,;•]/).map((n) => n.trim()).filter(Boolean).slice(0, 4);
+  const allNotes = (bean.tasting_notes ?? '').split(/[,;•]/).map((n) => n.trim()).filter(Boolean);
+  const notes = allNotes.slice(0, 4);
   const resolvedBadge = badgeText ?? (bean.is_featured ? '★ Featured' : null);
   const resolvedBadgeTone = badgeTone ?? 'dark';
+
+  if (compact) {
+    const location = [bean.region, bean.origin_country].filter(Boolean).join(', ');
+    const quickSpecs =
+      [bean.processing_method, bean.producer].filter(Boolean).join(' · ') ||
+      [bean.elevation, bean.variety].filter(Boolean).join(' · ');
+    const previewNotes = allNotes.slice(0, 2);
+    const remainingNotes = allNotes.length - previewNotes.length;
+    const compactCardClass =
+      'group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-soft ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift sm:rounded-3xl';
+
+    const compactBody = (
+      <>
+        <div className="relative w-full overflow-hidden bg-ink-50/70">
+          <SmartImage
+            src={assetUrl(bean.image_url)}
+            alt={bean.name}
+            kind="bean"
+            label={bean.origin_country}
+            naturalAspect
+            className="transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        </div>
+        <div className="flex flex-1 flex-col p-2.5 sm:p-4">
+          {resolvedBadge && (
+            <Badge
+              tone={resolvedBadgeTone}
+              className={cn(
+                'mb-1.5 w-fit px-2 py-0.5 text-[10px]',
+                resolvedBadgeTone === 'green'
+                  ? 'bg-brand-green-dark text-white ring-brand-green-dark'
+                  : 'bg-brand-black text-white ring-brand-black',
+              )}
+            >
+              {resolvedBadgeTone === 'green' && (
+                <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" aria-hidden />
+              )}
+              {resolvedBadge}
+            </Badge>
+          )}
+          <p className="flex items-center gap-1 text-[11px] font-medium text-brand-green-dark sm:text-xs">
+            <MapPin className="size-3 shrink-0 sm:size-3.5" aria-hidden />
+            <span className="truncate">{location}</span>
+          </p>
+          <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold leading-snug text-brand-black sm:mt-1 sm:text-base">
+            {bean.name}
+          </h3>
+          {quickSpecs && (
+            <p className="mt-0.5 truncate text-[11px] text-ink-500 sm:text-xs">{quickSpecs}</p>
+          )}
+          {previewNotes.length > 0 && (
+            <div className="mt-auto flex flex-wrap gap-1 pt-2 sm:gap-1.5 sm:pt-2.5">
+              {previewNotes.map((n) => (
+                <Badge
+                  key={n}
+                  tone="green"
+                  className="max-w-full truncate px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]"
+                >
+                  {n}
+                </Badge>
+              ))}
+              {remainingNotes > 0 && (
+                <Badge tone="muted" className="px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]">
+                  +{remainingNotes}
+                </Badge>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    );
+
+    if (onSelect) {
+      return (
+        <button
+          type="button"
+          onClick={() => onSelect(bean)}
+          className={cn(
+            compactCardClass,
+            'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green-dark',
+          )}
+        >
+          {compactBody}
+        </button>
+      );
+    }
+
+    return <article className={compactCardClass}>{compactBody}</article>;
+  }
 
   return (
     <article

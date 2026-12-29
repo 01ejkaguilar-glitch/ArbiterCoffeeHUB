@@ -73,12 +73,17 @@ export interface TodayFeaturedOriginsData {
   origins: DailyFeaturedOrigin[];
 }
 
+export type AnnouncementLayout = 'classic' | 'columns' | 'banner' | 'frame' | 'grid';
+
 export interface Announcement {
   id: number;
   title: string;
   content: string;
   category: 'promo' | 'event' | 'news' | 'update';
   featured_image?: string | null;
+  images?: string[] | null;
+  layout?: AnnouncementLayout | null;
+  is_published?: boolean;
   published_at?: string | null;
   created_at?: string;
 }
