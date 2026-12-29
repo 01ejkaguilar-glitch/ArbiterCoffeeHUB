@@ -34,7 +34,7 @@ jobs:
           mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public/products
           composer install --no-interaction --prefer-dist --optimize-autoloader
 
-      - name: Run backend feature tests
+      - name: Run backend unit and feature tests
         working-directory: backend
         env:
           APP_ENV: testing
@@ -52,6 +52,7 @@ jobs:
           BROADCAST_DRIVER: 'null'
           MAIL_MAILER: array
         run: |
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Unit
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PushSubscriptionTest.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PublicApiTest.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditFixesTest.php

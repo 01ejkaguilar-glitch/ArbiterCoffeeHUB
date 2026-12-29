@@ -18,7 +18,7 @@ trait HasSorting
         }
 
         // Validate sort direction to prevent injection
-        if (!in_array(strtolower($sortOrder), ['asc', 'desc'])) {
+        if (!in_array(strtolower((string) ($sortOrder ?? '')), ['asc', 'desc'], true)) {
             $sortOrder = 'desc';
         }
 

@@ -43,11 +43,11 @@ class ProductCollection extends ResourceCollection
             $total = $this->resource->total();
         }
 
-        return [
+        return array_merge($this->additional, [
             'data' => $data,
             'meta' => [
                 'total' => $total,
             ],
-        ];
+        ]);
     }
 }

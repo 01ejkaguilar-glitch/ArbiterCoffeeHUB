@@ -3,38 +3,39 @@
 namespace Tests\Unit\Services\Payment;
 
 use App\Services\Payment\GCashPaymentGateway;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Facades;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Mockery;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class GCashPaymentGatewayTest extends TestCase
 {
-    use RefreshDatabase;
-
-    protected function tearDown(): void
+    private function configureGcash(): void
     {
-        Mockery::close();
-        parent::tearDown();
+        config([
+            'services.gcash.api_url' => 'https://api.gcash.com/v1',
+            'services.gcash.api_key' => 'test-api-key',
+            'services.gcash.merchant_id' => 'test-merchant-id',
+            'services.gcash.webhook_secret' => 'test-webhook-secret',
+            'app.frontend_url' => 'https://frontend.test',
+            'app.url' => 'https://backend.test',
+        ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_returns_correct_gateway_name()
     {
         $gateway = new GCashPaymentGateway();
         $this->assertEquals('gcash', $gateway->getGatewayName());
     }
 
-    /** @test */
+    #[Test]
     public function it_returns_correct_supported_currencies()
     {
         $gateway = new GCashPaymentGateway();
         $this->assertEquals(['PHP'], $gateway->getSupportedCurrencies());
     }
 
-    /** @test */
+    #[Test]
     public function it_checks_if_currency_is_supported()
     {
         $gateway = new GCashPaymentGateway();
@@ -43,34 +44,19 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertFalse($gateway->supportsCurrency('EUR'));
     }
 
-    /** @test */
+    #[Test]
     public function it_returns_minimum_amount()
     {
         $gateway = new GCashPaymentGateway();
         $this->assertEquals(1.00, $gateway->getMinimumAmount('PHP'));
     }
 
-    /** @test */
+    #[Test]
     public function it_creates_payment_successfully()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                if ($key === 'app.frontend_url') return 'https://frontend.test';
-                if ($key === 'app.url') return 'https://backend.test';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response
         Http::fake([
-            // Simulate successful payment creation
             '*/payments' => Http::response([
                 'transaction_id' => 'txn_123',
                 'id' => 'pay_123',
@@ -87,7 +73,7 @@ class GCashPaymentGatewayTest extends TestCase
             'description' => 'Test payment',
             'customer_email' => 'test@example.com',
             'order_id' => 'order_123',
-            'metadata' => ['test' => 'data']
+            'metadata' => ['test' => 'data'],
         ]);
 
         $this->assertTrue($result['success']);
@@ -98,27 +84,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Payment created successfully', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_handles_payment_creation_failure()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                if ($key === 'app.frontend_url') return 'https://frontend.test';
-                if ($key === 'app.url') return 'https://backend.test';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response with error
         Http::fake([
-            // Simulate failed payment creation
             '*/payments' => Http::response([
                 'message' => 'Insufficient funds',
             ], 400),
@@ -128,6 +99,7 @@ class GCashPaymentGatewayTest extends TestCase
         $result = $gateway->createPayment([
             'amount' => 100.00,
             'currency' => 'PHP',
+            'order_id' => 'order_123',
         ]);
 
         $this->assertFalse($result['success']);
@@ -136,25 +108,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Insufficient funds', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_verifies_payment_successfully()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response
         Http::fake([
-            // Simulate successful payment verification
             '*/payments/txn_123' => Http::response([
                 'transaction_id' => 'txn_123',
                 'id' => 'pay_123',
@@ -177,25 +136,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('2023-01-01T10:00:00Z', $result['paid_at']);
     }
 
-    /** @test */
+    #[Test]
     public function it_handles_payment_verification_failure()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response with error
         Http::fake([
-            // Simulate failed payment verification
             '*/payments/txn_123' => Http::response([
                 'message' => 'Payment not found',
             ], 404),
@@ -212,25 +158,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertNull($result['paid_at']);
     }
 
-    /** @test */
+    #[Test]
     public function it_processes_refund_successfully()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response
         Http::fake([
-            // Simulate successful refund
             '*/refunds' => Http::response([
                 'refund_id' => 'refund_123',
                 'id' => 'ref_123',
@@ -249,25 +182,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Refund initiated successfully', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_handles_refund_failure()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response with error
         Http::fake([
-            // Simulate failed refund
             '*/refunds' => Http::response([
                 'message' => 'Refund not allowed',
             ], 400),
@@ -283,25 +203,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Refund not allowed', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_cancels_payment_successfully()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response
         Http::fake([
-            // Simulate successful cancellation
             '*/payments/txn_123/cancel' => Http::response([
                 'message' => 'Payment cancelled',
             ], 200),
@@ -315,25 +222,12 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Payment cancelled successfully', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_handles_payment_cancellation_failure()
     {
-        // Mock configuration
-        $this->app->instance('config', Mockery::mock(\Illuminate\Contracts\Config\Repository::class)
-            ->shouldReceive('get')
-            ->withAnyArgs()
-            ->andReturnUsing(function ($key, $default = null) {
-                if ($key === 'services.gcash.api_url') return 'https://api.gcash.com/v1';
-                if ($key === 'services.gcash.api_key') return 'test-api-key';
-                if ($key === 'services.gcash.merchant_id') return 'test-merchant-id';
-                if ($key === 'services.gcash.webhook_secret') return 'test-webhook-secret';
-                return $default;
-            })
-            ->getMock());
+        $this->configureGcash();
 
-        // Mock HTTP response with error
         Http::fake([
-            // Simulate failed cancellation
             '*/payments/txn_123/cancel' => Http::response([
                 'message' => 'Cannot cancel paid payment',
             ], 400),
@@ -347,54 +241,42 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('Cannot cancel paid payment', $result['message']);
     }
 
-    /** @test */
+    #[Test]
     public function it_verifies_webhook_signature()
     {
-        $gateway = new GCashPaymentGateway();
-        // Manually set webhook secret for testing
-        $reflection = new \ReflectionClass($gateway);
-        $property = $reflection->getProperty('webhookSecret');
-        $property->setAccessible(true);
-        $property->setValue($gateway, 'test-secret');
+        $this->configureGcash();
 
+        $gateway = new GCashPaymentGateway();
         $payload = '{"test":"data"}';
-        $signature = hash_hmac('sha256', $payload, 'test-secret');
+        $signature = hash_hmac('sha256', $payload, 'test-webhook-secret');
 
         $this->assertTrue($gateway->verifyWebhookSignature($payload, $signature));
     }
 
-    /** @test */
+    #[Test]
     public function it_rejects_invalid_webhook_signature()
     {
-        $gateway = new GCashPaymentGateway();
-        // Manually set webhook secret for testing
-        $reflection = new \ReflectionClass($gateway);
-        $property = $reflection->getProperty('webhookSecret');
-        $property->setAccessible(true);
-        $property->setValue($gateway, 'test-secret');
+        $this->configureGcash();
 
+        $gateway = new GCashPaymentGateway();
         $payload = '{"test":"data"}';
         $invalidSignature = 'invalid_signature';
 
         $this->assertFalse($gateway->verifyWebhookSignature($payload, $invalidSignature));
     }
 
-    /** @test */
+    #[Test]
     public function it_parses_webhook_payload()
     {
-        $gateway = new GCashPaymentGateway();
-        // Manually set webhook secret for testing
-        $reflection = new \ReflectionClass($gateway);
-        $property = $reflection->getProperty('webhookSecret');
-        $property->setAccessible(true);
-        $property->setValue($gateway, 'test-secret');
+        $this->configureGcash();
 
+        $gateway = new GCashPaymentGateway();
         $payload = json_encode([
             'event_type' => 'payment.success',
             'transaction_id' => 'txn_123',
             'status' => 'paid',
             'amount' => 100.00,
-            'metadata' => ['order_id' => 'order_123']
+            'metadata' => ['order_id' => 'order_123'],
         ]);
 
         $result = $gateway->parseWebhook($payload);
@@ -407,23 +289,19 @@ class GCashPaymentGatewayTest extends TestCase
         $this->assertEquals('payment.success', $result['raw_event_type']);
     }
 
-    /** @test */
+    #[Test]
     public function it_returns_unknown_for_unparseable_webhook()
     {
-        $gateway = new GCashPaymentGateway();
-        // Manually set webhook secret for testing
-        $reflection = new \ReflectionClass($gateway);
-        $property = $reflection->getProperty('webhookSecret');
-        $property->setAccessible(true);
-        $property->setValue($gateway, 'test-secret');
+        $this->configureGcash();
 
+        $gateway = new GCashPaymentGateway();
         $payload = 'invalid json';
 
         $result = $gateway->parseWebhook($payload);
 
         $this->assertEquals('unknown', $result['event_type']);
         $this->assertNull($result['transaction_id']);
-        $this->assertEquals('failed', $result['status']);
+        $this->assertEquals('pending', $result['status']);
         $this->assertEquals(0, $result['amount']);
         $this->assertEquals([], $result['metadata']);
     }

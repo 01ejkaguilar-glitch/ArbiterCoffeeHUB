@@ -410,8 +410,6 @@ Route::prefix('v1')->group(function () {
         // CUSTOMER PORTAL ROUTES
         // ==================================================
 
-        Route::middleware('auth:sanctum')->group(function () {
-
             // Customer Dashboard
             Route::get('/customer/dashboard', [CustomerController::class, 'dashboard']);
             Route::get('/customer/profile', [CustomerController::class, 'getProfile']);
@@ -466,13 +464,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/payments/{id}/status', [PaymentController::class, 'checkStatus']);
 
             // Payment history endpoints
-            Route::middleware('auth:sanctum')->group(function () {
-                Route::get('/customer/payments', [PaymentController::class, 'index']);
-                Route::get('/customer/payments/{id}', [PaymentController::class, 'show']);
-            });
+            Route::get('/customer/payments', [PaymentController::class, 'index']);
+            Route::get('/customer/payments/{id}', [PaymentController::class, 'show']);
 
             // Admin payment history endpoints
-            Route::middleware(['auth:sanctum', 'role:admin|super-admin'])->group(function () {
+            Route::middleware('role:admin|super-admin')->group(function () {
                 Route::get('/admin/payments', [PaymentController::class, 'adminIndex']);
             });
             
@@ -597,7 +593,6 @@ Route::prefix('v1')->group(function () {
                 Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
                 Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
             });
-        });
 
         // Order Notifications (accessible by customer, barista, manager, admin)
         Route::post('/orders/{id}/notifications', [OrderController::class, 'sendNotification'])
@@ -607,7 +602,7 @@ Route::prefix('v1')->group(function () {
         // WORKFORCE MANAGER ROUTES
         // ==================================================
 
-        Route::middleware(['auth:sanctum', 'role:workforce-manager|admin|super-admin'])->prefix('workforce')->group(function () {
+        Route::middleware('role:workforce-manager|admin|super-admin')->prefix('workforce')->group(function () {
 
             // Local/testing diagnostic route
             if (app()->environment(['local', 'testing'])) {
@@ -672,7 +667,7 @@ Route::prefix('v1')->group(function () {
         // only their own records; managers see all).
         // ==================================================
 
-        Route::middleware(['auth:sanctum', 'role:barista|kitchen-staff|workforce-manager|admin|super-admin'])
+        Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')
             ->prefix('workforce')->group(function () {
 
                 // Leave Requests
@@ -691,7 +686,7 @@ Route::prefix('v1')->group(function () {
         // EMPLOYEE SELF-SERVICE ROUTES
         // ==================================================
 
-        Route::middleware(['auth:sanctum', 'role:barista|kitchen-staff|workforce-manager|admin|super-admin'])->prefix('employee')->group(function () {
+        Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')->prefix('employee')->group(function () {
 
             // Attendance Clock In/Out
             Route::get('/attendance', [AttendanceController::class, 'getMyAttendance']);

@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithTestCaseLifecycle;
+use Illuminate\Support\Facades\Schema;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -21,10 +22,11 @@ abstract class TestCase extends BaseTestCase
         // Ensure default auth guard during tests uses Sanctum to match route middleware
         config(['auth.defaults.guard' => 'sanctum']);
 
-        // Reset cached roles and permissions for Spatie Permission
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        // Ensure roles and permissions exist for tests
-        $this->setupRolesAndPermissions();
+        // Reset cached roles and permissions for Spatie Permission when DB is migrated
+        if (Schema::hasTable('roles')) {
+            app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+            $this->setupRolesAndPermissions();
+        }
     }
 
     /**

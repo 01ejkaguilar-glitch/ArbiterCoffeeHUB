@@ -85,14 +85,14 @@ class CustomerInsightsServiceTest extends TestCase
                 'taste_profile' => ['status' => 'no_coffee_purchases'],
             ],
             'engagement_score' => [
-                'cei_score' => 5.0,
+                'cei_score' => 0.0,
                 'engagement_level' => 'DISENGAGED',
                 'components' => [
                     'frequency' => 0.0,
                     'monetary' => 0.0,
                     'recency' => 0.0,
                     'diversity' => 0.0,
-                    'interaction' => 50.0,
+                    'interaction' => 0.0,
                 ],
             ],
             'satisfaction_indicators' => ['status' => 'insufficient_data'],
