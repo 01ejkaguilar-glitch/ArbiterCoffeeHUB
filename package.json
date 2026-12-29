@@ -1,0 +1,24 @@
+{
+  "name": "arbitercoffeehub",
+  "version": "1.0.0",
+  "description": "Full-stack application organized into separate `backend/` (Laravel API) and `frontend/` (React) directories.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/01ejkaguilar-glitch/ArbiterCoffeeHUB.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/01ejkaguilar-glitch/ArbiterCoffeeHUB/issues"
+  },
+  "homepage": "https://github.com/01ejkaguilar-glitch/ArbiterCoffeeHUB#readme"
+}
