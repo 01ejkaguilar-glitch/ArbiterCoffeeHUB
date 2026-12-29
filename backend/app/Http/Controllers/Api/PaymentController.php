@@ -373,7 +373,7 @@ class PaymentController extends BaseController
             /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user || !$user->hasAnyRole(['admin', 'super-admin'])) {
+            if (!$user || !\App\Http\Middleware\EnsureRolePermission::allows($user, 'manage settings', ['admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 

@@ -343,7 +343,7 @@ class AttendanceController extends BaseController
             /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user || !$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$user || !\App\Http\Middleware\EnsureRolePermission::allows($user, 'manage employees', ['manager', 'workforce-manager', 'admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 
@@ -419,7 +419,7 @@ class AttendanceController extends BaseController
             /** @var User|null $user */
             $user = Auth::user();
 
-            if (!$user || !$user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin'])) {
+            if (!$user || !\App\Http\Middleware\EnsureRolePermission::allows($user, 'manage employees', ['manager', 'workforce-manager', 'admin', 'super-admin'])) {
                 return $this->sendError('Unauthorized', 403);
             }
 

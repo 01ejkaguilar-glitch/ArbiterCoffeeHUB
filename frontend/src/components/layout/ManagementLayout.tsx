@@ -26,25 +26,35 @@ import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtime } from '@/context/RealtimeContext';
-import { ADMIN_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import { ADMIN_ROLES, MANAGER_ROLES, SUPER_ADMIN_ROLES, canAccessFeature, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
-const WORKFORCE_LINKS = [
-  { to: '/manage/workforce', label: 'Overview', pageTitle: 'Team & Operations Overview', Icon: LayoutDashboard, end: true },
-  { to: '/manage/workforce/shifts', label: 'Shift Scheduler', pageTitle: 'Weekly Shift Scheduler', Icon: CalendarDays },
-  { to: '/manage/workforce/team', label: 'Team & Approvals', pageTitle: 'Team, Attendance & Approvals', Icon: Users },
-  { to: '/manage/workforce/inventory', label: 'Inventory', pageTitle: 'Inventory & Stock Alerts', Icon: Boxes },
+type SidebarLink = {
+  to: string;
+  label: string;
+  pageTitle: string;
+  Icon: typeof LayoutDashboard;
+  end?: boolean;
+  permissions: readonly string[];
+  fallbackRoles: readonly string[];
+};
+
+const WORKFORCE_LINKS: SidebarLink[] = [
+  { to: '/manage/workforce', label: 'Overview', pageTitle: 'Team & Operations Overview', Icon: LayoutDashboard, end: true, permissions: ['view employees', 'manage employees'], fallbackRoles: MANAGER_ROLES },
+  { to: '/manage/workforce/shifts', label: 'Shift Scheduler', pageTitle: 'Weekly Shift Scheduler', Icon: CalendarDays, permissions: ['view employees', 'manage employees'], fallbackRoles: MANAGER_ROLES },
+  { to: '/manage/workforce/team', label: 'Team & Approvals', pageTitle: 'Team, Attendance & Approvals', Icon: Users, permissions: ['view employees', 'manage employees'], fallbackRoles: MANAGER_ROLES },
+  { to: '/manage/workforce/inventory', label: 'Inventory', pageTitle: 'Inventory & Stock Alerts', Icon: Boxes, permissions: ['manage inventory', 'view employees', 'manage employees'], fallbackRoles: MANAGER_ROLES },
 ];
 
-const ADMIN_LINKS = [
-  { to: '/manage/admin', label: 'Analytics', pageTitle: 'Sales & Performance Analytics', Icon: BarChart3, end: true },
-  { to: '/manage/admin/orders', label: 'Orders', pageTitle: 'Orders Management', Icon: ShoppingBag },
-  { to: '/manage/admin/users', label: 'Users', pageTitle: 'Users & Roles', Icon: UserCog },
-  { to: '/manage/admin/inbox', label: 'Inbox', pageTitle: 'Customer Inbox', Icon: Inbox },
-  { to: '/manage/admin/catalog', label: 'Catalog CRUD', pageTitle: 'Menu, Categories & Coffee Beans', Icon: ClipboardCheck },
-  { to: '/manage/admin/announcements', label: 'Announcements', pageTitle: 'Announcements & Updates', Icon: Megaphone },
-  { to: '/manage/admin/reports', label: 'Reports & CSV', pageTitle: 'Operational Reports & Export', Icon: FileSpreadsheet },
-  { to: '/manage/admin/settings', label: 'System Settings', pageTitle: 'Business Info & System Settings', Icon: Settings },
+const ADMIN_LINKS: SidebarLink[] = [
+  { to: '/manage/admin', label: 'Analytics', pageTitle: 'Sales & Performance Analytics', Icon: BarChart3, end: true, permissions: ['view analytics'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/orders', label: 'Orders', pageTitle: 'Orders Management', Icon: ShoppingBag, permissions: ['view orders', 'manage orders'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/users', label: 'Users', pageTitle: 'Users & Roles', Icon: UserCog, permissions: ['view customers', 'manage customers'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/inbox', label: 'Inbox', pageTitle: 'Customer Inbox', Icon: Inbox, permissions: ['manage inbox'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/catalog', label: 'Catalog CRUD', pageTitle: 'Menu, Categories & Coffee Beans', Icon: ClipboardCheck, permissions: ['manage products'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/announcements', label: 'Announcements', pageTitle: 'Announcements & Updates', Icon: Megaphone, permissions: ['manage announcements'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/reports', label: 'Reports & CSV', pageTitle: 'Operational Reports & Export', Icon: FileSpreadsheet, permissions: ['view analytics'], fallbackRoles: ADMIN_ROLES },
+  { to: '/manage/admin/settings', label: 'System Settings', pageTitle: 'Business Info & System Settings', Icon: Settings, permissions: ['manage settings'], fallbackRoles: ADMIN_ROLES },
 ];
 
 function resolvePageMeta(pathname: string, isAdmin: boolean): { section: string; title: string } {
@@ -84,9 +94,10 @@ export function ManagementLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const isAdmin = hasAnyRole(user, ADMIN_ROLES);
   const isSuperAdmin = hasAnyRole(user, SUPER_ADMIN_ROLES);
-  const activeMeta = resolvePageMeta(pathname, isAdmin);
+  const visibleWorkforceLinks = WORKFORCE_LINKS.filter((l) => canAccessFeature(user, l.permissions, l.fallbackRoles));
+  const visibleAdminLinks = ADMIN_LINKS.filter((l) => canAccessFeature(user, l.permissions, l.fallbackRoles));
+  const activeMeta = resolvePageMeta(pathname, visibleAdminLinks.length > 0);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -112,33 +123,35 @@ export function ManagementLayout() {
 
   const renderSidebarNav = (onNavigate?: () => void) => (
     <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3 lg:space-y-6 lg:py-6">
-      <div>
-        <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
-        <nav aria-label="Workforce management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
-          {WORKFORCE_LINKS.map(({ to, label, Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                cn(
-                  'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
-                  isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
-                )
-              }
-            >
-              <Icon className="size-4 shrink-0" aria-hidden /> {label}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
+      {visibleWorkforceLinks.length > 0 && (
+        <div>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
+          <nav aria-label="Workforce management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
+            {visibleWorkforceLinks.map(({ to, label, Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
+                    isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                  )
+                }
+              >
+                <Icon className="size-4 shrink-0" aria-hidden /> {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
 
-      {isAdmin && (
+      {visibleAdminLinks.length > 0 && (
         <div>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
           <nav aria-label="Admin management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
-            {ADMIN_LINKS.map(({ to, label, Icon, end }) => (
+            {visibleAdminLinks.map(({ to, label, Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}

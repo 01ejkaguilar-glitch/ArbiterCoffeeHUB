@@ -5,7 +5,7 @@ import { Logo } from '@/components/Logo';
 import { Skeleton } from '@/components/ui/primitives';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { useAuth } from '@/context/AuthContext';
-import { MANAGER_ROLES, defaultManagePath, hasAnyRole, hasPermission } from '@/lib/auth';
+import { canAccessFeature, canAccessManagement, defaultManagePath } from '@/lib/auth';
 import { postData } from '@/lib/api';
 import { flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
 import { cn } from '@/lib/utils';
@@ -18,11 +18,11 @@ const STAFF_TABS: Array<{
   mobileLabel: string;
   Icon: typeof Coffee;
   roles: readonly string[];
-  permission?: string;
+  permissions?: readonly string[];
 }> = [
-  { to: '/staff/barista', label: 'Barista Queue', mobileLabel: 'Barista', Icon: Coffee, roles: ['barista', 'admin', 'super-admin'] },
-  { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'], permission: 'use pos' },
-  { to: '/staff/kitchen', label: 'Kitchen KDS', mobileLabel: 'Kitchen', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'] },
+  { to: '/staff/barista', label: 'Barista Queue', mobileLabel: 'Barista', Icon: Coffee, roles: ['barista', 'admin', 'super-admin'], permissions: ['use barista queue'] },
+  { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'], permissions: ['use pos'] },
+  { to: '/staff/kitchen', label: 'Kitchen KDS', mobileLabel: 'Kitchen', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'], permissions: ['use kitchen kds'] },
   { to: '/staff/me', label: 'My Shift & Tasks', mobileLabel: 'My Shift', Icon: Clock, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
 ];
 
@@ -76,8 +76,8 @@ export function StaffLayout() {
     };
   }, [syncQueue]);
 
-  const visibleTabs = STAFF_TABS.filter(
-    (t) => hasAnyRole(user, t.roles) && (!t.permission || hasPermission(user, t.permission)),
+  const visibleTabs = STAFF_TABS.filter((t) =>
+    t.permissions ? canAccessFeature(user, t.permissions, t.roles) : true,
   );
 
   const handleLogout = async () => {
@@ -151,7 +151,7 @@ export function StaffLayout() {
               <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
             </span>
 
-            {hasAnyRole(user, MANAGER_ROLES) && (
+            {canAccessManagement(user) && (
               <Link
                 to={defaultManagePath(user)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-green px-2.5 text-[11px] font-semibold text-white hover:bg-brand-green-dark md:h-9 md:px-3 md:text-xs"

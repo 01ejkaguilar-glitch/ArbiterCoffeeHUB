@@ -29,71 +29,106 @@ class SystemControlController extends BaseController
     private const LOG_TAIL_BYTES = 524288; // 512 KB
 
     private const PERMISSION_CATALOG = [
+        // Staff Operations
         'use pos' => [
             'group' => 'Staff Operations',
             'label' => 'POS — Register & Loyalty Scanner',
             'description' => 'Take walk-in sales, hold/resume, void, view POS summary, and scan/claim Loyalty QR',
             'order' => 10,
         ],
-        'view orders' => [
+        'use barista queue' => [
             'group' => 'Staff Operations',
-            'label' => 'Orders, Barista & Kitchen — View',
-            'description' => 'View Orders, Barista Queue, and Kitchen KDS',
+            'label' => 'Barista Queue',
+            'description' => 'Prepare drinks, view barista dashboard, manage bean stock, and checklist',
             'order' => 20,
         ],
-        'manage orders' => [
+        'use kitchen kds' => [
             'group' => 'Staff Operations',
-            'label' => 'Orders, Barista & Kitchen — Update Status',
-            'description' => 'Advance, complete, or cancel orders across queues',
+            'label' => 'Kitchen KDS',
+            'description' => 'Prepare food orders, view kitchen dashboard, and checklist',
             'order' => 30,
+        ],
+
+        // Workforce Manager
+        'view employees' => [
+            'group' => 'Workforce Manager',
+            'label' => 'Overview, Shifts & Team — View',
+            'description' => 'View Overview, Team & Approvals, Attendance, Shift Scheduler, and Tasks',
+            'order' => 40,
+        ],
+        'manage employees' => [
+            'group' => 'Workforce Manager',
+            'label' => 'Overview, Shifts & Team — Manage',
+            'description' => 'Schedule shifts, mark attendance, assign tasks, approve leaves, and submit reviews',
+            'order' => 50,
+        ],
+        'manage inventory' => [
+            'group' => 'Workforce Manager',
+            'label' => 'Inventory',
+            'description' => 'View, add, edit, delete, and adjust stock items and view stock logs',
+            'order' => 60,
+        ],
+
+        // Admin Console
+        'view analytics' => [
+            'group' => 'Admin Console',
+            'label' => 'Analytics & Reports (CSV)',
+            'description' => 'View Analytics dashboard, KPIs, and export Operational Reports',
+            'order' => 70,
+        ],
+        'view orders' => [
+            'group' => 'Admin Console',
+            'label' => 'Orders (Admin) — View',
+            'description' => 'View full order history and details in the Admin Console',
+            'order' => 80,
+        ],
+        'manage orders' => [
+            'group' => 'Admin Console',
+            'label' => 'Orders (Admin) — Update Status',
+            'description' => 'Advance, complete, or cancel orders in the Admin Console',
+            'order' => 90,
+        ],
+        'view customers' => [
+            'group' => 'Admin Console',
+            'label' => 'Users — View',
+            'description' => 'View Users & Roles directory and account statistics',
+            'order' => 100,
+        ],
+        'manage customers' => [
+            'group' => 'Admin Console',
+            'label' => 'Users — Manage Accounts & Roles',
+            'description' => 'Create/edit accounts, assign roles, and deactivate/reactivate users',
+            'order' => 110,
+        ],
+        'manage inbox' => [
+            'group' => 'Admin Console',
+            'label' => 'Inbox (Contacts & Inquiries)',
+            'description' => 'View, reply, update, and delete customer contact messages and inquiries',
+            'order' => 120,
         ],
         'view products' => [
             'group' => 'Admin Console',
-            'label' => 'Catalog CRUD — View',
+            'label' => 'Catalog — View',
             'description' => 'View Menu items, categories, and coffee beans',
-            'order' => 40,
+            'order' => 130,
         ],
         'manage products' => [
             'group' => 'Admin Console',
             'label' => 'Catalog CRUD — Edit & Upload',
             'description' => "Add, edit, or delete products, categories, beans, and Today's Origin",
-            'order' => 50,
+            'order' => 140,
         ],
-        'view customers' => [
+        'manage announcements' => [
             'group' => 'Admin Console',
-            'label' => 'Users — View',
-            'description' => 'View Users & Roles directory and account stats',
-            'order' => 60,
-        ],
-        'manage customers' => [
-            'group' => 'Admin Console',
-            'label' => 'Users — Manage Accounts & Roles',
-            'description' => 'Create/edit accounts, assign roles, deactivate/reactivate users',
-            'order' => 70,
-        ],
-        'view analytics' => [
-            'group' => 'Admin Console',
-            'label' => 'Analytics & Reports (CSV)',
-            'description' => 'View Analytics dashboard and export Operational Reports',
-            'order' => 80,
+            'label' => 'Announcements',
+            'description' => 'Create, edit, publish, and delete news, promos, and event posts',
+            'order' => 150,
         ],
         'manage settings' => [
             'group' => 'Admin Console',
-            'label' => 'Settings, Announcements & Inbox',
-            'description' => 'Edit System Settings, post Announcements, and reply to Customer Inbox',
-            'order' => 90,
-        ],
-        'view employees' => [
-            'group' => 'Workforce Manager',
-            'label' => 'Team, Shifts & Inventory — View',
-            'description' => 'View Team & Approvals, Attendance, Shift Scheduler, Tasks, and Inventory',
-            'order' => 100,
-        ],
-        'manage employees' => [
-            'group' => 'Workforce Manager',
-            'label' => 'Team, Shifts & Inventory — Manage',
-            'description' => 'Schedule shifts, mark attendance, assign tasks, approve leaves, and adjust Inventory',
-            'order' => 110,
+            'label' => 'System Settings',
+            'description' => 'Edit business hours, site config, timeline, team members, and payment logs',
+            'order' => 160,
         ],
     ];
 

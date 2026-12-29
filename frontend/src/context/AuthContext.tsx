@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_EXPIRED_EVENT, AUTH_REFRESHED_EVENT, IMPERSONATOR_TOKEN_KEY, TOKEN_KEY, getData, postData } from '@/lib/api';
-import { hasAnyRole } from '@/lib/auth';
+import { canAccessFeature, hasAnyRole } from '@/lib/auth';
 import { detachPushSubscriptionOnLogout } from '@/lib/webPush';
 import { ButtonLink } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/primitives';
@@ -83,7 +83,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.removeQueries({ queryKey: ['recommendations'] });
   }, [queryClient]);
 
-  const refreshUser = useCallback(async () => {
+  const lastFocusRefreshRef = useRef<number>(0);
+
+  const refreshUser = useCallback(async (opts?: { silent?: boolean }) => {
     const activeToken = localStorage.getItem(TOKEN_KEY);
     if (!activeToken) {
       setUser(null);
@@ -95,14 +97,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setToken(localStorage.getItem(TOKEN_KEY));
     } catch {
-      clearSession();
+      if (!opts?.silent) {
+        clearSession();
+      }
     } finally {
-      setIsLoading(false);
+      if (!opts?.silent) {
+        setIsLoading(false);
+      }
     }
   }, [clearSession]);
 
   useEffect(() => {
     void refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (!localStorage.getItem(TOKEN_KEY)) return;
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 15_000) return;
+      lastFocusRefreshRef.current = now;
+      void refreshUser({ silent: true });
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [refreshUser]);
 
   useEffect(() => {
@@ -297,7 +315,15 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
 export { hasAnyRole };
 
-export function RequireRole({ roles, children }: { roles: readonly string[]; children: ReactNode }) {
+export function RequireRole({
+  roles,
+  permissions,
+  children,
+}: {
+  roles: readonly string[];
+  permissions?: readonly string[];
+  children: ReactNode;
+}) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
@@ -315,7 +341,12 @@ export function RequireRole({ roles, children }: { roles: readonly string[]; chi
     return <Navigate to={`/?auth=login&next=${next}`} replace />;
   }
 
-  if (!hasAnyRole(user, roles)) {
+  const allowed =
+    permissions && permissions.length > 0
+      ? canAccessFeature(user, permissions, roles)
+      : hasAnyRole(user, roles);
+
+  if (!allowed) {
     return (
       <section className="flex min-h-[75dvh] items-center justify-center bg-brand-black p-6 text-white">
         <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 text-center">

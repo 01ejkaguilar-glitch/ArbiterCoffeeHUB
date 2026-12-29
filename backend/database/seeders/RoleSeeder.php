@@ -32,18 +32,26 @@ class RoleSeeder extends Seeder
             $this->command->info("Role '{$slug}' created or already exists.");
         }
 
-        // Create basic permissions
+        // Create 1-to-1 sidebar tab permissions
         $permissions = [
+            // Staff Operations
             'use pos',
-            'view products',
-            'manage products',
+            'use barista queue',
+            'use kitchen kds',
+            // Workforce Manager
+            'view employees',
+            'manage employees',
+            'manage inventory',
+            // Admin Console
+            'view analytics',
             'view orders',
             'manage orders',
             'view customers',
             'manage customers',
-            'view employees',
-            'manage employees',
-            'view analytics',
+            'manage inbox',
+            'view products',
+            'manage products',
+            'manage announcements',
             'manage settings',
         ];
 
@@ -57,35 +65,31 @@ class RoleSeeder extends Seeder
         $superAdmin->givePermissionTo(Permission::all());
 
         $admin = Role::findByName('admin');
-        $admin->givePermissionTo([
-            'use pos',
-            'view products', 'manage products',
-            'view orders', 'manage orders',
-            'view customers', 'manage customers',
-            'view employees', 'manage employees',
-            'view analytics', 'manage settings'
-        ]);
+        $admin->givePermissionTo($permissions);
 
         $workforceManager = Role::findByName('workforce-manager');
         $workforceManager->givePermissionTo([
             'view employees', 'manage employees',
-            'view analytics'
+            'manage inventory',
+            'view analytics',
         ]);
 
         $barista = Role::findByName('barista');
         $barista->givePermissionTo([
             'use pos',
-            'view products', 'view orders', 'manage orders'
+            'use barista queue',
+            'view products',
         ]);
 
         $kitchenStaff = Role::findByName('kitchen-staff');
         $kitchenStaff->givePermissionTo([
-            'view products', 'view orders', 'manage orders'
+            'use kitchen kds',
+            'view products',
         ]);
 
         $customer = Role::findByName('customer');
         $customer->givePermissionTo([
-            'view products', 'view orders'
+            'view products',
         ]);
 
         $this->command->info('Roles and permissions created successfully!');

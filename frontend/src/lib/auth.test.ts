@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_ROLES, MANAGER_ROLES, PASSWORD_REGEX, STAFF_ROLES, checkPasswordStrength, defaultManagePath, defaultStaffPath, hasAnyRole, hasPermission, safeRedirectPath } from './auth';
+import {
+  ADMIN_ROLES,
+  MANAGER_ROLES,
+  PASSWORD_REGEX,
+  STAFF_ROLES,
+  canAccessFeature,
+  canAccessManagement,
+  checkPasswordStrength,
+  defaultManagePath,
+  defaultStaffPath,
+  hasAnyRole,
+  hasPermission,
+  safeRedirectPath,
+} from './auth';
 
 describe('password strength', () => {
   it('accepts strong 8+ char passwords matching backend RegisterUserRequest', () => {
@@ -56,5 +69,76 @@ describe('role helpers', () => {
     expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'], permissions: ['use pos'] }, 'use pos')).toBe(true);
     expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'], permissions: ['view orders'] }, 'use pos')).toBe(false);
     expect(hasPermission({ id: 2, name: 'B', email: 'b@b.com', role: 'barista', roles: ['barista'] }, 'use pos')).toBe(true);
+  });
+
+  it('supports cross-role 1-to-1 sidebar permissions while blocking customers', () => {
+    const wfWithPos = {
+      id: 10,
+      name: 'Manager',
+      email: 'wm@b.com',
+      role: 'workforce-manager' as const,
+      roles: ['workforce-manager'],
+      permissions: ['view employees', 'manage employees', 'manage inventory', 'use pos'],
+    };
+    expect(canAccessFeature(wfWithPos, ['use pos'], ['barista', 'admin', 'super-admin'])).toBe(true);
+    expect(canAccessFeature(wfWithPos, ['use barista queue'], ['barista', 'admin', 'super-admin'])).toBe(false);
+    expect(defaultStaffPath(wfWithPos)).toBe('/staff/pos');
+    expect(canAccessManagement(wfWithPos)).toBe(true);
+
+    const baristaWithAnnouncements = {
+      id: 11,
+      name: 'Barista',
+      email: 'bar@b.com',
+      role: 'barista' as const,
+      roles: ['barista'],
+      permissions: ['use pos', 'use barista queue', 'manage announcements'],
+    };
+    expect(canAccessManagement(baristaWithAnnouncements)).toBe(true);
+    expect(defaultManagePath(baristaWithAnnouncements)).toBe('/manage/admin/announcements');
+    expect(canAccessFeature(baristaWithAnnouncements, ['manage inbox'], ADMIN_ROLES)).toBe(false);
+
+    const baristaPlain = {
+      id: 12,
+      name: 'Barista Plain',
+      email: 'bp@b.com',
+      role: 'barista' as const,
+      roles: ['barista'],
+      permissions: ['use pos', 'use barista queue', 'view products'],
+    };
+    expect(canAccessManagement(baristaPlain)).toBe(false);
+
+    const adminNoInbox = {
+      id: 13,
+      name: 'Admin',
+      email: 'adm@b.com',
+      role: 'admin' as const,
+      roles: ['admin'],
+      permissions: ['view analytics', 'manage settings', 'manage announcements'],
+    };
+    expect(canAccessFeature(adminNoInbox, ['manage inbox'], ADMIN_ROLES)).toBe(false);
+    expect(canAccessFeature(adminNoInbox, ['manage announcements'], ADMIN_ROLES)).toBe(true);
+    expect(defaultManagePath(adminNoInbox)).toBe('/manage/admin');
+
+    const customerMisconfigured = {
+      id: 14,
+      name: 'Customer',
+      email: 'c@b.com',
+      role: 'customer' as const,
+      roles: ['customer'],
+      permissions: ['use pos', 'manage announcements', 'manage inventory'],
+    };
+    expect(canAccessFeature(customerMisconfigured, ['use pos'], ['barista', 'admin', 'super-admin'])).toBe(false);
+    expect(canAccessManagement(customerMisconfigured)).toBe(false);
+
+    const superAdminEmpty = {
+      id: 15,
+      name: 'Super',
+      email: 'sa@b.com',
+      role: 'super-admin' as const,
+      roles: ['super-admin'],
+      permissions: [],
+    };
+    expect(canAccessFeature(superAdminEmpty, ['manage inbox'], ADMIN_ROLES)).toBe(true);
+    expect(canAccessManagement(superAdminEmpty)).toBe(true);
   });
 });

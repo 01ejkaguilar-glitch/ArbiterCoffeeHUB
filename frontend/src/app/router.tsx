@@ -1,7 +1,15 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, createBrowserRouter, useSearchParams } from 'react-router-dom';
 import { RequireAuth, RequireRole, useAuth, type AuthModalMode } from '@/context/AuthContext';
-import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, defaultManagePath, defaultStaffPath } from '@/lib/auth';
+import {
+  ADMIN_ROLES,
+  MANAGEMENT_PERMISSIONS,
+  MANAGER_ROLES,
+  STAFF_ROLES,
+  SUPER_ADMIN_ROLES,
+  defaultManagePath,
+  defaultStaffPath,
+} from '@/lib/auth';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { RouteErrorFallback } from '@/components/ErrorBoundary';
 import { Skeleton } from '@/components/ui/primitives';
@@ -172,7 +180,7 @@ export const router = createBrowserRouter([
       {
         path: 'barista',
         element: (
-          <RequireRole roles={['barista', 'admin', 'super-admin']}>
+          <RequireRole roles={['barista', 'admin', 'super-admin']} permissions={['use barista queue']}>
             <BaristaConsolePage />
           </RequireRole>
         ),
@@ -180,7 +188,7 @@ export const router = createBrowserRouter([
       {
         path: 'pos',
         element: (
-          <RequireRole roles={['barista', 'admin', 'super-admin']}>
+          <RequireRole roles={['barista', 'admin', 'super-admin']} permissions={['use pos']}>
             <PosPage />
           </RequireRole>
         ),
@@ -188,7 +196,7 @@ export const router = createBrowserRouter([
       {
         path: 'kitchen',
         element: (
-          <RequireRole roles={['kitchen-staff', 'admin', 'super-admin']}>
+          <RequireRole roles={['kitchen-staff', 'admin', 'super-admin']} permissions={['use kitchen kds']}>
             <KitchenDisplayPage />
           </RequireRole>
         ),
@@ -203,20 +211,48 @@ export const router = createBrowserRouter([
     path: 'manage',
     errorElement: <RouteErrorFallback />,
     element: (
-      <RequireRole roles={MANAGER_ROLES}>
+      <RequireRole roles={MANAGER_ROLES} permissions={MANAGEMENT_PERMISSIONS}>
         <LazyShell><ManagementLayout /></LazyShell>
       </RequireRole>
     ),
     children: [
       { index: true, element: <ManageIndexRedirect /> },
-      { path: 'workforce', element: <WorkforceOverviewPage /> },
-      { path: 'workforce/shifts', element: <ShiftSchedulerPage /> },
-      { path: 'workforce/team', element: <WorkforceTeamPage /> },
-      { path: 'workforce/inventory', element: <InventoryPage /> },
+      {
+        path: 'workforce',
+        element: (
+          <RequireRole roles={MANAGER_ROLES} permissions={['view employees', 'manage employees']}>
+            <WorkforceOverviewPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'workforce/shifts',
+        element: (
+          <RequireRole roles={MANAGER_ROLES} permissions={['view employees', 'manage employees']}>
+            <ShiftSchedulerPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'workforce/team',
+        element: (
+          <RequireRole roles={MANAGER_ROLES} permissions={['view employees', 'manage employees']}>
+            <WorkforceTeamPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'workforce/inventory',
+        element: (
+          <RequireRole roles={MANAGER_ROLES} permissions={['manage inventory', 'view employees', 'manage employees']}>
+            <InventoryPage />
+          </RequireRole>
+        ),
+      },
       {
         path: 'admin',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['view analytics']}>
             <AdminDashboardPage />
           </RequireRole>
         ),
@@ -224,7 +260,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/catalog',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['manage products']}>
             <AdminCatalogPage />
           </RequireRole>
         ),
@@ -232,7 +268,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/announcements',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['manage announcements']}>
             <AdminAnnouncementsPage />
           </RequireRole>
         ),
@@ -240,7 +276,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/orders',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['view orders', 'manage orders']}>
             <AdminOrdersPage />
           </RequireRole>
         ),
@@ -248,7 +284,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/users',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['view customers', 'manage customers']}>
             <AdminUsersPage />
           </RequireRole>
         ),
@@ -256,7 +292,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/inbox',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['manage inbox']}>
             <AdminInboxPage />
           </RequireRole>
         ),
@@ -268,7 +304,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/reports',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['view analytics']}>
             <AdminReportsPage />
           </RequireRole>
         ),
@@ -276,7 +312,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin/settings',
         element: (
-          <RequireRole roles={ADMIN_ROLES}>
+          <RequireRole roles={ADMIN_ROLES} permissions={['manage settings']}>
             <AdminSettingsPage />
           </RequireRole>
         ),

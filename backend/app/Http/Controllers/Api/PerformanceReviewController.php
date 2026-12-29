@@ -27,7 +27,7 @@ class PerformanceReviewController extends BaseController
 
             // Check authorization (defensive: Spatie may throw in some test contexts)
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 $isManager = false;
             }
@@ -111,7 +111,7 @@ class PerformanceReviewController extends BaseController
 
             // Only managers can submit performance reviews (defensive)
             try {
-                $canSubmit = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $canSubmit = \App\Http\Middleware\EnsureRolePermission::allows($user, 'manage employees', ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 $canSubmit = false;
             }
@@ -183,7 +183,7 @@ class PerformanceReviewController extends BaseController
 
             // Employees can only see their own reviews (defensive role check)
             try {
-                $isManager = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 $isManager = false;
             }
@@ -252,7 +252,7 @@ class PerformanceReviewController extends BaseController
 
             // Only managers can update performance reviews (defensive)
             try {
-                $canUpdate = $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $canUpdate = \App\Http\Middleware\EnsureRolePermission::allows($user, 'manage employees', ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 $canUpdate = false;
             }

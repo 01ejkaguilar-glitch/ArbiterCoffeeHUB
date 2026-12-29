@@ -37,15 +37,15 @@ Broadcast::channel('employee-{employeeId}', function ($user, $employeeId) {
 
 // Barista order queue channel
 Broadcast::channel('barista-orders', function ($user) {
-    return $user->hasAnyRole(['barista', 'admin', 'super-admin']);
+    return \App\Http\Middleware\EnsureRolePermission::allows($user, 'use barista queue', ['barista', 'admin', 'super-admin']);
 });
 
 // Kitchen order queue channel
 Broadcast::channel('kitchen-orders', function ($user) {
-    return $user->hasAnyRole(['kitchen-staff', 'admin', 'super-admin']);
+    return \App\Http\Middleware\EnsureRolePermission::allows($user, 'use kitchen kds', ['kitchen-staff', 'admin', 'super-admin']);
 });
 
 // Low-stock inventory alerts channel
 Broadcast::channel('inventory-alerts', function ($user) {
-    return $user->hasAnyRole(['workforce-manager', 'admin', 'super-admin']);
+    return \App\Http\Middleware\EnsureRolePermission::allows($user, ['manage inventory', 'view employees', 'manage employees'], ['workforce-manager', 'admin', 'super-admin']);
 });

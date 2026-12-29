@@ -30,7 +30,7 @@ import { useContactInfo } from '@/lib/queries';
 import { useNotifications } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
-import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
+import { STAFF_ROLES, SUPER_ADMIN_ROLES, canAccessManagement, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { DEFAULT_CONTACT, toTelHref } from '@/config/brand';
 import { cn } from '@/lib/utils';
 
@@ -259,7 +259,7 @@ export function Header() {
                         </Link>
                       </div>
 
-                      {(hasAnyRole(user, SUPER_ADMIN_ROLES) || hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                      {(hasAnyRole(user, SUPER_ADMIN_ROLES) || canAccessManagement(user) || hasAnyRole(user, STAFF_ROLES)) && (
                         <div className="border-t border-ink-100 py-1">
                           {hasAnyRole(user, SUPER_ADMIN_ROLES) && (
                             <Link
@@ -271,7 +271,7 @@ export function Header() {
                               <ShieldCheck className="size-4" aria-hidden /> System Admin
                             </Link>
                           )}
-                          {hasAnyRole(user, MANAGER_ROLES) && (
+                          {canAccessManagement(user) && (
                             <Link
                               to={defaultManagePath(user)}
                               role="menuitem"
@@ -419,7 +419,7 @@ export function Header() {
                     </Button>
                   )}
 
-                  {(hasAnyRole(user, SUPER_ADMIN_ROLES) || hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                  {(hasAnyRole(user, SUPER_ADMIN_ROLES) || canAccessManagement(user) || hasAnyRole(user, STAFF_ROLES)) && (
                     <div className="space-y-2">
                       {hasAnyRole(user, SUPER_ADMIN_ROLES) && (
                         <ButtonLink
@@ -433,16 +433,16 @@ export function Header() {
                           <span>System Admin</span>
                         </ButtonLink>
                       )}
-                      {(hasAnyRole(user, MANAGER_ROLES) || hasAnyRole(user, STAFF_ROLES)) && (
+                      {(canAccessManagement(user) || hasAnyRole(user, STAFF_ROLES)) && (
                         <div
                           className={cn(
                             'grid gap-2',
-                            hasAnyRole(user, MANAGER_ROLES) && hasAnyRole(user, STAFF_ROLES)
+                            canAccessManagement(user) && hasAnyRole(user, STAFF_ROLES)
                               ? 'grid-cols-2'
                               : 'grid-cols-1',
                           )}
                         >
-                          {hasAnyRole(user, MANAGER_ROLES) && (
+                          {canAccessManagement(user) && (
                             <ButtonLink
                               to={defaultManagePath(user)}
                               variant="outline"

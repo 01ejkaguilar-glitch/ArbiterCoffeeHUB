@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import { ADMIN_ROLES, canAccessFeature } from '@/lib/auth';
 import type {
   AdminDashboardOverview,
   AdminDashboardStats,
@@ -135,7 +135,7 @@ export function useAdminAnalyticsDashboard() {
   return useQuery({
     queryKey: ['manage', 'admin', 'analytics', 'dashboard'],
     queryFn: () => getData<AdminDashboardOverview>('/admin/analytics/dashboard'),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view analytics'], ADMIN_ROLES),
   });
 }
 
@@ -144,7 +144,7 @@ export function useAdminDashboardStats() {
   return useQuery({
     queryKey: ['manage', 'admin', 'stats'],
     queryFn: () => getData<AdminDashboardStats>('/admin/dashboard/stats'),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view analytics'], ADMIN_ROLES),
   });
 }
 
@@ -153,7 +153,7 @@ export function useSalesAnalytics(days = 14) {
   return useQuery({
     queryKey: ['manage', 'admin', 'sales', days],
     queryFn: () => getData<SalesAnalytics>('/admin/analytics/sales', { days }),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view analytics'], ADMIN_ROLES),
   });
 }
 
@@ -162,7 +162,7 @@ export function useCustomerSegments() {
   return useQuery({
     queryKey: ['manage', 'admin', 'segments'],
     queryFn: () => getData<Record<string, unknown>>('/admin/analytics/customer-segments'),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view analytics'], ADMIN_ROLES),
   });
 }
 
@@ -171,7 +171,7 @@ export function useAdminProducts() {
   return useQuery({
     queryKey: ['manage', 'admin', 'products'],
     queryFn: async () => toList<Product>(await getData('/admin/products', { per_page: 100 })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage products'], ADMIN_ROLES),
   });
 }
 
@@ -213,7 +213,7 @@ export function useAdminAnnouncements() {
   return useQuery({
     queryKey: ['manage', 'admin', 'announcements'],
     queryFn: async () => toList<Announcement & { is_published?: boolean }>(await getData('/admin/announcements', { per_page: 50 })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage announcements'], ADMIN_ROLES),
   });
 }
 
@@ -222,7 +222,7 @@ export function useAdminUsers(status: 'active' | 'inactive' = 'active') {
   return useQuery({
     queryKey: ['manage', 'admin', 'users', status],
     queryFn: async () => toList<AdminUser>(await getData('/admin/users', { per_page: 100, status })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view customers', 'manage customers'], ADMIN_ROLES),
   });
 }
 
@@ -231,7 +231,7 @@ export function useAdminOrders() {
   return useQuery({
     queryKey: ['manage', 'admin', 'orders'],
     queryFn: async () => toList<Order>(await getData('/admin/orders', { per_page: 50 })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['view orders', 'manage orders'], ADMIN_ROLES),
   });
 }
 
@@ -240,7 +240,7 @@ export function useAdminContacts() {
   return useQuery({
     queryKey: ['manage', 'admin', 'contacts'],
     queryFn: async () => toList<ContactRecord>(await getData('/contacts', { per_page: 50 })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage inbox'], ADMIN_ROLES),
   });
 }
 
@@ -249,7 +249,7 @@ export function useAdminInquiries() {
   return useQuery({
     queryKey: ['manage', 'admin', 'inquiries'],
     queryFn: async () => toList<InquiryRecord>(await getData('/inquiries', { per_page: 50 })),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage inbox'], ADMIN_ROLES),
   });
 }
 
@@ -258,6 +258,6 @@ export function useSystemConfigs() {
   return useQuery({
     queryKey: ['manage', 'admin', 'configs'],
     queryFn: async () => toList<SystemConfigEntry>(await getData('/admin/system/config')),
-    enabled: isAuthenticated && hasAnyRole(user, ADMIN_ROLES),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage settings'], ADMIN_ROLES),
   });
 }

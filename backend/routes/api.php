@@ -231,42 +231,43 @@ Route::prefix('v1')->group(function () {
             Route::delete('/backups/{filename}', [SystemAdvancedController::class, 'deleteBackup']);
         });
 
-        // Admin & Management Routes
-        Route::middleware('role:admin|super-admin')->group(function () {
+        // Admin & Management Routes — outer gate allows any internal staff/management role;
+        // per-route `perm.enforce:<perms>,<fallbackRoles>` controls granular RBAC access.
+        Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')->group(function () {
 
             // User Management
-            Route::get('/admin/users', [AdminController::class, 'getUsers'])->middleware('perm.enforce:view customers');
-            Route::get('/admin/users/statistics', [AdminController::class, 'getUserStatistics'])->middleware('perm.enforce:view customers');
-            Route::get('/admin/users/{id}', [AdminController::class, 'getUser'])->middleware('perm.enforce:view customers');
-            Route::post('/admin/users', [AdminController::class, 'createUser'])->middleware('perm.enforce:manage customers');
-            Route::put('/admin/users/{id}', [AdminController::class, 'updateUser'])->middleware('perm.enforce:manage customers');
-            Route::patch('/admin/users/{id}', [AdminController::class, 'updateUser'])->middleware('perm.enforce:manage customers');
-            Route::delete('/admin/users/{id}', [AdminController::class, 'deactivateUser'])->middleware('perm.enforce:manage customers');
-            Route::post('/admin/users/{id}/reactivate', [AdminController::class, 'reactivateUser'])->middleware('perm.enforce:manage customers');
+            Route::get('/admin/users', [AdminController::class, 'getUsers'])->middleware('perm.enforce:view customers|manage customers,admin|super-admin');
+            Route::get('/admin/users/statistics', [AdminController::class, 'getUserStatistics'])->middleware('perm.enforce:view customers|manage customers,admin|super-admin');
+            Route::get('/admin/users/{id}', [AdminController::class, 'getUser'])->middleware('perm.enforce:view customers|manage customers,admin|super-admin');
+            Route::post('/admin/users', [AdminController::class, 'createUser'])->middleware('perm.enforce:manage customers,admin|super-admin');
+            Route::put('/admin/users/{id}', [AdminController::class, 'updateUser'])->middleware('perm.enforce:manage customers,admin|super-admin');
+            Route::patch('/admin/users/{id}', [AdminController::class, 'updateUser'])->middleware('perm.enforce:manage customers,admin|super-admin');
+            Route::delete('/admin/users/{id}', [AdminController::class, 'deactivateUser'])->middleware('perm.enforce:manage customers,admin|super-admin');
+            Route::post('/admin/users/{id}/reactivate', [AdminController::class, 'reactivateUser'])->middleware('perm.enforce:manage customers,admin|super-admin');
 
             // Order Management (Admin)
-            Route::get('/admin/orders', [AdminController::class, 'getAllOrders'])->middleware('perm.enforce:view orders');
-            Route::get('/admin/orders/{id}', [AdminController::class, 'getOrderDetails'])->middleware('perm.enforce:view orders');
-            Route::patch('/admin/orders/{id}/status', [AdminController::class, 'updateOrderStatus'])->middleware('perm.enforce:manage orders');
+            Route::get('/admin/orders', [AdminController::class, 'getAllOrders'])->middleware('perm.enforce:view orders|manage orders,admin|super-admin');
+            Route::get('/admin/orders/{id}', [AdminController::class, 'getOrderDetails'])->middleware('perm.enforce:view orders|manage orders,admin|super-admin');
+            Route::patch('/admin/orders/{id}/status', [AdminController::class, 'updateOrderStatus'])->middleware('perm.enforce:manage orders,admin|super-admin');
 
             // Dashboard Statistics
-            Route::get('/admin/dashboard/stats', [AdminController::class, 'getDashboardStats']);
+            Route::get('/admin/dashboard/stats', [AdminController::class, 'getDashboardStats'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // Analytics - Some endpoints can be cached for short periods
-            Route::middleware(['cache.response:30', 'perm.enforce:view analytics'])->group(function () { // 30 seconds cache
+            Route::middleware(['cache.response:30', 'perm.enforce:view analytics,admin|super-admin'])->group(function () { // 30 seconds cache
                 Route::get('/admin/analytics/dashboard', [AnalyticsController::class, 'getDashboardOverview']);
                 Route::get('/admin/analytics/customer-segments', [AnalyticsController::class, 'getCustomerSegments']);
             });
 
             // Real-time analytics (no cache)
-            Route::get('/admin/analytics/sales', [AnalyticsController::class, 'getSalesAnalytics'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/analytics/customers', [AnalyticsController::class, 'getCustomerAnalytics'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/analytics/performance', [AnalyticsController::class, 'getPerformanceAnalytics'])->middleware('perm.enforce:view analytics');
+            Route::get('/admin/analytics/sales', [AnalyticsController::class, 'getSalesAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/analytics/customers', [AnalyticsController::class, 'getCustomerAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/analytics/performance', [AnalyticsController::class, 'getPerformanceAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // Advanced Analytics
-            Route::get('/admin/analytics/barista-performance', [AnalyticsController::class, 'getBaristaPerformance'])->middleware('perm.enforce:view analytics');
-            Route::post('/admin/analytics/performance-reports', [AnalyticsController::class, 'generatePerformanceReport'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/analytics/inventory', [AnalyticsController::class, 'getInventoryAnalytics'])->middleware('perm.enforce:view analytics');
+            Route::get('/admin/analytics/barista-performance', [AnalyticsController::class, 'getBaristaPerformance'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::post('/admin/analytics/performance-reports', [AnalyticsController::class, 'generatePerformanceReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/analytics/inventory', [AnalyticsController::class, 'getInventoryAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // Lightweight test-only endpoints to provide stable responses during PHPUnit runs
             if (app()->environment('testing')) {
@@ -334,81 +335,95 @@ Route::prefix('v1')->group(function () {
             }
 
             // Customer Insights Analytics (Admin can view all customers)
-            Route::post('/admin/analytics/customer-insights/bulk', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getBulkInsights']);
+            Route::post('/admin/analytics/customer-insights/bulk', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getBulkInsights'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // Reports
-            Route::get('/admin/reports/attendance', [ReportController::class, 'getAttendanceReport'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/reports/leave-ot', [ReportController::class, 'getLeaveOTReport'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/reports/task-completion', [ReportController::class, 'getTaskCompletionReport'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/reports/bean-usage', [ReportController::class, 'getBeanUsageReport'])->middleware('perm.enforce:view analytics');
-            Route::get('/admin/reports/export', [ReportController::class, 'exportReport'])->middleware('perm.enforce:view analytics');
+            Route::get('/admin/reports/attendance', [ReportController::class, 'getAttendanceReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/reports/leave-ot', [ReportController::class, 'getLeaveOTReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/reports/task-completion', [ReportController::class, 'getTaskCompletionReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/reports/bean-usage', [ReportController::class, 'getBeanUsageReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/reports/export', [ReportController::class, 'exportReport'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // System Configuration Management
-            Route::get('/admin/system/config', [SystemConfigController::class, 'index']);
-            Route::get('/admin/system/config/{key}', [SystemConfigController::class, 'show']);
-            Route::post('/admin/system/config', [SystemConfigController::class, 'update'])->middleware('perm.enforce:manage settings');
-            Route::delete('/admin/system/config/{key}', [SystemConfigController::class, 'destroy'])->middleware('perm.enforce:manage settings');
+            Route::get('/admin/system/config', [SystemConfigController::class, 'index'])->middleware('perm.enforce:manage settings,admin|super-admin');
+            Route::get('/admin/system/config/{key}', [SystemConfigController::class, 'show'])->middleware('perm.enforce:manage settings,admin|super-admin');
+            Route::post('/admin/system/config', [SystemConfigController::class, 'update'])->middleware('perm.enforce:manage settings,admin|super-admin');
+            Route::delete('/admin/system/config/{key}', [SystemConfigController::class, 'destroy'])->middleware('perm.enforce:manage settings,admin|super-admin');
 
             // Product Management
-            Route::get('/admin/products', [ProductController::class, 'adminIndex']); // uncached admin list
-            Route::post('/products', [ProductController::class, 'store'])->middleware('perm.enforce:manage products');
-            Route::put('/products/{id}', [ProductController::class, 'update'])->middleware('perm.enforce:manage products');
-            Route::delete('/products/{id}', [ProductController::class, 'destroy'])->middleware('perm.enforce:manage products');
+            Route::get('/admin/products', [ProductController::class, 'adminIndex'])->middleware('perm.enforce:manage products,admin|super-admin'); // uncached admin list
+            Route::post('/products', [ProductController::class, 'store'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::put('/products/{id}', [ProductController::class, 'update'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::delete('/products/{id}', [ProductController::class, 'destroy'])->middleware('perm.enforce:manage products,admin|super-admin');
 
             // Inventory Management (Admin alias — SPA uses canonical /workforce/inventory CRUD)
-            Route::get('/admin/inventory', [InventoryController::class, 'index']);
-            Route::get('/admin/inventory/low-stock', [InventoryController::class, 'getLowStock']);
-            Route::post('/admin/inventory', [InventoryController::class, 'store']);
-            Route::put('/admin/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
-            Route::delete('/admin/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
-            Route::post('/admin/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
-            Route::get('/admin/inventory/logs', [InventoryController::class, 'getLogs']);
+            Route::middleware('perm.enforce:manage inventory,admin|super-admin')->group(function () {
+                Route::get('/admin/inventory', [InventoryController::class, 'index']);
+                Route::get('/admin/inventory/low-stock', [InventoryController::class, 'getLowStock']);
+                Route::post('/admin/inventory', [InventoryController::class, 'store']);
+                Route::put('/admin/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
+                Route::delete('/admin/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
+                Route::post('/admin/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
+                Route::get('/admin/inventory/logs', [InventoryController::class, 'getLogs']);
+            });
 
             // Category Management
-            Route::post('/categories', [CategoryController::class, 'store'])->middleware('perm.enforce:manage products');
-            Route::put('/categories/{id}', [CategoryController::class, 'update'])->middleware('perm.enforce:manage products');
-            Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->middleware('perm.enforce:manage products');
+            Route::post('/categories', [CategoryController::class, 'store'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::put('/categories/{id}', [CategoryController::class, 'update'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->middleware('perm.enforce:manage products,admin|super-admin');
 
             // Announcement Management
-            Route::get('/admin/announcements', [AnnouncementController::class, 'adminIndex']);
-            Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('perm.enforce:manage settings');
-            Route::put('/announcements/{id}', [AnnouncementController::class, 'update'])->middleware('perm.enforce:manage settings');
-            Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy'])->middleware('perm.enforce:manage settings');
+            Route::middleware('perm.enforce:manage announcements,admin|super-admin')->group(function () {
+                Route::get('/admin/announcements', [AnnouncementController::class, 'adminIndex']);
+                Route::post('/announcements', [AnnouncementController::class, 'store']);
+                Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+                Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+            });
 
-            // Contact Management (View submissions)
-            Route::get('/contacts', [ContactController::class, 'index']);
-            Route::get('/contacts/{id}', [ContactController::class, 'show']);
-            Route::put('/contacts/{id}', [ContactController::class, 'update']);
-            Route::delete('/contacts/{id}', [ContactController::class, 'destroy']);
+            // Contact Management (Inbox)
+            Route::middleware('perm.enforce:manage inbox,admin|super-admin')->group(function () {
+                Route::get('/contacts', [ContactController::class, 'index']);
+                Route::get('/contacts/{id}', [ContactController::class, 'show']);
+                Route::put('/contacts/{id}', [ContactController::class, 'update']);
+                Route::delete('/contacts/{id}', [ContactController::class, 'destroy']);
+            });
 
-            // Inquiry Management (View submissions)
-            Route::get('/inquiries', [InquiryController::class, 'index']);
-            Route::get('/inquiries/{id}', [InquiryController::class, 'show']);
-            Route::put('/inquiries/{id}', [InquiryController::class, 'update']);
-            Route::delete('/inquiries/{id}', [InquiryController::class, 'destroy']);
+            // Inquiry Management (Inbox)
+            Route::middleware('perm.enforce:manage inbox,admin|super-admin')->group(function () {
+                Route::get('/inquiries', [InquiryController::class, 'index']);
+                Route::get('/inquiries/{id}', [InquiryController::class, 'show']);
+                Route::put('/inquiries/{id}', [InquiryController::class, 'update']);
+                Route::delete('/inquiries/{id}', [InquiryController::class, 'destroy']);
+            });
 
             // Admin Coffee Bean Management
-            Route::post('/admin/coffee-beans', [CoffeeBeanController::class, 'store'])->middleware('perm.enforce:manage products');
-            Route::put('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'update'])->middleware('perm.enforce:manage products');
-            Route::delete('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'destroy'])->middleware('perm.enforce:manage products');
+            Route::post('/admin/coffee-beans', [CoffeeBeanController::class, 'store'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::put('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'update'])->middleware('perm.enforce:manage products,admin|super-admin');
+            Route::delete('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'destroy'])->middleware('perm.enforce:manage products,admin|super-admin');
 
             // Settings — Company Timeline (individual CRUD)
-            Route::get('/admin/company-timeline', [PublicController::class, 'getCompanyTimeline']);
-            Route::post('/admin/company-timeline', [PublicController::class, 'createTimelineEntry'])->middleware('perm.enforce:manage settings');
-            Route::put('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry'])->middleware('perm.enforce:manage settings');
-            Route::delete('/admin/company-timeline/{id}', [PublicController::class, 'deleteTimelineEntry'])->middleware('perm.enforce:manage settings');
+            Route::middleware('perm.enforce:manage settings,admin|super-admin')->group(function () {
+                Route::get('/admin/company-timeline', [PublicController::class, 'getCompanyTimeline']);
+                Route::post('/admin/company-timeline', [PublicController::class, 'createTimelineEntry']);
+                Route::put('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
+                Route::delete('/admin/company-timeline/{id}', [PublicController::class, 'deleteTimelineEntry']);
+            });
 
             // Settings — Team Members (individual CRUD)
-            Route::get('/admin/team-members', [PublicController::class, 'getTeamMembers']);
-            Route::post('/admin/team-members', [PublicController::class, 'createTeamMember'])->middleware('perm.enforce:manage settings');
-            Route::put('/admin/team-members/{id}', [PublicController::class, 'updateTeamMember'])->middleware('perm.enforce:manage settings');
-            Route::delete('/admin/team-members/{id}', [PublicController::class, 'deleteTeamMember'])->middleware('perm.enforce:manage settings');
+            Route::middleware('perm.enforce:manage settings,admin|super-admin')->group(function () {
+                Route::get('/admin/team-members', [PublicController::class, 'getTeamMembers']);
+                Route::post('/admin/team-members', [PublicController::class, 'createTeamMember']);
+                Route::put('/admin/team-members/{id}', [PublicController::class, 'updateTeamMember']);
+                Route::delete('/admin/team-members/{id}', [PublicController::class, 'deleteTeamMember']);
+            });
 
-            // Detailed Health Checks & Metrics (admin/super-admin only)
-            Route::get('/health/database', [HealthCheckController::class, 'check'])->name('health.database');
-            Route::get('/health/cache', [HealthCheckController::class, 'check'])->name('health.cache');
-            Route::get('/health/storage', [HealthCheckController::class, 'check'])->name('health.storage');
-            Route::get('/metrics', [\App\Http\Controllers\Api\V1\MetricsController::class, 'index']);
+            // Detailed Health Checks & Metrics (settings permission / admin fallback)
+            Route::middleware('perm.enforce:manage settings,admin|super-admin')->group(function () {
+                Route::get('/health/database', [HealthCheckController::class, 'check'])->name('health.database');
+                Route::get('/health/cache', [HealthCheckController::class, 'check'])->name('health.cache');
+                Route::get('/health/storage', [HealthCheckController::class, 'check'])->name('health.storage');
+                Route::get('/metrics', [\App\Http\Controllers\Api\V1\MetricsController::class, 'index']);
+            });
         });
 
         // ==================================================
@@ -473,7 +488,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/customer/payments/{id}', [PaymentController::class, 'show']);
 
             // Admin payment history endpoints
-            Route::middleware('role:admin|super-admin')->group(function () {
+            Route::middleware(['role:barista|kitchen-staff|workforce-manager|admin|super-admin', 'perm.enforce:manage settings,admin|super-admin'])->group(function () {
                 Route::get('/admin/payments', [PaymentController::class, 'adminIndex']);
             });
             
@@ -512,50 +527,55 @@ Route::prefix('v1')->group(function () {
             // BARISTA PORTAL ROUTES
             // ==================================================
 
-            Route::middleware('role:barista|admin|super-admin')->prefix('barista')->group(function () {
+            Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')->prefix('barista')->group(function () {
 
-                // Barista Dashboard
-                Route::get('/dashboard', [BaristaController::class, 'getDashboard']);
+                // Barista Queue, Dashboard, Bean Stock & Checklist
+                Route::middleware('perm.enforce:use barista queue,barista|admin|super-admin')->group(function () {
+                    // Barista Dashboard
+                    Route::get('/dashboard', [BaristaController::class, 'getDashboard']);
 
-                // Order Queue Management
-                Route::get('/orders/queue', [BaristaController::class, 'getOrderQueue'])->middleware('perm.enforce:view orders');
-                Route::put('/orders/{id}/status', [BaristaController::class, 'updateOrderStatus'])->middleware('perm.enforce:manage orders');
-                Route::get('/orders/completed', [BaristaController::class, 'getCompletedOrders'])->middleware('perm.enforce:view orders');
+                    // Order Queue Management
+                    Route::get('/orders/queue', [BaristaController::class, 'getOrderQueue']);
+                    Route::put('/orders/{id}/status', [BaristaController::class, 'updateOrderStatus']);
+                    Route::get('/orders/completed', [BaristaController::class, 'getCompletedOrders']);
 
-                // Coffee Bean Management (for baristas)
-                Route::get('/beans', [BaristaController::class, 'listCoffeeBeans']);
-                Route::post('/beans', [BaristaController::class, 'addCoffeeBean']);
-                Route::put('/beans/{id}/stock', [BaristaController::class, 'updateBeanStock']);
-                Route::delete('/beans/{id}', [BaristaController::class, 'archiveCoffeeBean']);
+                    // Coffee Bean Management (for baristas)
+                    Route::get('/beans', [BaristaController::class, 'listCoffeeBeans']);
+                    Route::post('/beans', [BaristaController::class, 'addCoffeeBean']);
+                    Route::put('/beans/{id}/stock', [BaristaController::class, 'updateBeanStock']);
+                    Route::delete('/beans/{id}', [BaristaController::class, 'archiveCoffeeBean']);
 
-                // Barista Performance
-                Route::get('/performance', [BaristaController::class, 'getPerformance']);
+                    // Barista Performance
+                    Route::get('/performance', [BaristaController::class, 'getPerformance']);
 
-                // Shift Information
-                Route::get('/shift/current', [BaristaController::class, 'getCurrentShift']);
+                    // Shift Information
+                    Route::get('/shift/current', [BaristaController::class, 'getCurrentShift']);
 
-                // Today's Tasks
-                Route::get('/tasks/today', [BaristaController::class, 'getTodaysTasks']);
+                    // Today's Tasks
+                    Route::get('/tasks/today', [BaristaController::class, 'getTodaysTasks']);
 
-                // Today's Origin Management
-                Route::get('/featured-origins/today', [FeaturedOriginController::class, 'getToday']);
-                Route::get('/featured-origins/today-scheduled', [FeaturedOriginController::class, 'getTodayScheduled']);
-                Route::get('/featured-origins/by-date', [FeaturedOriginController::class, 'getByDate']);
-                Route::get('/featured-origins/available-beans', [FeaturedOriginController::class, 'getAvailableBeans']);
-                Route::get('/featured-origins', [FeaturedOriginController::class, 'index']);
-                Route::post('/featured-origins', [FeaturedOriginController::class, 'store']);
-                Route::get('/featured-origins/{id}', [FeaturedOriginController::class, 'show']);
-                Route::put('/featured-origins/{id}', [FeaturedOriginController::class, 'update']);
-                Route::delete('/featured-origins/{id}', [FeaturedOriginController::class, 'destroy']);
+                    // Inventory Checklist (read + adjust for baristas)
+                    Route::get('/inventory', [InventoryController::class, 'index']);
+                    Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
+                    Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
+                    Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
+                });
 
-                // Inventory Checklist (read + adjust for baristas)
-                Route::get('/inventory', [InventoryController::class, 'index']);
-                Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
-                Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
-                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
+                // Today's Origin Management (accessible from Barista Queue OR Catalog CRUD)
+                Route::middleware('perm.enforce:use barista queue|manage products,barista|admin|super-admin')->group(function () {
+                    Route::get('/featured-origins/today', [FeaturedOriginController::class, 'getToday']);
+                    Route::get('/featured-origins/today-scheduled', [FeaturedOriginController::class, 'getTodayScheduled']);
+                    Route::get('/featured-origins/by-date', [FeaturedOriginController::class, 'getByDate']);
+                    Route::get('/featured-origins/available-beans', [FeaturedOriginController::class, 'getAvailableBeans']);
+                    Route::get('/featured-origins', [FeaturedOriginController::class, 'index']);
+                    Route::post('/featured-origins', [FeaturedOriginController::class, 'store']);
+                    Route::get('/featured-origins/{id}', [FeaturedOriginController::class, 'show']);
+                    Route::put('/featured-origins/{id}', [FeaturedOriginController::class, 'update']);
+                    Route::delete('/featured-origins/{id}', [FeaturedOriginController::class, 'destroy']);
+                });
 
                 // POS (Point of Sale)
-                Route::prefix('pos')->middleware('perm.enforce:use pos')->group(function () {
+                Route::prefix('pos')->middleware('perm.enforce:use pos,barista|admin|super-admin')->group(function () {
                     Route::get('/products', [PosController::class, 'getProducts']);
                     Route::post('/orders', [PosController::class, 'createOrder']);
                     Route::post('/orders/hold', [PosController::class, 'holdOrder']);
@@ -573,15 +593,15 @@ Route::prefix('v1')->group(function () {
             // KITCHEN STAFF PORTAL ROUTES
             // ==================================================
 
-            Route::middleware('role:kitchen-staff|admin|super-admin')->prefix('kitchen')->group(function () {
+            Route::middleware(['role:barista|kitchen-staff|workforce-manager|admin|super-admin', 'perm.enforce:use kitchen kds,kitchen-staff|admin|super-admin'])->prefix('kitchen')->group(function () {
 
                 // Kitchen Dashboard
                 Route::get('/dashboard', [KitchenController::class, 'getDashboard']);
 
                 // Food Order Queue Management
-                Route::get('/orders/queue', [KitchenController::class, 'getOrderQueue'])->middleware('perm.enforce:view orders');
-                Route::put('/orders/{id}/status', [KitchenController::class, 'updateOrderStatus'])->middleware('perm.enforce:manage orders');
-                Route::get('/orders/completed', [KitchenController::class, 'getCompletedOrders'])->middleware('perm.enforce:view orders');
+                Route::get('/orders/queue', [KitchenController::class, 'getOrderQueue']);
+                Route::put('/orders/{id}/status', [KitchenController::class, 'updateOrderStatus']);
+                Route::get('/orders/completed', [KitchenController::class, 'getCompletedOrders']);
 
                 // Kitchen Performance
                 Route::get('/performance', [KitchenController::class, 'getPerformance']);
@@ -607,58 +627,62 @@ Route::prefix('v1')->group(function () {
         // WORKFORCE MANAGER ROUTES
         // ==================================================
 
-        Route::middleware('role:workforce-manager|admin|super-admin')->prefix('workforce')->group(function () {
+        Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')->prefix('workforce')->group(function () {
 
             // Local/testing diagnostic route
             if (app()->environment(['local', 'testing'])) {
                 Route::get('/test', function () {
                     return response()->json(['success' => true, 'message' => 'Workforce test']);
-                });
+                })->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
             }
 
             // Inventory Management (canonical manager/admin CRUD surface used by SPA)
-            Route::get('/inventory', [InventoryController::class, 'index']);
-            Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
-            Route::get('/inventory/logs', [InventoryController::class, 'getLogs']);
-            Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
-            Route::post('/inventory', [InventoryController::class, 'store'])->middleware('perm.enforce:manage employees');
-            Route::put('/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id')->middleware('perm.enforce:manage employees');
-            Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id')->middleware('perm.enforce:manage employees');
-            Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id')->middleware('perm.enforce:manage employees');
+            Route::middleware('perm.enforce:manage inventory|view employees|manage employees,workforce-manager|admin|super-admin')->group(function () {
+                Route::get('/inventory', [InventoryController::class, 'index']);
+                Route::get('/inventory/low-stock/alert', [InventoryController::class, 'getLowStock']);
+                Route::get('/inventory/logs', [InventoryController::class, 'getLogs']);
+                Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
+            });
+            Route::middleware('perm.enforce:manage inventory,workforce-manager|admin|super-admin')->group(function () {
+                Route::post('/inventory', [InventoryController::class, 'store']);
+                Route::put('/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
+                Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
+                Route::post('/inventory/{id}/adjust', [InventoryController::class, 'adjustStock'])->whereNumber('id');
+            });
 
             // Employee Management
-            Route::get('/employees/statistics', [EmployeeController::class, 'getStatistics'])->middleware('perm.enforce:view employees');
-            Route::get('/employees', [EmployeeController::class, 'index'])->middleware('perm.enforce:view employees');
-            Route::get('/employees/{id}', [EmployeeController::class, 'show'])->middleware('perm.enforce:view employees');
-            Route::put('/employees/{id}', [EmployeeController::class, 'update'])->middleware('perm.enforce:manage employees');
-            Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->middleware('perm.enforce:manage employees');
+            Route::get('/employees/statistics', [EmployeeController::class, 'getStatistics'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/employees', [EmployeeController::class, 'index'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/employees/{id}', [EmployeeController::class, 'show'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::put('/employees/{id}', [EmployeeController::class, 'update'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
 
             // Attendance Management
-            Route::get('/attendance', [AttendanceController::class, 'index'])->middleware('perm.enforce:view employees');
-            Route::post('/attendance/mark', [AttendanceController::class, 'markAttendance'])->middleware('perm.enforce:manage employees');
-            Route::get('/attendance/summary', [AttendanceController::class, 'getSummary'])->middleware('perm.enforce:view employees');
-            Route::put('/attendance/{id}', [AttendanceController::class, 'update'])->middleware('perm.enforce:manage employees');
-            Route::delete('/attendance/{id}', [AttendanceController::class, 'destroy'])->middleware('perm.enforce:manage employees');
+            Route::get('/attendance', [AttendanceController::class, 'index'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::post('/attendance/mark', [AttendanceController::class, 'markAttendance'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::get('/attendance/summary', [AttendanceController::class, 'getSummary'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::put('/attendance/{id}', [AttendanceController::class, 'update'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::delete('/attendance/{id}', [AttendanceController::class, 'destroy'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
 
             // Shift Scheduling
-            Route::get('/shifts', [ShiftController::class, 'index'])->middleware('perm.enforce:view employees');
-            Route::get('/shifts/weekly-schedule', [ShiftController::class, 'getWeeklySchedule'])->middleware('perm.enforce:view employees');
-            Route::get('/shifts/employee/{employeeId}', [ShiftController::class, 'getEmployeeShifts'])->middleware('perm.enforce:view employees');
-            Route::get('/shifts/{id}', [ShiftController::class, 'show'])->middleware('perm.enforce:view employees');
-            Route::post('/shifts', [ShiftController::class, 'store'])->middleware('perm.enforce:manage employees');
-            Route::put('/shifts/{id}', [ShiftController::class, 'update'])->middleware('perm.enforce:manage employees');
-            Route::delete('/shifts/{id}', [ShiftController::class, 'destroy'])->middleware('perm.enforce:manage employees');
+            Route::get('/shifts', [ShiftController::class, 'index'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/shifts/weekly-schedule', [ShiftController::class, 'getWeeklySchedule'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/shifts/employee/{employeeId}', [ShiftController::class, 'getEmployeeShifts'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/shifts/{id}', [ShiftController::class, 'show'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::post('/shifts', [ShiftController::class, 'store'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::put('/shifts/{id}', [ShiftController::class, 'update'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::delete('/shifts/{id}', [ShiftController::class, 'destroy'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
 
             // Task Management
-            Route::get('/tasks', [TaskController::class, 'index'])->middleware('perm.enforce:view employees');
-            Route::get('/tasks/{id}', [TaskController::class, 'show'])->middleware('perm.enforce:view employees');
-            Route::post('/tasks', [TaskController::class, 'store'])->middleware('perm.enforce:manage employees');
-            Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('perm.enforce:manage employees');
-            Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('perm.enforce:manage employees');
+            Route::get('/tasks', [TaskController::class, 'index'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::get('/tasks/{id}', [TaskController::class, 'show'])->middleware('perm.enforce:view employees|manage employees,workforce-manager|admin|super-admin');
+            Route::post('/tasks', [TaskController::class, 'store'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
+            Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin');
 
             // Performance Review Management (manager-level actions only)
             // Read access is handled in the barista-accessible workforce group below.
-            Route::middleware(['role:workforce-manager|admin|super-admin', 'perm.enforce:manage employees'])->group(function () {
+            Route::middleware('perm.enforce:manage employees,workforce-manager|admin|super-admin')->group(function () {
                 Route::post('/performance/reviews', [PerformanceReviewController::class, 'store']);
                 Route::put('/performance/reviews/{id}', [PerformanceReviewController::class, 'update']);
                 Route::delete('/performance/reviews/{id}', [PerformanceReviewController::class, 'destroy']);

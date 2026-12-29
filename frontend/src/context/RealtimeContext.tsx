@@ -3,7 +3,7 @@ import { AlertTriangle, Bell, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
-import { MANAGER_ROLES, hasAnyRole } from '@/lib/auth';
+import { MANAGER_ROLES, canAccessFeature } from '@/lib/auth';
 import { createEchoClient, isReverbConfigured } from '@/lib/realtime';
 import { playChime } from '@/lib/utils';
 
@@ -133,7 +133,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       });
 
       // Barista queue channel
-      if (hasAnyRole(user, ['barista', 'admin', 'super-admin'])) {
+      if (canAccessFeature(user, ['use barista queue'], ['barista', 'admin', 'super-admin'])) {
         echo
           .private('barista-orders')
           .listen('.order.created', (e: { order_number?: string }) => {
@@ -147,7 +147,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
 
       // Kitchen queue channel
-      if (hasAnyRole(user, ['kitchen-staff', 'admin', 'super-admin'])) {
+      if (canAccessFeature(user, ['use kitchen kds'], ['kitchen-staff', 'admin', 'super-admin'])) {
         echo
           .private('kitchen-orders')
           .listen('.order.created', () => {
@@ -160,7 +160,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
 
       // Manager / Admin inventory alerts
-      if (hasAnyRole(user, MANAGER_ROLES)) {
+      if (canAccessFeature(user, ['manage inventory', 'view employees', 'manage employees'], MANAGER_ROLES)) {
         echo.private('inventory-alerts').listen('.inventory.low-stock', (e: { item_name?: string; current_stock?: number }) => {
           void queryClient.invalidateQueries({ queryKey: ['manage', 'inventory'] });
           pushToast(

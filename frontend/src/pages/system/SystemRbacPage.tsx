@@ -20,30 +20,80 @@ const ROLE_LABELS: Record<string, string> = {
 
 const GROUP_ORDER = [
   'Staff Operations',
-  'Admin Console',
   'Workforce Manager',
+  'Admin Console',
   'Custom Permissions',
 ] as const;
 
 const PERMISSION_FALLBACKS: Record<string, { label: string; group: string; description: string }> = {
+  // Staff Operations
   'use pos': {
     group: 'Staff Operations',
     label: 'POS — Register & Loyalty Scanner',
     description: 'Take walk-in sales, hold/resume, void, view POS summary, and scan/claim Loyalty QR',
   },
-  'view orders': {
+  'use barista queue': {
     group: 'Staff Operations',
-    label: 'Orders, Barista & Kitchen — View',
-    description: 'View Orders, Barista Queue, and Kitchen KDS',
+    label: 'Barista Queue',
+    description: 'Prepare drinks, view barista dashboard, manage bean stock, and checklist',
+  },
+  'use kitchen kds': {
+    group: 'Staff Operations',
+    label: 'Kitchen KDS',
+    description: 'Prepare food orders, view kitchen dashboard, and checklist',
+  },
+
+  // Workforce Manager
+  'view employees': {
+    group: 'Workforce Manager',
+    label: 'Overview, Shifts & Team — View',
+    description: 'View Overview, Team & Approvals, Attendance, Shift Scheduler, and Tasks',
+  },
+  'manage employees': {
+    group: 'Workforce Manager',
+    label: 'Overview, Shifts & Team — Manage',
+    description: 'Schedule shifts, mark attendance, assign tasks, approve leaves, and submit reviews',
+  },
+  'manage inventory': {
+    group: 'Workforce Manager',
+    label: 'Inventory',
+    description: 'View, add, edit, delete, and adjust stock items and view stock logs',
+  },
+
+  // Admin Console
+  'view analytics': {
+    group: 'Admin Console',
+    label: 'Analytics & Reports (CSV)',
+    description: 'View Analytics dashboard, KPIs, and export Operational Reports',
+  },
+  'view orders': {
+    group: 'Admin Console',
+    label: 'Orders (Admin) — View',
+    description: 'View full order history and details in the Admin Console',
   },
   'manage orders': {
-    group: 'Staff Operations',
-    label: 'Orders, Barista & Kitchen — Update Status',
-    description: 'Advance, complete, or cancel orders across queues',
+    group: 'Admin Console',
+    label: 'Orders (Admin) — Update Status',
+    description: 'Advance, complete, or cancel orders in the Admin Console',
+  },
+  'view customers': {
+    group: 'Admin Console',
+    label: 'Users — View',
+    description: 'View Users & Roles directory and account statistics',
+  },
+  'manage customers': {
+    group: 'Admin Console',
+    label: 'Users — Manage Accounts & Roles',
+    description: 'Create/edit accounts, assign roles, and deactivate/reactivate users',
+  },
+  'manage inbox': {
+    group: 'Admin Console',
+    label: 'Inbox (Contacts & Inquiries)',
+    description: 'View, reply, update, and delete customer contact messages and inquiries',
   },
   'view products': {
     group: 'Admin Console',
-    label: 'Catalog CRUD — View',
+    label: 'Catalog — View',
     description: 'View Menu items, categories, and coffee beans',
   },
   'manage products': {
@@ -51,35 +101,15 @@ const PERMISSION_FALLBACKS: Record<string, { label: string; group: string; descr
     label: 'Catalog CRUD — Edit & Upload',
     description: "Add, edit, or delete products, categories, beans, and Today's Origin",
   },
-  'view customers': {
+  'manage announcements': {
     group: 'Admin Console',
-    label: 'Users — View',
-    description: 'View Users & Roles directory and account stats',
-  },
-  'manage customers': {
-    group: 'Admin Console',
-    label: 'Users — Manage Accounts & Roles',
-    description: 'Create/edit accounts, assign roles, deactivate/reactivate users',
-  },
-  'view analytics': {
-    group: 'Admin Console',
-    label: 'Analytics & Reports (CSV)',
-    description: 'View Analytics dashboard and export Operational Reports',
+    label: 'Announcements',
+    description: 'Create, edit, publish, and delete news, promos, and event posts',
   },
   'manage settings': {
     group: 'Admin Console',
-    label: 'Settings, Announcements & Inbox',
-    description: 'Edit System Settings, post Announcements, and reply to Customer Inbox',
-  },
-  'view employees': {
-    group: 'Workforce Manager',
-    label: 'Team, Shifts & Inventory — View',
-    description: 'View Team & Approvals, Attendance, Shift Scheduler, Tasks, and Inventory',
-  },
-  'manage employees': {
-    group: 'Workforce Manager',
-    label: 'Team, Shifts & Inventory — Manage',
-    description: 'Schedule shifts, mark attendance, assign tasks, approve leaves, and adjust Inventory',
+    label: 'System Settings',
+    description: 'Edit business hours, site config, timeline, team members, and payment logs',
   },
 };
 

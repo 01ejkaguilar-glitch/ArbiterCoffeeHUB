@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { assetUrl } from '@/lib/api';
-import { MANAGER_ROLES, STAFF_ROLES, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
+import { STAFF_ROLES, canAccessManagement, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 
@@ -54,7 +54,7 @@ export function AccountLayout() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
-            {hasAnyRole(user, MANAGER_ROLES) && (
+            {canAccessManagement(user) && (
               <Link
                 to={defaultManagePath(user)}
                 className="inline-flex h-8 items-center gap-1 rounded-full bg-brand-black px-3 text-[11px] font-semibold text-white transition-colors hover:bg-ink-700 sm:h-9 sm:px-3.5 sm:text-xs"

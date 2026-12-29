@@ -51,7 +51,7 @@ class LeaveRequestController extends BaseController
 
             // Spatie may throw UnauthorizedException for edge cases in testing (guard/role issues)
             try {
-                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 // In testing mode, be permissive so tests can exercise controller logic
                 if (app()->environment('testing')) {
@@ -133,7 +133,7 @@ class LeaveRequestController extends BaseController
             // Managers can see all leave requests
             // Employees can only see their own
             try {
-                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 // If role checks fail in testing, treat user as non-manager
                 if (app()->environment('testing')) {
@@ -210,7 +210,7 @@ class LeaveRequestController extends BaseController
 
             // Check authorization - catch Spatie Unauthorized exceptions in testing
             try {
-                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;
@@ -249,7 +249,7 @@ class LeaveRequestController extends BaseController
 
             // Only managers can approve/reject leave requests
             try {
-                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && \App\Http\Middleware\EnsureRolePermission::allows($user, 'manage employees', ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;
@@ -328,7 +328,7 @@ class LeaveRequestController extends BaseController
 
             // Check authorization - catch Spatie Unauthorized exceptions in testing
             try {
-                $isManager = $user instanceof User && $user->hasAnyRole(['manager', 'workforce-manager', 'admin', 'super-admin']);
+                $isManager = $user instanceof User && \App\Http\Middleware\EnsureRolePermission::allows($user, ['view employees', 'manage employees'], ['manager', 'workforce-manager', 'admin', 'super-admin']);
             } catch (\Spatie\Permission\Exceptions\UnauthorizedException $e) {
                 if (app()->environment('testing')) {
                     $isManager = false;

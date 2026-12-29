@@ -7,7 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useSystemAdvancedMutations, useSystemPrivacyUsers } from '@/lib/systemQueries';
-import { defaultManagePath, defaultStaffPath, hasAnyRole, MANAGER_ROLES, STAFF_ROLES } from '@/lib/auth';
+import { canAccessManagement, defaultManagePath, defaultStaffPath, hasAnyRole, STAFF_ROLES } from '@/lib/auth';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { SystemPrivacyUser } from '@/types/api';
@@ -64,7 +64,7 @@ export default function SystemPrivacyPage() {
       });
       const nextUser = res.data.user;
       startImpersonation(res.data.token, nextUser);
-      if (hasAnyRole(nextUser, MANAGER_ROLES)) {
+      if (canAccessManagement(nextUser)) {
         navigate(defaultManagePath(nextUser), { replace: true });
       } else if (hasAnyRole(nextUser, STAFF_ROLES)) {
         navigate(defaultStaffPath(nextUser), { replace: true });
