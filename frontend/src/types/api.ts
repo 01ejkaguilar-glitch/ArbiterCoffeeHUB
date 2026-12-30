@@ -748,6 +748,7 @@ export interface PublicPlatformStatus {
     google_oauth_enabled: boolean;
     loyalty_auto_stamp_enabled: boolean;
     public_registration_enabled: boolean;
+    coffee_belt_3d_globe_enabled?: boolean;
   };
 }
 

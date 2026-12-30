@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Compass,
   Globe2,
+  Layers,
   MapPin,
   Mountain,
   Pause,
@@ -17,6 +18,7 @@ import {
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Badge, SmartImage } from '@/components/ui/primitives';
 import { assetUrl } from '@/lib/api';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import {
   ARBITER_SHOP_COORDS,
   mapBeansToGlobe,
@@ -27,6 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { CoffeeBean } from '@/types/api';
 
+const CoffeeBeltMapCanvas = lazy(() => import('./CoffeeBeltMapCanvas'));
 const CoffeeBeltGlobeCanvas = lazy(() => import('./CoffeeBeltGlobeCanvas'));
 
 export interface CoffeeBeltExplorerProps {
@@ -95,13 +98,15 @@ function GlobeFallback({
   );
 }
 
-function GlobeShimmer() {
+function GlobeShimmer({ is3d = false }: { is3d?: boolean }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-emerald-200/80">
-      <div className="relative flex size-28 items-center justify-center rounded-full border border-emerald-400/25 bg-[radial-gradient(circle_at_35%_35%,rgba(52,211,153,0.32),rgba(4,15,10,0.9))]">
-        <Globe2 className="size-10 animate-pulse text-emerald-300" aria-hidden />
+      <div className="relative flex size-24 items-center justify-center rounded-full border border-emerald-400/25 bg-[radial-gradient(circle_at_35%_35%,rgba(52,211,153,0.32),rgba(4,15,10,0.9))]">
+        <Globe2 className="size-9 animate-pulse text-emerald-300" aria-hidden />
       </div>
-      <span className="text-xs font-medium tracking-wide text-white/65">Loading 3D Coffee Belt…</span>
+      <span className="text-xs font-medium tracking-wide text-white/65">
+        {is3d ? 'Loading 3D Coffee Belt…' : 'Loading Coffee Belt Map…'}
+      </span>
     </div>
   );
 }
@@ -115,28 +120,35 @@ export function CoffeeBeltExplorer({
   onOpenBeanDetails,
   className,
 }: CoffeeBeltExplorerProps) {
+  const { data: platformStatus } = usePublicPlatformStatus();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const [shouldLoadGlobe, setShouldLoadGlobe] = useState(mode === 'full');
+  const [shouldLoadMap, setShouldLoadMap] = useState(mode === 'full');
   const [webglFailed, setWebglFailed] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
-  const [zoom, setZoom] = useState(mode === 'teaser' ? 1.04 : 1.0);
+  const [tilt25d, setTilt25d] = useState(true);
+  const [zoom, setZoom] = useState(1.0);
   const [selectedBeanId, setSelectedBeanId] = useState<number | null>(null);
   const [focusTarget, setFocusTarget] = useState<GeoCoord | null>(null);
   const [focusSeq, setFocusSeq] = useState(0);
 
-  // Lazy-mount Three.js only when scrolled near the viewport (keeps HomePage LCP super fast)
+  // System Admin controls whether Option 1 (Three.js 3D WebGL globe) is active.
+  // Defaults to false so Option 3 (2.5D animated SVG map) is served with zero WebGL/Three.js download.
+  const use3dGlobe = Boolean(platformStatus?.switches?.coffee_belt_3d_globe_enabled) && !webglFailed;
+  const globeFallbackActive = Boolean(platformStatus?.switches?.coffee_belt_3d_globe_enabled) && webglFailed;
+
+  // Lazy-mount map/globe only when scrolled near the viewport (keeps HomePage LCP super fast)
   useEffect(() => {
-    if (shouldLoadGlobe) return;
+    if (shouldLoadMap) return;
     const node = wrapperRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
-      setShouldLoadGlobe(true);
+      setShouldLoadMap(true);
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setShouldLoadGlobe(true);
+          setShouldLoadMap(true);
           observer.disconnect();
         }
       },
@@ -144,7 +156,7 @@ export function CoffeeBeltExplorer({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [shouldLoadGlobe]);
+  }, [shouldLoadMap]);
 
   const mappedOrigins = useMemo(
     () => mapBeansToGlobe(beans, { visibleIds: visibleBeanIds, todayIds: todayBeanIds }),
@@ -315,51 +327,79 @@ export function CoffeeBeltExplorer({
           </div>
 
           <div className="lg:col-span-7">
-            <div className="relative h-[290px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#05120c]/70 sm:h-[360px] lg:h-[400px]">
-              {webglFailed ? (
+            <div className="relative h-72.5 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#05120c]/70 sm:h-90 lg:h-100">
+              {globeFallbackActive ? (
                 <GlobeFallback
                   origins={mappedOrigins}
                   selectedId={selectedBeanId}
                   onSelect={handleSelectOrigin}
                 />
-              ) : shouldLoadGlobe ? (
-                <Suspense fallback={<GlobeShimmer />}>
-                  <CoffeeBeltGlobeCanvas
-                    origins={mappedOrigins}
-                    selectedBeanId={selectedBeanId}
-                    focusTarget={focusTarget}
-                    focusSeq={focusSeq}
-                    autoRotate={autoRotate}
-                    zoom={zoom}
-                    onSelectBean={handleSelectOrigin}
-                    onUserInteract={() => setAutoRotate(false)}
-                    onUnavailable={handleUnavailable}
-                  />
+              ) : shouldLoadMap ? (
+                <Suspense fallback={<GlobeShimmer is3d={use3dGlobe} />}>
+                  {use3dGlobe ? (
+                    <CoffeeBeltGlobeCanvas
+                      origins={mappedOrigins}
+                      selectedBeanId={selectedBeanId}
+                      focusTarget={focusTarget}
+                      focusSeq={focusSeq}
+                      autoRotate={autoRotate}
+                      zoom={zoom}
+                      onSelectBean={handleSelectOrigin}
+                      onUserInteract={() => setAutoRotate(false)}
+                      onUnavailable={handleUnavailable}
+                    />
+                  ) : (
+                    <CoffeeBeltMapCanvas
+                      origins={mappedOrigins}
+                      selectedBeanId={selectedBeanId}
+                      focusTarget={focusTarget}
+                      focusSeq={focusSeq}
+                      tilt25d={tilt25d}
+                      zoom={zoom}
+                      onSelectBean={handleSelectOrigin}
+                    />
+                  )}
                 </Suspense>
               ) : (
-                <GlobeShimmer />
+                <GlobeShimmer is3d={use3dGlobe} />
               )}
 
-              {!webglFailed && (
+              {!globeFallbackActive && (
                 <>
                   <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-full border border-white/10 bg-brand-black/75 px-2.5 py-1 text-[10px] font-medium text-white/75 backdrop-blur-md">
                     <Compass className="size-3 text-emerald-400" aria-hidden />
-                    Drag to spin · Tap pins
+                    {use3dGlobe ? 'Drag to spin · Tap pins' : 'Tap any pin · Live routes'}
                   </div>
 
                   <div className="absolute right-3 bottom-3 flex items-center gap-1 rounded-full border border-white/10 bg-brand-black/75 p-1 backdrop-blur-md">
-                    <button
-                      type="button"
-                      onClick={() => setAutoRotate((v) => !v)}
-                      aria-label={autoRotate ? 'Pause rotation' : 'Resume rotation'}
-                      className="flex size-7 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white"
-                    >
-                      {autoRotate ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                    </button>
+                    {use3dGlobe ? (
+                      <button
+                        type="button"
+                        onClick={() => setAutoRotate((v) => !v)}
+                        aria-label={autoRotate ? 'Pause rotation' : 'Resume rotation'}
+                        className="flex size-7 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white"
+                      >
+                        {autoRotate ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setTilt25d((v) => !v)}
+                        aria-label={tilt25d ? 'Switch to flat map view' : 'Switch to 2.5D tilted view'}
+                        title={tilt25d ? 'Flat view' : '2.5D view'}
+                        className={cn(
+                          'flex h-7 items-center gap-1 rounded-full px-2 text-[10px] font-semibold transition-colors',
+                          tilt25d ? 'bg-emerald-500/25 text-emerald-200' : 'text-white/80 hover:bg-white/15',
+                        )}
+                      >
+                        <Layers className="size-3" />
+                        {tilt25d ? '2.5D' : 'Flat'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleResetView}
-                      aria-label="Reset globe view"
+                      aria-label="Reset map view"
                       className="flex size-7 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white"
                     >
                       <RotateCcw className="size-3.5" />
@@ -391,7 +431,7 @@ export function CoffeeBeltExplorer({
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300 sm:text-[11px]">
             <Globe2 className="size-3.5" aria-hidden />
-            3D Coffee Belt · 23.5°N – 23.5°S
+            {use3dGlobe ? '3D Coffee Belt' : '2.5D Coffee Belt'} · 23.5°N – 23.5°S
           </span>
 
           <div className="hidden items-center gap-3 text-[11px] text-white/65 md:flex">
@@ -408,20 +448,37 @@ export function CoffeeBeltExplorer({
         </div>
 
         <div className="flex items-center gap-1">
-          {!webglFailed && (
+          {!globeFallbackActive && (
             <>
+              {use3dGlobe ? (
+                <button
+                  type="button"
+                  onClick={() => setAutoRotate((v) => !v)}
+                  aria-label={autoRotate ? 'Pause auto-rotate' : 'Resume auto-rotate'}
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 text-[11px] font-semibold text-white/85 hover:bg-white/15"
+                >
+                  {autoRotate ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                  <span className="hidden sm:inline">{autoRotate ? 'Pause' : 'Spin'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setTilt25d((v) => !v)}
+                  aria-label={tilt25d ? 'Switch to flat map view' : 'Switch to 2.5D tilted view'}
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-colors',
+                    tilt25d
+                      ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/15 bg-white/5 text-white/85 hover:bg-white/15',
+                  )}
+                >
+                  <Layers className="size-3.5" />
+                  <span className="hidden sm:inline">{tilt25d ? '2.5D' : 'Flat'}</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setAutoRotate((v) => !v)}
-                aria-label={autoRotate ? 'Pause auto-rotate' : 'Resume auto-rotate'}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 text-[11px] font-semibold text-white/85 hover:bg-white/15"
-              >
-                {autoRotate ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                <span className="hidden sm:inline">{autoRotate ? 'Pause' : 'Spin'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
+                onClick={() => setZoom((z) => Math.max(use3dGlobe ? 0.75 : 1.0, Number((z - 0.25).toFixed(2))))}
                 aria-label="Zoom out"
                 className="flex size-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/15"
               >
@@ -429,7 +486,7 @@ export function CoffeeBeltExplorer({
               </button>
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
+                onClick={() => setZoom((z) => Math.min(use3dGlobe ? 1.55 : 2.5, Number((z + 0.25).toFixed(2))))}
                 aria-label="Zoom in"
                 className="flex size-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/15"
               >
@@ -438,7 +495,7 @@ export function CoffeeBeltExplorer({
               <button
                 type="button"
                 onClick={handleResetView}
-                aria-label="Reset globe view to Bongabong, Mindoro"
+                aria-label="Reset map view to Bongabong, Mindoro"
                 className="flex size-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/15"
               >
                 <RotateCcw className="size-3.5" />
@@ -456,10 +513,10 @@ export function CoffeeBeltExplorer({
         </div>
       </div>
 
-      {/* Interactive 3D Stage + Inspector Panel */}
+      {/* Interactive Map / Globe Stage + Inspector Panel */}
       <div className={cn('grid lg:grid-cols-12', !mobileExpanded && 'hidden lg:grid')}>
-        <div className="relative h-[340px] w-full bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.16),rgba(5,16,11,0.95)_70%)] sm:h-[420px] lg:col-span-7 lg:h-[480px]">
-          {webglFailed ? (
+        <div className="relative h-85 w-full bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.16),rgba(5,16,11,0.95)_70%)] sm:h-105 lg:col-span-7 lg:h-120">
+          {globeFallbackActive ? (
             <div className="h-full p-4">
               <GlobeFallback
                 origins={mappedOrigins}
@@ -467,28 +524,40 @@ export function CoffeeBeltExplorer({
                 onSelect={handleSelectOrigin}
               />
             </div>
-          ) : shouldLoadGlobe ? (
-            <Suspense fallback={<GlobeShimmer />}>
-              <CoffeeBeltGlobeCanvas
-                origins={mappedOrigins}
-                selectedBeanId={selectedBeanId}
-                focusTarget={focusTarget}
-                focusSeq={focusSeq}
-                autoRotate={autoRotate}
-                zoom={zoom}
-                onSelectBean={handleSelectOrigin}
-                onUserInteract={() => setAutoRotate(false)}
-                onUnavailable={handleUnavailable}
-              />
+          ) : shouldLoadMap ? (
+            <Suspense fallback={<GlobeShimmer is3d={use3dGlobe} />}>
+              {use3dGlobe ? (
+                <CoffeeBeltGlobeCanvas
+                  origins={mappedOrigins}
+                  selectedBeanId={selectedBeanId}
+                  focusTarget={focusTarget}
+                  focusSeq={focusSeq}
+                  autoRotate={autoRotate}
+                  zoom={zoom}
+                  onSelectBean={handleSelectOrigin}
+                  onUserInteract={() => setAutoRotate(false)}
+                  onUnavailable={handleUnavailable}
+                />
+              ) : (
+                <CoffeeBeltMapCanvas
+                  origins={mappedOrigins}
+                  selectedBeanId={selectedBeanId}
+                  focusTarget={focusTarget}
+                  focusSeq={focusSeq}
+                  tilt25d={tilt25d}
+                  zoom={zoom}
+                  onSelectBean={handleSelectOrigin}
+                />
+              )}
             </Suspense>
           ) : (
-            <GlobeShimmer />
+            <GlobeShimmer is3d={use3dGlobe} />
           )}
 
-          {!webglFailed && (
+          {!globeFallbackActive && (
             <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-full border border-white/10 bg-brand-black/75 px-3 py-1 text-[10px] font-medium text-white/75 backdrop-blur-md sm:text-[11px]">
               <Compass className="size-3.5 text-emerald-400" aria-hidden />
-              Drag to orbit · Taller pins = higher elevation
+              {use3dGlobe ? 'Drag to orbit · Taller pins = higher elevation' : 'Tap any pin · Taller pins = higher elevation'}
             </div>
           )}
         </div>

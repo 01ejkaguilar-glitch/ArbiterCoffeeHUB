@@ -62,6 +62,13 @@ class PlatformStatusService
             'description' => 'Allow new visitors to create customer accounts.',
             'default_conditions' => null,
         ],
+        'coffee_belt_3d_globe_enabled' => [
+            'label' => '3D Coffee Belt Globe (WebGL)',
+            'category' => 'experience',
+            'default_enabled' => false,
+            'description' => 'Enable the interactive Three.js 3D WebGL globe on Home & Our Beans. When paused, visitors see the lightweight 2.5D animated SVG Coffee Belt map.',
+            'default_conditions' => null,
+        ],
     ];
 
     /**
@@ -146,6 +153,7 @@ class PlatformStatusService
                 'google_oauth_enabled' => (bool) ($flags->get('google_oauth_enabled')['enabled'] ?? true),
                 'loyalty_auto_stamp_enabled' => (bool) ($flags->get('loyalty_auto_stamp_enabled')['enabled'] ?? true),
                 'public_registration_enabled' => (bool) ($flags->get('public_registration_enabled')['enabled'] ?? true),
+                'coffee_belt_3d_globe_enabled' => (bool) ($flags->get('coffee_belt_3d_globe_enabled')['enabled'] ?? false),
             ],
         ];
     }

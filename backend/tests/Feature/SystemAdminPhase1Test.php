@@ -265,6 +265,36 @@ class SystemAdminPhase1Test extends TestCase
             ->assertStatus(404);
     }
 
+    public function test_coffee_belt_3d_globe_flag_defaults_disabled_and_toggles_live(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super-admin');
+
+        // Default is disabled (Option 3 2.5D animated SVG map is active)
+        $this->getJson('/api/v1/system/status')
+            ->assertOk()
+            ->assertJsonPath('data.switches.coffee_belt_3d_globe_enabled', false);
+
+        // Enable Option 1 3D WebGL globe via System Admin controls
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/coffee_belt_3d_globe_enabled', ['enabled' => true])
+            ->assertOk()
+            ->assertJsonPath('data.enabled', true);
+
+        $this->getJson('/api/v1/system/status')
+            ->assertOk()
+            ->assertJsonPath('data.switches.coffee_belt_3d_globe_enabled', true);
+
+        // Disable again
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/coffee_belt_3d_globe_enabled', ['enabled' => false])
+            ->assertOk();
+
+        $this->getJson('/api/v1/system/status')
+            ->assertOk()
+            ->assertJsonPath('data.switches.coffee_belt_3d_globe_enabled', false);
+    }
+
     public function test_last_active_super_admin_cannot_be_demoted_or_deactivated(): void
     {
         $onlySuper = User::factory()->create();
