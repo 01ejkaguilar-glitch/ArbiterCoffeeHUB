@@ -37,6 +37,21 @@ export function useCustomerProfile() {
   });
 }
 
+export function useSaveTastePreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tasteProfile: Record<string, unknown>) =>
+      putData<{ taste_preferences: Record<string, unknown>; updated_at?: string }>(
+        '/customer/taste-preferences',
+        { taste_profile: tasteProfile },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'profile'] });
+      void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+    },
+  });
+}
+
 export function useAddresses() {
   const { isAuthenticated } = useAuth();
   return useQuery({

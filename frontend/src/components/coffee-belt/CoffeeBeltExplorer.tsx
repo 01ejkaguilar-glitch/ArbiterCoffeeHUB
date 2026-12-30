@@ -34,6 +34,7 @@ const CoffeeBeltGlobeCanvas = lazy(() => import('./CoffeeBeltGlobeCanvas'));
 
 export interface CoffeeBeltExplorerProps {
   mode: 'full' | 'teaser';
+  layout?: 'default' | 'compact-panel';
   beans: CoffeeBean[];
   visibleBeanIds?: Set<number>;
   todayBeanIds?: Set<number>;
@@ -113,6 +114,7 @@ function GlobeShimmer({ is3d = false }: { is3d?: boolean }) {
 
 export function CoffeeBeltExplorer({
   mode,
+  layout = 'default',
   beans,
   visibleBeanIds,
   todayBeanIds,
@@ -414,12 +416,13 @@ export function CoffeeBeltExplorer({
   // FULL interactive explorer mode (/beans)
   const selectedNotes = splitNotes(selectedOrigin?.bean.tasting_notes);
   const selectedImage = assetUrl(selectedOrigin?.bean.image_url);
+  const isCompactPanel = layout === 'compact-panel';
 
   return (
     <div
       ref={wrapperRef}
       className={cn(
-        'overflow-hidden rounded-3xl border border-ink-100 bg-white text-brand-black shadow-soft',
+        'flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white text-brand-black shadow-soft',
         className,
       )}
     >
@@ -511,8 +514,20 @@ export function CoffeeBeltExplorer({
       </div>
 
       {/* Interactive Map / Globe Stage + Inspector Panel */}
-      <div className={cn('grid lg:grid-cols-12', !mobileExpanded && 'hidden lg:grid')}>
-        <div className="relative h-85 w-full bg-linear-to-b from-[#f3f9f5] via-[#ebf5ef] to-[#f6faf7] sm:h-105 lg:col-span-7 lg:h-120">
+      <div
+        className={cn(
+          isCompactPanel ? 'flex flex-1 flex-col' : 'grid lg:grid-cols-12',
+          !mobileExpanded && (isCompactPanel ? 'hidden lg:flex' : 'hidden lg:grid'),
+        )}
+      >
+        <div
+          className={cn(
+            'relative w-full bg-linear-to-b from-[#f3f9f5] via-[#ebf5ef] to-[#f6faf7]',
+            isCompactPanel
+              ? 'h-72 flex-1 sm:h-85 lg:min-h-95'
+              : 'h-85 sm:h-105 lg:col-span-7 lg:h-120',
+          )}
+        >
           {globeFallbackActive ? (
             <div className="h-full p-4">
               <GlobeFallback
@@ -559,8 +574,15 @@ export function CoffeeBeltExplorer({
           )}
         </div>
 
-        {/* Right Origin Inspector */}
-        <aside className="flex flex-col justify-between gap-4 border-t border-ink-100 bg-ink-50/70 p-4 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l">
+        {/* Right / Bottom Origin Inspector */}
+        <aside
+          className={cn(
+            'flex flex-col justify-between border-t border-ink-100 bg-ink-50/70',
+            isCompactPanel
+              ? 'gap-3 p-3.5 sm:p-4'
+              : 'gap-4 p-4 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l',
+          )}
+        >
           {selectedOrigin ? (
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-3">

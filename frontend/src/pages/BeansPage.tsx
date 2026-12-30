@@ -8,8 +8,18 @@ import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
+import { FlavorWheelExplorer } from '@/components/flavor-wheel/FlavorWheelExplorer';
+import { FlavorWheelSvg } from '@/components/flavor-wheel/FlavorWheelSvg';
+import { HowToTasteGuide } from '@/components/flavor-wheel/HowToTasteGuide';
 import { WHAT_IS_SPECIALTY_COFFEE } from '@/data/brandStory';
 import { assetUrl } from '@/lib/api';
+import {
+  analyzeBeanFlavors,
+  beanMatchesFlavorSelection,
+  getFlavorFamily,
+  getFlavorSubfamily,
+  type FlavorSelection,
+} from '@/lib/flavorWheel';
 import { useCoffeeBeans, useTodayFeaturedOrigins } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import type { CoffeeBean } from '@/types/api';
@@ -19,6 +29,7 @@ export default function BeansPage() {
   const { data: todayData } = useTodayFeaturedOrigins();
   const [search, setSearch] = useState('');
   const [origin, setOrigin] = useState<string>('all');
+  const [flavorFilter, setFlavorFilter] = useState<FlavorSelection | null>(null);
   const [selectedBean, setSelectedBean] = useState<CoffeeBean | null>(null);
 
   const todayBeanIds = useMemo(() => {
@@ -29,12 +40,8 @@ export default function BeansPage() {
     return ids;
   }, [todayData]);
 
-  const selectedNotes = useMemo(
-    () =>
-      (selectedBean?.tasting_notes ?? '')
-        .split(/[,;•]/)
-        .map((n) => n.trim())
-        .filter(Boolean),
+  const selectedAnalysis = useMemo(
+    () => analyzeBeanFlavors(selectedBean?.tasting_notes),
     [selectedBean],
   );
 
@@ -48,7 +55,7 @@ export default function BeansPage() {
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [beans]);
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return beans.filter((b) => {
       if (origin !== 'all' && b.origin_country !== origin) return false;
@@ -59,7 +66,21 @@ export default function BeansPage() {
     });
   }, [beans, origin, search]);
 
+  const filtered = useMemo(
+    () => baseFiltered.filter((b) => beanMatchesFlavorSelection(b, flavorFilter)),
+    [baseFiltered, flavorFilter],
+  );
+
   const visibleBeanIds = useMemo(() => new Set(filtered.map((b) => b.id)), [filtered]);
+
+  const activeFlavorLabel = useMemo(() => {
+    if (!flavorFilter) return null;
+    if (flavorFilter.descriptor) return flavorFilter.descriptor;
+    if (flavorFilter.subfamilyId) {
+      return getFlavorSubfamily(flavorFilter.subfamilyId)?.subfamily.label ?? null;
+    }
+    return getFlavorFamily(flavorFilter.familyId)?.label ?? null;
+  }, [flavorFilter]);
 
   return (
     <>
@@ -193,15 +214,56 @@ export default function BeansPage() {
           </div>
 
           {!isLoading && beans.length > 0 && (
-            <CoffeeBeltExplorer
-              mode="full"
-              beans={beans}
-              visibleBeanIds={visibleBeanIds}
-              todayBeanIds={todayBeanIds}
-              activeRegionFilter={origin}
-              onOpenBeanDetails={setSelectedBean}
-              className="mb-5 sm:mb-8"
-            />
+            <>
+              <div className="mb-4 grid gap-4 sm:mb-6 lg:grid-cols-12 lg:items-stretch">
+                <CoffeeBeltExplorer
+                  mode="full"
+                  layout="compact-panel"
+                  beans={beans}
+                  visibleBeanIds={visibleBeanIds}
+                  todayBeanIds={todayBeanIds}
+                  activeRegionFilter={origin}
+                  onOpenBeanDetails={setSelectedBean}
+                  className="lg:col-span-7"
+                />
+                <FlavorWheelExplorer
+                  beans={baseFiltered}
+                  activeSelection={flavorFilter}
+                  onSelect={setFlavorFilter}
+                  onOpenBeanDetails={setSelectedBean}
+                  className="lg:col-span-5"
+                />
+              </div>
+
+              <HowToTasteGuide className="mb-5 sm:mb-8" />
+            </>
+          )}
+
+          {flavorFilter && activeFlavorLabel && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50/75 px-3.5 py-2 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-2 font-medium text-brand-black">
+                <span
+                  className="size-2.5 rounded-full"
+                  style={{
+                    backgroundColor:
+                      (flavorFilter.subfamilyId &&
+                        getFlavorSubfamily(flavorFilter.subfamilyId)?.subfamily.color) ||
+                      getFlavorFamily(flavorFilter.familyId)?.color ||
+                      '#006837',
+                  }}
+                  aria-hidden
+                />
+                Filtered by flavor: <strong>{activeFlavorLabel}</strong>
+                <span className="text-ink-500 tabular-nums">({filtered.length})</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setFlavorFilter(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+              >
+                <X className="size-3.5" aria-hidden /> Clear flavor
+              </button>
+            </div>
           )}
 
           {isLoading ? (
@@ -227,6 +289,7 @@ export default function BeansPage() {
                   onClick={() => {
                     setSearch('');
                     setOrigin('all');
+                    setFlavorFilter(null);
                   }}
                 >
                   Reset filters
@@ -342,17 +405,40 @@ export default function BeansPage() {
               </dl>
             </div>
 
-            {selectedNotes.length > 0 && (
-              <div>
-                <p className="mb-2 text-xs font-semibold tracking-wide text-ink-500 uppercase">
-                  Tasting Notes
+            {selectedAnalysis.notes.length > 0 && (
+              <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-3.5">
+                <p className="mb-2.5 text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                  Flavor Wheel Profile
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedNotes.map((n) => (
-                    <Badge key={n} tone="green">
-                      {n}
-                    </Badge>
-                  ))}
+                <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+                  <FlavorWheelSvg
+                    mode="highlight"
+                    interactive={false}
+                    showAllFamilies={selectedAnalysis.hasExtendedFamily}
+                    highlightedFamilies={selectedAnalysis.familyIds}
+                    highlightedSubfamilies={selectedAnalysis.subfamilyIds}
+                    sizeClassName="w-40 shrink-0 sm:w-44"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-1.5 sm:justify-start">
+                    {selectedAnalysis.notes.map((n, idx) => {
+                      const fam = n.familyId ? getFlavorFamily(n.familyId) : undefined;
+                      return (
+                        <span
+                          key={`${n.rawNote}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-2.5 py-1 text-xs font-semibold text-brand-black"
+                        >
+                          {fam && (
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: fam.color }}
+                              aria-hidden
+                            />
+                          )}
+                          {n.rawNote}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

@@ -8,9 +8,11 @@ import {
   Mail,
   Save,
   ShieldCheck,
+  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { TasteProfileSection } from '@/components/flavor-wheel/TasteProfileSection';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/primitives';
@@ -20,7 +22,7 @@ import { api, assetUrl, errorMessage, putData, validationErrors } from '@/lib/ap
 import { PASSWORD_REGEX } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
-type TabId = 'details' | 'security';
+type TabId = 'details' | 'taste' | 'security';
 
 export default function ProfilePage() {
   const { refreshUser } = useAuth();
@@ -211,6 +213,7 @@ export default function ProfilePage() {
             {(
               [
                 { id: 'details', label: 'Details', Icon: UserIcon },
+                { id: 'taste', label: 'Taste Profile', Icon: Sparkles },
                 { id: 'security', label: 'Security', Icon: ShieldCheck },
               ] as const
             ).map(({ id, label, Icon }) => (
@@ -219,19 +222,21 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => setTab(id)}
                 className={cn(
-                  'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm',
+                  'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
                   tab === id ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
                 )}
               >
-                <Icon className="size-3.5" aria-hidden />
-                {label}
+                <Icon className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{label}</span>
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {tab === 'details' ? (
+      {tab === 'taste' ? (
+        <TasteProfileSection initialPrefs={profile?.taste_preferences} />
+      ) : tab === 'details' ? (
         <form onSubmit={handleSaveProfile} className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6">
           <div>
             <h3 className="font-display text-lg font-bold sm:text-xl">Personal Information</h3>

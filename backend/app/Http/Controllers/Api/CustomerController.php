@@ -159,6 +159,10 @@ class CustomerController extends BaseController
                 );
             }
 
+            if (isset($validated['taste_preferences'])) {
+                app(\App\Services\RecommendationService::class)->clearCustomerRecommendationCache($user->id);
+            }
+
             $user->refresh();
             $profile = $user->customerProfile;
 
@@ -221,13 +225,26 @@ public function getTastePreferences()
             /** @var User $user */
             $user = Auth::user();
             $validated = $request->validated();
+
+            $existing = [];
+            if ($profile = $user->customerProfile) {
+                $existing = $profile->taste_preferences ?? [];
+                if (is_string($existing)) {
+                    $existing = json_decode($existing, true) ?? [];
+                }
+            }
+
+            $merged = array_merge(is_array($existing) ? $existing : [], $validated['taste_profile']);
+
             $user->customerProfile()->updateOrCreate(
                 ['user_id' => $user->id],
-                ['taste_preferences' => $validated['taste_profile']]
+                ['taste_preferences' => $merged]
             );
 
+            app(\App\Services\RecommendationService::class)->clearCustomerRecommendationCache($user->id);
+
             return $this->sendResponse([
-                'taste_preferences' => $request->validated('taste_profile'),
+                'taste_preferences' => $merged,
                 'updated_at' => now(),
             ], 'Taste preferences updated successfully');
         } catch (\Illuminate\Validation\ValidationException $e) {

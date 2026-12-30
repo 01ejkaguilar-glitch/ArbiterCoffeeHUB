@@ -19,6 +19,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { BaristaSensoryReference } from '@/components/flavor-wheel/BaristaSensoryReference';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
@@ -704,6 +705,8 @@ export default function EmployeeSelfServicePage() {
               ))}
             </div>
           </div>
+
+          <BaristaSensoryReference />
 
           <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-5">
             <button

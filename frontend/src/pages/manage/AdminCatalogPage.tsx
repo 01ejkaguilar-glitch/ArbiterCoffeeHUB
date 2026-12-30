@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/FeaturedOriginModal';
+import { TastingNotePicker } from '@/components/flavor-wheel/TastingNotePicker';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -1570,10 +1571,15 @@ export default function AdminCatalogPage() {
                   placeholder="Malty Chocolate, Nutty, Sweet Cocoa, Cereal."
                   value={beanForm.tasting_notes}
                   onChange={(e) => setBeanForm((b) => ({ ...b, tasting_notes: e.target.value }))}
-                  className="min-h-[56px] px-3 py-2 text-sm"
+                  className="min-h-14 px-3 py-2 text-sm"
                 />
               )}
             </Field>
+
+            <TastingNotePicker
+              value={beanForm.tasting_notes}
+              onChange={(next) => setBeanForm((b) => ({ ...b, tasting_notes: next }))}
+            />
 
             <div className="grid grid-cols-12 gap-2.5 sm:items-end">
               <div className="col-span-7 sm:col-span-8">

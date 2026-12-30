@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Briefcase, CheckCircle2, Coffee, GraduationCap, Mail, MapPin, Send, Sparkles, Truck, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
+import { TrainingSensoryPreview } from '@/components/flavor-wheel/TrainingSensoryPreview';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { BARISTA_CAREER } from '@/data/brandStory';
@@ -478,7 +479,14 @@ export default function InquiriesPage() {
                 ))}
               </div>
 
-              {tab === 'training' ? <BaristaTrainingForm /> : <ArbiterExpressForm />}
+              {tab === 'training' ? (
+                <>
+                  <TrainingSensoryPreview />
+                  <BaristaTrainingForm />
+                </>
+              ) : (
+                <ArbiterExpressForm />
+              )}
             </>
           )}
         </div>
