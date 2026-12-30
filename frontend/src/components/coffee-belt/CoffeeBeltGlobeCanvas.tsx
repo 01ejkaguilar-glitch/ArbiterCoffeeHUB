@@ -118,13 +118,11 @@ function buildEarthTexture(): THREE.CanvasTexture {
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
 
-  // Deep dark-emerald ocean background
+  // Light botanical ocean background
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
-  oceanGrad.addColorStop(0, '#040c08');
-  oceanGrad.addColorStop(0.32, '#071610');
-  oceanGrad.addColorStop(0.5, '#0a2017');
-  oceanGrad.addColorStop(0.68, '#071610');
-  oceanGrad.addColorStop(1, '#040c08');
+  oceanGrad.addColorStop(0, '#f4faf6');
+  oceanGrad.addColorStop(0.5, '#e6f2eb');
+  oceanGrad.addColorStop(1, '#f4faf6');
   ctx.fillStyle = oceanGrad;
   ctx.fillRect(0, 0, width, height);
 
@@ -132,14 +130,14 @@ function buildEarthTexture(): THREE.CanvasTexture {
   const [, beltTop] = projectToTexture(0, COFFEE_BELT_LAT, width, height);
   const [, beltBottom] = projectToTexture(0, -COFFEE_BELT_LAT, width, height);
   const beltGrad = ctx.createLinearGradient(0, beltTop, 0, beltBottom);
-  beltGrad.addColorStop(0, 'rgba(16, 185, 129, 0.04)');
-  beltGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.14)');
-  beltGrad.addColorStop(1, 'rgba(16, 185, 129, 0.04)');
+  beltGrad.addColorStop(0, 'rgba(0, 146, 69, 0.04)');
+  beltGrad.addColorStop(0.5, 'rgba(0, 146, 69, 0.12)');
+  beltGrad.addColorStop(1, 'rgba(0, 146, 69, 0.04)');
   ctx.fillStyle = beltGrad;
   ctx.fillRect(0, beltTop, width, beltBottom - beltTop);
 
   // Subtle lat/lng graticule lines
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
+  ctx.strokeStyle = 'rgba(0, 104, 55, 0.09)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let lng = -180; lng <= 180; lng += 30) {
@@ -159,9 +157,9 @@ function buildEarthTexture(): THREE.CanvasTexture {
 
   // Base continents outside the Coffee Belt
   traceLandFeatures(ctx, land, width, height);
-  ctx.fillStyle = '#122c21';
+  ctx.fillStyle = '#cfe1d6';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(74, 148, 114, 0.42)';
+  ctx.strokeStyle = '#aac7b6';
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
@@ -172,12 +170,12 @@ function buildEarthTexture(): THREE.CanvasTexture {
   ctx.clip();
   traceLandFeatures(ctx, land, width, height);
   const landBeltGrad = ctx.createLinearGradient(0, beltTop, 0, beltBottom);
-  landBeltGrad.addColorStop(0, '#185437');
-  landBeltGrad.addColorStop(0.5, '#216e47');
-  landBeltGrad.addColorStop(1, '#185437');
+  landBeltGrad.addColorStop(0, '#0b7a44');
+  landBeltGrad.addColorStop(0.5, '#006837');
+  landBeltGrad.addColorStop(1, '#0b7a44');
   ctx.fillStyle = landBeltGrad;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(110, 231, 183, 0.65)';
+  ctx.strokeStyle = '#004d28';
   ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.restore();
@@ -185,7 +183,7 @@ function buildEarthTexture(): THREE.CanvasTexture {
   // Crisp Tropic of Cancer & Capricorn dashed lines
   ctx.save();
   ctx.setLineDash([10, 8]);
-  ctx.strokeStyle = 'rgba(110, 231, 183, 0.55)';
+  ctx.strokeStyle = 'rgba(0, 104, 55, 0.5)';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(0, beltTop);
@@ -197,7 +195,7 @@ function buildEarthTexture(): THREE.CanvasTexture {
   // Equator subtle line
   const [, eqY] = projectToTexture(0, 0, width, height);
   ctx.setLineDash([5, 9]);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+  ctx.strokeStyle = 'rgba(180, 83, 9, 0.4)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(0, eqY);
@@ -338,33 +336,18 @@ export default function CoffeeBeltGlobeCanvas({
     const baseCamZ = 3.05;
     camera.position.set(0, 0, baseCamZ / Math.max(0.6, zoomRef.current));
 
-    // Lighting tailored for Arbiter dark-emerald palette
-    const ambient = new THREE.AmbientLight(0xd1fae5, 1.35);
+    // Soft lighting tailored for Arbiter light theme
+    const ambient = new THREE.AmbientLight(0xffffff, 2.0);
     scene.add(ambient);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
     keyLight.position.set(4, 3, 5);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x34d399, 0.9);
+    const rimLight = new THREE.DirectionalLight(0x009245, 0.55);
     rimLight.position.set(-4, -2, -4);
     scene.add(rimLight);
 
-    // Subtle distant starfield
-    const starPositions = new Float32Array(220 * 3);
-    for (let i = 0; i < 220; i++) {
-      const r = 7 + (i % 7) * 0.7;
-      const theta = ((i * 73.13) % 360) * (Math.PI / 180);
-      const phi = Math.acos(1 - 2 * (((i * 0.6180339) % 1)));
-      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = r * Math.cos(phi);
-      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xa7f3d0, size: 0.032, transparent: true, opacity: 0.45 });
-    scene.add(new THREE.Points(starGeo, starMat));
-
-    // Outer Fresnel atmospheric glow
-    const atmoGeo = new THREE.SphereGeometry(1.13, 48, 32);
+    // Subtle soft atmospheric halo (light theme friendly)
+    const atmoGeo = new THREE.SphereGeometry(1.07, 48, 32);
     const atmoMat = new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vNormal;
@@ -376,11 +359,10 @@ export default function CoffeeBeltGlobeCanvas({
       fragmentShader: `
         varying vec3 vNormal;
         void main() {
-          float intensity = pow(0.68 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
-          gl_FragColor = vec4(0.06, 0.72, 0.50, 0.9) * clamp(intensity, 0.0, 1.0);
+          float intensity = pow(0.62 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.8);
+          gl_FragColor = vec4(0.0, 0.57, 0.27, 0.22 * clamp(intensity, 0.0, 1.0));
         }
       `,
-      blending: THREE.AdditiveBlending,
       side: THREE.BackSide,
       transparent: true,
       depthWrite: false,
@@ -401,8 +383,8 @@ export default function CoffeeBeltGlobeCanvas({
     const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 64, 48);
     const earthMat = new THREE.MeshPhongMaterial({
       map: earthTexture,
-      specular: new THREE.Color(0x0b3a26),
-      shininess: 14,
+      specular: new THREE.Color(0xcfe8da),
+      shininess: 8,
     });
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
     spinGroup.add(earthMesh);
@@ -418,17 +400,17 @@ export default function CoffeeBeltGlobeCanvas({
       ((COFFEE_BELT_LAT * 2) * Math.PI) / 180,
     );
     const beltBandMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
+      color: 0x009245,
       transparent: true,
-      opacity: 0.09,
+      opacity: 0.05,
       depthWrite: false,
     });
     spinGroup.add(new THREE.Mesh(beltBandGeo, beltBandMat));
 
     // Thin 3D Tropic & Equator reference rings
-    spinGroup.add(buildLatitudeRing(COFFEE_BELT_LAT, GLOBE_RADIUS + 0.008, 0x6ee7b7, 0.42));
-    spinGroup.add(buildLatitudeRing(-COFFEE_BELT_LAT, GLOBE_RADIUS + 0.008, 0x6ee7b7, 0.42));
-    spinGroup.add(buildLatitudeRing(0, GLOBE_RADIUS + 0.008, 0xfbbf24, 0.25));
+    spinGroup.add(buildLatitudeRing(COFFEE_BELT_LAT, GLOBE_RADIUS + 0.008, 0x006837, 0.4));
+    spinGroup.add(buildLatitudeRing(-COFFEE_BELT_LAT, GLOBE_RADIUS + 0.008, 0x006837, 0.4));
+    spinGroup.add(buildLatitudeRing(0, GLOBE_RADIUS + 0.008, 0xb45309, 0.3));
 
     // Dynamic pins / shop beacon / arcs container
     const dynamicLayer = new THREE.Group();
@@ -447,7 +429,7 @@ export default function CoffeeBeltGlobeCanvas({
 
       const shopStem = new THREE.Mesh(
         new THREE.CylinderGeometry(0.006, 0.01, 0.13, 10),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }),
+        new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.92 }),
       );
       shopStem.position.copy(shopNormal.clone().multiplyScalar(GLOBE_RADIUS + 0.065));
       orientAlongNormal(shopStem, shopNormal);
@@ -455,14 +437,14 @@ export default function CoffeeBeltGlobeCanvas({
 
       const shopHead = new THREE.Mesh(
         new THREE.SphereGeometry(0.028, 16, 16),
-        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        new THREE.MeshBasicMaterial({ color: 0x1a1a1a }),
       );
       shopHead.position.copy(shopNormal.clone().multiplyScalar(GLOBE_RADIUS + 0.135));
       dynamicLayer.add(shopHead);
 
       const shopRing = new THREE.Mesh(
         new THREE.RingGeometry(0.022, 0.036, 28),
-        new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+        new THREE.MeshBasicMaterial({ color: 0x009245, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
       );
       shopRing.position.copy(shopPos);
       shopRing.lookAt(shopNormal.clone().multiplyScalar(3));
@@ -489,14 +471,14 @@ export default function CoffeeBeltGlobeCanvas({
 
         const stemHeight = item.pinHeight * (isSelected ? 1.18 : 1);
         const color = isSelected
-          ? 0xffffff
+          ? 0x1a1a1a
           : isToday
-            ? 0xfbbf24
+            ? 0xd97706
             : item.isVisible
-              ? 0x34d399
-              : 0x334155;
+              ? 0x009245
+              : 0x94a3b8;
 
-        const stemOpacity = isSelected ? 0.95 : item.isVisible || isToday ? 0.8 : 0.25;
+        const stemOpacity = isSelected ? 0.95 : item.isVisible || isToday ? 0.85 : 0.35;
         const stem = new THREE.Mesh(
           new THREE.CylinderGeometry(0.004, 0.006, stemHeight, 8),
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: stemOpacity }),
@@ -508,7 +490,7 @@ export default function CoffeeBeltGlobeCanvas({
         const headRadius = isSelected ? 0.028 : isToday ? 0.023 : item.isVisible ? 0.017 : 0.011;
         const head = new THREE.Mesh(
           new THREE.SphereGeometry(headRadius, 14, 14),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: item.isVisible || isToday || isSelected ? 1 : 0.35 }),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: item.isVisible || isToday || isSelected ? 1 : 0.45 }),
         );
         const headPos = normal.clone().multiplyScalar(GLOBE_RADIUS + stemHeight);
         head.position.copy(headPos);
@@ -518,7 +500,7 @@ export default function CoffeeBeltGlobeCanvas({
           const halo = new THREE.Mesh(
             new THREE.RingGeometry(0.018, 0.03, 24),
             new THREE.MeshBasicMaterial({
-              color: isSelected ? 0xa7f3d0 : 0xfbbf24,
+              color: isSelected ? 0x009245 : 0xf59e0b,
               side: THREE.DoubleSide,
               transparent: true,
               opacity: 0.85,
@@ -561,19 +543,19 @@ export default function CoffeeBeltGlobeCanvas({
       activeArcOrigins.slice(0, 4).forEach((origin, idx) => {
         const isSelected = selectedBeanId !== null && origin.bean.id === selectedBeanId;
         const curve = createGreatCircleCurve(origin.lat, origin.lng, ARBITER_SHOP_COORDS.lat, ARBITER_SHOP_COORDS.lng);
-        const arcColor = isSelected ? 0xa7f3d0 : origin.isServingToday ? 0xfbbf24 : 0x34d399;
+        const arcColor = isSelected ? 0x006837 : origin.isServingToday ? 0xd97706 : 0x009245;
 
         const tubeGeo = new THREE.TubeGeometry(curve, 48, isSelected ? 0.0065 : 0.0045, 8, false);
         const tubeMat = new THREE.MeshBasicMaterial({
           color: arcColor,
           transparent: true,
-          opacity: isSelected ? 0.85 : 0.52,
+          opacity: isSelected ? 0.85 : 0.55,
         });
         dynamicLayer.add(new THREE.Mesh(tubeGeo, tubeMat));
 
         const bead = new THREE.Mesh(
           new THREE.SphereGeometry(isSelected ? 0.018 : 0.013, 10, 10),
-          new THREE.MeshBasicMaterial({ color: 0xffffff }),
+          new THREE.MeshBasicMaterial({ color: arcColor }),
         );
         dynamicLayer.add(bead);
         arcEntriesRef.current.push({
@@ -799,8 +781,6 @@ export default function CoffeeBeltGlobeCanvas({
       beltBandMat.dispose();
       atmoGeo.dispose();
       atmoMat.dispose();
-      starGeo.dispose();
-      starMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -812,7 +792,7 @@ export default function CoffeeBeltGlobeCanvas({
     <div ref={containerRef} className="relative h-full w-full select-none">
       {tooltip && (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-white/15 bg-brand-black/95 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-md"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-ink-200 bg-white/95 px-2.5 py-1.5 text-left shadow-lift backdrop-blur-md"
           style={{
             left: Math.max(88, Math.min((containerRef.current?.clientWidth ?? 300) - 88, tooltip.x)),
             top: Math.max(52, tooltip.y - 14),
@@ -822,15 +802,15 @@ export default function CoffeeBeltGlobeCanvas({
             <span
               className={
                 tooltip.isShop
-                  ? 'size-1.5 rounded-full bg-white'
+                  ? 'size-1.5 rounded-full bg-brand-black'
                   : tooltip.isToday
-                    ? 'size-1.5 rounded-full bg-amber-400'
-                    : 'size-1.5 rounded-full bg-emerald-400'
+                    ? 'size-1.5 rounded-full bg-amber-500'
+                    : 'size-1.5 rounded-full bg-brand-green'
               }
             />
-            <p className="whitespace-nowrap text-xs font-bold text-white">{tooltip.name}</p>
+            <p className="whitespace-nowrap text-xs font-bold text-brand-black">{tooltip.name}</p>
           </div>
-          <p className="whitespace-nowrap text-[10px] text-white/70">
+          <p className="whitespace-nowrap text-[10px] text-ink-600">
             {tooltip.location}
             {tooltip.elevation ? ` · ${tooltip.elevation}` : ''}
           </p>

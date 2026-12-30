@@ -251,16 +251,16 @@ export default function CoffeeBeltMapCanvas({
       onPointerUp={handleStagePointerUp}
       onPointerLeave={handleStagePointerLeave}
       className={cn(
-        'relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.16),rgba(5,16,11,0.96)_72%)] select-none',
+        'relative flex h-full w-full items-center justify-center overflow-hidden bg-linear-to-b from-[#f3f9f5] via-[#ebf5ef] to-[#f6faf7] select-none',
         zoom > 1.05 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
       )}
       style={{ touchAction: 'pan-y' }}
     >
-      {/* Subtle tilted ground glow under the 2.5D plane */}
+      {/* Subtle tilted ground shadow under the 2.5D plane */}
       {tilt25d && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-10 bottom-6 h-16 rounded-full bg-emerald-500/20 blur-3xl"
+          className="pointer-events-none absolute inset-x-10 bottom-6 h-16 rounded-full bg-brand-green-dark/12 blur-3xl"
         />
       )}
 
@@ -280,36 +280,32 @@ export default function CoffeeBeltMapCanvas({
         >
           <defs>
             <linearGradient id="cb-ocean-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#050e0a" />
-              <stop offset="50%" stopColor="#0a2117" />
-              <stop offset="100%" stopColor="#040c08" />
+              <stop offset="0%" stopColor="#f4faf6" />
+              <stop offset="50%" stopColor="#e8f3ec" />
+              <stop offset="100%" stopColor="#f4faf6" />
             </linearGradient>
             <linearGradient id="cb-belt-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(16,185,129,0.06)" />
-              <stop offset="50%" stopColor="rgba(16,185,129,0.22)" />
-              <stop offset="100%" stopColor="rgba(16,185,129,0.06)" />
+              <stop offset="0%" stopColor="rgba(0,146,69,0.04)" />
+              <stop offset="50%" stopColor="rgba(0,146,69,0.11)" />
+              <stop offset="100%" stopColor="rgba(0,146,69,0.04)" />
             </linearGradient>
             <linearGradient id="cb-land-belt" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#185437" />
-              <stop offset="50%" stopColor="#22734a" />
-              <stop offset="100%" stopColor="#185437" />
+              <stop offset="0%" stopColor="#0b7a44" />
+              <stop offset="50%" stopColor="#006837" />
+              <stop offset="100%" stopColor="#0b7a44" />
             </linearGradient>
             <clipPath id="cb-belt-clip">
               <rect x={0} y={beltTopY} width={SVG_W} height={beltBottomY - beltTopY} />
             </clipPath>
             <filter id="cb-glow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="2.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
+              <feDropShadow dx="0" dy="1" stdDeviation="1.5" floodColor="#006837" floodOpacity="0.35" />
             </filter>
           </defs>
 
-          {/* Deep ocean backdrop */}
+          {/* Light botanical ocean backdrop */}
           <rect x={0} y={0} width={SVG_W} height={SVG_H} fill="url(#cb-ocean-grad)" />
 
-          {/* Coffee Belt glowing corridor */}
+          {/* Coffee Belt corridor wash */}
           <rect
             x={0}
             y={beltTopY}
@@ -319,7 +315,7 @@ export default function CoffeeBeltMapCanvas({
           />
 
           {/* Subtle graticule grid */}
-          <g stroke="rgba(52,211,153,0.08)" strokeWidth="0.7">
+          <g stroke="rgba(0,104,55,0.08)" strokeWidth="0.7">
             {Array.from({ length: 13 }).map((_, idx) => {
               const lng = -180 + idx * 30;
               const [x] = project(0, lng);
@@ -332,15 +328,15 @@ export default function CoffeeBeltMapCanvas({
           </g>
 
           {/* Base continents outside the Coffee Belt */}
-          <path d={landPath} fill="#10251c" stroke="rgba(74,148,114,0.34)" strokeWidth="0.75" />
+          <path d={landPath} fill="#d5e5db" stroke="#b4cfbf" strokeWidth="0.75" />
 
           {/* Highlighted specialty-coffee continents inside 23.5°N – 23.5°S */}
           <path
             d={landPath}
             clipPath="url(#cb-belt-clip)"
             fill="url(#cb-land-belt)"
-            stroke="rgba(110,231,183,0.72)"
-            strokeWidth="0.9"
+            stroke="#004d28"
+            strokeWidth="0.85"
           />
 
           {/* Tropic of Cancer, Equator, Tropic of Capricorn lines + labels */}
@@ -350,7 +346,7 @@ export default function CoffeeBeltMapCanvas({
               y1={beltTopY}
               x2={SVG_W}
               y2={beltTopY}
-              stroke="rgba(110,231,183,0.6)"
+              stroke="rgba(0,104,55,0.45)"
               strokeWidth="1.1"
               strokeDasharray="6 5"
             />
@@ -359,7 +355,7 @@ export default function CoffeeBeltMapCanvas({
               y1={beltBottomY}
               x2={SVG_W}
               y2={beltBottomY}
-              stroke="rgba(110,231,183,0.6)"
+              stroke="rgba(0,104,55,0.45)"
               strokeWidth="1.1"
               strokeDasharray="6 5"
             />
@@ -368,17 +364,17 @@ export default function CoffeeBeltMapCanvas({
               y1={equatorY}
               x2={SVG_W}
               y2={equatorY}
-              stroke="rgba(251,191,36,0.36)"
+              stroke="rgba(180,83,9,0.35)"
               strokeWidth="0.9"
               strokeDasharray="3 6"
             />
-            <text x={14} y={beltTopY - 5} fill="rgba(167,243,208,0.82)" fontSize="9" fontWeight="700" letterSpacing="1.2">
+            <text x={14} y={beltTopY - 5} fill="#006837" fontSize="9" fontWeight="700" letterSpacing="1.2">
               23.5°N · TROPIC OF CANCER
             </text>
-            <text x={14} y={equatorY - 4} fill="rgba(253,230,138,0.68)" fontSize="8" fontWeight="600" letterSpacing="1.2">
+            <text x={14} y={equatorY - 4} fill="#b45309" fontSize="8" fontWeight="700" letterSpacing="1.2">
               0° · EQUATOR
             </text>
-            <text x={14} y={beltBottomY + 12} fill="rgba(167,243,208,0.82)" fontSize="9" fontWeight="700" letterSpacing="1.2">
+            <text x={14} y={beltBottomY + 12} fill="#006837" fontSize="9" fontWeight="700" letterSpacing="1.2">
               23.5°S · TROPIC OF CAPRICORN
             </text>
           </g>
@@ -386,19 +382,20 @@ export default function CoffeeBeltMapCanvas({
           {/* Animated Trade Arcs (Origin -> Bongabong, Oriental Mindoro) */}
           <g fill="none">
             {activeArcs.map(({ origin, d, isSelected, duration }) => {
-              const strokeColor = isSelected ? '#a7f3d0' : origin.isServingToday ? '#fbbf24' : '#34d399';
+              const strokeColor = isSelected ? '#006837' : origin.isServingToday ? '#d97706' : '#009245';
+              const beadFill = isSelected ? '#006837' : origin.isServingToday ? '#f59e0b' : '#009245';
               return (
                 <g key={`arc-${origin.bean.id}`}>
                   <path
                     d={d}
                     stroke={strokeColor}
                     strokeWidth={isSelected ? 2.1 : 1.4}
-                    strokeOpacity={isSelected ? 0.55 : 0.32}
+                    strokeOpacity={isSelected ? 0.35 : 0.25}
                   />
                   <motion.path
                     d={d}
                     stroke={strokeColor}
-                    strokeWidth={isSelected ? 2.2 : 1.5}
+                    strokeWidth={isSelected ? 2.2 : 1.6}
                     strokeLinecap="round"
                     strokeDasharray="6 10"
                     initial={{ strokeDashoffset: 0 }}
@@ -410,7 +407,7 @@ export default function CoffeeBeltMapCanvas({
                     }
                   />
                   {!prefersReducedMotion && (
-                    <circle r={isSelected ? 3.5 : 2.6} fill="#ffffff" filter="url(#cb-glow)">
+                    <circle r={isSelected ? 3.8 : 3.0} fill={beadFill} stroke="#ffffff" strokeWidth="1.2" filter="url(#cb-glow)">
                       <animateMotion dur={`${duration}s`} repeatCount="indefinite" path={d} />
                     </circle>
                   )}
@@ -440,23 +437,25 @@ export default function CoffeeBeltMapCanvas({
               <motion.circle
                 r={7}
                 fill="none"
-                stroke="#34d399"
-                strokeWidth="1.6"
+                stroke="#009245"
+                strokeWidth="1.8"
                 initial={{ scale: 0.7, opacity: 0.9 }}
                 animate={{ scale: 2.3, opacity: 0 }}
                 transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
               />
             )}
-            <line x1={0} y1={0} x2={0} y2={-18} stroke="#ffffff" strokeWidth="1.8" strokeOpacity="0.95" />
-            <circle cx={0} cy={0} r={3.6} fill="#10b981" stroke="#ffffff" strokeWidth="1" />
-            <circle cx={0} cy={-18} r={4.8} fill="#ffffff" filter="url(#cb-glow)" />
+            <line x1={0} y1={0} x2={0} y2={-18} stroke="#1a1a1a" strokeWidth="1.8" strokeOpacity="0.9" />
+            <circle cx={0} cy={0} r={3.6} fill="#009245" stroke="#ffffff" strokeWidth="1.1" />
+            <circle cx={0} cy={-18} r={4.8} fill="#1a1a1a" stroke="#ffffff" strokeWidth="1.5" filter="url(#cb-glow)" />
             <text
               x={8}
               y={-15}
-              fill="#ecfdf5"
+              fill="#1a1a1a"
+              stroke="#ffffff"
+              strokeWidth="3"
+              paintOrder="stroke"
               fontSize="9.5"
               fontWeight="700"
-              style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}
             >
               Arbiter · Mindoro
             </text>
@@ -470,13 +469,14 @@ export default function CoffeeBeltMapCanvas({
               const isToday = item.isServingToday;
               const stem = elevationToStemPx(item.elevationMeters) * (isSelected ? 1.2 : 1);
               const color = isSelected
-                ? '#ffffff'
+                ? '#1a1a1a'
                 : isToday
-                  ? '#fbbf24'
+                  ? '#d97706'
                   : item.isVisible
-                    ? '#34d399'
-                    : '#475569';
-              const opacity = isSelected || isToday || item.isVisible ? 1 : 0.3;
+                    ? '#009245'
+                    : '#94a3b8';
+              const ringColor = isSelected ? '#009245' : '#f59e0b';
+              const opacity = isSelected || isToday || item.isVisible ? 1 : 0.42;
 
               return (
                 <g
@@ -506,8 +506,8 @@ export default function CoffeeBeltMapCanvas({
                     <motion.circle
                       r={5.5}
                       fill="none"
-                      stroke={isSelected ? '#a7f3d0' : '#fbbf24'}
-                      strokeWidth="1.4"
+                      stroke={ringColor}
+                      strokeWidth="1.6"
                       initial={{ scale: 0.7, opacity: 0.9 }}
                       animate={{ scale: isSelected ? 2.6 : 2.1, opacity: 0 }}
                       transition={{
@@ -522,16 +522,16 @@ export default function CoffeeBeltMapCanvas({
                   <circle cx={0} cy={0} r={2.2} fill={color} fillOpacity="0.65" />
 
                   {/* Vertical stem scaled by elevation */}
-                  <line x1={0} y1={0} x2={0} y2={-stem} stroke={color} strokeWidth={isSelected ? 2 : 1.3} strokeOpacity="0.85" />
+                  <line x1={0} y1={0} x2={0} y2={-stem} stroke={color} strokeWidth={isSelected ? 2.1 : 1.4} strokeOpacity="0.88" />
 
                   {/* Pin head */}
                   <circle
                     cx={0}
                     cy={-stem}
-                    r={isSelected ? 5.2 : isToday ? 4.4 : item.isVisible ? 3.4 : 2.5}
+                    r={isSelected ? 5.4 : isToday ? 4.6 : item.isVisible ? 3.6 : 2.6}
                     fill={color}
-                    stroke="#04120b"
-                    strokeWidth="0.9"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
                     filter={isSelected || isToday ? 'url(#cb-glow)' : undefined}
                   />
 
@@ -547,7 +547,7 @@ export default function CoffeeBeltMapCanvas({
       {/* Floating 2D Tooltip */}
       {tooltip && (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-white/15 bg-brand-black/95 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-md"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-ink-200 bg-white/95 px-2.5 py-1.5 text-left shadow-lift backdrop-blur-md"
           style={{
             left: `${Math.max(16, Math.min(84, tooltip.xPct))}%`,
             top: `${Math.max(16, tooltip.yPct - 4)}%`,
@@ -557,15 +557,15 @@ export default function CoffeeBeltMapCanvas({
             <span
               className={
                 tooltip.isShop
-                  ? 'size-1.5 rounded-full bg-white'
+                  ? 'size-1.5 rounded-full bg-brand-black'
                   : tooltip.isToday
-                    ? 'size-1.5 rounded-full bg-amber-400'
-                    : 'size-1.5 rounded-full bg-emerald-400'
+                    ? 'size-1.5 rounded-full bg-amber-500'
+                    : 'size-1.5 rounded-full bg-brand-green'
               }
             />
-            <p className="whitespace-nowrap text-xs font-bold text-white">{tooltip.name}</p>
+            <p className="whitespace-nowrap text-xs font-bold text-brand-black">{tooltip.name}</p>
           </div>
-          <p className="whitespace-nowrap text-[10px] text-white/70">
+          <p className="whitespace-nowrap text-[10px] text-ink-600">
             {tooltip.location}
             {tooltip.elevation ? ` · ${tooltip.elevation}` : ''}
             {tooltip.distanceKm !== undefined ? ` · ~${tooltip.distanceKm.toLocaleString()} km` : ''}
