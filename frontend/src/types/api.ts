@@ -397,7 +397,7 @@ export interface PosCategory {
   products: PosProduct[];
 }
 
-export type PosDiscountType = 'senior' | 'pwd' | 'employee' | 'promo';
+export type PosDiscountType = 'senior' | 'pwd';
 
 export interface PosOrderPayload {
   items: Array<{

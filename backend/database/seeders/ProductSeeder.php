@@ -20,21 +20,38 @@ class ProductSeeder extends Seeder
             return;
         }
 
-        // Get some category IDs to associate products with
-        $categoryIds = Category::pluck('id')->toArray();
+        // Map categories by canonical name
+        $categoriesByName = Category::pluck('id', 'name');
+        $defaultCategoryId = $categoriesByName->first();
 
-        if (empty($categoryIds)) {
+        if (!$defaultCategoryId) {
             $this->command->error('No categories found. Please run category seeders first.');
             return;
         }
 
-        // Sample products data
+        $catId = fn (string $name): int => (int) ($categoriesByName->get($name) ?? $defaultCategoryId);
+
+        // Authentic Arbiter Coffee Shop menu (PHP pricing, zero artificial syrups)
         $sampleProducts = [
+            // Specialty Coffee
             [
-                'category_id' => $categoryIds[0],
-                'name' => 'Ethiopian Yirgacheffe',
-                'description' => 'A light-bodied coffee with floral notes and bright acidity.',
-                'price' => 18.99,
+                'category_id' => $catId('Worldwide Specialty Coffee'),
+                'name' => 'Flask Drip Coffee',
+                'description' => '300ml bottled cold drip coffee base with milk, brewed 7+ hours in a Japanese Cold Drip tower.',
+                'price' => 130.00,
+                'stock_quantity' => 50,
+                'is_available' => true,
+                'brewing_method' => 'Japanese Cold Drip',
+                'recommended_water_temp' => null,
+                'recommended_brew_time' => 420,
+                'coffee_to_water_ratio' => '1:10',
+                'grind_size' => 'Medium-Coarse',
+            ],
+            [
+                'category_id' => $catId('Worldwide Specialty Coffee'),
+                'name' => 'Manual Pour Over',
+                'description' => 'Hand-brewed single-origin specialty coffee (Hot or Iced). Zero artificial flavorings or syrups.',
+                'price' => 130.00,
                 'stock_quantity' => 50,
                 'is_available' => true,
                 'brewing_method' => 'Pour Over',
@@ -42,92 +59,181 @@ class ProductSeeder extends Seeder
                 'recommended_brew_time' => 3,
                 'coffee_to_water_ratio' => '1:16',
                 'grind_size' => 'Medium-Fine',
-                'recipe_instructions' => [
-                    '1. Grind 20g of coffee to medium-fine consistency',
-                    '2. Place filter in dripper and rinse with hot water',
-                    '3. Add ground coffee and bloom with 40ml water for 30 seconds',
-                    '4. Pour water in circular motions until reaching 320g total',
-                    '5. Let drain completely and serve'
-                ]
+                'customization_options' => ['temperature' => ['Hot', 'Iced']],
             ],
             [
-                'category_id' => $categoryIds[1] ?? $categoryIds[0],
-                'name' => 'Caramel Macchiato',
-                'description' => 'Espresso with steamed milk, vanilla syrup, and caramel drizzle.',
-                'price' => 5.99,
-                'stock_quantity' => 100,
+                'category_id' => $catId('Worldwide Specialty Coffee'),
+                'name' => 'Build Over Ice',
+                'description' => 'Best Seller — Espresso layered over ice and homemade milk. Available in 12oz (₱125) and 16oz (₱140).',
+                'price' => 125.00,
+                'stock_quantity' => 80,
                 'is_available' => true,
                 'brewing_method' => 'Espresso Machine',
                 'recommended_water_temp' => 93.0,
-                'recommended_brew_time' => 25,
+                'recommended_brew_time' => 28,
                 'coffee_to_water_ratio' => '1:2',
                 'grind_size' => 'Fine',
-                'recipe_instructions' => [
-                    '1. Pull a double shot of espresso (60ml)',
-                    '2. Steam 180ml of milk with vanilla syrup',
-                    '3. Pour milk over espresso, holding back foam',
-                    '4. Top with remaining foam and drizzle with caramel'
-                ]
+                'customization_options' => ['size' => [['label' => '12oz', 'price' => 125], ['label' => '16oz', 'price' => 140]]],
             ],
             [
-                'category_id' => $categoryIds[2] ?? $categoryIds[0],
-                'name' => 'Teriyaki Chicken Bowl',
-                'description' => 'Grilled chicken thigh with teriyaki sauce over steamed rice.',
-                'price' => 12.50,
-                'stock_quantity' => 30,
+                'category_id' => $catId('Worldwide Specialty Coffee'),
+                'name' => 'Onyx',
+                'description' => 'Signature Build Over Ice infused with activated charcoal. 12oz (₱130) or 16oz (₱150).',
+                'price' => 130.00,
+                'stock_quantity' => 60,
                 'is_available' => true,
-                'brewing_method' => 'Grill',
-                'recommended_water_temp' => null,
-                'recommended_brew_time' => null,
-                'coffee_to_water_ratio' => null,
-                'grind_size' => null,
-                'recipe_instructions' => [
-                    '1. Marinate chicken thigh in teriyaki sauce for 30 minutes',
-                    '2. Grill chicken until cooked through and caramelized',
-                    '3. Serve over steamed rice with extra teriyaki sauce',
-                    '4. Garnish with sesame seeds and green onions'
-                ]
+                'brewing_method' => 'Espresso Machine',
+                'customization_options' => ['size' => [['label' => '12oz', 'price' => 130], ['label' => '16oz', 'price' => 150]]],
             ],
             [
-                'category_id' => $categoryIds[3] ?? $categoryIds[0],
-                'name' => 'Matcha Green Tea',
-                'description' => 'Premium Japanese matcha green tea powder.',
-                'price' => 22.99,
-                'stock_quantity' => 25,
+                'category_id' => $catId('Worldwide Specialty Coffee'),
+                'name' => 'Long Black',
+                'description' => 'Double espresso shot pulled over pure water (Hot 5oz or Iced 12oz).',
+                'price' => 80.00,
+                'stock_quantity' => 80,
+                'is_available' => true,
+                'brewing_method' => 'Espresso Machine',
+                'customization_options' => ['temperature' => ['Hot (5oz)', 'Iced (12oz)']],
+            ],
+
+            // Signature Beverages
+            [
+                'category_id' => $catId('Global Signature Beverages'),
+                'name' => 'Iced Matcha Latte',
+                'description' => 'Best Seller — Ceremonial-grade matcha green tea with milk. 12oz (₱125) or 16oz (₱140).',
+                'price' => 125.00,
+                'stock_quantity' => 60,
                 'is_available' => true,
                 'brewing_method' => 'Whisk',
                 'recommended_water_temp' => 80.0,
                 'recommended_brew_time' => 1,
-                'coffee_to_water_ratio' => '1:100',
-                'grind_size' => 'Powder',
-                'recipe_instructions' => [
-                    '1. Sift 1-2 tsp matcha powder into bowl to remove clumps',
-                    '2. Add 2oz hot water (not boiling)',
-                    '3. Whisk vigorously in W motion until frothy',
-                    '4. Add more water or milk to taste'
-                ]
+                'customization_options' => ['size' => [['label' => '12oz', 'price' => 125], ['label' => '16oz', 'price' => 140]]],
             ],
             [
-                'category_id' => $categoryIds[4] ?? $categoryIds[0],
-                'name' => 'California Roll',
-                'description' => 'Classic sushi roll with crab, avocado, and cucumber.',
-                'price' => 8.99,
+                'category_id' => $catId('Global Signature Beverages'),
+                'name' => 'Indigo',
+                'description' => 'Best Seller — Refreshing 16oz butterfly pea tea with grass jelly.',
+                'price' => 140.00,
+                'stock_quantity' => 50,
+                'is_available' => true,
+                'brewing_method' => 'Infused Tea',
+            ],
+            [
+                'category_id' => $catId('Global Signature Beverages'),
+                'name' => 'Milosaur',
+                'description' => 'Rich iced malt chocolate drink (16oz). Add ₱10 vanilla ice cream to upgrade to Milo Godzilla.',
+                'price' => 140.00,
+                'stock_quantity' => 50,
+                'is_available' => true,
+                'customization_options' => ['add_ons' => [['label' => 'Vanilla Ice Cream (Milo Godzilla)', 'price_delta' => 10]]],
+            ],
+
+            // Japanese Snacks (Starters)
+            [
+                'category_id' => $catId('Japanese Snacks'),
+                'name' => 'Ham & Cheese Fries',
+                'description' => 'Best Seller — Starter: air-fried fries topped with cheddar, Japanese mayo, and seaweed.',
+                'price' => 90.00,
+                'stock_quantity' => 50,
+                'is_available' => true,
+            ],
+            [
+                'category_id' => $catId('Japanese Snacks'),
+                'name' => 'Kamaboko',
+                'description' => 'Best Seller — Starter: deep-fried fish cakes with Takoyaki dressings. Choice of Diced or Sphere.',
+                'price' => 110.00,
+                'stock_quantity' => 45,
+                'is_available' => true,
+                'customization_options' => ['style' => ['Diced', 'Sphere']],
+            ],
+            [
+                'category_id' => $catId('Japanese Snacks'),
+                'name' => 'Gyoza',
+                'description' => 'Starter: steam-fried dumplings filled with minced pork, chicken, and vegetables.',
+                'price' => 110.00,
+                'stock_quantity' => 45,
+                'is_available' => true,
+            ],
+            [
+                'category_id' => $catId('Japanese Snacks'),
+                'name' => 'Edamame',
+                'description' => 'Starter: lightly salted steamed soybean pods.',
+                'price' => 65.00,
+                'stock_quantity' => 45,
+                'is_available' => true,
+            ],
+
+            // Japanese Rice Bowls
+            [
+                'category_id' => $catId('Japanese Rice Bowls'),
+                'name' => 'Gyudon',
+                'description' => 'Best Seller — Savory rice bowl topped with simmered beef and onion.',
+                'price' => 240.00,
                 'stock_quantity' => 40,
                 'is_available' => true,
-                'brewing_method' => 'Roll',
-                'recommended_water_temp' => null,
-                'recommended_brew_time' => null,
-                'coffee_to_water_ratio' => null,
-                'grind_size' => null,
-                'recipe_instructions' => [
-                    '1. Prepare sushi rice and let cool slightly',
-                    '2. Place nori sheet on bamboo mat, shiny side down',
-                    '3. Spread rice evenly over nori, leaving 1-inch border at top',
-                    '4. Add fillings: crab sticks, avocado slices, cucumber strips',
-                    '5. Roll tightly using bamboo mat, seal with water',
-                    '6. Slice into 6. Slice into 6-8 pieces and serve with soy sauce and wasabi'
-                ]
-            ]
+            ],
+            [
+                'category_id' => $catId('Japanese Rice Bowls'),
+                'name' => 'Karaagedon',
+                'description' => 'Best Seller — Crispy Japanese fried chicken over steamed rice.',
+                'price' => 230.00,
+                'stock_quantity' => 40,
+                'is_available' => true,
+            ],
+            [
+                'category_id' => $catId('Japanese Rice Bowls'),
+                'name' => 'Teriyaki Chicken',
+                'description' => 'Rice bowl with grilled chicken and house teriyaki sauce.',
+                'price' => 210.00,
+                'stock_quantity' => 40,
+                'is_available' => true,
+            ],
+
+            // Japanese Noodles
+            [
+                'category_id' => $catId('Japanese Noodles'),
+                'name' => 'Spicy Tantanmen',
+                'description' => 'Best Seller — Ramen noodles in rich peanut sesame broth with minced meat and ramen egg.',
+                'price' => 220.00,
+                'stock_quantity' => 35,
+                'is_available' => true,
+            ],
+            [
+                'category_id' => $catId('Japanese Noodles'),
+                'name' => 'Tempura Udon',
+                'description' => 'Thick udon noodles in savory dashi broth with shrimp tempura.',
+                'price' => 160.00,
+                'stock_quantity' => 35,
+                'is_available' => true,
+            ],
+
+            // Combo Set
+            [
+                'category_id' => $catId('Japanese Combo Set'),
+                'name' => 'Combo Set Add-On',
+                'description' => 'Upgrade any ala carte Rice Bowl or Noodle with Miso Soup and a 12oz selected infused drink.',
+                'price' => 145.00,
+                'stock_quantity' => 100,
+                'is_available' => true,
+            ],
+
+            // Japanese Desserts
+            [
+                'category_id' => $catId('Japanese Desserts'),
+                'name' => 'Tiramisu',
+                'description' => 'Homemade specialty-coffee tiramisu dessert.',
+                'price' => 160.00,
+                'stock_quantity' => 25,
+                'is_available' => true,
+            ],
+            [
+                'category_id' => $catId('Japanese Desserts'),
+                'name' => 'Arbiter Cookies',
+                'description' => 'House-baked matcha white chocolate cookie.',
+                'price' => 25.00,
+                'stock_quantity' => 60,
+                'is_available' => true,
+            ],
         ];
 
         // Create products

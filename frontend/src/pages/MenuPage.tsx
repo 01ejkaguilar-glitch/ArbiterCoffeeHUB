@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Coffee, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Check, Coffee, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { OpenStatusBadge } from '@/components/OpenStatus';
@@ -72,6 +72,9 @@ export default function MenuPage() {
     (sort !== 'name-asc' ? 1 : 0);
 
   const selectedCategoryName = categories.find((c) => c.id === selectedCategory)?.name;
+  const showComboPromo =
+    selectedCategory === undefined ||
+    /rice|bowl|noodle|ramen|udon|combo/i.test(selectedCategoryName ?? '');
 
   const clearFilters = () => {
     setSearch('');
@@ -228,6 +231,17 @@ export default function MenuPage() {
               </div>
             </div>
           </div>
+
+          {showComboPromo && (
+            <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-brand-green/25 bg-leaf-50/80 px-3.5 py-2.5 text-xs text-ink-700 sm:mb-6 sm:px-4 sm:py-3 sm:text-sm">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white">
+                <Sparkles className="size-4" aria-hidden />
+              </span>
+              <p className="leading-snug">
+                <strong className="text-brand-green-dark">Combo Set Add-On (+₱145):</strong> Upgrade any Ala Carte Rice Bowl or Noodle with <strong>Miso Soup</strong> and a <strong>12oz selected infused drink</strong>.
+              </p>
+            </div>
+          )}
 
           {loadingProducts ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">

@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Clock,
   Coffee,
@@ -21,6 +25,7 @@ import { Field, Input, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { BARISTA_CAREER, COMPANY_GUIDE_RULES, QUICK_SHIFT_REMINDERS } from '@/data/brandStory';
 import {
   useClockIn,
   useClockOut,
@@ -83,7 +88,7 @@ const LEAVE_TYPES: Array<{ id: LeaveRequestItem['type']; label: string }> = [
   { id: 'bereavement', label: 'Bereavement' },
 ];
 
-type SectionView = 'all' | 'tasks' | 'shifts' | 'leave';
+type SectionView = 'all' | 'tasks' | 'shifts' | 'leave' | 'guide';
 type TaskFilter = 'all' | 'pending' | 'in_progress' | 'completed';
 
 export default function EmployeeSelfServicePage() {
@@ -100,6 +105,7 @@ export default function EmployeeSelfServicePage() {
   const [attError, setAttError] = useState<string | null>(null);
   const [view, setView] = useState<SectionView>('all');
   const [taskFilter, setTaskFilter] = useState<TaskFilter>('all');
+  const [showRoleRef, setShowRoleRef] = useState(false);
 
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const [showLeaveForm, setShowLeaveForm] = useState(false);
@@ -183,6 +189,7 @@ export default function EmployeeSelfServicePage() {
   const showTasks = view === 'all' || view === 'tasks';
   const showShifts = view === 'all' || view === 'shifts';
   const showLeave = view === 'all' || view === 'leave';
+  const showGuide = view === 'guide';
 
   return (
     <div className="container-page max-w-6xl space-y-3.5 py-3.5 sm:space-y-6 sm:py-6">
@@ -300,6 +307,7 @@ export default function EmployeeSelfServicePage() {
             { id: 'tasks', label: 'Tasks', count: taskCounts.pending + taskCounts.inProgress },
             { id: 'shifts', label: 'Shifts', count: shifts.length },
             { id: 'leave', label: 'Leave', count: leaveCounts.pending },
+            { id: 'guide', label: 'Company Guide', count: COMPANY_GUIDE_RULES.length },
           ] as const
         ).map((tab) => (
           <button
@@ -642,6 +650,99 @@ export default function EmployeeSelfServicePage() {
                   </div>
                 );
               })
+            )}
+          </div>
+        </section>
+      )}
+
+      {showGuide && (
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5 sm:rounded-3xl sm:p-5">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-amber-200 sm:text-xl">
+              <AlertTriangle className="size-4.5 text-amber-400" aria-hidden />
+              Daily Shift Quick Reminders
+            </h2>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {QUICK_SHIFT_REMINDERS.map((r) => (
+                <div key={r.label} className="rounded-2xl border border-amber-300/20 bg-brand-black/50 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">{r.label}</p>
+                  <p className="mt-1 text-xs leading-snug text-white/80">{r.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-6">
+            <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+                <BookOpen className="size-4.5" aria-hidden />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold text-white sm:text-2xl">Company Guide &amp; Bar SOP</h2>
+                <p className="text-xs text-white/60">Official 11 operational standards for all Arbiter Coffee Shop team members.</p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {COMPANY_GUIDE_RULES.map((rule) => (
+                <article key={rule.num} className="rounded-2xl border border-white/10 bg-brand-black/60 p-3.5 sm:p-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-green-dark text-xs font-bold text-white tabular-nums">
+                      {rule.num}
+                    </span>
+                    <h3 className="font-display text-sm font-bold text-white sm:text-base">{rule.title}</h3>
+                  </div>
+                  <ul className="mt-2.5 space-y-1.5 pl-1 text-xs leading-relaxed text-white/75">
+                    {rule.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2">
+                        <span className="mt-1.5 size-1 shrink-0 rounded-full bg-brand-green" aria-hidden />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 sm:rounded-3xl sm:p-5">
+            <button
+              type="button"
+              onClick={() => setShowRoleRef((v) => !v)}
+              aria-expanded={showRoleRef}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <div>
+                <p className="font-display text-base font-bold text-white sm:text-lg">Barista Role &amp; Responsibilities</p>
+                <p className="text-xs text-white/55">Reference handbook from the official Barista Job Description.</p>
+              </div>
+              {showRoleRef ? <ChevronUp className="size-4 text-white/70" /> : <ChevronDown className="size-4 text-white/70" />}
+            </button>
+            {showRoleRef && (
+              <div className="mt-4 grid gap-4 border-t border-white/10 pt-4 md:grid-cols-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Responsibilities</p>
+                  <ul className="mt-2 space-y-1.5 text-xs text-white/75">
+                    {BARISTA_CAREER.responsibilities.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-400" aria-hidden />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Requirements</p>
+                  <ul className="mt-2 space-y-1.5 text-xs text-white/75">
+                    {BARISTA_CAREER.requirements.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             )}
           </div>
         </section>

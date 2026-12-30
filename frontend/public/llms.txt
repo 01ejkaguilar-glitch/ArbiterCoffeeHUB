@@ -1,21 +1,21 @@
 # Arbiter Coffee Shop
 
-> Specialty coffee shop in Bongabong, Oriental Mindoro, Philippines offering dine-in, take-out, local delivery, barista training, event catering (Arbiter Express), and a 10-stamp physical and digital loyalty card. Open Tuesday–Sunday, 9:00 AM–9:00 PM (closed Mondays).
+> Specialty coffee shop (est. 2023) in Bongabong, Oriental Mindoro, Philippines — recipient of World Class Philippines 2023 and Q Asia's Seal of Quality Excellence 2023–2024. Serving SCA 80+ single-origin specialty coffee with zero artificial flavorings or syrups, homemade pastries, Japanese Snacks (Starters), and Japanese-inspired rice bowls and noodles. Offers dine-in, take-out, local delivery, barista training, event catering (Arbiter Express), and a 10-stamp physical and digital loyalty card. Open Tuesday–Sunday, 9:00 AM–9:00 PM (closed Mondays).
 
 ## Main Pages
 
-- [Home](https://arbitercoffeeshop.com/): Café overview, service modes (dine-in, take-out, delivery), digital loyalty card promo, featured menu, origins, and latest news.
-- [Menu](https://arbitercoffeeshop.com/menu): Full menu of espresso drinks, single-origin brews, non-coffee beverages, pastries, and food with prices in PHP.
-- [Our Beans](https://arbitercoffeeshop.com/beans): Featured coffee bean origins, regions, processing methods, elevations, varieties, and tasting notes.
-- [About](https://arbitercoffeeshop.com/about): The Arbiter Coffee Shop story, standards, team, and company timeline.
+- [Home](https://arbitercoffeeshop.com/): Café overview, service modes (dine-in, take-out, delivery), digital loyalty card promo, featured menu, today's origins, interactive 3D Coffee Belt, and latest news.
+- [Menu](https://arbitercoffeeshop.com/menu): Full menu of Specialty Coffee, Signature Beverages, Japanese Snacks (Starters), Japanese Rice Bowls & Noodles, +₱145 Combo Sets, and homemade Desserts in PHP.
+- [Our Beans](https://arbitercoffeeshop.com/beans): Interactive 3D Coffee Belt explorer and catalog of SCA 80+ single-origin coffee beans — origins, regions, processing methods, elevations, varieties, and natural tasting notes.
+- [About](https://arbitercoffeeshop.com/about): The Birth of Arbiter Coffee Shop (from Café Molecules in 2022 to opening in April 2023), Mission, Vision, Objectives, Goal, awards, team, and timeline.
 - [News & Promos](https://arbitercoffeeshop.com/news): Latest shop announcements, seasonal releases, promos, and events.
-- [Visit Us](https://arbitercoffeeshop.com/visit): Store location in Bongabong, Oriental Mindoro, operating hours, directions, and amenities.
+- [Visit Us](https://arbitercoffeeshop.com/visit): Store location in Bagong Bayan 2, Bongabong, Oriental Mindoro, operating hours, directions, and amenities.
 - [Contact](https://arbitercoffeeshop.com/contact): Phone, email, social media links, and contact message form.
-- [Training & Catering Inquiries](https://arbitercoffeeshop.com/inquiries): Barista training applications, Arbiter Express event catering requests, and customer feedback.
+- [Training, Catering & Careers](https://arbitercoffeeshop.com/inquiries): Barista training applications, Arbiter Express event catering requests, and barista career details.
 
 ## Loyalty & Legal
 
-- [Loyalty Card Terms & Conditions](https://arbitercoffeeshop.com/loyalty-terms): Official rules for the 10-stamp loyalty card (₱600 minimum single receipt for 1 stamp, 5th stamp free Starter, 10th stamp free Coffee, 6-month validity, dine-in and take-out only).
+- [Loyalty Card Terms & Conditions](https://arbitercoffeeshop.com/loyalty-terms): Official rules for the 10-stamp loyalty card (₱600 minimum single receipt for 1 stamp, 5th stamp free Japanese Snack / Starter, 10th stamp free Coffee, 6-month validity, dine-in and take-out only).
 - [Privacy Policy](https://arbitercoffeeshop.com/privacy-policy): Data protection and Google Sign-In Limited Use disclosures under the Philippine Data Privacy Act (RA 10173).
 - [Terms of Service](https://arbitercoffeeshop.com/terms-of-service): Terms governing website, PWA, online ordering, accounts, and loyalty program usage.
 

@@ -1,8 +1,9 @@
 import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, Clock, MapPin, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Clock, MapPin, Plus, Star } from 'lucide-react';
 import type { CoffeeBean, Product } from '@/types/api';
 import { assetUrl } from '@/lib/api';
+import { isBestSellerProduct } from '@/data/brandStory';
 import { cn, formatPrice } from '@/lib/utils';
 import { Badge, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
@@ -11,6 +12,7 @@ const isFood = (p: Product) => /food|pastr|snack|meal|sandwich|cake|bread|desser
 
 export function ProductCard({ product }: { product: Product }) {
   const available = Boolean(product.is_available);
+  const bestSeller = isBestSellerProduct(product.name);
   const { addItem } = useCart();
   const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
@@ -36,7 +38,7 @@ export function ProductCard({ product }: { product: Product }) {
       to={`/menu/${product.id}`}
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-transparent hover:shadow-lift sm:rounded-3xl"
     >
-      <div className="relative aspect-[4/3] overflow-hidden">
+      <div className="relative aspect-4/3 overflow-hidden">
         <SmartImage
           src={assetUrl(product.image_url)}
           alt={product.name}
@@ -44,6 +46,11 @@ export function ProductCard({ product }: { product: Product }) {
           label={product.category?.name}
           className="h-full w-full transition-transform duration-500 group-hover:scale-105"
         />
+        {bestSeller && available && (
+          <Badge className="absolute top-2.5 left-2.5 bg-amber-400 text-brand-black shadow-xs ring-amber-500/40 sm:top-3 sm:left-3">
+            <Star className="size-3 fill-brand-black" aria-hidden /> Best Seller
+          </Badge>
+        )}
         {!available && (
           <div className="absolute inset-0 flex items-center justify-center bg-brand-black/55">
             <Badge tone="dark">Sold out</Badge>

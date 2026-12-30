@@ -79,7 +79,7 @@ class PosController extends BaseController
             'reference_number' => 'nullable|string|max:100',
             'customer_name' => 'nullable|string|max:100',
             'loyalty_card_number' => 'nullable|string|max:32',
-            'discount_type' => 'nullable|in:senior,pwd,employee,promo',
+            'discount_type' => 'nullable|in:senior,pwd',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:500',
         ]);

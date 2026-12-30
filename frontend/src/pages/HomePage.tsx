@@ -68,7 +68,7 @@ function Hero() {
           </h1>
 
           <p className="mt-3 max-w-xl text-sm text-white/85 sm:mt-6 sm:text-xl">
-            Hand-crafted espresso, single-origin brews and good food in the heart of Bongabong. Dine in, take out, or have it delivered to your door.
+            Third-wave single-origin specialty coffee with zero artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.
           </p>
 
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:gap-3">
@@ -178,7 +178,7 @@ function LoyaltyBanner() {
                   Sip, collect 10 stamps, unlock free treats.
                 </h2>
                 <p className="mt-1 text-xs text-ink-600 sm:text-sm">
-                  Earn a free <strong>Starter</strong> on your 5th stamp and a free <strong>Coffee</strong> on your 10th — tracked automatically in your account.
+                  Earn a free <strong>Japanese Snack (Starter)</strong> on your 5th stamp and a free <strong>Coffee</strong> on your 10th — tracked automatically in your account.
                 </p>
               </div>
             </div>
@@ -497,18 +497,26 @@ function Story() {
         </div>
 
         <div>
-          <p className="eyebrow mb-3">Our story</p>
+          <p className="eyebrow mb-3">Our story · Est. 2023</p>
           <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">
             A local café with specialty standards.
           </h2>
           <p className="mt-5 text-base text-ink-500 sm:mt-6 sm:text-lg">
-            Arbiter started with a simple belief: great coffee shouldn't require a trip to the city. We source thoughtfully, dial in every shot, and treat each cup like it's being judged — because to us, it is.
+            Born from Café Molecules in 2022 and officially opened in Bongabong in April 2023, Arbiter brings SCA 80+ third-wave coffee with zero artificial syrups — paired with homemade pastries and Japanese-inspired fare.
           </p>
-          <ul className="mt-7 space-y-3.5 sm:mt-8 sm:space-y-4">
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
+              <Award className="size-3" aria-hidden /> World Class Philippines 2023
+            </Badge>
+            <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
+              <Award className="size-3" aria-hidden /> Q Asia Quality Excellence 2023–2024
+            </Badge>
+          </div>
+          <ul className="mt-6 space-y-3.5 sm:mt-7 sm:space-y-4">
             {[
-              'Carefully sourced, freshly roasted beans',
-              'Skilled baristas trained in-house',
-              'Event catering with Arbiter Express',
+              'Zero artificial flavorings or syrups — pure origin notes',
+              'Japanese Snacks, rice bowls, noodles & homemade pastries',
+              'Barista training & Arbiter Express event catering',
             ].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-green text-white">

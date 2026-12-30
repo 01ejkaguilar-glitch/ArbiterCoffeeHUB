@@ -51,10 +51,8 @@ interface TicketItem {
 }
 
 const DISCOUNTS: Record<PosDiscountType, { label: string; percent: number }> = {
-  senior: { label: 'Senior (20%)', percent: 20 },
+  senior: { label: 'Senior Citizen (20%)', percent: 20 },
   pwd: { label: 'PWD (20%)', percent: 20 },
-  employee: { label: 'Staff (15%)', percent: 15 },
-  promo: { label: 'Promo (10%)', percent: 10 },
 };
 
 export default function PosPage() {
@@ -736,17 +734,22 @@ export default function PosPage() {
           </div>
 
           {/* Discount */}
-          <select
-            value={discountType}
-            onChange={(e) => setDiscountType(e.target.value as PosDiscountType | 'none')}
-            aria-label="Apply discount"
-            className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-brand-black px-3 text-xs text-white focus:border-brand-green focus:outline-none sm:text-sm"
-          >
-            <option value="none">No Discount</option>
-            {Object.entries(DISCOUNTS).map(([k, v]) => (
-              <option key={k} value={k}>{v.label}</option>
-            ))}
-          </select>
+          <div>
+            <select
+              value={discountType}
+              onChange={(e) => setDiscountType(e.target.value as PosDiscountType | 'none')}
+              aria-label="Apply discount"
+              className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-brand-black px-3 text-xs text-white focus:border-brand-green focus:outline-none sm:text-sm"
+            >
+              <option value="none">No Discount</option>
+              {Object.entries(DISCOUNTS).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+            </select>
+            <p className="mt-1 px-1 text-[10px] text-white/45">
+              Senior &amp; PWD discounts only per company policy.
+            </p>
+          </div>
 
           {/* Payment */}
           <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -874,16 +877,19 @@ export default function PosPage() {
         </div>
       )}
 
-      {/* Receipt Modal */}
+      {/* Order Slip Modal */}
       {receipt && (
         <div role="dialog" aria-modal="true" aria-labelledby="pos-receipt-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-4 text-brand-black shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-brand-green-dark">
                 <CheckCircle2 className="size-5 sm:size-6" />
-                <h2 id="pos-receipt-title" className="font-display text-lg font-bold sm:text-2xl">Sale Completed</h2>
+                <div>
+                  <h2 id="pos-receipt-title" className="font-display text-lg font-bold leading-tight sm:text-2xl">Order Slip — Sale Completed</h2>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Not an Official Invoice</p>
+                </div>
               </div>
-              <button type="button" onClick={() => setReceipt(null)} aria-label="Close receipt" className="rounded-full p-1 text-ink-500 hover:bg-ink-100">
+              <button type="button" onClick={() => setReceipt(null)} aria-label="Close order slip" className="rounded-full p-1 text-ink-500 hover:bg-ink-100">
                 <X className="size-5" />
               </button>
             </div>
@@ -908,6 +914,9 @@ export default function PosPage() {
                 </div>
               )}
             </div>
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
+              <strong>Policy reminder:</strong> Order slips are not to be issued as official receipts. If the customer requests an Official Invoice, ask management for a copy.
+            </p>
             {receipt.loyalty && (
               <div
                 className={cn(

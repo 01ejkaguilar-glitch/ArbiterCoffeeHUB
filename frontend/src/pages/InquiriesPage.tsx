@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Coffee, GraduationCap, Send, Sparkles, Truck, Users } from 'lucide-react';
+import { Briefcase, CheckCircle2, Coffee, GraduationCap, Mail, MapPin, Send, Sparkles, Truck, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { BARISTA_CAREER } from '@/data/brandStory';
+import { DEFAULT_CONTACT } from '@/config/brand';
 import { errorMessage, postData, validationErrors } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -334,24 +336,26 @@ function ArbiterExpressForm() {
 
 export default function InquiriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') === 'express' ? 'express' : 'training';
+  const rawTab = searchParams.get('tab');
+  const tab: 'training' | 'express' | 'careers' =
+    rawTab === 'express' ? 'express' : rawTab === 'careers' ? 'careers' : 'training';
 
-  const setTab = (next: 'training' | 'express') => {
+  const setTab = (next: 'training' | 'express' | 'careers') => {
     setSearchParams({ tab: next }, { replace: true });
   };
 
   return (
     <>
       <Seo
-        title="Training & Events"
-        description="Apply for Arbiter Coffee Shop's Barista Training or book Arbiter Express mobile coffee bar for your event in Oriental Mindoro."
+        title="Training, Express & Careers"
+        description="Apply for Arbiter Coffee Shop's Barista Training, book Arbiter Express mobile coffee bar, or view barista career opportunities in Bongabong, Oriental Mindoro."
         path="/inquiries"
       />
 
       <PageHero
-        eyebrow="Workshops & Mobile Bar"
-        title="Training & Arbiter Express"
-        description="Learn specialty coffee craft with our baristas or bring the Arbiter experience straight to your event."
+        eyebrow="Workshops, Mobile Bar & Careers"
+        title="Training, Express & Careers"
+        description="Learn specialty coffee craft with our baristas, book Arbiter Express for your event, or join the team behind the bar."
       >
         <div className="mt-4 inline-flex w-full rounded-full bg-white/15 p-1 backdrop-blur sm:mt-8 sm:w-auto" role="tablist" aria-label="Inquiry type">
           <button
@@ -360,11 +364,11 @@ export default function InquiriesPage() {
             aria-selected={tab === 'training'}
             onClick={() => setTab('training')}
             className={cn(
-              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
+              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
               tab === 'training' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
-            <GraduationCap className="size-3.5 sm:size-4" aria-hidden /> Barista Training
+            <GraduationCap className="size-3.5 sm:size-4" aria-hidden /> <span className="sm:hidden">Training</span><span className="hidden sm:inline">Barista Training</span>
           </button>
           <button
             type="button"
@@ -372,44 +376,111 @@ export default function InquiriesPage() {
             aria-selected={tab === 'express'}
             onClick={() => setTab('express')}
             className={cn(
-              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
+              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
               tab === 'express' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
             )}
           >
-            <Truck className="size-3.5 sm:size-4" aria-hidden /> Arbiter Express
+            <Truck className="size-3.5 sm:size-4" aria-hidden /> <span className="sm:hidden">Express</span><span className="hidden sm:inline">Arbiter Express</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'careers'}
+            onClick={() => setTab('careers')}
+            className={cn(
+              'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:min-h-11 sm:flex-none sm:gap-2 sm:px-5 sm:text-sm',
+              tab === 'careers' ? 'bg-white text-brand-green-dark shadow-soft' : 'text-white/85 hover:text-white',
+            )}
+          >
+            <Briefcase className="size-3.5 sm:size-4" aria-hidden /> <span className="sm:hidden">Careers</span><span className="hidden sm:inline">Join Our Team</span>
           </button>
         </div>
       </PageHero>
 
       <section className="section pt-5 sm:pt-12">
         <div className="container-page max-w-4xl space-y-5">
-          {/* Quick Highlights Strip */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {(tab === 'training'
-              ? [
-                  { Icon: Coffee, title: 'Hands-on Bar Time', sub: 'Espresso, steaming & pour-over' },
-                  { Icon: Users, title: 'Small Batches', sub: 'Guided coaching with baristas' },
-                  { Icon: Sparkles, title: 'Certificate Ready', sub: 'Café workflow fundamentals' },
-                ]
-              : [
-                  { Icon: Truck, title: 'Full Mobile Setup', sub: 'We bring the bar to your venue' },
-                  { Icon: Coffee, title: 'Custom Drink Menu', sub: 'Hot, iced & non-coffee picks' },
-                  { Icon: Users, title: 'Any Event Size', sub: 'Weddings, corporate & parties' },
-                ]
-            ).map(({ Icon, title, sub }) => (
-              <div key={title} className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
-                  <Icon className="size-4" aria-hidden />
-                </span>
+          {tab === 'careers' ? (
+            <div className="space-y-4 rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:space-y-6 sm:rounded-3xl sm:p-8">
+              <div className="border-b border-ink-100 pb-4">
+                <p className="eyebrow">Careers · Now Hiring</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-brand-black sm:text-3xl">
+                  {BARISTA_CAREER.title}
+                </h2>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-brand-green-dark sm:text-sm">
+                  <MapPin className="size-3.5" aria-hidden /> {BARISTA_CAREER.location}
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-ink-600">{BARISTA_CAREER.summary}</p>
+              </div>
+
+              <div className="grid gap-5 md:grid-cols-2">
                 <div>
-                  <p className="text-sm font-bold text-brand-black">{title}</p>
-                  <p className="text-xs text-ink-500">{sub}</p>
+                  <h3 className="font-display text-lg font-bold text-brand-black">Responsibilities</h3>
+                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-ink-600 sm:text-sm">
+                    {BARISTA_CAREER.responsibilities.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="font-display text-lg font-bold text-brand-black">Requirements</h3>
+                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-ink-600 sm:text-sm">
+                    {BARISTA_CAREER.requirements.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-green" aria-hidden />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
-            ))}
-          </div>
 
-          {tab === 'training' ? <BaristaTrainingForm /> : <ArbiterExpressForm />}
+              <div className="flex flex-wrap gap-2.5 border-t border-ink-100 pt-4">
+                <a
+                  href={`mailto:${DEFAULT_CONTACT.email}?subject=${encodeURIComponent('Barista Application — Arbiter Coffee Shop')}`}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand-green-dark px-5 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-green"
+                >
+                  <Mail className="size-4" aria-hidden /> Email Your Resume
+                </a>
+                <ButtonLink to="/contact" variant="outline" size="md">
+                  Message Us on Contact Page
+                </ButtonLink>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Quick Highlights Strip */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(tab === 'training'
+                  ? [
+                      { Icon: Coffee, title: 'Hands-on Bar Time', sub: 'Espresso, steaming & pour-over' },
+                      { Icon: Users, title: 'Small Batches', sub: 'Guided coaching with baristas' },
+                      { Icon: Sparkles, title: 'Certificate Ready', sub: 'Café workflow fundamentals' },
+                    ]
+                  : [
+                      { Icon: Truck, title: 'Full Mobile Setup', sub: 'We bring the bar to your venue' },
+                      { Icon: Coffee, title: 'Custom Drink Menu', sub: 'Hot, iced & non-coffee picks' },
+                      { Icon: Users, title: 'Any Event Size', sub: 'Weddings, corporate & parties' },
+                    ]
+                ).map(({ Icon, title, sub }) => (
+                  <div key={title} className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-brand-black">{title}</p>
+                      <p className="text-xs text-ink-500">{sub}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {tab === 'training' ? <BaristaTrainingForm /> : <ArbiterExpressForm />}
+            </>
+          )}
         </div>
       </section>
     </>

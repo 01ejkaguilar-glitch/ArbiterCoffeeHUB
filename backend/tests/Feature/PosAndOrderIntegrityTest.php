@@ -142,6 +142,51 @@ class PosAndOrderIntegrityTest extends TestCase
         $this->assertSame(10, $product->fresh()->stock_quantity);
     }
 
+    public function test_pos_only_accepts_senior_and_pwd_discounts_per_company_guide(): void
+    {
+        $barista = User::factory()->create();
+        $barista->assignRole('barista');
+
+        $category = Category::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'price' => 200,
+            'is_available' => true,
+            'stock_quantity' => 50,
+        ]);
+
+        // Disallowed discounts (employee, promo) are rejected with 422
+        foreach (['employee', 'promo'] as $disallowed) {
+            $this->actingAs($barista, 'sanctum')
+                ->postJson('/api/v1/barista/pos/orders', [
+                    'order_type' => 'dine-in',
+                    'payment_method' => 'cash',
+                    'amount_tendered' => 200,
+                    'discount_type' => $disallowed,
+                    'discount_percent' => 15,
+                    'items' => [['product_id' => $product->id, 'quantity' => 1]],
+                ])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors(['discount_type']);
+        }
+
+        // Senior and PWD (20%) discounts succeed
+        foreach (['senior', 'pwd'] as $allowed) {
+            $res = $this->actingAs($barista, 'sanctum')
+                ->postJson('/api/v1/barista/pos/orders', [
+                    'order_type' => 'dine-in',
+                    'payment_method' => 'cash',
+                    'amount_tendered' => 200,
+                    'discount_type' => $allowed,
+                    'discount_percent' => 20,
+                    'items' => [['product_id' => $product->id, 'quantity' => 1]],
+                ])
+                ->assertStatus(201);
+
+            $this->assertEquals(160.0, (float) $res->json('data.order.total_amount'));
+        }
+    }
+
     public function test_cancelling_order_via_barista_kitchen_and_admin_restores_stock_once(): void
     {
         $barista = User::factory()->create();

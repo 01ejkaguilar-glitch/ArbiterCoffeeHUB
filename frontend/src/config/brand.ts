@@ -16,7 +16,8 @@ export const BRAND_COLORS = {
 export const SITE = {
   name: 'Arbiter Coffee Shop',
   shortName: 'Arbiter Coffee',
-  tagline: 'Specialty coffee, brewed with judgment.',
+  tagline: 'Be an Arbiter of Coffee.',
+  established: 2023,
   url: (import.meta.env.VITE_SITE_URL || 'https://arbitercoffeeshop.com').replace(/\/$/, ''),
   timezone: 'Asia/Manila',
 } as const;
