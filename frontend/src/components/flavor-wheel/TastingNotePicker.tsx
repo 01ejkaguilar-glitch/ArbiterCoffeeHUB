@@ -36,10 +36,10 @@ export function TastingNotePicker({ value, onChange }: TastingNotePickerProps) {
 
   const descriptors = useMemo(() => {
     if (!activeFamily) return [];
-    const items: Array<{ label: string; isCaution?: boolean }> = [];
+    const items: Array<{ label: string; color: string; isCaution?: boolean }> = [];
     for (const sub of activeFamily.subfamilies) {
       for (const desc of sub.descriptors) {
-        items.push({ label: desc, isCaution: sub.isCaution });
+        items.push({ label: desc.label, color: desc.color, isCaution: sub.isCaution });
       }
     }
     return items;
@@ -117,7 +117,7 @@ export function TastingNotePicker({ value, onChange }: TastingNotePickerProps) {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {descriptors.map(({ label, isCaution }) => {
+            {descriptors.map(({ label, color, isCaution }) => {
               const active = hasNoteInString(value, label);
               return (
                 <button
@@ -125,7 +125,7 @@ export function TastingNotePicker({ value, onChange }: TastingNotePickerProps) {
                   type="button"
                   onClick={() => onChange(toggleNoteInString(value, label))}
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
                     active
                       ? 'border-brand-green-dark bg-brand-green-dark text-white'
                       : isCaution
@@ -133,7 +133,15 @@ export function TastingNotePicker({ value, onChange }: TastingNotePickerProps) {
                         : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50 hover:text-brand-green-dark',
                   )}
                 >
-                  {active && <Check className="size-3" aria-hidden />}
+                  {active ? (
+                    <Check className="size-3" aria-hidden />
+                  ) : (
+                    <span
+                      className="size-2 shrink-0 rounded-full ring-1 ring-black/15"
+                      style={{ backgroundColor: color }}
+                      aria-hidden
+                    />
+                  )}
                   {label}
                 </button>
               );

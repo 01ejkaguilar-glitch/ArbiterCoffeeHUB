@@ -6,6 +6,8 @@ import {
   analyzeBeanFlavors,
   beanMatchesFlavorSelection,
   countBeansByFlavor,
+  getContrastTextColor,
+  getDescriptorColor,
   hasNoteInString,
   scoreBeanAgainstTastePreferences,
   splitTastingNotes,
@@ -21,9 +23,32 @@ const makeBean = (overrides: Partial<CoffeeBean>): CoffeeBean => ({
 });
 
 describe('flavorWheel taxonomy & matching', () => {
-  it('separates 6 specialty families from the full 9 sensory families', () => {
+  it('contains all 9 families, 28 subfamilies, and 85 leaf descriptors with exact hex colors', () => {
     expect(SPECIALTY_FAMILIES).toHaveLength(6);
     expect(ALL_FLAVOR_FAMILIES).toHaveLength(9);
+
+    const subCount = ALL_FLAVOR_FAMILIES.reduce((sum, f) => sum + f.subfamilies.length, 0);
+    const leafCount = ALL_FLAVOR_FAMILIES.reduce(
+      (sum, f) => sum + f.subfamilies.reduce((s, sub) => s + sub.descriptors.length, 0),
+      0,
+    );
+
+    expect(subCount).toBe(28);
+    expect(leafCount).toBe(85);
+    expect(getDescriptorColor('Lemon')).toBe('#FDE404');
+    expect(getDescriptorColor('Dark Chocolate')).toBe('#470604');
+    expect(getDescriptorColor('Blueberry')).toBe('#6569B0');
+    expect(getDescriptorColor('Rubber')).toBe('#120C0C');
+  });
+
+  it('picks readable text contrast on bright vs dark color wheel wedges', () => {
+    expect(getContrastTextColor('#FDE404')).toBe('#111815'); // Lemon
+    expect(getContrastTextColor('#F7F1BD')).toBe('#111815'); // Jasmine
+    expect(getContrastTextColor('#EAB400')).toBe('#111815'); // Sour/Fermented
+    expect(getContrastTextColor('#E6E2CE')).toBe('#111815'); // Papery
+    expect(getContrastTextColor('#DA1D23')).toBe('#ffffff'); // Fruity
+    expect(getContrastTextColor('#470604')).toBe('#ffffff'); // Dark Chocolate
+    expect(getContrastTextColor('#120C0C')).toBe('#ffffff'); // Rubber
   });
 
   it('splits tasting note strings cleanly across commas, semicolons, bullets, and trailing periods', () => {
@@ -63,6 +88,11 @@ describe('flavorWheel taxonomy & matching', () => {
     expect(brazil.familyIds.has('roasted')).toBe(true);
     expect(brazil.subfamilyIds.has('cereal')).toBe(true);
     expect(brazil.familyIds.has('nutty-cocoa')).toBe(true);
+
+    const qc = analyzeBeanFlavors('Butyric acid, Dark Green, Meaty Brothy, Skunky, Petroleum');
+    expect(qc.familyIds.has('sour-fermented')).toBe(true);
+    expect(qc.familyIds.has('green-vegetative')).toBe(true);
+    expect(qc.familyIds.has('other')).toBe(true);
   });
 
   it('matches beans by family, subfamily, and specific descriptor', () => {
@@ -80,7 +110,13 @@ describe('flavorWheel taxonomy & matching', () => {
     expect(beanMatchesFlavorSelection(png, { familyId: 'fruity' })).toBe(true);
     expect(beanMatchesFlavorSelection(guatemala, { familyId: 'fruity' })).toBe(false);
     expect(beanMatchesFlavorSelection(png, { familyId: 'fruity', subfamilyId: 'berry' })).toBe(true);
-    expect(beanMatchesFlavorSelection(png, { familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pineapple' })).toBe(true);
+    expect(
+      beanMatchesFlavorSelection(png, {
+        familyId: 'fruity',
+        subfamilyId: 'other-fruit',
+        descriptor: 'Pineapple',
+      }),
+    ).toBe(true);
     expect(beanMatchesFlavorSelection(guatemala, { familyId: 'spices', subfamilyId: 'brown-spice' })).toBe(true);
   });
 

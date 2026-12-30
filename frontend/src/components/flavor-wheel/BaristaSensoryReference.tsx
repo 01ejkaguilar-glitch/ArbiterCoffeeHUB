@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, MessageSquareQuote, Sparkles, Wrench } from 'lucide-react';
+import { AlertTriangle, Maximize2, MessageSquareQuote, Sparkles, Wrench } from 'lucide-react';
 import { FlavorWheelSvg } from './FlavorWheelSvg';
+import { FlavorWheelModal } from './FlavorWheelModal';
 import {
   BARISTA_DEFECT_DIAGNOSTICS,
   BARISTA_GUEST_SCRIPT,
   FLAVOR_ATTRIBUTION,
+  getDescriptorColor,
   getFlavorFamily,
   getFlavorSubfamily,
   type FlavorSelection,
@@ -14,6 +16,7 @@ import { cn } from '@/lib/utils';
 export function BaristaSensoryReference() {
   // Baristas default to Full 9-Family Sensory Mode for QC & dialing-in study
   const [showAllFamilies, setShowAllFamilies] = useState(true);
+  const [expandedModal, setExpandedModal] = useState(false);
   const [selection, setSelection] = useState<FlavorSelection | null>(null);
 
   const activeFamily = selection ? getFlavorFamily(selection.familyId) : undefined;
@@ -38,29 +41,39 @@ export function BaristaSensoryReference() {
           </div>
         </div>
 
-        <div className="inline-flex rounded-full border border-white/15 bg-brand-black/60 p-0.5 text-[11px] font-semibold">
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-full border border-white/15 bg-brand-black/60 p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllFamilies(false);
+                if (activeFamily?.tier === 'extended') setSelection(null);
+              }}
+              className={cn(
+                'rounded-full px-3 py-1 transition-colors',
+                !showAllFamilies ? 'bg-brand-green text-white' : 'text-white/65 hover:text-white',
+              )}
+            >
+              Specialty (6)
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllFamilies(true)}
+              className={cn(
+                'rounded-full px-3 py-1 transition-colors',
+                showAllFamilies ? 'bg-brand-green text-white' : 'text-white/65 hover:text-white',
+              )}
+            >
+              Full Study (9)
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              setShowAllFamilies(false);
-              if (activeFamily?.tier === 'extended') setSelection(null);
-            }}
-            className={cn(
-              'rounded-full px-3 py-1 transition-colors',
-              !showAllFamilies ? 'bg-brand-green text-white' : 'text-white/65 hover:text-white',
-            )}
+            onClick={() => setExpandedModal(true)}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-brand-black/60 px-2.5 text-[11px] font-semibold text-white/85 hover:border-brand-green hover:text-white"
           >
-            Specialty (6)
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAllFamilies(true)}
-            className={cn(
-              'rounded-full px-3 py-1 transition-colors',
-              showAllFamilies ? 'bg-brand-green text-white' : 'text-white/65 hover:text-white',
-            )}
-          >
-            Full Study (9)
+            <Maximize2 className="size-3.5" aria-hidden />
+            <span className="hidden sm:inline">Full Wheel</span>
           </button>
         </div>
       </div>
@@ -82,12 +95,20 @@ export function BaristaSensoryReference() {
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className="size-2.5 rounded-full"
-                    style={{ backgroundColor: activeSub?.color ?? activeFamily.color }}
+                    className="size-2.5 rounded-full ring-1 ring-white/25"
+                    style={{
+                      backgroundColor: selection?.descriptor
+                        ? getDescriptorColor(selection.descriptor, activeSub?.color ?? activeFamily.color)
+                        : activeSub?.color ?? activeFamily.color,
+                    }}
                     aria-hidden
                   />
                   <p className="font-display text-sm font-bold text-white">
-                    {activeSub ? `${activeFamily.label} · ${activeSub.label}` : activeFamily.label}
+                    {selection?.descriptor
+                      ? `${activeFamily.label} · ${selection.descriptor}`
+                      : activeSub
+                        ? `${activeFamily.label} · ${activeSub.label}`
+                        : activeFamily.label}
                   </p>
                   {activeSub?.isCaution && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
@@ -104,10 +125,15 @@ export function BaristaSensoryReference() {
                     : activeFamily.subfamilies.flatMap((s) => s.descriptors)
                   ).map((desc) => (
                     <span
-                      key={desc}
-                      className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/85"
+                      key={desc.label}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/85"
                     >
-                      {desc}
+                      <span
+                        className="size-1.5 rounded-full"
+                        style={{ backgroundColor: desc.color }}
+                        aria-hidden
+                      />
+                      {desc.label}
                     </span>
                   ))}
                 </div>
@@ -172,6 +198,14 @@ export function BaristaSensoryReference() {
           </div>
         </div>
       </div>
+
+      <FlavorWheelModal
+        open={expandedModal}
+        onClose={() => setExpandedModal(false)}
+        activeSelection={selection}
+        onSelect={setSelection}
+        initialShowAll={true}
+      />
     </div>
   );
 }

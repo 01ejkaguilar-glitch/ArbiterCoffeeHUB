@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Maximize2, Sparkles, X } from 'lucide-react';
 import { FlavorWheelSvg } from './FlavorWheelSvg';
+import { FlavorWheelModal } from './FlavorWheelModal';
 import {
   FLAVOR_ATTRIBUTION,
   SPECIALTY_FAMILIES,
   beanMatchesFlavorSelection,
   countBeansByFlavor,
+  getDescriptorColor,
   getFlavorFamily,
   getFlavorSubfamily,
   type FlavorFamilyId,
@@ -30,6 +32,7 @@ export function FlavorWheelExplorer({
   className,
 }: FlavorWheelExplorerProps) {
   const [showAllFamilies, setShowAllFamilies] = useState(false);
+  const [expandedModal, setExpandedModal] = useState(false);
 
   const counts = useMemo(() => countBeansByFlavor(beans), [beans]);
 
@@ -78,11 +81,19 @@ export function FlavorWheelExplorer({
 
   const availableDescriptors = useMemo(() => {
     if (activeSub) {
-      return activeSub.descriptors.map((label) => ({ label, subfamilyId: activeSub.id }));
+      return activeSub.descriptors.map((desc) => ({
+        label: desc.label,
+        color: desc.color,
+        subfamilyId: activeSub.id,
+      }));
     }
     if (activeFamily) {
       return activeFamily.subfamilies.flatMap((sub) =>
-        sub.descriptors.map((label) => ({ label, subfamilyId: sub.id })),
+        sub.descriptors.map((desc) => ({
+          label: desc.label,
+          color: desc.color,
+          subfamilyId: sub.id,
+        })),
       );
     }
     return [];
@@ -131,6 +142,17 @@ export function FlavorWheelExplorer({
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setExpandedModal(true)}
+            aria-label="Expand full 3-ring flavor wheel"
+            title="Expand full 3-ring flavor wheel"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 text-[10px] font-semibold text-ink-700 hover:border-brand-green hover:bg-leaf-50 hover:text-brand-green-dark sm:text-[11px]"
+          >
+            <Maximize2 className="size-3" aria-hidden />
+            <span className="hidden sm:inline">Expand</span>
+          </button>
+
           {activeSelection && (
             <button
               type="button"
@@ -164,12 +186,20 @@ export function FlavorWheelExplorer({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: activeSub?.color ?? activeFamily.color }}
+                    className="size-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                    style={{
+                      backgroundColor: activeSelection?.descriptor
+                        ? getDescriptorColor(activeSelection.descriptor, activeSub?.color ?? activeFamily.color)
+                        : activeSub?.color ?? activeFamily.color,
+                    }}
                     aria-hidden
                   />
                   <h3 className="font-display text-base font-bold text-brand-black sm:text-lg">
-                    {activeSub ? `${activeFamily.label} · ${activeSub.label}` : activeFamily.label}
+                    {activeSelection?.descriptor
+                      ? `${activeFamily.label} · ${activeSelection.descriptor}`
+                      : activeSub
+                        ? `${activeFamily.label} · ${activeSub.label}`
+                        : activeFamily.label}
                   </h3>
                   {(activeSub?.isCaution || activeFamily.tier === 'extended') && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200">
@@ -193,7 +223,7 @@ export function FlavorWheelExplorer({
                   Refine Specific Note
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {availableDescriptors.slice(0, 10).map(({ label, subfamilyId }) => {
+                  {availableDescriptors.slice(0, 12).map(({ label, color, subfamilyId }) => {
                     const selected = activeSelection?.descriptor === label;
                     return (
                       <button
@@ -211,12 +241,17 @@ export function FlavorWheelExplorer({
                           }
                         }}
                         className={cn(
-                          'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
                           selected
                             ? 'border-brand-green-dark bg-brand-green-dark text-white'
                             : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50 hover:text-brand-green-dark',
                         )}
                       >
+                        <span
+                          className="size-2 shrink-0 rounded-full ring-1 ring-black/15"
+                          style={{ backgroundColor: color }}
+                          aria-hidden
+                        />
                         {label}
                       </button>
                     );
@@ -286,6 +321,16 @@ export function FlavorWheelExplorer({
           </span>
         </div>
       </div>
+
+      <FlavorWheelModal
+        open={expandedModal}
+        onClose={() => setExpandedModal(false)}
+        beans={beans}
+        activeSelection={activeSelection}
+        onSelect={onSelect}
+        onOpenBeanDetails={onOpenBeanDetails}
+        initialShowAll={true}
+      />
     </section>
   );
 }

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Maximize2, Sparkles } from 'lucide-react';
 import { FlavorWheelSvg } from './FlavorWheelSvg';
+import { FlavorWheelModal } from './FlavorWheelModal';
 import {
   FLAVOR_ATTRIBUTION,
+  getDescriptorColor,
   getFlavorFamily,
   getFlavorSubfamily,
   type FlavorSelection,
@@ -11,6 +13,7 @@ import { cn } from '@/lib/utils';
 
 export function TrainingSensoryPreview() {
   const [expanded, setExpanded] = useState(true);
+  const [expandedModal, setExpandedModal] = useState(false);
   const [showAllFamilies, setShowAllFamilies] = useState(false);
   const [selection, setSelection] = useState<FlavorSelection | null>({ familyId: 'fruity' });
 
@@ -59,29 +62,38 @@ export function TrainingSensoryPreview() {
       {expanded && (
         <div className="grid gap-5 border-t border-ink-100 bg-ink-50/50 p-4 sm:p-6 md:grid-cols-12 md:items-center">
           <div className="flex flex-col items-center md:col-span-5">
-            <div className="mb-3 inline-flex rounded-full border border-ink-200 bg-white p-0.5 text-[11px] font-semibold">
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5">
+              <div className="inline-flex rounded-full border border-ink-200 bg-white p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAllFamilies(false);
+                    if (activeFamily?.tier === 'extended') setSelection({ familyId: 'fruity' });
+                  }}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 transition-colors',
+                    !showAllFamilies ? 'bg-brand-green-dark text-white' : 'text-ink-600 hover:text-brand-black',
+                  )}
+                >
+                  Specialty (6)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllFamilies(true)}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 transition-colors',
+                    showAllFamilies ? 'bg-brand-green-dark text-white' : 'text-ink-600 hover:text-brand-black',
+                  )}
+                >
+                  Full (9)
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setShowAllFamilies(false);
-                  if (activeFamily?.tier === 'extended') setSelection({ familyId: 'fruity' });
-                }}
-                className={cn(
-                  'rounded-full px-2.5 py-1 transition-colors',
-                  !showAllFamilies ? 'bg-brand-green-dark text-white' : 'text-ink-600 hover:text-brand-black',
-                )}
+                onClick={() => setExpandedModal(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 text-[11px] font-semibold text-ink-700 hover:border-brand-green hover:bg-leaf-50 hover:text-brand-green-dark"
               >
-                Specialty (6)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAllFamilies(true)}
-                className={cn(
-                  'rounded-full px-2.5 py-1 transition-colors',
-                  showAllFamilies ? 'bg-brand-green-dark text-white' : 'text-ink-600 hover:text-brand-black',
-                )}
-              >
-                Full (9)
+                <Maximize2 className="size-3" aria-hidden /> Expand
               </button>
             </div>
 
@@ -100,12 +112,20 @@ export function TrainingSensoryPreview() {
                 <>
                   <div className="flex items-center gap-2">
                     <span
-                      className="size-2.5 rounded-full"
-                      style={{ backgroundColor: activeSub?.color ?? activeFamily.color }}
+                      className="size-2.5 rounded-full ring-1 ring-black/15"
+                      style={{
+                        backgroundColor: selection?.descriptor
+                          ? getDescriptorColor(selection.descriptor, activeSub?.color ?? activeFamily.color)
+                          : activeSub?.color ?? activeFamily.color,
+                      }}
                       aria-hidden
                     />
                     <h3 className="font-display text-base font-bold text-brand-black sm:text-lg">
-                      {activeSub ? `${activeFamily.label} · ${activeSub.label}` : activeFamily.label}
+                      {selection?.descriptor
+                        ? `${activeFamily.label} · ${selection.descriptor}`
+                        : activeSub
+                          ? `${activeFamily.label} · ${activeSub.label}`
+                          : activeFamily.label}
                     </h3>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-ink-600 sm:text-sm">
@@ -117,10 +137,15 @@ export function TrainingSensoryPreview() {
                       : activeFamily.subfamilies.flatMap((s) => s.descriptors)
                     ).map((desc) => (
                       <span
-                        key={desc}
-                        className="rounded-full bg-leaf-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/20"
+                        key={desc.label}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-brand-black"
                       >
-                        {desc}
+                        <span
+                          className="size-2 shrink-0 rounded-full ring-1 ring-black/15"
+                          style={{ backgroundColor: desc.color }}
+                          aria-hidden
+                        />
+                        {desc.label}
                       </span>
                     ))}
                   </div>
@@ -145,6 +170,14 @@ export function TrainingSensoryPreview() {
           </div>
         </div>
       )}
+
+      <FlavorWheelModal
+        open={expandedModal}
+        onClose={() => setExpandedModal(false)}
+        activeSelection={selection}
+        onSelect={setSelection}
+        initialShowAll={true}
+      />
     </section>
   );
 }

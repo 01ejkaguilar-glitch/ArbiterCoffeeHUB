@@ -16,6 +16,7 @@ import { assetUrl } from '@/lib/api';
 import {
   analyzeBeanFlavors,
   beanMatchesFlavorSelection,
+  getDescriptorColor,
   getFlavorFamily,
   getFlavorSubfamily,
   type FlavorSelection,
@@ -422,6 +423,7 @@ export default function BeansPage() {
                   <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-1.5 sm:justify-start">
                     {selectedAnalysis.notes.map((n, idx) => {
                       const fam = n.familyId ? getFlavorFamily(n.familyId) : undefined;
+                      const dotColor = getDescriptorColor(n.descriptor ?? n.rawNote, fam?.color);
                       return (
                         <span
                           key={`${n.rawNote}-${idx}`}
@@ -429,8 +431,8 @@ export default function BeansPage() {
                         >
                           {fam && (
                             <span
-                              className="size-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: fam.color }}
+                              className="size-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                              style={{ backgroundColor: dotColor }}
                               aria-hidden
                             />
                           )}

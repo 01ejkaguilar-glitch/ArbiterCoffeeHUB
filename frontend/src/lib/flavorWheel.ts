@@ -1,22 +1,28 @@
 import type { CoffeeBean } from '@/types/api';
 
 export type FlavorFamilyId =
-  | 'fruity'
   | 'floral'
-  | 'sweet'
-  | 'nutty-cocoa'
-  | 'spices'
-  | 'roasted'
+  | 'fruity'
   | 'sour-fermented'
   | 'green-vegetative'
-  | 'other';
+  | 'other'
+  | 'roasted'
+  | 'spices'
+  | 'nutty-cocoa'
+  | 'sweet';
+
+export interface FlavorDescriptor {
+  label: string;
+  color: string;
+}
 
 export interface FlavorSubfamily {
   id: string;
   label: string;
   shortLabel: string;
   color: string;
-  descriptors: string[];
+  descriptors: FlavorDescriptor[];
+  isTerminal?: boolean;
   isCaution?: boolean;
   summary: string;
 }
@@ -63,14 +69,49 @@ export interface CustomerTastePrefs {
 
 export const FLAVOR_ATTRIBUTION = 'Inspired by the SCA & World Coffee Research Sensory Lexicon';
 
+// Ordered clockwise from 12 o'clock to match the classic Color Wheel layout and palette
 export const FLAVOR_FAMILIES: FlavorFamily[] = [
+  {
+    id: 'floral',
+    label: 'Floral',
+    shortLabel: 'Floral',
+    color: '#DA0D68',
+    softBg: '#fdf2f7',
+    textColor: '#a3094d',
+    tier: 'specialty',
+    description:
+      'Delicate aromatic blossoms and fragrant tea notes — prized in light-to-medium single-origin brews.',
+    subfamilies: [
+      {
+        id: 'black-tea',
+        label: 'Black Tea',
+        shortLabel: 'Black Tea',
+        color: '#975E6D',
+        isTerminal: true,
+        descriptors: [{ label: 'Black Tea', color: '#975E6D' }],
+        summary: 'Silky, crisp tea-like finish reminiscent of brewed black tea and bergamot lift.',
+      },
+      {
+        id: 'floral-blossom',
+        label: 'Floral',
+        shortLabel: 'Floral',
+        color: '#E0719C',
+        descriptors: [
+          { label: 'Chamomile', color: '#F99E1C' },
+          { label: 'Rose', color: '#EF5A78' },
+          { label: 'Jasmine', color: '#F7F1BD' },
+        ],
+        summary: 'Perfumed, sweet blossom aromatics noticeable right from the first aroma.',
+      },
+    ],
+  },
   {
     id: 'fruity',
     label: 'Fruity',
     shortLabel: 'Fruity',
-    color: '#c83e4d',
+    color: '#DA1D23',
     softBg: '#fdf2f3',
-    textColor: '#9f2a37',
+    textColor: '#a51419',
     tier: 'specialty',
     description:
       'Sweet, vibrant fruit impressions — common in high-elevation East African and Central American Arabica.',
@@ -79,223 +120,95 @@ export const FLAVOR_FAMILIES: FlavorFamily[] = [
         id: 'berry',
         label: 'Berry',
         shortLabel: 'Berry',
-        color: '#b83254',
-        descriptors: ['Blackberry', 'Raspberry', 'Blueberry', 'Strawberry'],
+        color: '#DD4C51',
+        descriptors: [
+          { label: 'Blackberry', color: '#3E0317' },
+          { label: 'Raspberry', color: '#E62969' },
+          { label: 'Blueberry', color: '#6569B0' },
+          { label: 'Strawberry', color: '#EF2D36' },
+        ],
         summary: 'Juicy dark and red berry sweetness, especially lively in natural-process lots.',
-      },
-      {
-        id: 'citrus-fruit',
-        label: 'Citrus Fruit',
-        shortLabel: 'Citrus',
-        color: '#e08e26',
-        descriptors: ['Grapefruit', 'Orange', 'Lemon', 'Lime'],
-        summary: 'Crisp, sparkling citrus brightness that lifts washed specialty coffees.',
       },
       {
         id: 'dried-fruit',
         label: 'Dried Fruit',
         shortLabel: 'Dried',
-        color: '#a3483f',
-        descriptors: ['Raisin', 'Prune'],
+        color: '#C94A44',
+        descriptors: [
+          { label: 'Raisin', color: '#B53B54' },
+          { label: 'Prune', color: '#A5446F' },
+        ],
         summary: 'Concentrated, jammy sweetness reminiscent of sun-dried orchard fruits.',
       },
       {
         id: 'other-fruit',
         label: 'Other Fruit',
-        shortLabel: 'Orchard',
-        color: '#d9534f',
-        descriptors: ['Cherry', 'Pineapple', 'Apple', 'Peach', 'Pear', 'Coconut', 'Grape', 'Pomegranate'],
+        shortLabel: 'Other Fruit',
+        color: '#F2684B',
+        descriptors: [
+          { label: 'Coconut', color: '#D07C36' },
+          { label: 'Cherry', color: '#E73451' },
+          { label: 'Pomegranate', color: '#E65656' },
+          { label: 'Pineapple', color: '#F89A1C' },
+          { label: 'Grape', color: '#AEB92C' },
+          { label: 'Apple', color: '#4EB849' },
+          { label: 'Peach', color: '#F68A5C' },
+          { label: 'Pear', color: '#BAA635' },
+        ],
         summary: 'Stone fruit, crisp orchard fruit, and tropical notes that shine as the cup cools.',
       },
-    ],
-  },
-  {
-    id: 'floral',
-    label: 'Floral',
-    shortLabel: 'Floral',
-    color: '#c25283',
-    softBg: '#fdf2f7',
-    textColor: '#9a3562',
-    tier: 'specialty',
-    description:
-      'Delicate aromatic blossoms and fragrant tea notes — prized in light-to-medium single-origin brews.',
-    subfamilies: [
       {
-        id: 'black-tea',
-        label: 'Black Tea',
-        shortLabel: 'Tea',
-        color: '#a85d4c',
-        descriptors: ['Black Tea', 'Earl Grey', 'Bergamot'],
-        summary: 'Silky, crisp tea-like finish with aromatic bergamot lift.',
-      },
-      {
-        id: 'floral-blossom',
-        label: 'Floral',
-        shortLabel: 'Blossom',
-        color: '#cf6494',
-        descriptors: ['Jasmine', 'Chamomile', 'Rose'],
-        summary: 'Perfumed, sweet blossom aromatics noticeable right from the first aroma.',
-      },
-    ],
-  },
-  {
-    id: 'sweet',
-    label: 'Sweet',
-    shortLabel: 'Sweet',
-    color: '#d97724',
-    softBg: '#fef6ee',
-    textColor: '#a35111',
-    tier: 'specialty',
-    description:
-      'Natural caramelized sugars developed during roasting — zero artificial syrups required.',
-    subfamilies: [
-      {
-        id: 'brown-sugar',
-        label: 'Brown Sugar',
-        shortLabel: 'Sugar',
-        color: '#c46a1d',
-        descriptors: ['Caramelized', 'Honey', 'Maple Syrup', 'Molasses'],
-        summary: 'Warm golden sweetness reminiscent of caramel, muscovado, and wildflower honey.',
-      },
-      {
-        id: 'vanilla',
-        label: 'Vanilla',
-        shortLabel: 'Vanilla',
-        color: '#e09a43',
-        descriptors: ['Vanilla', 'Vanillin'],
-        summary: 'Soft, creamy bean sweetness that rounds out medium-roast cups.',
-      },
-      {
-        id: 'overall-sweet',
-        label: 'Sweet Aromatics',
-        shortLabel: 'Sweet',
-        color: '#d4822e',
-        descriptors: ['Overall Sweet', 'Cane Sugar'],
-        summary: 'Balanced, clean natural sweetness framing the whole flavor profile.',
-      },
-    ],
-  },
-  {
-    id: 'nutty-cocoa',
-    label: 'Nutty / Cocoa',
-    shortLabel: 'Cocoa',
-    color: '#7c4d32',
-    softBg: '#f7f1ed',
-    textColor: '#5c3621',
-    tier: 'specialty',
-    description:
-      'Comforting roasted nuts and smooth chocolate richness — classic crowd-pleasers for espresso and milk drinks.',
-    subfamilies: [
-      {
-        id: 'cocoa',
-        label: 'Cocoa',
-        shortLabel: 'Cocoa',
-        color: '#6b3f27',
-        descriptors: ['Chocolate', 'Dark Chocolate', 'Cocoa'],
-        summary: 'Velvety bittersweet chocolate and cocoa powder body.',
-      },
-      {
-        id: 'nutty',
-        label: 'Nutty',
-        shortLabel: 'Nutty',
-        color: '#9c6c46',
-        descriptors: ['Hazelnut', 'Almond', 'Peanuts'],
-        summary: 'Toasted nut warmth that pairs naturally with steamed milk.',
-      },
-    ],
-  },
-  {
-    id: 'spices',
-    label: 'Spices',
-    shortLabel: 'Spices',
-    color: '#a93b3b',
-    softBg: '#fbf1f1',
-    textColor: '#7f2626',
-    tier: 'specialty',
-    description:
-      'Warm baking spices and subtle aromatic bite that add length and structure to the finish.',
-    subfamilies: [
-      {
-        id: 'brown-spice',
-        label: 'Brown Spice',
-        shortLabel: 'Baking',
-        color: '#9c4a32',
-        descriptors: ['Cinnamon', 'Nutmeg', 'Clove', 'Anise'],
-        summary: 'Cozy sweet-spice complexity reminiscent of warm bakery notes.',
-      },
-      {
-        id: 'pepper-pungent',
-        label: 'Pepper & Pungent',
-        shortLabel: 'Pepper',
-        color: '#b04848',
-        descriptors: ['Pepper', 'Pungent'],
-        summary: 'Gentle peppery lift adding sparkle to fuller-bodied origins.',
-      },
-    ],
-  },
-  {
-    id: 'roasted',
-    label: 'Roasted',
-    shortLabel: 'Roasted',
-    color: '#5d473a',
-    softBg: '#f4f1ef',
-    textColor: '#423228',
-    tier: 'specialty',
-    description:
-      'Toasty grain, malt, and deep roast character — balanced when sweet, sharp if pushed too dark.',
-    subfamilies: [
-      {
-        id: 'cereal',
-        label: 'Cereal',
-        shortLabel: 'Cereal',
-        color: '#8c6d53',
-        descriptors: ['Malt', 'Grain'],
-        summary: 'Biscuity, malty toastiness often found in smooth Brazilian coffees.',
-      },
-      {
-        id: 'tobacco',
-        label: 'Tobacco',
-        shortLabel: 'Tobacco',
-        color: '#6e5645',
-        descriptors: ['Tobacco', 'Pipe Tobacco'],
-        summary: 'Aromatic sweet-dried leaf depth in mature, full-bodied origins.',
-      },
-      {
-        id: 'burnt',
-        label: 'Roast Intensity',
-        shortLabel: 'Smoky',
-        color: '#46372e',
-        descriptors: ['Smoky', 'Brown Roast', 'Ashy', 'Acrid'],
-        isCaution: true,
-        summary: 'Light smokiness adds depth, while ashy or acrid notes signal over-roasting or over-extraction.',
+        id: 'citrus-fruit',
+        label: 'Citrus Fruit',
+        shortLabel: 'Citrus',
+        color: '#F7A128',
+        descriptors: [
+          { label: 'Grapefruit', color: '#F26355' },
+          { label: 'Orange', color: '#E2631E' },
+          { label: 'Lemon', color: '#FDE404' },
+          { label: 'Lime', color: '#7EB138' },
+        ],
+        summary: 'Crisp, sparkling citrus brightness that lifts washed specialty coffees.',
       },
     ],
   },
   {
     id: 'sour-fermented',
     label: 'Sour / Fermented',
-    shortLabel: 'Ferment',
-    color: '#b89b1e',
-    softBg: '#faf7e8',
-    textColor: '#7c670d',
+    shortLabel: 'Sour',
+    color: '#EAB400',
+    softBg: '#fef9e7',
+    textColor: '#8d6c00',
     tier: 'extended',
     description:
       'Ranges from desirable winey fruit fermentation and crisp citric acidity to harsh vinegar-like sourness.',
     subfamilies: [
       {
         id: 'sour',
-        label: 'Bright Acidity & Sour',
-        shortLabel: 'Acidity',
-        color: '#c7a92a',
-        descriptors: ['Citric Acid', 'Malic Acid', 'Sour Aromatics', 'Acetic Acid'],
-        summary: 'Citric and malic sparkle brighten specialty cups; sharp sourness suggests under-extraction.',
+        label: 'Sour',
+        shortLabel: 'Sour',
+        color: '#E1C315',
+        descriptors: [
+          { label: 'Sour Aromatics', color: '#9EA718' },
+          { label: 'Acetic Acid', color: '#94A76F' },
+          { label: 'Butyric Acid', color: '#D0B24F' },
+          { label: 'Isovaleric Acid', color: '#8EB646' },
+          { label: 'Citric Acid', color: '#FAEF07' },
+          { label: 'Malic Acid', color: '#C1BA07' },
+        ],
+        summary: 'Citric and malic sparkle brighten specialty cups; sharp acetic or butyric sourness flags defects or under-extraction.',
       },
       {
         id: 'alcohol-fermented',
-        label: 'Winey & Fermented',
-        shortLabel: 'Winey',
-        color: '#9e7f1b',
-        descriptors: ['Winey', 'Whiskey', 'Fermented', 'Overripe'],
+        label: 'Alcohol / Fermented',
+        shortLabel: 'Fermented',
+        color: '#B09733',
+        descriptors: [
+          { label: 'Winey', color: '#8F1C53' },
+          { label: 'Whiskey', color: '#B34039' },
+          { label: 'Fermented', color: '#BA9232' },
+          { label: 'Overripe', color: '#8B6439' },
+        ],
         summary: 'Complex wine-like body prized in natural and anaerobic coffees when clean and sweet.',
       },
     ],
@@ -303,40 +216,68 @@ export const FLAVOR_FAMILIES: FlavorFamily[] = [
   {
     id: 'green-vegetative',
     label: 'Green / Vegetative',
-    shortLabel: 'Herbal',
-    color: '#3f7d44',
-    softBg: '#eef6ef',
-    textColor: '#28562c',
+    shortLabel: 'Green',
+    color: '#187A2F',
+    softBg: '#edf6ef',
+    textColor: '#135f25',
     tier: 'extended',
     description:
       'Fresh herbal character can be pleasant in certain Asian or washed lots; raw or beany notes signal under-roasting.',
     subfamilies: [
       {
+        id: 'olive-oil',
+        label: 'Olive Oil',
+        shortLabel: 'Olive Oil',
+        color: '#A2B029',
+        isTerminal: true,
+        descriptors: [{ label: 'Olive Oil', color: '#A2B029' }],
+        summary: 'Smooth, green savory oil impression sometimes noted in fresh harvest lots.',
+      },
+      {
+        id: 'raw',
+        label: 'Raw',
+        shortLabel: 'Raw',
+        color: '#718933',
+        isTerminal: true,
+        isCaution: true,
+        descriptors: [{ label: 'Raw', color: '#718933' }],
+        summary: 'Unroasted green-bean character indicating under-development during roasting.',
+      },
+      {
         id: 'green-veg',
-        label: 'Herb & Vegetative',
-        shortLabel: 'Herb',
-        color: '#488d4e',
-        descriptors: ['Herb-like', 'Fresh', 'Peapod', 'Hay-like', 'Under-ripe'],
+        label: 'Green / Vegetative',
+        shortLabel: 'Vegetative',
+        color: '#3AA255',
+        descriptors: [
+          { label: 'Under-ripe', color: '#A2BB2B' },
+          { label: 'Peapod', color: '#62AA3C' },
+          { label: 'Fresh', color: '#03A653' },
+          { label: 'Dark Green', color: '#038549' },
+          { label: 'Vegetative', color: '#28B44B' },
+          { label: 'Hay-like', color: '#A3A830' },
+          { label: 'Herb-like', color: '#7AC141' },
+        ],
         summary: 'Savory herb notes appear in select origins; grassy or under-ripe tastes indicate incomplete development.',
       },
       {
-        id: 'raw-beany',
-        label: 'Raw & Beany',
-        shortLabel: 'Raw',
-        color: '#346638',
-        descriptors: ['Olive Oil', 'Raw', 'Beany'],
+        id: 'beany',
+        label: 'Beany',
+        shortLabel: 'Beany',
+        color: '#5E9A80',
+        isTerminal: true,
         isCaution: true,
-        summary: 'Usually points to under-roasted beans or unripe cherry harvesting during QC cupping.',
+        descriptors: [{ label: 'Beany', color: '#5E9A80' }],
+        summary: 'Legume-like raw note usually pointing to unripe cherries or an underdeveloped roast.',
       },
     ],
   },
   {
     id: 'other',
-    label: 'Other / QC Defects',
-    shortLabel: 'Defects',
-    color: '#64748b',
-    softBg: '#f1f5f9',
-    textColor: '#334155',
+    label: 'Other',
+    shortLabel: 'Other',
+    color: '#0AA3B5',
+    softBg: '#eef8fa',
+    textColor: '#077481',
     tier: 'extended',
     description:
       'Important quality-control markers used by roasters and baristas to spot aging, moisture damage, or equipment issues.',
@@ -344,20 +285,236 @@ export const FLAVOR_FAMILIES: FlavorFamily[] = [
       {
         id: 'papery-musty',
         label: 'Papery / Musty',
-        shortLabel: 'Stale',
-        color: '#738296',
-        descriptors: ['Woody', 'Papery', 'Cardboard', 'Stale', 'Moldy/Damp', 'Musty/Earthy'],
+        shortLabel: 'Papery',
+        color: '#9DB2B7',
         isCaution: true,
+        descriptors: [
+          { label: 'Stale', color: '#8B8C90' },
+          { label: 'Cardboard', color: '#BEB276' },
+          { label: 'Papery', color: '#E6E2CE' },
+          { label: 'Woody', color: '#744E03' },
+          { label: 'Moldy/Damp', color: '#A3A36F' },
+          { label: 'Musty/Dusty', color: '#C9B583' },
+          { label: 'Musty/Earthy', color: '#978847' },
+          { label: 'Animalic', color: '#9D977F' },
+          { label: 'Meaty Brothy', color: '#CC7B6A' },
+          { label: 'Phenolic', color: '#DB646A' },
+        ],
         summary: 'Often signals aged green coffee, improper humidity storage, or staling roasted beans.',
       },
       {
         id: 'chemical',
-        label: 'Chemical / Off-Notes',
-        shortLabel: 'Chem',
-        color: '#526072',
-        descriptors: ['Bitter', 'Salty', 'Medicinal', 'Rubber', 'Phenolic'],
+        label: 'Chemical',
+        shortLabel: 'Chemical',
+        color: '#76C0CB',
         isCaution: true,
-        summary: 'Unpleasant medicinal or harsh bitter notes caused by water quality, residue, or bean defects.',
+        descriptors: [
+          { label: 'Bitter', color: '#80A89D' },
+          { label: 'Salty', color: '#A8D8EA' },
+          { label: 'Medicinal', color: '#7A9BAE' },
+          { label: 'Petroleum', color: '#039FB8' },
+          { label: 'Skunky', color: '#5E777B' },
+          { label: 'Rubber', color: '#120C0C' },
+        ],
+        summary: 'Unpleasant medicinal, harsh bitter, or rubbery notes caused by water quality, residue, or bean defects.',
+      },
+    ],
+  },
+  {
+    id: 'roasted',
+    label: 'Roasted',
+    shortLabel: 'Roasted',
+    color: '#C94930',
+    softBg: '#fbf1ef',
+    textColor: '#983320',
+    tier: 'specialty',
+    description:
+      'Toasty grain, malt, and deep roast character — balanced when sweet, sharp if pushed too dark.',
+    subfamilies: [
+      {
+        id: 'pipe-tobacco',
+        label: 'Pipe Tobacco',
+        shortLabel: 'Pipe Tob.',
+        color: '#CAA465',
+        isTerminal: true,
+        descriptors: [{ label: 'Pipe Tobacco', color: '#CAA465' }],
+        summary: 'Sweet, aromatic cured-leaf nuance occasionally found in full-bodied dark lots.',
+      },
+      {
+        id: 'tobacco',
+        label: 'Tobacco',
+        shortLabel: 'Tobacco',
+        color: '#DFBD7E',
+        isTerminal: true,
+        descriptors: [{ label: 'Tobacco', color: '#DFBD7E' }],
+        summary: 'Warm dried-leaf depth in mature, heavy-bodied origins.',
+      },
+      {
+        id: 'burnt',
+        label: 'Burnt',
+        shortLabel: 'Burnt',
+        color: '#BE8663',
+        isCaution: true,
+        descriptors: [
+          { label: 'Acrid', color: '#B9A449' },
+          { label: 'Ashy', color: '#899893' },
+          { label: 'Smoky', color: '#A1743B' },
+          { label: 'Brown, Roast', color: '#894810' },
+        ],
+        summary: 'Light smokiness adds depth, while ashy or acrid notes signal over-roasting or over-extraction.',
+      },
+      {
+        id: 'cereal',
+        label: 'Cereal',
+        shortLabel: 'Cereal',
+        color: '#DDAA61',
+        descriptors: [
+          { label: 'Grain', color: '#B7906F' },
+          { label: 'Malt', color: '#EB9D5F' },
+        ],
+        summary: 'Biscuity, malty toastiness often found in smooth Brazilian coffees.',
+      },
+    ],
+  },
+  {
+    id: 'spices',
+    label: 'Spices',
+    shortLabel: 'Spices',
+    color: '#AD213E',
+    softBg: '#faf0f2',
+    textColor: '#81172d',
+    tier: 'specialty',
+    description:
+      'Warm baking spices and subtle aromatic bite that add length and structure to the finish.',
+    subfamilies: [
+      {
+        id: 'pungent',
+        label: 'Pungent',
+        shortLabel: 'Pungent',
+        color: '#794752',
+        isTerminal: true,
+        descriptors: [{ label: 'Pungent', color: '#794752' }],
+        summary: 'Sharp, penetrating aromatic spice lift adding intensity to the cup.',
+      },
+      {
+        id: 'pepper',
+        label: 'Pepper',
+        shortLabel: 'Pepper',
+        color: '#CC3D41',
+        isTerminal: true,
+        descriptors: [{ label: 'Pepper', color: '#CC3D41' }],
+        summary: 'Crisp peppery sparkle adding structure to fuller-bodied origins.',
+      },
+      {
+        id: 'brown-spice',
+        label: 'Brown Spice',
+        shortLabel: 'Brown Spice',
+        color: '#B14D57',
+        descriptors: [
+          { label: 'Anise', color: '#C78936' },
+          { label: 'Nutmeg', color: '#8C292C' },
+          { label: 'Cinnamon', color: '#E5762E' },
+          { label: 'Clove', color: '#A16C5A' },
+        ],
+        summary: 'Cozy sweet-spice complexity reminiscent of warm bakery notes.',
+      },
+    ],
+  },
+  {
+    id: 'nutty-cocoa',
+    label: 'Nutty / Cocoa',
+    shortLabel: 'Nutty/Cocoa',
+    color: '#A87B64',
+    softBg: '#f6f2ef',
+    textColor: '#6f4e3d',
+    tier: 'specialty',
+    description:
+      'Comforting roasted nuts and smooth chocolate richness — classic crowd-pleasers for espresso and milk drinks.',
+    subfamilies: [
+      {
+        id: 'nutty',
+        label: 'Nutty',
+        shortLabel: 'Nutty',
+        color: '#C78869',
+        descriptors: [
+          { label: 'Peanuts', color: '#D4AD12' },
+          { label: 'Hazelnut', color: '#9D5433' },
+          { label: 'Almond', color: '#C89F83' },
+        ],
+        summary: 'Toasted nut warmth that pairs naturally with steamed milk.',
+      },
+      {
+        id: 'cocoa',
+        label: 'Cocoa',
+        shortLabel: 'Cocoa',
+        color: '#BB764C',
+        descriptors: [
+          { label: 'Chocolate', color: '#692A19' },
+          { label: 'Dark Chocolate', color: '#470604' },
+        ],
+        summary: 'Velvety bittersweet chocolate and cocoa powder body.',
+      },
+    ],
+  },
+  {
+    id: 'sweet',
+    label: 'Sweet',
+    shortLabel: 'Sweet',
+    color: '#E65832',
+    softBg: '#fdf3f0',
+    textColor: '#a93a1c',
+    tier: 'specialty',
+    description:
+      'Natural caramelized sugars developed during roasting — zero artificial syrups required.',
+    subfamilies: [
+      {
+        id: 'brown-sugar',
+        label: 'Brown Sugar',
+        shortLabel: 'Brown Sugar',
+        color: '#D45A59',
+        descriptors: [
+          { label: 'Molasses', color: '#310D0F' },
+          { label: 'Maple Syrup', color: '#AE341F' },
+          { label: 'Caramelized', color: '#D78823' },
+          { label: 'Honey', color: '#DA5C1F' },
+        ],
+        summary: 'Warm golden sweetness reminiscent of caramel, muscovado, and wildflower honey.',
+      },
+      {
+        id: 'vanilla',
+        label: 'Vanilla',
+        shortLabel: 'Vanilla',
+        color: '#F89A80',
+        isTerminal: true,
+        descriptors: [{ label: 'Vanilla', color: '#F89A80' }],
+        summary: 'Soft, creamy bean sweetness that rounds out medium-roast cups.',
+      },
+      {
+        id: 'vanillin',
+        label: 'Vanillin',
+        shortLabel: 'Vanillin',
+        color: '#F37674',
+        isTerminal: true,
+        descriptors: [{ label: 'Vanillin', color: '#F37674' }],
+        summary: 'Delicate aromatic vanilla-like sweetness found in balanced medium roasts.',
+      },
+      {
+        id: 'overall-sweet',
+        label: 'Overall Sweet',
+        shortLabel: 'Sweet',
+        color: '#E75B68',
+        isTerminal: true,
+        descriptors: [{ label: 'Overall Sweet', color: '#E75B68' }],
+        summary: 'Balanced, clean natural sweetness framing the whole flavor profile.',
+      },
+      {
+        id: 'sweet-aromatics',
+        label: 'Sweet Aromatics',
+        shortLabel: 'Aromatics',
+        color: '#D0545F',
+        isTerminal: true,
+        descriptors: [{ label: 'Sweet Aromatics', color: '#D0545F' }],
+        summary: 'Lifting candy-like or fragrant sugar aroma experienced retronasally and by nose.',
       },
     ],
   },
@@ -368,9 +525,14 @@ export const SPECIALTY_FAMILIES = FLAVOR_FAMILIES.filter((f) => f.tier === 'spec
 
 const FAMILY_BY_ID = new Map<FlavorFamilyId, FlavorFamily>(FLAVOR_FAMILIES.map((f) => [f.id, f]));
 const SUBFAMILY_BY_ID = new Map<string, { family: FlavorFamily; subfamily: FlavorSubfamily }>();
+const DESCRIPTOR_COLOR_MAP = new Map<string, string>();
+
 for (const family of FLAVOR_FAMILIES) {
   for (const subfamily of family.subfamilies) {
     SUBFAMILY_BY_ID.set(subfamily.id, { family, subfamily });
+    for (const desc of subfamily.descriptors) {
+      DESCRIPTOR_COLOR_MAP.set(desc.label.toLowerCase(), desc.color);
+    }
   }
 }
 
@@ -382,6 +544,22 @@ export function getFlavorSubfamily(id: string): { family: FlavorFamily; subfamil
   return SUBFAMILY_BY_ID.get(id);
 }
 
+export function getDescriptorColor(descriptorLabel?: string | null, fallback = '#006837'): string {
+  if (!descriptorLabel) return fallback;
+  return DESCRIPTOR_COLOR_MAP.get(descriptorLabel.trim().toLowerCase()) ?? fallback;
+}
+
+export function getContrastTextColor(hex: string): '#111815' | '#ffffff' {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return '#ffffff';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.42 ? '#111815' : '#ffffff';
+}
+
 interface KeywordRule {
   pattern: RegExp;
   familyId: FlavorFamilyId;
@@ -390,84 +568,104 @@ interface KeywordRule {
 }
 
 const KEYWORD_RULES: KeywordRule[] = [
+  // Floral
+  { pattern: /\b(black tea|oolong|green tea|earl grey|bergamot|tea[- ]?like|tea)\b/i, familyId: 'floral', subfamilyId: 'black-tea', descriptor: 'Black Tea' },
+  { pattern: /\b(jasmine)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Jasmine' },
+  { pattern: /\b(chamomile)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Chamomile' },
+  { pattern: /\b(rose|hibiscus|lavender|floral|blossom|flower)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Rose' },
   // Berry
   { pattern: /\b(blackberry|blackberries)\b/i, familyId: 'fruity', subfamilyId: 'berry', descriptor: 'Blackberry' },
   { pattern: /\b(raspberry|raspberries)\b/i, familyId: 'fruity', subfamilyId: 'berry', descriptor: 'Raspberry' },
   { pattern: /\b(blueberry|blueberries)\b/i, familyId: 'fruity', subfamilyId: 'berry', descriptor: 'Blueberry' },
   { pattern: /\b(strawberry|strawberries)\b/i, familyId: 'fruity', subfamilyId: 'berry', descriptor: 'Strawberry' },
   { pattern: /\b(blackcurrant|currant|berries|berry|cassis)\b/i, familyId: 'fruity', subfamilyId: 'berry', descriptor: 'Blackberry' },
+  // Dried fruit
+  { pattern: /\b(raisin|raisins|date|dates|fig|figs|dried fruit)\b/i, familyId: 'fruity', subfamilyId: 'dried-fruit', descriptor: 'Raisin' },
+  { pattern: /\b(prune|prunes)\b/i, familyId: 'fruity', subfamilyId: 'dried-fruit', descriptor: 'Prune' },
+  // Other fruit
+  { pattern: /\b(coconut)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Coconut' },
+  { pattern: /\b(cherry|cherries)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Cherry' },
+  { pattern: /\b(pomegranate|cranberry)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pomegranate' },
+  { pattern: /\b(pineapple)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pineapple' },
+  { pattern: /\b(grape|grapes)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Grape' },
+  { pattern: /\b(apple|apples)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Apple' },
+  { pattern: /\b(peach|peaches|apricot|nectarine|stone fruit|plum)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Peach' },
+  { pattern: /\b(pear|pears)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pear' },
+  { pattern: /\b(kiwi|mango|tropical|guava|passion\s?fruit|papaya|lychee|melon|fruit|fruity)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pineapple' },
   // Citrus
   { pattern: /\b(grapefruit|pomelo)\b/i, familyId: 'fruity', subfamilyId: 'citrus-fruit', descriptor: 'Grapefruit' },
   { pattern: /\b(orange|tangerine|mandarin|clementine|blood orange)\b/i, familyId: 'fruity', subfamilyId: 'citrus-fruit', descriptor: 'Orange' },
   { pattern: /\b(lemon|lemony|lemongrass|meyer)\b/i, familyId: 'fruity', subfamilyId: 'citrus-fruit', descriptor: 'Lemon' },
   { pattern: /\b(lime|calamansi|citrus|citrusy|zest)\b/i, familyId: 'fruity', subfamilyId: 'citrus-fruit', descriptor: 'Lime' },
-  // Dried fruit
-  { pattern: /\b(raisin|raisins|date|dates|fig|figs|dried fruit)\b/i, familyId: 'fruity', subfamilyId: 'dried-fruit', descriptor: 'Raisin' },
-  { pattern: /\b(prune|prunes)\b/i, familyId: 'fruity', subfamilyId: 'dried-fruit', descriptor: 'Prune' },
-  // Other fruit
-  { pattern: /\b(cherry|cherries)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Cherry' },
-  { pattern: /\b(pineapple)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pineapple' },
-  { pattern: /\b(apple|apples)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Apple' },
-  { pattern: /\b(peach|peaches|apricot|nectarine|stone fruit|plum)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Peach' },
-  { pattern: /\b(pear|pears)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pear' },
-  { pattern: /\b(coconut)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Coconut' },
-  { pattern: /\b(grape|grapes)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Grape' },
-  { pattern: /\b(pomegranate|cranberry)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pomegranate' },
-  { pattern: /\b(kiwi|mango|tropical|guava|passion\s?fruit|papaya|lychee|melon|fruit|fruity)\b/i, familyId: 'fruity', subfamilyId: 'other-fruit', descriptor: 'Pineapple' },
-  // Floral
-  { pattern: /\b(black tea|oolong|green tea|tea[- ]?like|tea)\b/i, familyId: 'floral', subfamilyId: 'black-tea', descriptor: 'Black Tea' },
-  { pattern: /\b(earl grey)\b/i, familyId: 'floral', subfamilyId: 'black-tea', descriptor: 'Earl Grey' },
-  { pattern: /\b(bergamot)\b/i, familyId: 'floral', subfamilyId: 'black-tea', descriptor: 'Bergamot' },
-  { pattern: /\b(jasmine)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Jasmine' },
-  { pattern: /\b(chamomile)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Chamomile' },
-  { pattern: /\b(rose|hibiscus|lavender|floral|blossom|flower)\b/i, familyId: 'floral', subfamilyId: 'floral-blossom', descriptor: 'Rose' },
-  // Sweet
-  { pattern: /\b(caramel|caramelized|butterscotch|toffee)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Caramelized' },
-  { pattern: /\b(honey)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Honey' },
-  { pattern: /\b(maple)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Maple Syrup' },
-  { pattern: /\b(molasses|muscovado|brown sugar|panela|demerara|treacle)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Molasses' },
-  { pattern: /\b(vanillin)\b/i, familyId: 'sweet', subfamilyId: 'vanilla', descriptor: 'Vanillin' },
-  { pattern: /\b(vanilla|creamy)\b/i, familyId: 'sweet', subfamilyId: 'vanilla', descriptor: 'Vanilla' },
-  { pattern: /\b(cane sugar|sugar|syrupy|marshmallow|nougat)\b/i, familyId: 'sweet', subfamilyId: 'overall-sweet', descriptor: 'Cane Sugar' },
-  { pattern: /\b(semi[- ]?sweet|overall sweet|sweetness|sweet)\b/i, familyId: 'sweet', subfamilyId: 'overall-sweet', descriptor: 'Overall Sweet' },
-  // Nutty / Cocoa
-  { pattern: /\b(dark chocolate|bittersweet|baker'?s chocolate)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'cocoa', descriptor: 'Dark Chocolate' },
-  { pattern: /\b(chocolate|chocolatey|choco|milk chocolate)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'cocoa', descriptor: 'Chocolate' },
-  { pattern: /\b(cocoa|cacao|fudge|brownie|mocha)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'cocoa', descriptor: 'Cocoa' },
-  { pattern: /\b(hazelnut|praline)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Hazelnut' },
-  { pattern: /\b(almond|marzipan)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Almond' },
-  { pattern: /\b(peanut|walnut|pecan|cashew|macadamia|nut|nuts|nutty|roasted nut)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Peanuts' },
-  // Spices
-  { pattern: /\b(cinnamon)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Cinnamon' },
-  { pattern: /\b(nutmeg)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Nutmeg' },
-  { pattern: /\b(clove|cloves)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Clove' },
-  { pattern: /\b(anise|licorice|star anise|cardamom|allspice|ginger|spice|spices|spicy|spiced|baking spice)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Anise' },
-  { pattern: /\b(pepper|peppery|black pepper|pink pepper)\b/i, familyId: 'spices', subfamilyId: 'pepper-pungent', descriptor: 'Pepper' },
-  { pattern: /\b(pungent)\b/i, familyId: 'spices', subfamilyId: 'pepper-pungent', descriptor: 'Pungent' },
-  // Roasted
-  { pattern: /\b(malt|malty)\b/i, familyId: 'roasted', subfamilyId: 'cereal', descriptor: 'Malt' },
-  { pattern: /\b(grain|cereal|biscuit|toast|toasted|graham|oat|wheat|bread|bready)\b/i, familyId: 'roasted', subfamilyId: 'cereal', descriptor: 'Grain' },
-  { pattern: /\b(pipe tobacco|tobacco)\b/i, familyId: 'roasted', subfamilyId: 'tobacco', descriptor: 'Tobacco' },
-  { pattern: /\b(smoky|smoke|campfire|char)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Smoky' },
-  { pattern: /\b(brown roast|dark roast|roasted|roast|ashy|acrid|burnt)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Brown Roast' },
   // Sour / Fermented
+  { pattern: /\b(butyric)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Butyric Acid' },
+  { pattern: /\b(isovaleric)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Isovaleric Acid' },
   { pattern: /\b(citric)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Citric Acid' },
   { pattern: /\b(malic)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Malic Acid' },
   { pattern: /\b(acetic|vinegar)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Acetic Acid' },
   { pattern: /\b(bright acidity|crisp acidity|lively acidity|sparkling acidity|acidity|tart|tangy|sour)\b/i, familyId: 'sour-fermented', subfamilyId: 'sour', descriptor: 'Sour Aromatics' },
   { pattern: /\b(wine[- ]?like|winey|wine|red wine|port)\b/i, familyId: 'sour-fermented', subfamilyId: 'alcohol-fermented', descriptor: 'Winey' },
   { pattern: /\b(whiskey|bourbon barrel|rum|boozy)\b/i, familyId: 'sour-fermented', subfamilyId: 'alcohol-fermented', descriptor: 'Whiskey' },
-  { pattern: /\b(ferment|fermented|anaerobic|funky|overripe)\b/i, familyId: 'sour-fermented', subfamilyId: 'alcohol-fermented', descriptor: 'Fermented' },
+  { pattern: /\b(overripe)\b/i, familyId: 'sour-fermented', subfamilyId: 'alcohol-fermented', descriptor: 'Overripe' },
+  { pattern: /\b(ferment|fermented|anaerobic|funky)\b/i, familyId: 'sour-fermented', subfamilyId: 'alcohol-fermented', descriptor: 'Fermented' },
   // Green / Vegetative
+  { pattern: /\b(olive oil)\b/i, familyId: 'green-vegetative', subfamilyId: 'olive-oil', descriptor: 'Olive Oil' },
+  { pattern: /\b(raw)\b/i, familyId: 'green-vegetative', subfamilyId: 'raw', descriptor: 'Raw' },
+  { pattern: /\b(beany)\b/i, familyId: 'green-vegetative', subfamilyId: 'beany', descriptor: 'Beany' },
+  { pattern: /\b(under[- ]?ripe)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Under-ripe' },
+  { pattern: /\b(peapod|pea)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Peapod' },
+  { pattern: /\b(dark green)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Dark Green' },
+  { pattern: /\b(hay[- ]?like|hay)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Hay-like' },
   { pattern: /\b(herb[- ]?like|herbal|herb|mint|thyme|sage|rosemary|basil)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Herb-like' },
-  { pattern: /\b(peapod|pea|vegetal|vegetative|green|grassy|grass|hay[- ]?like|hay|fresh|under[- ]?ripe)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Fresh' },
-  { pattern: /\b(olive oil|raw|beany)\b/i, familyId: 'green-vegetative', subfamilyId: 'raw-beany', descriptor: 'Raw' },
-  // Other / QC Defects
+  { pattern: /\b(vegetal|vegetative|green|grassy|grass|fresh)\b/i, familyId: 'green-vegetative', subfamilyId: 'green-veg', descriptor: 'Fresh' },
+  // Other / QC
+  { pattern: /\b(stale)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Stale' },
+  { pattern: /\b(cardboard)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Cardboard' },
+  { pattern: /\b(papery|paper)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Papery' },
   { pattern: /\b(woody|cedar|oak|pine|sandalwood)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Woody' },
-  { pattern: /\b(papery|cardboard|stale|paper)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Papery' },
-  { pattern: /\b(earthy|earth|forest floor|mushroom|musty|moldy|damp|soil)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Musty/Earthy' },
+  { pattern: /\b(moldy|damp)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Moldy/Damp' },
+  { pattern: /\b(dusty)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Musty/Dusty' },
+  { pattern: /\b(earthy|earth|forest floor|mushroom|musty|soil)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Musty/Earthy' },
+  { pattern: /\b(animalic)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Animalic' },
+  { pattern: /\b(meaty|brothy|savory|umami)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Meaty Brothy' },
+  { pattern: /\b(phenolic)\b/i, familyId: 'other', subfamilyId: 'papery-musty', descriptor: 'Phenolic' },
   { pattern: /\b(bitter|bitterness)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Bitter' },
-  { pattern: /\b(salty|medicinal|rubber|phenolic|chemical|metallic)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Medicinal' },
+  { pattern: /\b(salty|saline)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Salty' },
+  { pattern: /\b(petroleum)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Petroleum' },
+  { pattern: /\b(skunky)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Skunky' },
+  { pattern: /\b(rubber)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Rubber' },
+  { pattern: /\b(medicinal|chemical|metallic)\b/i, familyId: 'other', subfamilyId: 'chemical', descriptor: 'Medicinal' },
+  // Roasted
+  { pattern: /\b(pipe tobacco)\b/i, familyId: 'roasted', subfamilyId: 'pipe-tobacco', descriptor: 'Pipe Tobacco' },
+  { pattern: /\b(tobacco)\b/i, familyId: 'roasted', subfamilyId: 'tobacco', descriptor: 'Tobacco' },
+  { pattern: /\b(acrid)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Acrid' },
+  { pattern: /\b(ashy)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Ashy' },
+  { pattern: /\b(smoky|smoke|campfire|char)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Smoky' },
+  { pattern: /\b(brown,?\s*roast|dark roast|roasted|roast|burnt)\b/i, familyId: 'roasted', subfamilyId: 'burnt', descriptor: 'Brown, Roast' },
+  { pattern: /\b(malt|malty)\b/i, familyId: 'roasted', subfamilyId: 'cereal', descriptor: 'Malt' },
+  { pattern: /\b(grain|cereal|biscuit|toast|toasted|graham|oat|wheat|bread|bready)\b/i, familyId: 'roasted', subfamilyId: 'cereal', descriptor: 'Grain' },
+  // Spices
+  { pattern: /\b(pungent)\b/i, familyId: 'spices', subfamilyId: 'pungent', descriptor: 'Pungent' },
+  { pattern: /\b(pepper|peppery|black pepper|pink pepper)\b/i, familyId: 'spices', subfamilyId: 'pepper', descriptor: 'Pepper' },
+  { pattern: /\b(cinnamon)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Cinnamon' },
+  { pattern: /\b(nutmeg)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Nutmeg' },
+  { pattern: /\b(clove|cloves)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Clove' },
+  { pattern: /\b(anise|licorice|star anise|cardamom|allspice|ginger|spice|spices|spicy|spiced|baking spice)\b/i, familyId: 'spices', subfamilyId: 'brown-spice', descriptor: 'Anise' },
+  // Nutty / Cocoa
+  { pattern: /\b(hazelnut|praline)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Hazelnut' },
+  { pattern: /\b(almond|marzipan)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Almond' },
+  { pattern: /\b(peanut|peanuts|walnut|pecan|cashew|macadamia|nut|nuts|nutty|roasted nut)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'nutty', descriptor: 'Peanuts' },
+  { pattern: /\b(dark chocolate|bittersweet|baker'?s chocolate)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'cocoa', descriptor: 'Dark Chocolate' },
+  { pattern: /\b(chocolate|chocolatey|choco|cocoa|cacao|fudge|brownie|mocha|milk chocolate)\b/i, familyId: 'nutty-cocoa', subfamilyId: 'cocoa', descriptor: 'Chocolate' },
+  // Sweet
+  { pattern: /\b(caramel|caramelized|butterscotch|toffee)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Caramelized' },
+  { pattern: /\b(honey)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Honey' },
+  { pattern: /\b(maple)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Maple Syrup' },
+  { pattern: /\b(molasses|muscovado|brown sugar|panela|demerara|treacle)\b/i, familyId: 'sweet', subfamilyId: 'brown-sugar', descriptor: 'Molasses' },
+  { pattern: /\b(vanillin)\b/i, familyId: 'sweet', subfamilyId: 'vanillin', descriptor: 'Vanillin' },
+  { pattern: /\b(vanilla|creamy)\b/i, familyId: 'sweet', subfamilyId: 'vanilla', descriptor: 'Vanilla' },
+  { pattern: /\b(sweet aromatics)\b/i, familyId: 'sweet', subfamilyId: 'sweet-aromatics', descriptor: 'Sweet Aromatics' },
+  { pattern: /\b(semi[- ]?sweet|overall sweet|cane sugar|sugar|syrupy|marshmallow|nougat|sweetness|sweet)\b/i, familyId: 'sweet', subfamilyId: 'overall-sweet', descriptor: 'Overall Sweet' },
 ];
 
 export function splitTastingNotes(notes?: string | null): string[] {
@@ -563,15 +761,15 @@ export function countBeansByFlavor(beans: CoffeeBean[]): {
   bySubfamily: Record<string, number>;
 } {
   const byFamily: Record<FlavorFamilyId, number> = {
-    fruity: 0,
     floral: 0,
-    sweet: 0,
-    'nutty-cocoa': 0,
-    spices: 0,
-    roasted: 0,
+    fruity: 0,
     'sour-fermented': 0,
     'green-vegetative': 0,
     other: 0,
+    roasted: 0,
+    spices: 0,
+    'nutty-cocoa': 0,
+    sweet: 0,
   };
   const bySubfamily: Record<string, number> = {};
 

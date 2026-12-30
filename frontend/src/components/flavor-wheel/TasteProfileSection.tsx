@@ -98,9 +98,9 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
       for (const sub of fam.subfamilies) {
         if (sub.isCaution) continue;
         for (const desc of sub.descriptors) {
-          if (!seen.has(desc)) {
-            seen.add(desc);
-            list.push({ label: desc, color: fam.color });
+          if (!seen.has(desc.label)) {
+            seen.add(desc.label);
+            list.push({ label: desc.label, color: desc.color });
           }
         }
       }
