@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Coffee, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
@@ -36,6 +36,16 @@ export default function MenuPage() {
     category_id: selectedCategory,
     search: search.trim() || undefined,
   });
+
+  // Sync URL query params (browser Back/Forward or deep links while already on /menu)
+  useEffect(() => {
+    const paramCat = searchParams.get('category');
+    const parsedCat = paramCat ? Number(paramCat) || undefined : undefined;
+    setSelectedCategory((prev) => (prev === parsedCat ? prev : parsedCat));
+
+    const paramQ = searchParams.get('q') ?? '';
+    setSearch((prev) => (prev === paramQ ? prev : paramQ));
+  }, [searchParams]);
 
   const handleCategoryChange = (catId?: number) => {
     setSelectedCategory(catId);

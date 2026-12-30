@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Events\OrderCreated;
 use App\Http\Controllers\Api\V1\Traits\CacheTaggingTrait;
+use App\Http\Middleware\CacheResponse;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -14,6 +15,7 @@ use App\Models\LoyaltyStamp;
 use App\Services\AuditLogService;
 use App\Services\LoyaltyCardService;
 use App\Services\OrderStockService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,24 @@ use Illuminate\Support\Facades\Validator;
 class PosController extends BaseController
 {
     use CacheTaggingTrait;
+
+    private const SHOP_TIMEZONE = 'Asia/Manila';
+
+    /**
+     * Compute today's business-day start/end in Asia/Manila, converted to the DB/app timezone.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function shopTodayRange(): array
+    {
+        $appTz = (string) config('app.timezone', 'UTC');
+        $now = Carbon::now(self::SHOP_TIMEZONE);
+
+        return [
+            $now->copy()->startOfDay()->setTimezone($appTz),
+            $now->copy()->endOfDay()->setTimezone($appTz),
+        ];
+    }
     /**
      * Get all available products grouped by category for the POS grid.
      */
@@ -162,8 +182,8 @@ class PosController extends BaseController
 
             $totalAmount = $subtotal - $discountAmount;
 
-            // Generate POS-prefixed order number
-            $orderNumber = 'POS-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
+            // Generate POS-prefixed order number in shop timezone
+            $orderNumber = 'POS-' . Carbon::now(self::SHOP_TIMEZONE)->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
 
             $order = Order::create([
                 'user_id' => $loyaltyCard?->user_id,
@@ -264,6 +284,7 @@ class PosController extends BaseController
             }
 
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
                 'data_change',
@@ -366,7 +387,7 @@ class PosController extends BaseController
                 ];
             }
 
-            $orderNumber = 'HOLD-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
+            $orderNumber = 'HOLD-' . Carbon::now(self::SHOP_TIMEZONE)->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
 
             $order = Order::create([
                 'user_id' => null,
@@ -441,7 +462,7 @@ class PosController extends BaseController
             $orders = Order::where('order_number', 'like', 'HOLD-%')
                 ->where('status', 'pending')
                 ->where('payment_status', 'pending')
-                ->whereDate('created_at', today())
+                ->whereBetween('created_at', $this->shopTodayRange())
                 ->with('orderItems.product')
                 ->orderBy('created_at', 'desc')
                 ->get()
@@ -510,6 +531,7 @@ class PosController extends BaseController
             $order->orderItems()->delete();
             $order->forceDelete();
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             return $this->sendResponse($data, 'Held order resumed');
         } catch (ModelNotFoundException) {
@@ -584,6 +606,7 @@ class PosController extends BaseController
             $order = $result['order'];
 
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
                 'data_change',
@@ -613,11 +636,11 @@ class PosController extends BaseController
     public function getDailySummary()
     {
         try {
-            $today = today();
+            $todayRange = $this->shopTodayRange();
             $baristaId = Auth::id();
 
             $orders = Order::where('order_number', 'like', 'POS-%')
-                ->whereDate('created_at', $today)
+                ->whereBetween('created_at', $todayRange)
                 ->where('status', '!=', 'cancelled')
                 ->get();
 
@@ -643,10 +666,10 @@ class PosController extends BaseController
                 'payment_breakdown' => $paymentBreakdown,
                 'held_orders' => Order::where('order_number', 'like', 'HOLD-%')
                     ->where('status', 'pending')
-                    ->whereDate('created_at', $today)
+                    ->whereBetween('created_at', $todayRange)
                     ->count(),
                 'voided_orders' => Order::where('order_number', 'like', 'POS-%')
-                    ->whereDate('created_at', $today)
+                    ->whereBetween('created_at', $todayRange)
                     ->where('status', 'cancelled')
                     ->count(),
             ], 'Daily summary loaded');
@@ -662,7 +685,7 @@ class PosController extends BaseController
     {
         try {
             $transactions = Order::where('order_number', 'like', 'POS-%')
-                ->whereDate('created_at', today())
+                ->whereBetween('created_at', $this->shopTodayRange())
                 ->with('orderItems.product')
                 ->orderBy('created_at', 'desc')
                 ->limit(20)
@@ -676,7 +699,7 @@ class PosController extends BaseController
                         'total_amount' => (float) $order->total_amount,
                         'payment_method' => $order->payment_method,
                         'payment_status' => $order->payment_status,
-                        'item_count' => $order->orderItems->count(),
+                        'item_count' => (int) $order->orderItems->sum('quantity'),
                         'created_at' => $order->created_at->toDateTimeString(),
                     ];
                 });

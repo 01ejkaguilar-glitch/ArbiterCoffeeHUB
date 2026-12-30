@@ -18,6 +18,55 @@ use Carbon\Carbon;
 
 class AnalyticsController extends BaseController
 {
+    private const SHOP_TIMEZONE = 'Asia/Manila';
+
+    /**
+     * Convert an Asia/Manila date range into the application's DB timezone.
+     *
+     * @return array{0: Carbon, 1: Carbon, 2: Carbon, 3: Carbon} [manilaStart, manilaEnd, dbStart, dbEnd]
+     */
+    private function resolveShopDateRange(Request $request): array
+    {
+        $appTz = (string) config('app.timezone', 'UTC');
+
+        if ($request->filled('days') && !$request->filled('start_date')) {
+            $days = max(1, min(365, (int) $request->input('days')));
+            $manilaEnd = $request->filled('end_date')
+                ? Carbon::parse($request->input('end_date'), self::SHOP_TIMEZONE)->endOfDay()
+                : Carbon::now(self::SHOP_TIMEZONE)->endOfDay();
+            $manilaStart = $manilaEnd->copy()->subDays($days - 1)->startOfDay();
+        } else {
+            $manilaStart = $request->filled('start_date')
+                ? Carbon::parse($request->input('start_date'), self::SHOP_TIMEZONE)->startOfDay()
+                : Carbon::now(self::SHOP_TIMEZONE)->startOfMonth();
+            $manilaEnd = $request->filled('end_date')
+                ? Carbon::parse($request->input('end_date'), self::SHOP_TIMEZONE)->endOfDay()
+                : Carbon::now(self::SHOP_TIMEZONE)->endOfMonth();
+        }
+
+        return [
+            $manilaStart,
+            $manilaEnd,
+            $manilaStart->copy()->setTimezone($appTz),
+            $manilaEnd->copy()->setTimezone($appTz),
+        ];
+    }
+
+    /**
+     * Count unique logged-in customers plus walk-in POS guest orders (user_id IS NULL).
+     */
+    private function countUniqueGuests(Carbon $dbStart, Carbon $dbEnd): int
+    {
+        $base = Order::whereBetween('created_at', [$dbStart, $dbEnd])
+            ->where('order_number', 'not like', 'HOLD-%')
+            ->where('status', '!=', 'cancelled');
+
+        $registered = (clone $base)->whereNotNull('user_id')->distinct('user_id')->count('user_id');
+        $walkIns = (clone $base)->whereNull('user_id')->count();
+
+        return $registered + $walkIns;
+    }
+
     /**
      * Get sales analytics
      *
@@ -27,39 +76,53 @@ class AnalyticsController extends BaseController
     public function getSalesAnalytics(Request $request)
     {
         try {
-            if ($request->filled('days') && !$request->filled('start_date')) {
-                $days = max(1, min(365, (int) $request->input('days')));
-                $endDate = Carbon::parse($request->input('end_date', now()))->endOfDay();
-                $startDate = $endDate->copy()->subDays($days - 1)->startOfDay();
-            } else {
-                $startDate = Carbon::parse($request->input('start_date', now()->startOfMonth()))->startOfDay();
-                $endDate = Carbon::parse($request->input('end_date', now()->endOfMonth()))->endOfDay();
-            }
+            [$startDate, $endDate, $dbStart, $dbEnd] = $this->resolveShopDateRange($request);
+
+            // Real orders exclude parked POS drafts (HOLD-%) and cancelled orders
+            $realOrdersBase = Order::whereBetween('created_at', [$dbStart, $dbEnd])
+                ->where('order_number', 'not like', 'HOLD-%');
+
+            $paidOrdersBase = (clone $realOrdersBase)
+                ->where('payment_status', 'paid')
+                ->where('status', '!=', 'cancelled');
 
             // Overall sales stats
-            $totalSales = Order::whereBetween('created_at', [$startDate, $endDate])
-                ->where('payment_status', 'paid')
-                ->sum('total_amount');
+            $totalSales = (float) (clone $paidOrdersBase)->sum('total_amount');
+            $paidOrdersCount = (clone $paidOrdersBase)->count();
+            $totalOrders = (clone $realOrdersBase)->where('status', '!=', 'cancelled')->count();
+            $avgOrderValue = $paidOrdersCount > 0 ? $totalSales / $paidOrdersCount : 0;
 
-            $totalOrders = Order::whereBetween('created_at', [$startDate, $endDate])->count();
+            // Sales by day grouped in Asia/Manila (works identically on MySQL & SQLite)
+            $dailyBuckets = [];
+            $paidOrderRows = (clone $paidOrdersBase)->get(['created_at', 'total_amount']);
+            foreach ($paidOrderRows as $orderRow) {
+                $dayKey = $orderRow->created_at
+                    ? $orderRow->created_at->copy()->setTimezone(self::SHOP_TIMEZONE)->toDateString()
+                    : '';
+                if ($dayKey === '') {
+                    continue;
+                }
+                if (!isset($dailyBuckets[$dayKey])) {
+                    $dailyBuckets[$dayKey] = ['date' => $dayKey, 'total' => 0.0, 'orders' => 0];
+                }
+                $dailyBuckets[$dayKey]['total'] += (float) $orderRow->total_amount;
+                $dailyBuckets[$dayKey]['orders'] += 1;
+            }
+            ksort($dailyBuckets);
+            $dailySales = array_values(array_map(function (array $row) {
+                $row['total'] = round($row['total'], 2);
+                return $row;
+            }, $dailyBuckets));
 
-            $avgOrderValue = $totalOrders > 0 ? $totalSales / $totalOrders : 0;
-
-            // Sales by day
-            $dailySales = Order::whereBetween('created_at', [$startDate, $endDate])
-                ->where('payment_status', 'paid')
-                ->selectRaw('DATE(created_at) as date, SUM(total_amount) as total, COUNT(*) as orders')
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get();
-
-            // Top selling products with category
+            // Top selling products ordered by revenue (matches Admin Dashboard revenue bars)
             $topProducts = DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->join('products', 'order_items.product_id', '=', 'products.id')
                 ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
-                ->whereBetween('orders.created_at', [$startDate, $endDate])
+                ->whereBetween('orders.created_at', [$dbStart, $dbEnd])
                 ->where('orders.payment_status', 'paid')
+                ->where('orders.status', '!=', 'cancelled')
+                ->where('orders.order_number', 'not like', 'HOLD-%')
                 ->select([
                     'products.name',
                     'categories.name as category',
@@ -67,30 +130,40 @@ class AnalyticsController extends BaseController
                     DB::raw('SUM(order_items.quantity * order_items.unit_price) as revenue')
                 ])
                 ->groupBy('products.id', 'products.name', 'categories.name')
-                ->orderByDesc('total_sold')
+                ->orderByDesc('revenue')
                 ->limit(10)
                 ->get();
 
-            // Revenue by category
-            $revenueByCategory = DB::table('order_items')
+            // Revenue by category — percentage computed against gross category revenue so discounts never push total > 100%
+            $categoryRows = DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->join('products', 'order_items.product_id', '=', 'products.id')
                 ->join('categories', 'products.category_id', '=', 'categories.id')
-                ->whereBetween('orders.created_at', [$startDate, $endDate])
+                ->whereBetween('orders.created_at', [$dbStart, $dbEnd])
                 ->where('orders.payment_status', 'paid')
+                ->where('orders.status', '!=', 'cancelled')
+                ->where('orders.order_number', 'not like', 'HOLD-%')
                 ->select([
                     'categories.name',
                     DB::raw('COUNT(DISTINCT orders.id) as order_count'),
                     DB::raw('SUM(order_items.quantity * order_items.unit_price) as revenue'),
-                    DB::raw('ROUND((SUM(order_items.quantity * order_items.unit_price) / ' . ($totalSales > 0 ? $totalSales : 1) . ') * 100, 2) as percentage')
                 ])
                 ->groupBy('categories.id', 'categories.name')
                 ->orderByDesc('revenue')
                 ->get();
 
-            // Orders by status
-            $totalOrderCount = Order::whereBetween('created_at', [$startDate, $endDate])->count();
-            $ordersByStatus = Order::whereBetween('created_at', [$startDate, $endDate])
+            $grossCategoryRevenue = (float) $categoryRows->sum('revenue');
+            $revenueByCategory = $categoryRows->map(function ($row) use ($grossCategoryRevenue) {
+                $row->revenue = round((float) $row->revenue, 2);
+                $row->percentage = $grossCategoryRevenue > 0
+                    ? round(($row->revenue / $grossCategoryRevenue) * 100, 2)
+                    : 0;
+                return $row;
+            });
+
+            // Orders by status (excluding parked HOLD-% drafts)
+            $totalOrderCount = (clone $realOrdersBase)->count();
+            $ordersByStatus = (clone $realOrdersBase)
                 ->selectRaw('status, COUNT(*) as count, SUM(total_amount) as total')
                 ->groupBy('status')
                 ->get()
@@ -100,15 +173,13 @@ class AnalyticsController extends BaseController
                 });
 
             // Sales by order type
-            $orderTypeBreakdown = Order::whereBetween('created_at', [$startDate, $endDate])
-                ->where('payment_status', 'paid')
+            $orderTypeBreakdown = (clone $paidOrdersBase)
                 ->selectRaw('order_type, COUNT(*) as count, SUM(total_amount) as total')
                 ->groupBy('order_type')
                 ->get();
 
             // Payment method breakdown
-            $paymentMethodBreakdown = Order::whereBetween('created_at', [$startDate, $endDate])
-                ->where('payment_status', 'paid')
+            $paymentMethodBreakdown = (clone $paidOrdersBase)
                 ->selectRaw('payment_method, COUNT(*) as count, SUM(total_amount) as total')
                 ->groupBy('payment_method')
                 ->get();
@@ -119,6 +190,7 @@ class AnalyticsController extends BaseController
             $analytics = [
                 'totalRevenue' => (float) $totalSales,
                 'totalOrders' => $totalOrders,
+                'paidOrders' => $paidOrdersCount,
                 'totalCustomers' => $totalCustomers,
                 'averageOrderValue' => (float) $avgOrderValue,
                 'topProducts' => $topProducts,
@@ -307,27 +379,35 @@ class AnalyticsController extends BaseController
     public function getDashboardOverview()
     {
         try {
-            $today = today();
-            $thisWeek = [now()->startOfWeek(), now()->endOfWeek()];
-            $thisMonth = [now()->startOfMonth(), now()->endOfMonth()];
+            $appTz = (string) config('app.timezone', 'UTC');
+            $manilaNow = Carbon::now(self::SHOP_TIMEZONE);
+
+            $todayStart = $manilaNow->copy()->startOfDay()->setTimezone($appTz);
+            $todayEnd = $manilaNow->copy()->endOfDay()->setTimezone($appTz);
+            $weekStart = $manilaNow->copy()->startOfWeek()->setTimezone($appTz);
+            $weekEnd = $manilaNow->copy()->endOfWeek()->setTimezone($appTz);
+            $monthStart = $manilaNow->copy()->startOfMonth()->setTimezone($appTz);
+            $monthEnd = $manilaNow->copy()->endOfMonth()->setTimezone($appTz);
+
+            $makeBucket = function (Carbon $start, Carbon $end): array {
+                $base = Order::whereBetween('created_at', [$start, $end])
+                    ->where('order_number', 'not like', 'HOLD-%')
+                    ->where('status', '!=', 'cancelled');
+
+                return [
+                    'sales' => (float) (clone $base)->where('payment_status', 'paid')->sum('total_amount'),
+                    'orders' => (clone $base)->count(),
+                    'customers' => $this->countUniqueGuests($start, $end),
+                ];
+            };
 
             $overview = [
-                'today' => [
-                    'sales' => Order::whereDate('created_at', $today)->where('payment_status', 'paid')->sum('total_amount'),
-                    'orders' => Order::whereDate('created_at', $today)->count(),
-                    'customers' => Order::whereDate('created_at', $today)->distinct('user_id')->count(),
-                ],
-                'this_week' => [
-                    'sales' => Order::whereBetween('created_at', $thisWeek)->where('payment_status', 'paid')->sum('total_amount'),
-                    'orders' => Order::whereBetween('created_at', $thisWeek)->count(),
-                    'customers' => Order::whereBetween('created_at', $thisWeek)->distinct('user_id')->count(),
-                ],
-                'this_month' => [
-                    'sales' => Order::whereBetween('created_at', $thisMonth)->where('payment_status', 'paid')->sum('total_amount'),
-                    'orders' => Order::whereBetween('created_at', $thisMonth)->count(),
-                    'customers' => Order::whereBetween('created_at', $thisMonth)->distinct('user_id')->count(),
-                ],
-                'pending_orders' => Order::where('status', 'pending')->count(),
+                'today' => $makeBucket($todayStart, $todayEnd),
+                'this_week' => $makeBucket($weekStart, $weekEnd),
+                'this_month' => $makeBucket($monthStart, $monthEnd),
+                'pending_orders' => Order::where('status', 'pending')
+                    ->where('order_number', 'not like', 'HOLD-%')
+                    ->count(),
                 'active_employees' => EmployeeRoleSyncService::rosterQuery()->where('status', 'active')->count(),
                 'low_stock_items' => DB::table('inventory_items')->whereRaw('quantity <= reorder_level')->count(),
             ];

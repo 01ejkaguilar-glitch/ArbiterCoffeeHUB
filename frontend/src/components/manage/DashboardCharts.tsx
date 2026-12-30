@@ -17,6 +17,12 @@ function toIsoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+function getShopTodayDate(): Date {
+  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+}
+
 export function buildContinuousSeries(
   days: number,
   daily: SalesAnalytics['daily_sales'],
@@ -33,8 +39,7 @@ export function buildContinuousSeries(
 
   const labelFmt = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', weekday: 'short' });
   const shortFmt = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' });
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = getShopTodayDate();
 
   const points: DailySeriesPoint[] = [];
   for (let i = days - 1; i >= 0; i--) {

@@ -254,6 +254,7 @@ export default function PosPage() {
       resetTicket();
       void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
       void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     } catch (err) {
       // Network failure -> queue offline rather than losing the sale
       const isNetworkError = (err instanceof AxiosError && !err.response) || err instanceof TypeError;
@@ -322,6 +323,7 @@ export default function PosPage() {
     try {
       await postData(`/barista/pos/orders/${orderId}/void`, { reason: reason.trim() });
       void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -336,6 +338,7 @@ export default function PosPage() {
       if (result.synced > 0) {
         setOfflineBanner(`Synced ${result.synced} offline POS order(s).`);
         void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
+        void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
       }
       if (result.errors.length > 0) {
         setError(result.errors[0]);
@@ -984,18 +987,50 @@ export default function PosPage() {
               </button>
             </div>
             {summary && (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  ['POS Orders', summary.total_orders],
-                  ['Total Sales', formatPrice(summary.total_sales)],
-                  ['Avg Ticket', formatPrice(summary.average_order)],
-                  ['Voided', summary.voided_orders],
-                ].map(([label, val]) => (
-                  <div key={String(label)} className="rounded-2xl bg-white/5 p-3">
-                    <p className="text-xs text-white/55">{label}</p>
-                    <p className="mt-1 font-bold text-brand-green">{val}</p>
+              <div className="mt-4 space-y-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    ['POS Orders', summary.total_orders],
+                    ['Total Sales', formatPrice(summary.total_sales)],
+                    ['Avg Ticket', formatPrice(summary.average_order)],
+                    ['Voided', summary.voided_orders],
+                  ].map(([label, val]) => (
+                    <div key={String(label)} className="rounded-2xl bg-white/5 p-3">
+                      <p className="text-xs text-white/55">{label}</p>
+                      <p className="mt-1 font-bold text-brand-green tabular-nums">{val}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[11px] uppercase tracking-wider text-white/50">My Shift</p>
+                    <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
+                      {formatPrice(summary.my_sales)}
+                    </p>
+                    <p className="text-[11px] text-white/55 tabular-nums">{summary.my_orders} order{summary.my_orders === 1 ? '' : 's'}</p>
                   </div>
-                ))}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[11px] uppercase tracking-wider text-white/50">Held Orders</p>
+                    <p className="mt-0.5 text-sm font-bold text-amber-300 tabular-nums">{summary.held_orders}</p>
+                    <p className="text-[11px] text-white/55">parked today</p>
+                  </div>
+                  <div className="col-span-2 rounded-2xl border border-white/10 bg-white/5 p-3 sm:col-span-1">
+                    <p className="text-[11px] uppercase tracking-wider text-white/50">Drawer Split</p>
+                    {summary.payment_breakdown.length === 0 ? (
+                      <p className="mt-1 text-xs text-white/45">No payments yet</p>
+                    ) : (
+                      <ul className="mt-1 space-y-0.5 text-xs">
+                        {summary.payment_breakdown.map((row) => (
+                          <li key={row.method} className="flex items-center justify-between gap-2">
+                            <span className="uppercase text-white/75">{row.method} ({row.count})</span>
+                            <span className="font-semibold text-brand-green tabular-nums">{formatPrice(row.total)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
             <h3 className="mt-6 font-display text-lg font-bold">Recent Transactions</h3>

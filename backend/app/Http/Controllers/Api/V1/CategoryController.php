@@ -69,10 +69,10 @@ class CategoryController extends BaseController
             return $this->sendValidationError($validator->errors()->toArray());
         }
 
-        $category = Category::create($request->all());
+        $category = Category::create($validator->validated());
 
         // Clear cache after creating
-        $this->clearTaggedCache(['categories']);
+        $this->clearTaggedCache(['categories', 'products']);
         CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
@@ -120,10 +120,10 @@ class CategoryController extends BaseController
             return $this->sendValidationError($validator->errors()->toArray());
         }
 
-        $category->update($request->all());
+        $category->update($validator->validated());
 
         // Clear cache after updating
-        $this->clearTaggedCache(['categories']);
+        $this->clearTaggedCache(['categories', 'products']);
         CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
@@ -141,10 +141,18 @@ class CategoryController extends BaseController
             return $this->sendNotFound('Category not found');
         }
 
+        $activeProductCount = $category->products()->count();
+        if ($activeProductCount > 0) {
+            return $this->sendError(
+                "Cannot delete \"{$category->name}\" while {$activeProductCount} product(s) are assigned to it. Reassign or remove those products first.",
+                422
+            );
+        }
+
         $category->delete();
 
         // Clear cache after deleting
-        $this->clearTaggedCache(['categories']);
+        $this->clearTaggedCache(['categories', 'products']);
         CacheResponse::invalidate();
         $this->warmCriticalCategories();
 
@@ -160,9 +168,7 @@ class CategoryController extends BaseController
         $mainCategoriesKey = 'categories_list_' . md5(json_encode([]));
         if (!$this->hasTagged($mainCategoriesKey, ['categories'])) {
             $this->rememberTagged($mainCategoriesKey, self::CACHE_TTL, function () {
-                return Category::withCount('products')
-                    ->orderBy('sort_order', 'asc')
-                    ->get();
+                return Category::orderBy('sort_order', 'asc')->get();
             }, ['categories']);
         }
     }

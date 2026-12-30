@@ -136,7 +136,14 @@ export default function AdminCatalogPage() {
   const beanFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (categories.length > 0 && !prodForm.category_id) {
+    if (categories.length === 0) {
+      if (prodForm.category_id) {
+        setProdForm((f) => ({ ...f, category_id: '' }));
+      }
+      return;
+    }
+    const stillExists = categories.some((c) => String(c.id) === prodForm.category_id);
+    if (!prodForm.category_id || !stillExists) {
       setProdForm((f) => ({ ...f, category_id: String(categories[0].id) }));
     }
   }, [categories, prodForm.category_id]);
@@ -352,6 +359,7 @@ export default function AdminCatalogPage() {
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] }),
         queryClient.invalidateQueries({ queryKey: ['products'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'pos', 'products'] }),
       ]);
     } catch (err) {
       setError(Object.values(validationErrors(err))[0] ?? errorMessage(err));
@@ -368,6 +376,7 @@ export default function AdminCatalogPage() {
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] }),
         queryClient.invalidateQueries({ queryKey: ['products'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'pos', 'products'] }),
       ]);
     } catch (err) {
       setError(errorMessage(err));
@@ -424,6 +433,9 @@ export default function AdminCatalogPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'categories'] }),
         queryClient.invalidateQueries({ queryKey: ['categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['products'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'pos', 'products'] }),
       ]);
     } catch (err) {
       setError(Object.values(validationErrors(err))[0] ?? errorMessage(err));
@@ -686,6 +698,13 @@ export default function AdminCatalogPage() {
                 onClick={() => {
                   setEditingProductId(null);
                   setExistingImageUrl(null);
+                  setProdForm({
+                    name: '',
+                    description: '',
+                    price: 150,
+                    category_id: categories[0]?.id ? String(categories[0].id) : '',
+                    stock_quantity: 9999,
+                  });
                   clearSelectedImage();
                   setError(null);
                   setShowProdForm(true);
@@ -787,7 +806,14 @@ export default function AdminCatalogPage() {
                             <button type="button" onClick={() => setConfirmDeleteKey(null)} className="rounded-md bg-white px-2 py-0.5 font-semibold text-ink-700">No</button>
                             <button
                               type="button"
-                              onClick={() => void handleDelete(`/products/${p.id}`, [['manage', 'admin', 'products'], ['products'], ['recommendations']])}
+                              onClick={() =>
+                                void handleDelete(`/products/${p.id}`, [
+                                  ['manage', 'admin', 'products'],
+                                  ['products'],
+                                  ['recommendations'],
+                                  ['staff', 'pos', 'products'],
+                                ])
+                              }
                               className="rounded-md bg-red-600 px-2 py-0.5 font-semibold text-white"
                             >
                               Yes
@@ -854,7 +880,14 @@ export default function AdminCatalogPage() {
                   className="flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-ink-100 bg-white p-4 shadow-soft"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-base font-bold sm:text-lg">{c.name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-display text-base font-bold sm:text-lg">{c.name}</p>
+                      {typeof c.products_count === 'number' && (
+                        <Badge tone="muted" className="px-2 py-0.5 text-[10px] tabular-nums">
+                          {c.products_count} {c.products_count === 1 ? 'item' : 'items'}
+                        </Badge>
+                      )}
+                    </div>
                     <p className="truncate text-xs text-ink-500">{c.description || 'Active category'}</p>
                   </div>
                   {confirming ? (
@@ -862,7 +895,15 @@ export default function AdminCatalogPage() {
                       <button type="button" onClick={() => setConfirmDeleteKey(null)} className="rounded-lg bg-ink-100 px-2.5 py-1 text-xs font-semibold">No</button>
                       <button
                         type="button"
-                        onClick={() => void handleDelete(`/categories/${c.id}`, [['manage', 'admin', 'categories'], ['categories']])}
+                        onClick={() =>
+                          void handleDelete(`/categories/${c.id}`, [
+                            ['manage', 'admin', 'categories'],
+                            ['categories'],
+                            ['products'],
+                            ['manage', 'admin', 'products'],
+                            ['staff', 'pos', 'products'],
+                          ])
+                        }
                         className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white"
                       >
                         Delete

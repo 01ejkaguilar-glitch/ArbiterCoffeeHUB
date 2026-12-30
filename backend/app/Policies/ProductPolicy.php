@@ -34,19 +34,6 @@ class ProductPolicy
             return false;
         }
 
-        if ($user->hasRole('super-admin')) {
-            return true;
-        }
-
-        if (!$user->hasRole('admin')) {
-            return false;
-        }
-
-        $guard = EnsureRolePermission::resolveGuard($user);
-        if (EnsureRolePermission::permissionExistsForGuard('manage products', $guard)) {
-            return $user->hasPermissionTo('manage products', $guard);
-        }
-
-        return true;
+        return EnsureRolePermission::allows($user, ['manage products'], ['admin', 'super-admin']);
     }
 }

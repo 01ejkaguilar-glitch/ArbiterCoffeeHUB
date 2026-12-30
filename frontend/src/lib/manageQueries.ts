@@ -179,7 +179,10 @@ export function useAdminCategories() {
   const { isAuthenticated } = useAuth();
   return useQuery({
     queryKey: ['manage', 'admin', 'categories'],
-    queryFn: async () => toList<Category>(await getData('/categories')),
+    queryFn: async () =>
+      toList<Category & { products_count?: number }>(
+        await getData('/categories', { with_products_count: 1 }),
+      ).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
     enabled: isAuthenticated,
   });
 }

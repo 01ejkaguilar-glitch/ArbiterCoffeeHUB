@@ -64,6 +64,13 @@ const cardMotion = (delay: number) => ({
   transition: { duration: 0.28, delay },
 });
 
+function extractOrderCustomerName(order: { user?: { name?: string | null } | null; notes?: string | null }): string {
+  if (order.user?.name) return order.user.name;
+  const match = order.notes?.match(/Customer:\s*([^|]+)/);
+  if (match?.[1]?.trim()) return match[1].trim();
+  return 'Walk-in guest';
+}
+
 export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const isFetching = useIsFetching({ queryKey: ['manage'] }) > 0;
@@ -683,7 +690,7 @@ export default function AdminDashboardPage() {
                       {order.order_type}
                     </Badge>
                     <span className="max-w-full truncate text-[11px] text-ink-500">
-                      {order.user?.name ?? 'Walk-in guest'} · {formatDate(order.created_at)}
+                      {extractOrderCustomerName(order)} · {formatDate(order.created_at)}
                     </span>
                   </div>
                 </Link>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Middleware\EnsureRolePermission;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -13,7 +14,7 @@ class UpdateProductRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
-        return $user instanceof User && $user->hasRole(['admin', 'super-admin']);
+        return $user instanceof User && EnsureRolePermission::allows($user, ['manage products'], ['admin', 'super-admin']);
     }
 
     /**

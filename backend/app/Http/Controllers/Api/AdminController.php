@@ -590,11 +590,14 @@ class AdminController extends BaseController
     public function getDashboardStats()
     {
         try {
-            // Single query for order stats instead of 2 separate queries
-            $orderStats = Order::selectRaw("
-                COUNT(*) as total_orders,
-                SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END) as total_revenue
-            ")->first();
+            // Exclude parked HOLD-% POS drafts and cancelled orders from live store totals
+            $orderStats = Order::where('order_number', 'not like', 'HOLD-%')
+                ->where('status', '!=', 'cancelled')
+                ->selectRaw("
+                    COUNT(*) as total_orders,
+                    SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END) as total_revenue
+                ")
+                ->first();
 
             $stats = [
                 'totalOrders' => (int) $orderStats->total_orders,
@@ -603,8 +606,9 @@ class AdminController extends BaseController
                 'totalRevenue' => (float) ($orderStats->total_revenue ?? 0),
             ];
 
-            // Get recent orders
+            // Get recent orders (excluding parked HOLD-% drafts)
             $recentOrders = Order::with(['user', 'orderItems'])
+                ->where('order_number', 'not like', 'HOLD-%')
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get();

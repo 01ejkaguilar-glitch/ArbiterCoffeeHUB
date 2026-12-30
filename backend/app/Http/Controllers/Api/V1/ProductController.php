@@ -112,7 +112,8 @@ class ProductController extends BaseController
         $cacheKey = $this->generateProductListCacheKey($request->all());
 
         $products = $this->rememberTagged($cacheKey, self::CACHE_TTL, function () use ($request) {
-            $query = Product::with('category');
+            $query = Product::with('category')
+                ->whereHas('category', fn($q) => $q->where('is_active', true));
 
             // Filter by category
             $categoryId = $request->input('category_id');
