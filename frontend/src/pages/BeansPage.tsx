@@ -96,22 +96,6 @@ export default function BeansPage() {
               </button>
             )}
           </div>
-          <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-brand-green/20 bg-leaf-50/70 p-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
-            <div className="flex items-start gap-2.5 sm:items-center sm:gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white">
-                <Award className="size-4.5" aria-hidden />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-brand-black sm:text-sm">
-                  {WHAT_IS_SPECIALTY_COFFEE.title} · <span className="text-brand-green-dark">{WHAT_IS_SPECIALTY_COFFEE.scale}</span>
-                </p>
-                <p className="text-[11px] leading-snug text-ink-600 sm:text-xs">
-                  Third-wave Arabica scored 80+ by the Specialty Coffee Association — brewed with zero artificial syrups so natural origin notes shine.
-                </p>
-              </div>
-            </div>
-            <Badge tone="green" className="w-fit shrink-0">Zero Artificial Syrups</Badge>
-          </div>
 
           {!isLoading && beans.length > 0 && (
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">
