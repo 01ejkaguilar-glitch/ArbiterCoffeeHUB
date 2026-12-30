@@ -543,19 +543,20 @@ export default function CoffeeBeltGlobeCanvas({
       activeArcOrigins.slice(0, 4).forEach((origin, idx) => {
         const isSelected = selectedBeanId !== null && origin.bean.id === selectedBeanId;
         const curve = createGreatCircleCurve(origin.lat, origin.lng, ARBITER_SHOP_COORDS.lat, ARBITER_SHOP_COORDS.lng);
-        const arcColor = isSelected ? 0x006837 : origin.isServingToday ? 0xd97706 : 0x009245;
+        const arcColor = origin.isServingToday ? 0xfacc15 : 0xffffff;
+        const beadColor = origin.isServingToday ? 0xffffff : 0xfacc15;
 
-        const tubeGeo = new THREE.TubeGeometry(curve, 48, isSelected ? 0.0065 : 0.0045, 8, false);
+        const tubeGeo = new THREE.TubeGeometry(curve, 48, isSelected ? 0.0068 : 0.0048, 8, false);
         const tubeMat = new THREE.MeshBasicMaterial({
           color: arcColor,
           transparent: true,
-          opacity: isSelected ? 0.85 : 0.55,
+          opacity: isSelected ? 0.92 : 0.72,
         });
         dynamicLayer.add(new THREE.Mesh(tubeGeo, tubeMat));
 
         const bead = new THREE.Mesh(
           new THREE.SphereGeometry(isSelected ? 0.018 : 0.013, 10, 10),
-          new THREE.MeshBasicMaterial({ color: arcColor }),
+          new THREE.MeshBasicMaterial({ color: beadColor }),
         );
         dynamicLayer.add(bead);
         arcEntriesRef.current.push({

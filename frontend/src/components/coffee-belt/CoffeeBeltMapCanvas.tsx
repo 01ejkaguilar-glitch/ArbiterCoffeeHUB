@@ -300,6 +300,9 @@ export default function CoffeeBeltMapCanvas({
             <filter id="cb-glow" x="-40%" y="-40%" width="180%" height="180%">
               <feDropShadow dx="0" dy="1" stdDeviation="1.5" floodColor="#006837" floodOpacity="0.35" />
             </filter>
+            <filter id="cb-arc-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#004d28" floodOpacity="0.5" />
+            </filter>
           </defs>
 
           {/* Light botanical ocean backdrop */}
@@ -379,23 +382,23 @@ export default function CoffeeBeltMapCanvas({
             </text>
           </g>
 
-          {/* Animated Trade Arcs (Origin -> Bongabong, Oriental Mindoro) */}
-          <g fill="none">
+          {/* Animated Trade Arcs — White & Yellow (Origin -> Bongabong, Oriental Mindoro) */}
+          <g fill="none" filter="url(#cb-arc-shadow)">
             {activeArcs.map(({ origin, d, isSelected, duration }) => {
-              const strokeColor = isSelected ? '#006837' : origin.isServingToday ? '#d97706' : '#009245';
-              const beadFill = isSelected ? '#006837' : origin.isServingToday ? '#f59e0b' : '#009245';
+              const strokeColor = origin.isServingToday ? '#facc15' : '#ffffff';
+              const beadFill = origin.isServingToday ? '#fef08a' : '#facc15';
               return (
                 <g key={`arc-${origin.bean.id}`}>
                   <path
                     d={d}
                     stroke={strokeColor}
-                    strokeWidth={isSelected ? 2.1 : 1.4}
-                    strokeOpacity={isSelected ? 0.35 : 0.25}
+                    strokeWidth={isSelected ? 2.4 : 1.7}
+                    strokeOpacity={isSelected ? 0.55 : 0.42}
                   />
                   <motion.path
                     d={d}
                     stroke={strokeColor}
-                    strokeWidth={isSelected ? 2.2 : 1.6}
+                    strokeWidth={isSelected ? 2.4 : 1.8}
                     strokeLinecap="round"
                     strokeDasharray="6 10"
                     initial={{ strokeDashoffset: 0 }}
@@ -407,7 +410,7 @@ export default function CoffeeBeltMapCanvas({
                     }
                   />
                   {!prefersReducedMotion && (
-                    <circle r={isSelected ? 3.8 : 3.0} fill={beadFill} stroke="#ffffff" strokeWidth="1.2" filter="url(#cb-glow)">
+                    <circle r={isSelected ? 3.9 : 3.1} fill={beadFill} stroke="#004d28" strokeWidth="1.0" filter="url(#cb-glow)">
                       <animateMotion dur={`${duration}s`} repeatCount="indefinite" path={d} />
                     </circle>
                   )}
