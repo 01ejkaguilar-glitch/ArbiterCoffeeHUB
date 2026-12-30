@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Clock,
   Coffee,
+  Crop,
   Eye,
   EyeOff,
   ImagePlus,
@@ -18,7 +19,9 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/FeaturedOriginModal';
+import { ImageCropModal } from '@/components/manage/ImageCropModal';
 import { TastingNotePicker } from '@/components/flavor-wheel/TastingNotePicker';
+import { formatFileSizeKb } from '@/lib/imageCrop';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -41,6 +44,7 @@ type Tab = 'products' | 'categories' | 'beans';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
+const MAX_RAW_IMAGE_SIZE_BYTES = 15 * 1024 * 1024;
 
 const EMPTY_BEAN_FORM = {
   name: '',
@@ -106,8 +110,17 @@ export default function AdminCatalogPage() {
   const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 9999 });
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
+  const [rawImageFile, setRawImageFile] = useState<File | null>(null);
+  const [rawImageUrl, setRawImageUrl] = useState<string | null>(null);
+  const [pendingRawFile, setPendingRawFile] = useState<File | null>(null);
+  const [pendingRawUrl, setPendingRawUrl] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageOutputMeta, setImageOutputMeta] = useState<{ width: number; height: number } | null>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
+  const [cropSourceName, setCropSourceName] = useState('');
+  const [cropAllowOriginal, setCropAllowOriginal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Category modal state
@@ -136,6 +149,18 @@ export default function AdminCatalogPage() {
 
   useEffect(() => {
     return () => {
+      if (rawImageUrl) URL.revokeObjectURL(rawImageUrl);
+    };
+  }, [rawImageUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingRawUrl && pendingRawUrl !== rawImageUrl) URL.revokeObjectURL(pendingRawUrl);
+    };
+  }, [pendingRawUrl, rawImageUrl]);
+
+  useEffect(() => {
+    return () => {
       if (beanImagePreview) URL.revokeObjectURL(beanImagePreview);
     };
   }, [beanImagePreview]);
@@ -155,28 +180,102 @@ export default function AdminCatalogPage() {
   const clearSelectedImage = () => {
     setImageFile(null);
     setImagePreview(null);
+    setImageOutputMeta(null);
+    setRawImageFile(null);
+    setRawImageUrl(null);
+    setPendingRawFile(null);
+    setPendingRawUrl(null);
+    setCropModalOpen(false);
+    setCropSourceUrl(null);
+    setCropSourceName('');
+    setCropAllowOriginal(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      clearSelectedImage();
-      return;
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file) return;
+
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setError('Image must be in JPEG, PNG, GIF, or WebP format.');
-      clearSelectedImage();
       return;
     }
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setError('Image size cannot exceed 2MB.');
-      clearSelectedImage();
+    if (file.size > MAX_RAW_IMAGE_SIZE_BYTES) {
+      setError('Selected image is too large (max 15MB before cropping).');
       return;
     }
     setError(null);
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const nextRawUrl = URL.createObjectURL(file);
+    setPendingRawFile(file);
+    setPendingRawUrl(nextRawUrl);
+    setCropSourceUrl(nextRawUrl);
+    setCropSourceName(file.name);
+    setCropAllowOriginal(file.size <= MAX_IMAGE_SIZE_BYTES);
+    setCropModalOpen(true);
+  };
+
+  const handleCancelCrop = () => {
+    setCropModalOpen(false);
+    setPendingRawFile(null);
+    setPendingRawUrl(null);
+  };
+
+  const openCropForCurrentImage = () => {
+    if (rawImageUrl && rawImageFile) {
+      setPendingRawFile(null);
+      setPendingRawUrl(null);
+      setCropSourceUrl(rawImageUrl);
+      setCropSourceName(rawImageFile.name);
+      setCropAllowOriginal(rawImageFile.size <= MAX_IMAGE_SIZE_BYTES);
+      setCropModalOpen(true);
+      return;
+    }
+    if (existingImageUrl) {
+      const resolved = assetUrl(existingImageUrl);
+      if (resolved) {
+        setPendingRawFile(null);
+        setPendingRawUrl(null);
+        setCropSourceUrl(resolved);
+        setCropSourceName(prodForm.name || 'product-image');
+        setCropAllowOriginal(false);
+        setCropModalOpen(true);
+      }
+    }
+  };
+
+  const handleApplyCrop = (croppedFile: File, preset: { width: number; height: number }) => {
+    if (pendingRawFile && pendingRawUrl) {
+      setRawImageFile(pendingRawFile);
+      setRawImageUrl(pendingRawUrl);
+      setPendingRawFile(null);
+      setPendingRawUrl(null);
+    }
+    setImageFile(croppedFile);
+    setImagePreview(URL.createObjectURL(croppedFile));
+    setImageOutputMeta(preset);
+    setCropModalOpen(false);
+    setError(null);
+  };
+
+  const handleUseOriginalImage = () => {
+    const sourceFile = pendingRawFile ?? rawImageFile;
+    const sourceUrl = pendingRawUrl ?? rawImageUrl;
+    if (!sourceFile || !sourceUrl) {
+      setCropModalOpen(false);
+      return;
+    }
+    if (pendingRawFile && pendingRawUrl) {
+      setRawImageFile(pendingRawFile);
+      setRawImageUrl(pendingRawUrl);
+      setPendingRawFile(null);
+      setPendingRawUrl(null);
+    }
+    setImageFile(sourceFile);
+    setImagePreview(URL.createObjectURL(sourceFile));
+    setImageOutputMeta(null);
+    setCropModalOpen(false);
+    setError(null);
   };
 
   const startEditProduct = (product: Product) => {
@@ -1144,6 +1243,7 @@ export default function AdminCatalogPage() {
         onClose={cancelEditProduct}
         title={editingProductId ? 'Edit Product' : 'Add Product'}
         busy={busy}
+        closeOnEscape={!cropModalOpen}
         asForm
         onSubmit={handleSubmitProduct}
         footer={
@@ -1206,7 +1306,7 @@ export default function AdminCatalogPage() {
                 )}
               </label>
 
-              <div className="min-w-0 flex-1 space-y-1 md:flex-none">
+              <div className="min-w-0 flex-1 space-y-1.5 md:flex-none">
                 <label
                   htmlFor="product-image-upload"
                   className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-ink-50 md:w-full"
@@ -1214,10 +1314,24 @@ export default function AdminCatalogPage() {
                   <ImagePlus className="size-3.5" aria-hidden />
                   {imagePreview || (editingProductId !== null && existingImageUrl) ? 'Change Image' : 'Upload Image'}
                 </label>
-                <p className="text-[11px] leading-tight text-ink-500">JPG, PNG, GIF, WebP · 2MB</p>
+                {(rawImageUrl || (editingProductId !== null && existingImageUrl)) && (
+                  <button
+                    type="button"
+                    onClick={openCropForCurrentImage}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-brand-green/30 bg-leaf-50 px-3 text-xs font-semibold text-brand-green-dark transition-colors hover:bg-leaf-100 md:w-full"
+                  >
+                    <Crop className="size-3.5" aria-hidden />
+                    Crop / Adjust
+                  </button>
+                )}
+                <p className="text-[11px] leading-tight text-ink-500">JPG, PNG, GIF, WebP · Auto-cropped under 2MB</p>
                 {imageFile && (
                   <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] text-ink-700">
-                    <span className="truncate">{imageFile.name}</span>
+                    <span className="truncate">
+                      {imageOutputMeta
+                        ? `${imageOutputMeta.width}×${imageOutputMeta.height} · ${formatFileSizeKb(imageFile.size)}`
+                        : `${imageFile.name} · ${formatFileSizeKb(imageFile.size)}`}
+                    </span>
                     <button
                       type="button"
                       onClick={clearSelectedImage}
@@ -1610,6 +1724,16 @@ export default function AdminCatalogPage() {
           </div>
         </div>
       </Modal>
+
+      <ImageCropModal
+        open={cropModalOpen}
+        sourceUrl={cropSourceUrl}
+        sourceFileName={cropSourceName}
+        allowUseOriginal={cropAllowOriginal}
+        onCancel={handleCancelCrop}
+        onApply={handleApplyCrop}
+        onUseOriginal={handleUseOriginalImage}
+      />
 
       <FeaturedOriginModal
         open={showOriginModal}

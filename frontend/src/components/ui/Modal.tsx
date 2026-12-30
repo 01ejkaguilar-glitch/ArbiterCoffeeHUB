@@ -10,6 +10,8 @@ export interface ModalProps {
   subtitle?: string;
   busy?: boolean;
   maxWidthClass?: string;
+  zIndexClass?: string;
+  closeOnEscape?: boolean;
   asForm?: boolean;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   footer?: ReactNode;
@@ -24,6 +26,8 @@ export function Modal({
   subtitle,
   busy = false,
   maxWidthClass = 'sm:max-w-xl',
+  zIndexClass = 'z-50',
+  closeOnEscape = true,
   asForm = false,
   onSubmit,
   footer,
@@ -37,7 +41,7 @@ export function Modal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) {
+      if (e.key === 'Escape' && closeOnEscape && !busy) {
         onClose();
       }
     };
@@ -46,7 +50,7 @@ export function Modal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, busy, onClose]);
+  }, [open, busy, closeOnEscape, onClose]);
 
   const panelClass = cn(
     'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl',
@@ -89,7 +93,10 @@ export function Modal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+          className={cn(
+            'fixed inset-0 flex items-end justify-center sm:items-center sm:p-4',
+            zIndexClass,
+          )}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
