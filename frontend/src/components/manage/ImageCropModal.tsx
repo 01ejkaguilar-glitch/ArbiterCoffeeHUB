@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crop, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Compass, Crop, Minus, Plus, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import {
@@ -35,8 +35,11 @@ export function ImageCropModal({
   const [zoom, setZoom] = useState(1);
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
-  const [rotationDeg, setRotationDeg] = useState(0);
+  const [baseRotationDeg, setBaseRotationDeg] = useState(0);
+  const [straightenDeg, setStraightenDeg] = useState(0);
+  const [isStraightening, setIsStraightening] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const totalRotationDeg = baseRotationDeg + straightenDeg;
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
   const [applying, setApplying] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,7 +63,9 @@ export function ImageCropModal({
     setZoom(1);
     setPanX(0);
     setPanY(0);
-    setRotationDeg(0);
+    setBaseRotationDeg(0);
+    setStraightenDeg(0);
+    setIsStraightening(false);
     setLoadError(null);
     setApplying(false);
     setNaturalSize({ width: 0, height: 0 });
@@ -98,11 +103,11 @@ export function ImageCropModal({
       frameSize.width,
       frameSize.height,
       zoom,
-      rotationDeg,
+      totalRotationDeg,
     );
     if (Math.abs(clamped.panX - panX) > 0.5) setPanX(clamped.panX);
     if (Math.abs(clamped.panY - panY) > 0.5) setPanY(clamped.panY);
-  }, [naturalSize, frameSize, zoom, rotationDeg, panX, panY]);
+  }, [naturalSize, frameSize, zoom, totalRotationDeg, panX, panY]);
 
   const baseCover = useMemo(
     () =>
@@ -111,9 +116,9 @@ export function ImageCropModal({
         naturalSize.height,
         frameSize.width,
         frameSize.height,
-        rotationDeg,
+        totalRotationDeg,
       ),
-    [naturalSize, frameSize, rotationDeg],
+    [naturalSize, frameSize, totalRotationDeg],
   );
 
   const imageReady = naturalSize.width > 0 && frameSize.width > 0 && !loadError;
@@ -144,7 +149,7 @@ export function ImageCropModal({
       frameSize.width,
       frameSize.height,
       zoom,
-      rotationDeg,
+      totalRotationDeg,
     );
     setPanX(clamped.panX);
     setPanY(clamped.panY);
@@ -164,7 +169,7 @@ export function ImageCropModal({
   };
 
   const handleRotate = () => {
-    setRotationDeg((prev) => normalizeRotation(prev + 90));
+    setBaseRotationDeg((prev) => normalizeRotation(prev + 90));
     setPanX(0);
     setPanY(0);
   };
@@ -173,7 +178,15 @@ export function ImageCropModal({
     setZoom(1);
     setPanX(0);
     setPanY(0);
-    setRotationDeg(0);
+    setBaseRotationDeg(0);
+    setStraightenDeg(0);
+  };
+
+  const handleStraightenStep = (delta: number) => {
+    setStraightenDeg((prev) => {
+      const next = Math.min(45, Math.max(-45, Number((prev + delta).toFixed(1))));
+      return next === 0 ? 0 : next;
+    });
   };
 
   const handleApply = async () => {
@@ -187,7 +200,7 @@ export function ImageCropModal({
         zoom,
         panX,
         panY,
-        rotationDeg,
+        rotationDeg: totalRotationDeg,
         frameWidth: frameSize.width,
         frameHeight: frameSize.height,
         fileName: sourceFileName || 'product-image',
@@ -317,20 +330,37 @@ export function ImageCropModal({
                 maxWidth: 'none',
                 maxHeight: 'none',
                 transformOrigin: 'center center',
-                transform: `translate(-50%, -50%) translate(${panX}px, ${panY}px) rotate(${rotationDeg}deg) scale(${baseCover.baseScale * zoom})`,
+                transform: `translate(-50%, -50%) translate(${panX}px, ${panY}px) rotate(${totalRotationDeg}deg) scale(${baseCover.baseScale * zoom})`,
                 opacity: imageReady ? 1 : 0,
               }}
               className="pointer-events-none select-none"
             />
           )}
 
-          {/* Subtle Rule-of-Thirds Grid & Corner Guides */}
+          {/* Subtle Rule-of-Thirds Grid & Corner Guides (+ Fine Horizon Grid while straightening) */}
           {imageReady && (
             <div aria-hidden className="pointer-events-none absolute inset-0">
-              <div className="absolute inset-y-0 left-1/3 w-px bg-white/30" />
-              <div className="absolute inset-y-0 left-2/3 w-px bg-white/30" />
-              <div className="absolute inset-x-0 top-1/3 h-px bg-white/30" />
-              <div className="absolute inset-x-0 top-2/3 h-px bg-white/30" />
+              {isStraightening ? (
+                <>
+                  <div className="absolute inset-y-0 left-1/6 w-px bg-white/25" />
+                  <div className="absolute inset-y-0 left-1/3 w-px bg-white/35" />
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-emerald-300/75" />
+                  <div className="absolute inset-y-0 left-2/3 w-px bg-white/35" />
+                  <div className="absolute inset-y-0 left-5/6 w-px bg-white/25" />
+                  <div className="absolute inset-x-0 top-1/6 h-px bg-white/25" />
+                  <div className="absolute inset-x-0 top-1/3 h-px bg-white/35" />
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-300/75" />
+                  <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
+                  <div className="absolute inset-x-0 top-5/6 h-px bg-white/25" />
+                </>
+              ) : (
+                <>
+                  <div className="absolute inset-y-0 left-1/3 w-px bg-white/30" />
+                  <div className="absolute inset-y-0 left-2/3 w-px bg-white/30" />
+                  <div className="absolute inset-x-0 top-1/3 h-px bg-white/30" />
+                  <div className="absolute inset-x-0 top-2/3 h-px bg-white/30" />
+                </>
+              )}
               <span className="absolute top-1.5 left-1.5 size-4 border-t-2 border-l-2 border-white/90" />
               <span className="absolute top-1.5 right-1.5 size-4 border-t-2 border-r-2 border-white/90" />
               <span className="absolute bottom-1.5 left-1.5 size-4 border-b-2 border-l-2 border-white/90" />
@@ -346,61 +376,127 @@ export function ImageCropModal({
         </div>
       </div>
 
-      {/* Zoom, Rotate & Reset Controls */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink-100 bg-ink-50/70 px-3 py-2.5">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          disabled={!imageReady || zoom <= 1}
-          onClick={() => setZoom((z) => Math.max(1, Number((z - 0.1).toFixed(2))))}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
-        >
-          <ZoomOut className="size-3.5" aria-hidden />
-        </button>
-        <input
-          type="range"
-          min={1}
-          max={3}
-          step={0.05}
-          value={zoom}
-          disabled={!imageReady}
-          aria-label="Zoom level"
-          onChange={(e) => setZoom(Number(e.target.value))}
-          className="h-1.5 min-w-28 flex-1 cursor-pointer accent-brand-green-dark disabled:opacity-40"
-        />
-        <button
-          type="button"
-          aria-label="Zoom in"
-          disabled={!imageReady || zoom >= 3}
-          onClick={() => setZoom((z) => Math.min(3, Number((z + 0.1).toFixed(2))))}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
-        >
-          <ZoomIn className="size-3.5" aria-hidden />
-        </button>
-        <span className="min-w-10 text-right text-[11px] font-semibold text-ink-600 tabular-nums">
-          {Math.round(zoom * 100)}%
-        </span>
-
-        <div className="ml-auto flex items-center gap-1.5">
+      {/* Zoom, Straighten, Rotate & Reset Controls */}
+      <div className="space-y-2.5 rounded-2xl border border-ink-100 bg-ink-50/70 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!imageReady}
-            onClick={handleRotate}
-            aria-label="Rotate 90 degrees clockwise"
-            title="Rotate 90°"
-            className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+            aria-label="Zoom out"
+            disabled={!imageReady || zoom <= 1}
+            onClick={() => setZoom((z) => Math.max(1, Number((z - 0.1).toFixed(2))))}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
           >
-            <RotateCw className="size-3" aria-hidden /> Rotate
+            <ZoomOut className="size-3.5" aria-hidden />
+          </button>
+          <input
+            type="range"
+            min={1}
+            max={3}
+            step={0.05}
+            value={zoom}
+            disabled={!imageReady}
+            aria-label="Zoom level"
+            onChange={(e) => setZoom(Number(e.target.value))}
+            className="h-1.5 min-w-28 flex-1 cursor-pointer accent-brand-green-dark disabled:opacity-40"
+          />
+          <button
+            type="button"
+            aria-label="Zoom in"
+            disabled={!imageReady || zoom >= 3}
+            onClick={() => setZoom((z) => Math.min(3, Number((z + 0.1).toFixed(2))))}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+          >
+            <ZoomIn className="size-3.5" aria-hidden />
+          </button>
+          <span className="min-w-10 text-right text-[11px] font-semibold text-ink-600 tabular-nums">
+            {Math.round(zoom * 100)}%
+          </span>
+
+          <div className="ml-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!imageReady}
+              onClick={handleRotate}
+              aria-label="Rotate 90 degrees clockwise"
+              title="Rotate 90°"
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+            >
+              <RotateCw className="size-3" aria-hidden /> Rotate
+            </button>
+            <button
+              type="button"
+              disabled={
+                !imageReady ||
+                (zoom === 1 && panX === 0 && panY === 0 && baseRotationDeg === 0 && straightenDeg === 0)
+              }
+              onClick={handleReset}
+              aria-label="Reset crop adjustments"
+              title="Reset all"
+              className="flex size-7 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+            >
+              <RotateCcw className="size-3" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        {/* Fine Straighten Control (-45° to +45°) */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-200/70 pt-2">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-ink-600">
+            <Compass className="size-3.5 text-brand-green-dark" aria-hidden />
+            Straighten
+          </span>
+          <button
+            type="button"
+            aria-label="Rotate counter-clockwise 1 degree"
+            disabled={!imageReady || straightenDeg <= -45}
+            onClick={() => handleStraightenStep(-1)}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+          >
+            <Minus className="size-3.5" aria-hidden />
+          </button>
+          <div className="relative flex min-w-28 flex-1 items-center">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-1/2 h-3 w-px -translate-x-1/2 -translate-y-1/2 bg-ink-400/70"
+            />
+            <input
+              type="range"
+              min={-45}
+              max={45}
+              step={0.5}
+              value={straightenDeg}
+              disabled={!imageReady}
+              aria-label="Straighten angle in degrees"
+              onChange={(e) => setStraightenDeg(Number(e.target.value))}
+              onPointerDown={() => setIsStraightening(true)}
+              onPointerUp={() => setIsStraightening(false)}
+              onPointerCancel={() => setIsStraightening(false)}
+              onBlur={() => setIsStraightening(false)}
+              className="relative z-10 h-1.5 w-full cursor-pointer accent-brand-green-dark disabled:opacity-40"
+            />
+          </div>
+          <button
+            type="button"
+            aria-label="Rotate clockwise 1 degree"
+            disabled={!imageReady || straightenDeg >= 45}
+            onClick={() => handleStraightenStep(1)}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+          >
+            <Plus className="size-3.5" aria-hidden />
           </button>
           <button
             type="button"
-            disabled={!imageReady || (zoom === 1 && panX === 0 && panY === 0 && rotationDeg === 0)}
-            onClick={handleReset}
-            aria-label="Reset crop adjustments"
-            title="Reset"
-            className="flex size-7 items-center justify-center rounded-full bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-leaf-50 disabled:opacity-40"
+            disabled={!imageReady || straightenDeg === 0}
+            onClick={() => setStraightenDeg(0)}
+            title={straightenDeg === 0 ? 'Level (0°)' : 'Reset straighten to 0°'}
+            className={cn(
+              'min-w-12 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold tabular-nums transition-colors',
+              straightenDeg === 0
+                ? 'text-ink-500'
+                : 'bg-leaf-50 text-brand-green-dark ring-1 ring-brand-green/30 hover:bg-leaf-100',
+            )}
           >
-            <RotateCcw className="size-3" aria-hidden />
+            {straightenDeg > 0 ? `+${straightenDeg.toFixed(1)}°` : `${straightenDeg === 0 ? '0' : straightenDeg.toFixed(1)}°`}
           </button>
         </div>
       </div>

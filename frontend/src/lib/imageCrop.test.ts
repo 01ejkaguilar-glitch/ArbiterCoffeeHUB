@@ -4,6 +4,7 @@ import {
   clampPanOffset,
   computeBaseCoverSize,
   formatFileSizeKb,
+  normalizeRotation,
 } from './imageCrop';
 
 describe('imageCrop geometry helpers', () => {
@@ -30,8 +31,54 @@ describe('imageCrop geometry helpers', () => {
     const rotated = computeBaseCoverSize(1000, 2000, 400, 300, 90);
     expect(rotated.effectiveWidth).toBe(2000);
     expect(rotated.effectiveHeight).toBe(1000);
-    expect(rotated.displayWidth).toBeGreaterThanOrEqual(400);
-    expect(rotated.displayHeight).toBeCloseTo(300);
+    expect(rotated.baseScale).toBeCloseTo(0.3);
+  });
+
+  it('normalizes negative and fractional straighten angles', () => {
+    expect(normalizeRotation(-12.5)).toBeCloseTo(347.5);
+    expect(normalizeRotation(375.5)).toBeCloseTo(15.5);
+    expect(normalizeRotation(0)).toBe(0);
+  });
+
+  it('scales and clamps arbitrary straighten angles so all 4 frame corners stay inside the photo', () => {
+    // Square 1000x1000 in 400x400 frame rotated 45 deg needs sqrt(2) * 0.4 scale
+    const sq45 = computeBaseCoverSize(1000, 1000, 400, 400, 45);
+    expect(sq45.baseScale).toBeCloseTo(Math.SQRT2 * 0.4);
+
+    // Check corner-containment invariant for tilted angles & aggressive pan attempts
+    const cases = [
+      { natW: 1600, natH: 1000, frameW: 400, frameH: 300, zoom: 1, rot: 15, panX: 500, panY: -500 },
+      { natW: 1600, natH: 1000, frameW: 400, frameH: 300, zoom: 1.8, rot: -22.5, panX: -400, panY: 350 },
+      { natW: 1200, natH: 1600, frameW: 400, frameH: 300, zoom: 1.4, rot: 90 + 12.5, panX: 300, panY: 300 },
+    ];
+
+    for (const c of cases) {
+      const { baseScale } = computeBaseCoverSize(c.natW, c.natH, c.frameW, c.frameH, c.rot);
+      const clamped = clampPanOffset(c.panX, c.panY, c.natW, c.natH, c.frameW, c.frameH, c.zoom, c.rot);
+      const totalScale = baseScale * c.zoom;
+      const halfImgW = (c.natW * totalScale) / 2;
+      const halfImgH = (c.natH * totalScale) / 2;
+      const rad = (c.rot * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+
+      const corners: Array<[number, number]> = [
+        [-c.frameW / 2, -c.frameH / 2],
+        [c.frameW / 2, -c.frameH / 2],
+        [c.frameW / 2, c.frameH / 2],
+        [-c.frameW / 2, c.frameH / 2],
+      ];
+
+      for (const [fx, fy] of corners) {
+        // Inverse of Canvas transform: translate(pan) -> rotate(rot)
+        const dx = fx - clamped.panX;
+        const dy = fy - clamped.panY;
+        const imgX = dx * cos + dy * sin;
+        const imgY = -dx * sin + dy * cos;
+        expect(Math.abs(imgX)).toBeLessThanOrEqual(halfImgW + 1e-6);
+        expect(Math.abs(imgY)).toBeLessThanOrEqual(halfImgH + 1e-6);
+      }
+    }
   });
 
   it('clamps pan offsets symmetrically so no blank gaps appear', () => {

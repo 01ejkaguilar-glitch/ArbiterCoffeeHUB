@@ -42,6 +42,10 @@ export function isQuarterTurn(rotationDeg: number): boolean {
   return norm === 90 || norm === 270;
 }
 
+function cleanZero(value: number): number {
+  return Math.abs(value) < 1e-9 ? 0 : value;
+}
+
 export function computeBaseCoverSize(
   naturalWidth: number,
   naturalHeight: number,
@@ -59,15 +63,23 @@ export function computeBaseCoverSize(
     };
   }
 
+  const rad = (normalizeRotation(rotationDeg) * Math.PI) / 180;
+  const absCos = Math.abs(Math.cos(rad));
+  const absSin = Math.abs(Math.sin(rad));
+
+  // Minimum image-axis extents required so all 4 frame corners stay inside the rotated photo
+  const reqW = frameWidth * absCos + frameHeight * absSin;
+  const reqH = frameWidth * absSin + frameHeight * absCos;
+  const baseScale = Math.max(reqW / naturalWidth, reqH / naturalHeight);
+
   const rotated = isQuarterTurn(rotationDeg);
   const effectiveWidth = rotated ? naturalHeight : naturalWidth;
   const effectiveHeight = rotated ? naturalWidth : naturalHeight;
-  const baseScale = Math.max(frameWidth / effectiveWidth, frameHeight / effectiveHeight);
 
   return {
     baseScale,
-    displayWidth: effectiveWidth * baseScale,
-    displayHeight: effectiveHeight * baseScale,
+    displayWidth: naturalWidth * baseScale,
+    displayHeight: naturalHeight * baseScale,
     effectiveWidth,
     effectiveHeight,
   };
@@ -83,25 +95,40 @@ export function clampPanOffset(
   zoom: number,
   rotationDeg = 0,
 ): { panX: number; panY: number; maxOffsetX: number; maxOffsetY: number } {
-  const { baseScale, effectiveWidth, effectiveHeight } = computeBaseCoverSize(
+  const { baseScale } = computeBaseCoverSize(
     naturalWidth,
     naturalHeight,
     frameWidth,
     frameHeight,
     rotationDeg,
   );
+  const rad = (normalizeRotation(rotationDeg) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const absCos = Math.abs(cos);
+  const absSin = Math.abs(sin);
   const totalScale = baseScale * Math.max(1, zoom);
-  const maxOffsetX = Math.max(0, (effectiveWidth * totalScale - frameWidth) / 2);
-  const maxOffsetY = Math.max(0, (effectiveHeight * totalScale - frameHeight) / 2);
 
-  const clampedX = Math.min(maxOffsetX, Math.max(-maxOffsetX, panX));
-  const clampedY = Math.min(maxOffsetY, Math.max(-maxOffsetY, panY));
+  // Allowed translation bounds along the image's own (unrotated) axes
+  const maxU = Math.max(0, (naturalWidth * totalScale - (frameWidth * absCos + frameHeight * absSin)) / 2);
+  const maxV = Math.max(0, (naturalHeight * totalScale - (frameWidth * absSin + frameHeight * absCos)) / 2);
+
+  // Transform screen-space pan (panX, panY) into image-local axes (u, v) via inverse rotation (-theta)
+  const u = panX * cos + panY * sin;
+  const v = -panX * sin + panY * cos;
+
+  const cu = Math.min(maxU, Math.max(-maxU, u));
+  const cv = Math.min(maxV, Math.max(-maxV, v));
+
+  // Transform clamped (cu, cv) back into screen/frame space via forward rotation (+theta)
+  const clampedX = cu * cos - cv * sin;
+  const clampedY = cu * sin + cv * cos;
 
   return {
-    panX: clampedX === 0 ? 0 : clampedX,
-    panY: clampedY === 0 ? 0 : clampedY,
-    maxOffsetX,
-    maxOffsetY,
+    panX: cleanZero(clampedX),
+    panY: cleanZero(clampedY),
+    maxOffsetX: cleanZero(maxU),
+    maxOffsetY: cleanZero(maxV),
   };
 }
 
