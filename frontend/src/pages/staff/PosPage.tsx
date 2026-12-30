@@ -467,7 +467,7 @@ export default function PosPage() {
 
           {isLoading ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[78px] rounded-2xl bg-white/10 sm:h-24" />)}
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-19.5 rounded-2xl bg-white/10 sm:h-24" />)}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 xl:grid-cols-4">
@@ -479,7 +479,7 @@ export default function PosPage() {
                     type="button"
                     onClick={() => addToTicket(product)}
                     className={cn(
-                      'relative flex min-h-[78px] min-w-0 flex-col justify-between rounded-2xl border p-2.5 text-left transition-all active:scale-[0.98] sm:min-h-24 sm:p-3.5',
+                      'relative flex min-h-19.5 min-w-0 flex-col justify-between rounded-2xl border p-2.5 text-left transition-all active:scale-[0.98] sm:min-h-24 sm:p-3.5',
                       qty > 0
                         ? 'border-brand-green/60 bg-brand-green-dark/15 hover:bg-brand-green-dark/25'
                         : 'border-white/10 bg-white/5 hover:border-brand-green hover:bg-white/10',
@@ -512,7 +512,7 @@ export default function PosPage() {
         {/* Active Ticket Panel */}
         <aside
           className={cn(
-            'flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5 lg:col-span-5 xl:col-span-4',
+            'flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/4 p-3.5 sm:rounded-3xl sm:p-5 lg:col-span-5 xl:col-span-4',
             mobilePane === 'menu' ? 'hidden lg:flex' : 'flex',
           )}
         >
@@ -554,7 +554,7 @@ export default function PosPage() {
           />
 
           {/* Collapsible Loyalty Card Lookup */}
-          <div className="mt-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+          <div className="mt-2.5 rounded-2xl border border-white/10 bg-white/3 px-3 py-2">
             <div className="flex h-7 w-full items-center justify-between gap-2">
               <button
                 type="button"

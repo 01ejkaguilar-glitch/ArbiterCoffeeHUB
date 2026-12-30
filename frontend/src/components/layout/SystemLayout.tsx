@@ -89,13 +89,13 @@ export function SystemLayout() {
   };
 
   const renderSidebarNav = (onNavigate?: () => void) => (
-    <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3 lg:space-y-6 lg:py-6">
+    <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 lg:py-3.5">
       <div>
         <p className="flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">
           <ShieldCheck className="size-3.5" aria-hidden />
           System Control
         </p>
-        <nav aria-label="System administration" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
+        <nav aria-label="System administration" className="mt-1.5 space-y-0.5">
           {SYSTEM_LINKS.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
@@ -104,7 +104,7 @@ export function SystemLayout() {
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
+                  'flex h-9.5 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors lg:h-9',
                   isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
                 )
               }
@@ -119,7 +119,7 @@ export function SystemLayout() {
   );
 
   const renderSidebarFooter = (onNavigate?: () => void) => (
-    <div className="space-y-2 border-t border-white/10 p-4 text-xs">
+    <div className="shrink-0 space-y-2 border-t border-white/10 p-3 text-xs">
       <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
         Switch Workspace
       </p>
@@ -162,8 +162,8 @@ export function SystemLayout() {
       </a>
 
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-brand-black text-white lg:flex">
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
+      <aside className="hidden w-64 shrink-0 flex-col bg-brand-black text-white lg:sticky lg:top-0 lg:flex lg:h-dvh">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
           <Logo variant="white" />
         </div>
         {renderSidebarNav()}
@@ -218,7 +218,7 @@ export function SystemLayout() {
           </div>
         </header>
 
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden p-2.5 sm:p-6 lg:p-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-clip p-2.5 sm:p-6 lg:p-8">
           <Suspense fallback={<SystemFallback />}>
             <Outlet />
           </Suspense>

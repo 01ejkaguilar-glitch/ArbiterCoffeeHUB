@@ -164,7 +164,7 @@ export default function BeansPage() {
           {isLoading ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-[3/4] rounded-2xl sm:rounded-3xl" />
+                <Skeleton key={i} className="aspect-3/4 rounded-2xl sm:rounded-3xl" />
               ))}
             </div>
           ) : filtered.length > 0 ? (

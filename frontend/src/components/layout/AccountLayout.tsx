@@ -30,7 +30,7 @@ export function AccountLayout() {
   };
 
   return (
-    <div className="overflow-x-hidden bg-ink-50 pt-16 pb-18 lg:pt-28 lg:pb-24">
+    <div className="overflow-x-clip bg-ink-50 pt-16 pb-18 lg:pt-28 lg:pb-24">
       <div className="container-page min-w-0">
         {/* Compact Account Hero Header */}
         <div className="mb-3 flex flex-col gap-2.5 rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3 text-white shadow-soft sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-3xl sm:p-6">

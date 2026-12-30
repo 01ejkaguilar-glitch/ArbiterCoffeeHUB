@@ -106,7 +106,7 @@ export function AnnouncementMedia({
           alt={alt}
           index={0}
           onImageClick={onImageClick}
-          className={compact ? 'aspect-[16/10]' : 'aspect-[16/10] max-h-[420px] sm:aspect-[16/9]'}
+          className={compact ? 'aspect-16/10' : 'aspect-16/10 max-h-105 sm:aspect-video'}
         />
       </div>
     );
@@ -137,11 +137,11 @@ export function AnnouncementMedia({
             className={
               visible.length === 2
                 ? compact
-                  ? 'aspect-[4/4]'
-                  : 'aspect-[4/5] max-h-[380px]'
+                  ? 'aspect-4/4'
+                  : 'aspect-4/5 max-h-95'
                 : compact
-                  ? 'aspect-[3/4]'
-                  : 'aspect-[3/4] max-h-[340px]'
+                  ? 'aspect-3/4'
+                  : 'aspect-3/4 max-h-85'
             }
           />
         ))}
@@ -159,14 +159,14 @@ export function AnnouncementMedia({
             alt={alt}
             index={0}
             onImageClick={onImageClick}
-            className={compact ? 'aspect-[21/9]' : 'aspect-[21/9] max-h-[240px]'}
+            className={compact ? 'aspect-21/9' : 'aspect-21/9 max-h-60'}
           />
           <MediaTile
             src={valid[1]}
             alt={alt}
             index={1}
             onImageClick={onImageClick}
-            className={compact ? 'aspect-[16/9]' : 'aspect-[16/9] max-h-[260px]'}
+            className={compact ? 'aspect-video' : 'aspect-video max-h-65'}
           />
         </div>
       );
@@ -181,7 +181,7 @@ export function AnnouncementMedia({
           alt={alt}
           index={0}
           onImageClick={onImageClick}
-          className={compact ? 'aspect-[21/9]' : 'aspect-[21/9] max-h-[240px]'}
+          className={compact ? 'aspect-21/9' : 'aspect-21/9 max-h-60'}
         />
         <div className={cn('grid gap-0.5', bottom.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
           {bottom.map((src, idx) => (
@@ -192,7 +192,7 @@ export function AnnouncementMedia({
               index={idx + 1}
               overflowCount={idx === bottom.length - 1 ? overflow : 0}
               onImageClick={onImageClick}
-              className={compact ? 'aspect-[4/3]' : 'aspect-[4/3] max-h-[190px]'}
+              className={compact ? 'aspect-4/3' : 'aspect-4/3 max-h-47.5'}
             />
           ))}
         </div>
@@ -254,8 +254,8 @@ export function AnnouncementMedia({
             overflowCount={i === visible.length - 1 ? overflow : 0}
             onImageClick={onImageClick}
             className={cn(
-              compact ? 'aspect-[4/3]' : 'aspect-[4/3] max-h-[240px]',
-              visible.length === 3 && i === 0 && 'col-span-2 aspect-[16/9]',
+              compact ? 'aspect-4/3' : 'aspect-4/3 max-h-60',
+              visible.length === 3 && i === 0 && 'col-span-2 aspect-video',
             )}
           />
         ))}
@@ -274,7 +274,7 @@ export function AnnouncementMedia({
             alt={alt}
             index={i}
             onImageClick={onImageClick}
-            className={compact ? 'aspect-[4/3]' : 'aspect-[4/3] max-h-[300px]'}
+            className={compact ? 'aspect-4/3' : 'aspect-4/3 max-h-75'}
           />
         ))}
       </div>
@@ -290,7 +290,7 @@ export function AnnouncementMedia({
             alt={alt}
             index={0}
             onImageClick={onImageClick}
-            className={compact ? 'aspect-[16/9]' : 'aspect-[16/9] max-h-[280px]'}
+            className={compact ? 'aspect-video' : 'aspect-video max-h-70'}
           />
         </div>
         {valid.slice(1, 3).map((src, idx) => (
@@ -300,7 +300,7 @@ export function AnnouncementMedia({
             alt={alt}
             index={idx + 1}
             onImageClick={onImageClick}
-            className={compact ? 'aspect-[4/3]' : 'aspect-[4/3] max-h-[220px]'}
+            className={compact ? 'aspect-4/3' : 'aspect-4/3 max-h-55'}
           />
         ))}
       </div>
@@ -317,7 +317,7 @@ export function AnnouncementMedia({
           alt={alt}
           index={0}
           onImageClick={onImageClick}
-          className={compact ? 'aspect-[16/9]' : 'aspect-[16/9] max-h-[280px]'}
+          className={compact ? 'aspect-video' : 'aspect-video max-h-70'}
         />
       </div>
       {bottom.map((src, idx) => (
@@ -328,7 +328,7 @@ export function AnnouncementMedia({
           index={idx + 1}
           overflowCount={idx === bottom.length - 1 ? overflow : 0}
           onImageClick={onImageClick}
-          className={compact ? 'aspect-square' : 'aspect-square max-h-[190px]'}
+          className={compact ? 'aspect-square' : 'aspect-square max-h-47.5'}
         />
       ))}
     </div>

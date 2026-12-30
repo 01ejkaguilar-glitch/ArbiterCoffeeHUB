@@ -122,11 +122,11 @@ export function ManagementLayout() {
   };
 
   const renderSidebarNav = (onNavigate?: () => void) => (
-    <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3 lg:space-y-6 lg:py-6">
+    <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 lg:space-y-3.5 lg:py-3.5">
       {visibleWorkforceLinks.length > 0 && (
         <div>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Workforce</p>
-          <nav aria-label="Workforce management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
+          <nav aria-label="Workforce management" className="mt-1 space-y-0.5">
             {visibleWorkforceLinks.map(({ to, label, Icon, end }) => (
               <NavLink
                 key={to}
@@ -135,7 +135,7 @@ export function ManagementLayout() {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
+                    'flex h-9.5 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors lg:h-9',
                     isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
                   )
                 }
@@ -150,7 +150,7 @@ export function ManagementLayout() {
       {visibleAdminLinks.length > 0 && (
         <div>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-green">Admin Console</p>
-          <nav aria-label="Admin management" className="mt-1.5 space-y-0.5 lg:mt-2 lg:space-y-1">
+          <nav aria-label="Admin management" className="mt-1 space-y-0.5">
             {visibleAdminLinks.map(({ to, label, Icon, end }) => (
               <NavLink
                 key={to}
@@ -159,7 +159,7 @@ export function ManagementLayout() {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:h-11 lg:rounded-2xl',
+                    'flex h-9.5 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors lg:h-9',
                     isActive ? 'bg-brand-green-dark text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
                   )
                 }
@@ -174,7 +174,7 @@ export function ManagementLayout() {
   );
 
   const renderSidebarFooter = (onNavigate?: () => void) => (
-    <div className="space-y-2 border-t border-white/10 p-4 text-xs">
+    <div className="shrink-0 space-y-2 border-t border-white/10 p-3 text-xs">
       <div className="flex items-center gap-2 text-white/65">
         <Wifi className={cn('size-3.5', connected ? 'text-brand-green' : 'text-white/40')} aria-hidden />
         <span>{configured ? (connected ? 'Reverb Live' : 'Reconnecting...') : 'Polling Mode'}</span>
@@ -204,8 +204,8 @@ export function ManagementLayout() {
         Skip to content
       </a>
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-brand-black text-white lg:flex">
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
+      <aside className="hidden w-64 shrink-0 flex-col bg-brand-black text-white lg:sticky lg:top-0 lg:flex lg:h-dvh">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
           <Logo variant="white" />
         </div>
 
@@ -258,7 +258,7 @@ export function ManagementLayout() {
           </div>
         </header>
 
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6 lg:p-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-clip p-3 sm:p-6 lg:p-8">
           <Suspense fallback={<ManageFallback />}>
             <Outlet />
           </Suspense>
