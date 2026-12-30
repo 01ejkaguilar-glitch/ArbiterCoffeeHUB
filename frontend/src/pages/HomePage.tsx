@@ -21,9 +21,11 @@ import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/compo
 import { BeanCard, ProductCard } from '@/components/Cards';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
+import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { SocialLinks } from '@/components/SocialLinks';
 import {
   useAnnouncements,
+  useCoffeeBeans,
   useContactInfo,
   useFeaturedBeans,
   useHomepageRecommendations,
@@ -651,6 +653,30 @@ function VisitCta() {
   );
 }
 
+function CoffeeBeltTeaser() {
+  const { data: beans = [] } = useCoffeeBeans();
+  const { data: todayData } = useTodayFeaturedOrigins();
+
+  if (beans.length === 0) return null;
+
+  const todayIds = new Set<number>();
+  for (const o of todayData?.origins ?? []) {
+    if (o.coffee_bean?.id) todayIds.add(o.coffee_bean.id);
+  }
+
+  return (
+    <section className="section pt-0">
+      <div className="container-page">
+        <CoffeeBeltExplorer
+          mode="teaser"
+          beans={beans}
+          todayBeanIds={todayIds}
+        />
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   return (
     <>
@@ -663,6 +689,7 @@ export default function HomePage() {
       <LoyaltyBanner />
       <SignatureMenu />
       <FeaturedBeans />
+      <CoffeeBeltTeaser />
       <Story />
       <LatestNews />
       <VisitCta />

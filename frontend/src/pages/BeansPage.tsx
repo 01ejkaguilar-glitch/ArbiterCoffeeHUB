@@ -7,16 +7,26 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton, SmartImage } from '@/components/ui/primitives';
+import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { assetUrl } from '@/lib/api';
-import { useCoffeeBeans } from '@/lib/queries';
+import { useCoffeeBeans, useTodayFeaturedOrigins } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import type { CoffeeBean } from '@/types/api';
 
 export default function BeansPage() {
   const { data: beans = [], isLoading } = useCoffeeBeans();
+  const { data: todayData } = useTodayFeaturedOrigins();
   const [search, setSearch] = useState('');
   const [origin, setOrigin] = useState<string>('all');
   const [selectedBean, setSelectedBean] = useState<CoffeeBean | null>(null);
+
+  const todayBeanIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const o of todayData?.origins ?? []) {
+      if (o.coffee_bean?.id) ids.add(o.coffee_bean.id);
+    }
+    return ids;
+  }, [todayData]);
 
   const selectedNotes = useMemo(
     () =>
@@ -47,6 +57,8 @@ export default function BeansPage() {
         .some((v) => String(v).toLowerCase().includes(q));
     });
   }, [beans, origin, search]);
+
+  const visibleBeanIds = useMemo(() => new Set(filtered.map((b) => b.id)), [filtered]);
 
   return (
     <>
@@ -159,6 +171,18 @@ export default function BeansPage() {
                 </>
               )}
             </div>
+          )}
+
+          {!isLoading && beans.length > 0 && (
+            <CoffeeBeltExplorer
+              mode="full"
+              beans={beans}
+              visibleBeanIds={visibleBeanIds}
+              todayBeanIds={todayBeanIds}
+              activeRegionFilter={origin}
+              onOpenBeanDetails={setSelectedBean}
+              className="mb-5 sm:mb-8"
+            />
           )}
 
           {isLoading ? (

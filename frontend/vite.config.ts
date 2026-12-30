@@ -150,6 +150,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/three/') || id.includes('world-atlas') || id.includes('topojson-client')) return 'vendor-globe';
           if (id.includes('laravel-echo') || id.includes('pusher-js')) return 'vendor-realtime';
           if (id.includes('react-hook-form') || id.includes('@hookform/resolvers') || id.includes('/zod/')) {
             return 'vendor-forms';
