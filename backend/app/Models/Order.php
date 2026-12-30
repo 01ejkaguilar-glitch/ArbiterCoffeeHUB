@@ -176,4 +176,51 @@ class Order extends Model
     {
         return $query->where('status', 'preparing');
     }
+
+    /**
+     * Scope to orders representing real settled revenue:
+     * excludes parked HOLD-% drafts, cancelled orders, and refunded/failed/reversed payments;
+     * includes paid orders as well as completed orders whose payment_status was left pending/null.
+     */
+    public function scopeSettledSales(\Illuminate\Database\Eloquent\Builder $query)
+    {
+        return self::applySettledSalesFilter($query, $this->getTable());
+    }
+
+    /**
+     * Apply the settled-sales predicate to either an Eloquent or Query Builder instance.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder
+     */
+    public static function applySettledSalesFilter($query, string $table = 'orders')
+    {
+        $prefix = $table !== '' ? "{$table}." : '';
+
+        return $query
+            ->where("{$prefix}order_number", 'not like', 'HOLD-%')
+            ->where("{$prefix}status", '!=', 'cancelled')
+            ->where(function ($q) use ($prefix) {
+                $q->where("{$prefix}payment_status", 'paid')
+                    ->orWhere(function ($cq) use ($prefix) {
+                        $cq->where("{$prefix}status", 'completed')
+                            ->where(function ($pq) use ($prefix) {
+                                $pq->whereNull("{$prefix}payment_status")
+                                    ->orWhereNotIn("{$prefix}payment_status", ['refunded', 'failed', 'reversed']);
+                            });
+                    });
+            });
+    }
+
+    /**
+     * Raw SQL expression for settled-sales filtering inside conditional SUM/CASE queries.
+     */
+    public static function settledSalesSql(string $table = ''): string
+    {
+        $p = $table !== '' ? "{$table}." : '';
+
+        return "{$p}order_number NOT LIKE 'HOLD-%' "
+            . "AND {$p}status != 'cancelled' "
+            . "AND ({$p}payment_status = 'paid' OR ({$p}status = 'completed' AND ({$p}payment_status IS NULL OR {$p}payment_status NOT IN ('refunded', 'failed', 'reversed'))))";
+    }
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Order;
+use App\Models\Payment;
+use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Services\OrderStockService;
@@ -152,6 +154,13 @@ class KitchenController extends BaseController
                     $order->completed_at = now();
                 }
 
+                if ($newStatus === 'completed' && !in_array($order->payment_status, ['paid', 'refunded'], true)) {
+                    $order->payment_status = 'paid';
+                    Payment::where('order_id', $order->id)
+                        ->where('status', 'pending')
+                        ->update(['status' => 'paid', 'paid_at' => now()]);
+                }
+
                 if ($request->input('notes')) {
                     $order->notes = $request->input('notes');
                 }
@@ -185,6 +194,7 @@ class KitchenController extends BaseController
             $oldStatus = $result['old_status'];
 
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
                 'data_change',

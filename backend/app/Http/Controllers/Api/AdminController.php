@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
+use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Services\OrderStockService;
@@ -505,6 +507,12 @@ class AdminController extends BaseController
                 // Set completed_at timestamp when status is completed or cancelled
                 if ($newStatus === 'completed' && $oldStatus !== 'completed') {
                     $order->completed_at = now();
+                    if (!in_array($order->payment_status, ['paid', 'refunded'], true)) {
+                        $order->payment_status = 'paid';
+                        Payment::where('order_id', $order->id)
+                            ->where('status', 'pending')
+                            ->update(['status' => 'paid', 'paid_at' => now()]);
+                    }
                 } elseif ($newStatus === 'cancelled' && !$order->completed_at) {
                     $order->completed_at = now();
                 }
@@ -534,6 +542,7 @@ class AdminController extends BaseController
             Log::info('Order status changed', $statusHistory);
 
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
                 'data_change',
@@ -591,11 +600,12 @@ class AdminController extends BaseController
     {
         try {
             // Exclude parked HOLD-% POS drafts and cancelled orders from live store totals
+            $settledSql = Order::settledSalesSql();
             $orderStats = Order::where('order_number', 'not like', 'HOLD-%')
                 ->where('status', '!=', 'cancelled')
                 ->selectRaw("
                     COUNT(*) as total_orders,
-                    SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END) as total_revenue
+                    SUM(CASE WHEN {$settledSql} THEN total_amount ELSE 0 END) as total_revenue
                 ")
                 ->first();
 

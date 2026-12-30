@@ -263,4 +263,126 @@ class CatalogAndAnalyticsIntegrityTest extends TestCase
         $recentNums = collect($stats->json('data.recentOrders'))->pluck('order_number')->all();
         $this->assertNotContains('HOLD-20261231-HOLD01', $recentNums);
     }
+
+    public function test_legacy_completed_orders_with_pending_payment_status_count_as_sales_while_refunded_do_not(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 31, 4, 0, 0, 'UTC')); // 12:00 PM Asia/Manila
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+
+        $cat = Category::factory()->create(['name' => 'Coffee', 'is_active' => true]);
+        $latte = Product::factory()->create(['category_id' => $cat->id, 'name' => 'Spanish Latte', 'price' => 180]);
+
+        // Legacy completed order whose payment_status was left 'pending'
+        $legacyCompleted = Order::create([
+            'user_id' => $customer->id,
+            'barista_id' => $admin->id,
+            'order_number' => 'ORD-20261231-LEG001',
+            'status' => 'completed',
+            'order_type' => 'take-out',
+            'subtotal' => 360,
+            'delivery_fee' => 0,
+            'total_amount' => 360,
+            'payment_method' => 'cash',
+            'payment_status' => 'pending',
+        ]);
+        OrderItem::create(['order_id' => $legacyCompleted->id, 'product_id' => $latte->id, 'quantity' => 2, 'unit_price' => 180]);
+
+        // Completed order later refunded -> MUST NOT count as revenue
+        $refunded = Order::create([
+            'user_id' => $customer->id,
+            'barista_id' => $admin->id,
+            'order_number' => 'ORD-20261231-REF001',
+            'status' => 'completed',
+            'order_type' => 'take-out',
+            'subtotal' => 180,
+            'delivery_fee' => 0,
+            'total_amount' => 180,
+            'payment_method' => 'gcash',
+            'payment_status' => 'refunded',
+        ]);
+        OrderItem::create(['order_id' => $refunded->id, 'product_id' => $latte->id, 'quantity' => 1, 'unit_price' => 180]);
+
+        Sanctum::actingAs($admin);
+
+        $sales = $this->getJson('/api/v1/admin/analytics/sales?days=7')->assertOk();
+        $sales->assertJsonPath('data.totalRevenue', 360)
+            ->assertJsonPath('data.paidOrders', 1)
+            ->assertJsonPath('data.averageOrderValue', 360)
+            ->assertJsonPath('data.daily_sales.0.total', 360)
+            ->assertJsonPath('data.topProducts.0.name', 'Spanish Latte')
+            ->assertJsonPath('data.revenueByCategory.0.name', 'Coffee');
+
+        $this->getJson('/api/v1/admin/analytics/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.today.sales', 360);
+
+        $this->getJson('/api/v1/admin/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('data.stats.totalRevenue', 360);
+
+        $this->getJson('/api/v1/barista/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.total_revenue_today', 360);
+    }
+
+    public function test_completing_pending_order_via_admin_or_barista_marks_payment_paid_and_updates_sales(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 31, 4, 0, 0, 'UTC')); // 12:00 PM Asia/Manila
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $barista = User::factory()->create();
+        $barista->assignRole('barista');
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+
+        $cat = Category::factory()->create(['is_active' => true]);
+        $item = Product::factory()->create(['category_id' => $cat->id, 'price' => 150]);
+
+        $adminOrder = Order::create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-20261231-ADM001',
+            'status' => 'pending',
+            'order_type' => 'take-out',
+            'subtotal' => 150,
+            'delivery_fee' => 0,
+            'total_amount' => 150,
+            'payment_method' => 'cash',
+            'payment_status' => 'pending',
+        ]);
+        OrderItem::create(['order_id' => $adminOrder->id, 'product_id' => $item->id, 'quantity' => 1, 'unit_price' => 150]);
+
+        $baristaOrder = Order::create([
+            'user_id' => $customer->id,
+            'order_number' => 'ORD-20261231-BAR001',
+            'status' => 'preparing',
+            'order_type' => 'dine-in',
+            'subtotal' => 300,
+            'delivery_fee' => 0,
+            'total_amount' => 300,
+            'payment_method' => 'cash',
+            'payment_status' => 'pending',
+        ]);
+        OrderItem::create(['order_id' => $baristaOrder->id, 'product_id' => $item->id, 'quantity' => 2, 'unit_price' => 150]);
+
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/v1/admin/orders/{$adminOrder->id}/status", ['status' => 'completed'])
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'paid');
+
+        Sanctum::actingAs($barista);
+        $this->putJson("/api/v1/barista/orders/{$baristaOrder->id}/status", ['status' => 'completed'])
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'paid');
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/admin/analytics/sales?days=7')
+            ->assertOk()
+            ->assertJsonPath('data.totalRevenue', 450)
+            ->assertJsonPath('data.paidOrders', 2);
+    }
 }

@@ -48,6 +48,7 @@ export function useUpdateBaristaOrderStatus() {
       putData<Order>(`/barista/orders/${id}/status`, { status }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     },
   });
 }
@@ -140,6 +141,7 @@ export function useUpdateKitchenOrderStatus() {
       putData<Order>(`/kitchen/orders/${id}/status`, { status }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     },
   });
 }

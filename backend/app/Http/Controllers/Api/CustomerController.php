@@ -33,12 +33,13 @@ class CustomerController extends BaseController
             $user = Auth::user();
 
             // Single query for all customer statistics instead of 4 separate queries
+            $settledSql = Order::settledSalesSql();
             $stats = Order::where('user_id', $user->id)
                 ->selectRaw("
                     COUNT(*) as total_orders,
                     SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_orders,
                     SUM(CASE WHEN status IN ('pending','confirmed','preparing','ready') THEN 1 ELSE 0 END) as active_orders,
-                    COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END), 0) as total_spent
+                    COALESCE(SUM(CASE WHEN {$settledSql} THEN total_amount ELSE 0 END), 0) as total_spent
                 ")
                 ->first();
 
@@ -267,8 +268,8 @@ public function getTastePreferences()
 
             // Get order statistics
             $totalOrders = Order::where('user_id', $user->id)->count();
-            $totalSpent = Order::where('user_id', $user->id)
-                ->where('payment_status', 'paid')
+            $totalSpent = Order::settledSales()
+                ->where('user_id', $user->id)
                 ->sum('total_amount');
             $averageOrderValue = $totalOrders > 0 ? $totalSpent / $totalOrders : 0;
 

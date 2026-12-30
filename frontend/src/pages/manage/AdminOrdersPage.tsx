@@ -31,6 +31,13 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
 
 const FILTER_OPTIONS: readonly ('all' | OrderStatus)[] = ['all', ...ORDER_STATUSES];
 
+function getOrderDisplayCustomer(order: { user?: { name?: string | null } | null; notes?: string | null }): string {
+  if (order.user?.name) return order.user.name;
+  const match = order.notes?.match(/Customer:\s*([^|]+)/);
+  if (match?.[1]?.trim()) return match[1].trim();
+  return 'Walk-in guest';
+}
+
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -51,7 +58,7 @@ export default function AdminOrdersPage() {
       if (['pending', 'confirmed', 'preparing', 'ready'].includes(o.status)) {
         activeCount++;
       }
-      if (o.status === 'completed' || o.payment_status === 'paid') {
+      if (o.status !== 'cancelled' && (o.status === 'completed' || o.payment_status === 'paid')) {
         completedRevenue += Number(o.total_amount ?? 0);
       }
     }
@@ -75,9 +82,9 @@ export default function AdminOrdersPage() {
     try {
       await patchData(`/admin/orders/${orderId}/status`, { status });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'orders'] }),
-        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'stats'] }),
-        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'analytics'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] }),
       ]);
     } catch (err) {
       setError(errorMessage(err));
@@ -239,9 +246,17 @@ export default function AdminOrdersPage() {
                           <CreditCard className="size-3" aria-hidden /> {o.payment_method}
                         </span>
                       )}
+                      {o.payment_status && (
+                        <Badge
+                          tone={o.payment_status === 'paid' ? 'green' : o.payment_status === 'refunded' ? 'dark' : 'muted'}
+                          className="px-2 py-0.5 text-[10px] capitalize"
+                        >
+                          {o.payment_status}
+                        </Badge>
+                      )}
                     </div>
                     <p className="truncate text-xs text-ink-500">
-                      {o.user?.name ?? 'Walk-in guest'} · {formatDate(o.created_at)} · {items.length} item(s)
+                      {getOrderDisplayCustomer(o)} · {formatDate(o.created_at)} · {items.length} item(s)
                       <span className="hidden sm:inline">
                         {' '}· <strong className="tabular-nums text-brand-green-dark">{formatPrice(o.total_amount)}</strong>
                       </span>

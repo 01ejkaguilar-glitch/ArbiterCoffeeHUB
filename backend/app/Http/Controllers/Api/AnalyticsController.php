@@ -82,9 +82,8 @@ class AnalyticsController extends BaseController
             $realOrdersBase = Order::whereBetween('created_at', [$dbStart, $dbEnd])
                 ->where('order_number', 'not like', 'HOLD-%');
 
-            $paidOrdersBase = (clone $realOrdersBase)
-                ->where('payment_status', 'paid')
-                ->where('status', '!=', 'cancelled');
+            $paidOrdersBase = Order::settledSales()
+                ->whereBetween('created_at', [$dbStart, $dbEnd]);
 
             // Overall sales stats
             $totalSales = (float) (clone $paidOrdersBase)->sum('total_amount');
@@ -115,14 +114,14 @@ class AnalyticsController extends BaseController
             }, $dailyBuckets));
 
             // Top selling products ordered by revenue (matches Admin Dashboard revenue bars)
-            $topProducts = DB::table('order_items')
+            $topProductsQuery = DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->join('products', 'order_items.product_id', '=', 'products.id')
                 ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
-                ->whereBetween('orders.created_at', [$dbStart, $dbEnd])
-                ->where('orders.payment_status', 'paid')
-                ->where('orders.status', '!=', 'cancelled')
-                ->where('orders.order_number', 'not like', 'HOLD-%')
+                ->whereBetween('orders.created_at', [$dbStart, $dbEnd]);
+            Order::applySettledSalesFilter($topProductsQuery, 'orders');
+
+            $topProducts = $topProductsQuery
                 ->select([
                     'products.name',
                     'categories.name as category',
@@ -135,14 +134,14 @@ class AnalyticsController extends BaseController
                 ->get();
 
             // Revenue by category — percentage computed against gross category revenue so discounts never push total > 100%
-            $categoryRows = DB::table('order_items')
+            $categoryQuery = DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->join('products', 'order_items.product_id', '=', 'products.id')
                 ->join('categories', 'products.category_id', '=', 'categories.id')
-                ->whereBetween('orders.created_at', [$dbStart, $dbEnd])
-                ->where('orders.payment_status', 'paid')
-                ->where('orders.status', '!=', 'cancelled')
-                ->where('orders.order_number', 'not like', 'HOLD-%')
+                ->whereBetween('orders.created_at', [$dbStart, $dbEnd]);
+            Order::applySettledSalesFilter($categoryQuery, 'orders');
+
+            $categoryRows = $categoryQuery
                 ->select([
                     'categories.name',
                     DB::raw('COUNT(DISTINCT orders.id) as order_count'),
@@ -250,14 +249,16 @@ class AnalyticsController extends BaseController
                 ->count();
 
             // Top customers by spending
-            $topCustomers = User::whereHas('roles', fn($q) => $q->where('name', 'customer'))
+            $topCustomersQuery = User::whereHas('roles', fn($q) => $q->where('name', 'customer'))
                 ->select(['users.id', 'users.name', 'users.email'])
                 ->selectRaw('COUNT(orders.id) as order_count')
                 ->selectRaw('SUM(orders.total_amount) as total_spent')
                 ->selectRaw('AVG(orders.total_amount) as average_order_value')
                 ->join('orders', 'users.id', '=', 'orders.user_id')
-                ->whereBetween('orders.created_at', [$startDate, $endDate])
-                ->where('orders.payment_status', 'paid')
+                ->whereBetween('orders.created_at', [$startDate, $endDate]);
+            Order::applySettledSalesFilter($topCustomersQuery, 'orders');
+
+            $topCustomers = $topCustomersQuery
                 ->groupBy('users.id', 'users.name', 'users.email')
                 ->orderByDesc('total_spent')
                 ->limit(10)
@@ -395,7 +396,7 @@ class AnalyticsController extends BaseController
                     ->where('status', '!=', 'cancelled');
 
                 return [
-                    'sales' => (float) (clone $base)->where('payment_status', 'paid')->sum('total_amount'),
+                    'sales' => (float) Order::settledSales()->whereBetween('created_at', [$start, $end])->sum('total_amount'),
                     'orders' => (clone $base)->count(),
                     'customers' => $this->countUniqueGuests($start, $end),
                 ];

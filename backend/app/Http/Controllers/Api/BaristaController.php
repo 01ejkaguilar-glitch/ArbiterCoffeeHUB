@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Models\CoffeeBean;
 use App\Models\DailyFeaturedOrigin;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Http\Middleware\CacheResponse;
+use Carbon\Carbon;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use App\Services\OrderStockService;
@@ -99,6 +102,13 @@ class BaristaController extends BaseController
                     $order->completed_at = now();
                 }
 
+                if ($newStatus === 'completed' && !in_array($order->payment_status, ['paid', 'refunded'], true)) {
+                    $order->payment_status = 'paid';
+                    Payment::where('order_id', $order->id)
+                        ->where('status', 'pending')
+                        ->update(['status' => 'paid', 'paid_at' => now()]);
+                }
+
                 if ($request->input('notes')) {
                     $order->notes = $request->input('notes');
                 }
@@ -132,6 +142,7 @@ class BaristaController extends BaseController
             $oldStatus = $result['old_status'];
 
             $this->clearTaggedCache(['orders']);
+            CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
                 'data_change',
@@ -210,10 +221,14 @@ class BaristaController extends BaseController
     public function getDashboard()
     {
         try {
-            $today = now()->startOfDay();
+            $appTz = (string) config('app.timezone', 'UTC');
+            $manilaNow = Carbon::now('Asia/Manila');
+            $todayStart = $manilaNow->copy()->startOfDay()->setTimezone($appTz);
+            $todayEnd = $manilaNow->copy()->endOfDay()->setTimezone($appTz);
 
             $completedTodayOrders = Order::where('status', 'completed')
-                ->whereDate('updated_at', $today)
+                ->where('order_number', 'NOT LIKE', 'HOLD-%')
+                ->whereBetween('updated_at', [$todayStart, $todayEnd])
                 ->get();
 
             $prepMinutes = [];
@@ -227,15 +242,18 @@ class BaristaController extends BaseController
                 ? round(array_sum($prepMinutes) / count($prepMinutes)) . ' min'
                 : 'No data yet';
 
+            $settledTodayRevenue = Order::settledSales()
+                ->whereBetween('updated_at', [$todayStart, $todayEnd])
+                ->where('status', 'completed')
+                ->sum('total_amount');
+
             $stats = [
                 'pending_orders' => Order::where('status', 'pending')
                     ->where('order_number', 'NOT LIKE', 'HOLD-%')
                     ->count(),
                 'preparing_orders' => Order::where('status', 'preparing')->count(),
                 'completed_today' => $completedTodayOrders->count(),
-                'total_revenue_today' => $completedTodayOrders
-                    ->where('payment_status', 'paid')
-                    ->sum('total_amount'),
+                'total_revenue_today' => (float) $settledTodayRevenue,
                 'average_preparation_time' => $avgPrepLabel,
             ];
 
