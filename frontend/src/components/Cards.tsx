@@ -12,7 +12,10 @@ const isFood = (p: Product) => /food|pastr|snack|meal|sandwich|cake|bread|desser
 
 export function ProductCard({ product }: { product: Product }) {
   const available = Boolean(product.is_available);
-  const bestSeller = isBestSellerProduct(product.name);
+  const bestSeller =
+    product.is_effective_best_seller ??
+    product.is_best_seller ??
+    isBestSellerProduct(product.name);
   const { addItem } = useCart();
   const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);

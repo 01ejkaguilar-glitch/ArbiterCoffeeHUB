@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
+use App\Services\BestSellerService;
 use App\Services\EmployeeRoleSyncService;
 use App\Services\OrderStockService;
 use App\Events\OrderStatusUpdated;
@@ -542,6 +543,7 @@ class AdminController extends BaseController
             Log::info('Order status changed', $statusHistory);
 
             $this->clearTaggedCache(['orders']);
+            BestSellerService::invalidate();
             CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(

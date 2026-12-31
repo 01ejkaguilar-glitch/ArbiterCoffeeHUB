@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
+use App\Services\BestSellerService;
 use App\Services\EmployeeRoleSyncService;
 use App\Services\OrderStockService;
 use App\Events\OrderStatusUpdated;
@@ -194,6 +195,7 @@ class KitchenController extends BaseController
             $oldStatus = $result['old_status'];
 
             $this->clearTaggedCache(['orders']);
+            BestSellerService::invalidate();
             CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(

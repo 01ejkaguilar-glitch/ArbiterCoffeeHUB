@@ -13,6 +13,7 @@ use App\Models\Category;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyStamp;
 use App\Services\AuditLogService;
+use App\Services\BestSellerService;
 use App\Services\LoyaltyCardService;
 use App\Services\OrderStockService;
 use Carbon\Carbon;
@@ -284,6 +285,7 @@ class PosController extends BaseController
             }
 
             $this->clearTaggedCache(['orders']);
+            BestSellerService::invalidate();
             CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(
@@ -531,6 +533,7 @@ class PosController extends BaseController
             $order->orderItems()->delete();
             $order->forceDelete();
             $this->clearTaggedCache(['orders']);
+            BestSellerService::invalidate();
             CacheResponse::invalidate();
 
             return $this->sendResponse($data, 'Held order resumed');
@@ -606,6 +609,7 @@ class PosController extends BaseController
             $order = $result['order'];
 
             $this->clearTaggedCache(['orders']);
+            BestSellerService::invalidate();
             CacheResponse::invalidate();
 
             app(AuditLogService::class)->record(

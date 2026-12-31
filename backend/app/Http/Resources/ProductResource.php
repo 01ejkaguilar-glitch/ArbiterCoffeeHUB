@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\BestSellerService;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ProductResource extends JsonResource
@@ -14,7 +15,9 @@ class ProductResource extends JsonResource
      */
     public function toArray($request)
     {
-        return [
+        $bestSeller = app(BestSellerService::class)->resolveForProduct($this->resource);
+
+        return array_merge([
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
@@ -30,6 +33,6 @@ class ProductResource extends JsonResource
             'customization_options' => $this->customization_options,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-        ];
+        ], $bestSeller);
     }
 }

@@ -15,11 +15,13 @@ import {
   Share2,
   ShoppingBag,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ProductCard } from '@/components/Cards';
 import { Button, ButtonLink, buttonClasses } from '@/components/ui/Button';
 import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
+import { isBestSellerProduct } from '@/data/brandStory';
 import { useContactInfo, useProduct, useProducts, useRecipe } from '@/lib/queries';
 import { useFavorites, useToggleFavorite } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
@@ -196,8 +198,16 @@ export default function ProductPage() {
                 src={assetUrl(product.image_url)}
                 alt={product.name}
                 label={product.category?.name ?? 'Signature Craft'}
-                className="aspect-[4/3] max-h-72 w-full sm:max-h-none sm:aspect-square"
+                className="aspect-4/3 max-h-72 w-full sm:max-h-none sm:aspect-square"
               />
+              {available &&
+                (product.is_effective_best_seller ??
+                  product.is_best_seller ??
+                  isBestSellerProduct(product.name)) && (
+                  <Badge className="absolute top-3 left-3 bg-amber-400 text-brand-black shadow-xs ring-amber-500/40 sm:top-4 sm:left-4">
+                    <Star className="size-3.5 fill-brand-black" aria-hidden /> Best Seller
+                  </Badge>
+                )}
               {!available && (
                 <div className="absolute inset-0 flex items-center justify-center bg-brand-black/60 backdrop-blur-xs">
                   <Badge tone="dark" className="px-4 py-1.5 text-sm">Currently Sold Out</Badge>

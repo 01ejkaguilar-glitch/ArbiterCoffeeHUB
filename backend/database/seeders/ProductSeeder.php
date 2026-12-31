@@ -68,6 +68,7 @@ class ProductSeeder extends Seeder
                 'price' => 125.00,
                 'stock_quantity' => 80,
                 'is_available' => true,
+                'is_best_seller' => true,
                 'brewing_method' => 'Espresso Machine',
                 'recommended_water_temp' => 93.0,
                 'recommended_brew_time' => 28,
@@ -104,6 +105,7 @@ class ProductSeeder extends Seeder
                 'price' => 125.00,
                 'stock_quantity' => 60,
                 'is_available' => true,
+                'is_best_seller' => true,
                 'brewing_method' => 'Whisk',
                 'recommended_water_temp' => 80.0,
                 'recommended_brew_time' => 1,
@@ -116,6 +118,7 @@ class ProductSeeder extends Seeder
                 'price' => 140.00,
                 'stock_quantity' => 50,
                 'is_available' => true,
+                'is_best_seller' => true,
                 'brewing_method' => 'Infused Tea',
             ],
             [
@@ -136,6 +139,7 @@ class ProductSeeder extends Seeder
                 'price' => 90.00,
                 'stock_quantity' => 50,
                 'is_available' => true,
+                'is_best_seller' => true,
             ],
             [
                 'category_id' => $catId('Japanese Snacks'),
@@ -144,6 +148,7 @@ class ProductSeeder extends Seeder
                 'price' => 110.00,
                 'stock_quantity' => 45,
                 'is_available' => true,
+                'is_best_seller' => true,
                 'customization_options' => ['style' => ['Diced', 'Sphere']],
             ],
             [
@@ -171,6 +176,7 @@ class ProductSeeder extends Seeder
                 'price' => 240.00,
                 'stock_quantity' => 40,
                 'is_available' => true,
+                'is_best_seller' => true,
             ],
             [
                 'category_id' => $catId('Japanese Rice Bowls'),
@@ -179,6 +185,7 @@ class ProductSeeder extends Seeder
                 'price' => 230.00,
                 'stock_quantity' => 40,
                 'is_available' => true,
+                'is_best_seller' => true,
             ],
             [
                 'category_id' => $catId('Japanese Rice Bowls'),
@@ -197,6 +204,7 @@ class ProductSeeder extends Seeder
                 'price' => 220.00,
                 'stock_quantity' => 35,
                 'is_available' => true,
+                'is_best_seller' => true,
             ],
             [
                 'category_id' => $catId('Japanese Noodles'),

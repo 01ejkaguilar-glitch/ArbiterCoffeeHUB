@@ -107,7 +107,14 @@ export default function AdminCatalogPage() {
   const [defaultOriginBeanId, setDefaultOriginBeanId] = useState<number | null>(null);
 
   // Product modal state
-  const [prodForm, setProdForm] = useState({ name: '', description: '', price: 150, category_id: '', stock_quantity: 9999 });
+  const [prodForm, setProdForm] = useState({
+    name: '',
+    description: '',
+    price: 150,
+    category_id: '',
+    stock_quantity: 9999,
+    is_best_seller: false,
+  });
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [rawImageFile, setRawImageFile] = useState<File | null>(null);
@@ -293,6 +300,7 @@ export default function AdminCatalogPage() {
       price: Number(product.price) || 0,
       category_id: String(product.category_id ?? product.category?.id ?? categories[0]?.id ?? ''),
       stock_quantity: Number(product.stock_quantity ?? 0),
+      is_best_seller: Boolean(product.is_best_seller),
     });
     setExistingImageUrl(product.image_url ?? null);
     clearSelectedImage();
@@ -312,6 +320,7 @@ export default function AdminCatalogPage() {
       price: 150,
       category_id: f.category_id || (categories[0]?.id ? String(categories[0].id) : ''),
       stock_quantity: 9999,
+      is_best_seller: false,
     }));
   }, [categories]);
 
@@ -343,6 +352,7 @@ export default function AdminCatalogPage() {
       formData.append('description', trimmedDescription);
       formData.append('price', String(prodForm.price));
       formData.append('category_id', String(Number(prodForm.category_id)));
+      formData.append('is_best_seller', prodForm.is_best_seller ? '1' : '0');
       if (imageFile) formData.append('image', imageFile);
 
       if (editingProductId === null) {
@@ -372,6 +382,21 @@ export default function AdminCatalogPage() {
     setError(null);
     try {
       await putData(`/products/${id}`, { is_available: !current });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] }),
+        queryClient.invalidateQueries({ queryKey: ['products'] }),
+        queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'pos', 'products'] }),
+      ]);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const toggleProductBestSeller = async (id: number, current: boolean) => {
+    setError(null);
+    try {
+      await putData(`/products/${id}`, { is_best_seller: !current });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'products'] }),
         queryClient.invalidateQueries({ queryKey: ['products'] }),
@@ -704,6 +729,7 @@ export default function AdminCatalogPage() {
                     price: 150,
                     category_id: categories[0]?.id ? String(categories[0].id) : '',
                     stock_quantity: 9999,
+                    is_best_seller: false,
                   });
                   clearSelectedImage();
                   setError(null);
@@ -777,7 +803,7 @@ export default function AdminCatalogPage() {
                   >
                     <div>
                       <div className="relative">
-                        <SmartImage src={assetUrl(p.image_url)} alt={p.name} className="aspect-[4/3] w-full" />
+                        <SmartImage src={assetUrl(p.image_url)} alt={p.name} className="aspect-4/3 w-full" />
                         <span
                           className={cn(
                             'absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs',
@@ -786,6 +812,24 @@ export default function AdminCatalogPage() {
                         >
                           {p.is_available ? 'Live' : 'Out'}
                         </span>
+                        {(p.is_best_seller || p.is_auto_best_seller) && (
+                          <span
+                            title={
+                              p.is_best_seller
+                                ? 'Pinned Best Seller (Admin)'
+                                : 'Auto Best Seller (top sales in last 30 days)'
+                            }
+                            className={cn(
+                              'absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs',
+                              p.is_best_seller
+                                ? 'bg-amber-400 text-brand-black'
+                                : 'bg-white/95 text-amber-800 ring-1 ring-amber-300',
+                            )}
+                          >
+                            <Star className={cn('size-2.5', p.is_best_seller && 'fill-brand-black')} aria-hidden />
+                            {p.is_best_seller ? 'Pinned' : 'Auto'}
+                          </span>
+                        )}
                       </div>
                       <div className="p-3 sm:p-4">
                         <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-500">
@@ -833,6 +877,20 @@ export default function AdminCatalogPage() {
                             )}
                           >
                             {p.is_available ? 'Pause' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleProductBestSeller(p.id, Boolean(p.is_best_seller))}
+                            aria-label={p.is_best_seller ? 'Unpin best seller' : 'Pin as best seller'}
+                            title={p.is_best_seller ? 'Unpin Best Seller' : 'Pin as Best Seller'}
+                            className={cn(
+                              'flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors',
+                              p.is_best_seller
+                                ? 'border-amber-400 bg-amber-50 text-amber-600 hover:bg-amber-100'
+                                : 'border-ink-200 text-ink-400 hover:border-amber-400 hover:text-amber-600',
+                            )}
+                          >
+                            <Star className={cn('size-3.5', p.is_best_seller && 'fill-amber-400')} />
                           </button>
                           <button
                             type="button"
@@ -1462,10 +1520,28 @@ export default function AdminCatalogPage() {
                   placeholder="Short tasting notes or ingredients..."
                   value={prodForm.description}
                   onChange={(e) => setProdForm((f) => ({ ...f, description: e.target.value }))}
-                  className="min-h-[60px] px-3 py-2 text-sm"
+                  className="min-h-15 px-3 py-2 text-sm"
                 />
               )}
             </Field>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs transition-colors hover:bg-amber-50">
+              <input
+                type="checkbox"
+                checked={prodForm.is_best_seller}
+                onChange={(e) => setProdForm((f) => ({ ...f, is_best_seller: e.target.checked }))}
+                className="mt-0.5 size-4 shrink-0 rounded border-amber-300 accent-amber-500"
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 font-semibold text-brand-black">
+                  <Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden />
+                  Pin as Best Seller
+                </span>
+                <span className="block text-[11px] leading-snug text-ink-500">
+                  Pinned items always show ★ Best Seller; top sellers (5+ units / 30d) also earn it automatically.
+                </span>
+              </span>
+            </label>
           </div>
         </div>
       </Modal>

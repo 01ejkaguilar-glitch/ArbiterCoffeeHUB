@@ -269,8 +269,9 @@ class RecommendationController extends BaseController
                 ->pluck('product_id');
 
             if ($productIds->isEmpty()) {
-                // Fallback: get any available products
+                // Fallback: prioritize pinned best sellers, then newest
                 $products = \App\Models\Product::where('is_available', true)
+                    ->orderByDesc('is_best_seller')
                     ->orderBy('created_at', 'desc')
                     ->limit($limit)
                     ->get();
@@ -281,8 +282,11 @@ class RecommendationController extends BaseController
                     ->get();
             }
 
-            return $products->take($limit)->map(function ($product) {
-                return [
+            $bestSellerService = app(\App\Services\BestSellerService::class);
+            $autoIds = $bestSellerService->getAutoBestSellerIds();
+
+            return $products->take($limit)->map(function ($product) use ($bestSellerService, $autoIds) {
+                return array_merge([
                     'id' => $product->id,
                     'name' => $product->name,
                     'description' => $product->description,
@@ -292,17 +296,21 @@ class RecommendationController extends BaseController
                     'stock_quantity' => $product->stock_quantity,
                     'is_available' => $product->is_available,
                     'reason' => 'Popular this month',
-                ];
+                ], $bestSellerService->resolveForProduct($product, $autoIds));
             })->toArray();
         } catch (\Exception $e) {
             // Fallback: get any available products
             $products = \App\Models\Product::where('is_available', true)
+                ->orderByDesc('is_best_seller')
                 ->orderBy('created_at', 'desc')
                 ->limit($limit)
                 ->get();
 
-            return $products->map(function ($product) {
-                return [
+            $bestSellerService = app(\App\Services\BestSellerService::class);
+            $autoIds = $bestSellerService->getAutoBestSellerIds();
+
+            return $products->map(function ($product) use ($bestSellerService, $autoIds) {
+                return array_merge([
                     'id' => $product->id,
                     'name' => $product->name,
                     'description' => $product->description,
@@ -312,7 +320,7 @@ class RecommendationController extends BaseController
                     'stock_quantity' => $product->stock_quantity,
                     'is_available' => $product->is_available,
                     'reason' => 'Featured selection',
-                ];
+                ], $bestSellerService->resolveForProduct($product, $autoIds));
             })->toArray();
         }
     }

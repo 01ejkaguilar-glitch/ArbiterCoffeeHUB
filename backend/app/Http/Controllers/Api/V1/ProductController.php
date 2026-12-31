@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\BaseController;
 use App\Models\Product;
 use App\Services\AuditLogService;
+use App\Services\BestSellerService;
 use Illuminate\Http\Request;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
@@ -243,6 +244,17 @@ class ProductController extends BaseController
         $perPage  = max(1, min((int) $request->input('per_page', 100), 200));
         $products = $query->paginate($perPage);
 
+        $bestSellerService = app(BestSellerService::class);
+        $autoIds = $bestSellerService->getAutoBestSellerIds();
+        $products->getCollection()->transform(function (Product $product) use ($bestSellerService, $autoIds) {
+            $meta = $bestSellerService->resolveForProduct($product, $autoIds);
+            $product->setAttribute('is_best_seller', $meta['is_best_seller']);
+            $product->setAttribute('is_auto_best_seller', $meta['is_auto_best_seller']);
+            $product->setAttribute('is_effective_best_seller', $meta['is_effective_best_seller']);
+            $product->setAttribute('best_seller_source', $meta['best_seller_source']);
+            return $product;
+        });
+
         return $this->sendResponse($products, 'Products retrieved successfully');
     }
 
@@ -308,6 +320,7 @@ class ProductController extends BaseController
 
         // Fire ProductCreated event to handle cache clearing
         event(new \App\Events\ProductCreated($product));
+        BestSellerService::invalidate();
         CacheResponse::invalidate();
 
         app(AuditLogService::class)->record(
@@ -472,6 +485,7 @@ class ProductController extends BaseController
 
         // Fire ProductUpdated event to handle cache clearing
         event(new \App\Events\ProductUpdated($product));
+        BestSellerService::invalidate();
         CacheResponse::invalidate();
 
         $priceChanged = $beforePrice !== (float) $product->price;
@@ -554,6 +568,7 @@ class ProductController extends BaseController
 
         // Fire ProductDeleted event to handle cache clearing
         event(new \App\Events\ProductDeleted($product));
+        BestSellerService::invalidate();
         CacheResponse::invalidate();
 
         app(AuditLogService::class)->record(

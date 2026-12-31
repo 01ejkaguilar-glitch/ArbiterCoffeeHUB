@@ -29,6 +29,7 @@ class UpdateProductRequest extends FormRequest
             'category_id' => 'sometimes|required|exists:categories,id',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'is_available' => 'sometimes|boolean',
+            'is_best_seller' => 'sometimes|boolean',
             'is_featured' => 'sometimes|boolean',
             'stock_quantity' => 'sometimes|nullable|integer|min:0',
             'preparation_time' => 'sometimes|nullable|integer|min:1|max:120', // minutes

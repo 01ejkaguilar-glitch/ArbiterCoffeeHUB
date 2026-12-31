@@ -29,6 +29,7 @@ class StoreProductRequest extends FormRequest
             'category_id' => 'required|exists:categories,id',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'is_available' => 'boolean',
+            'is_best_seller' => 'sometimes|boolean',
             'is_featured' => 'boolean',
             'stock_quantity' => 'nullable|integer|min:0',
             'preparation_time' => 'nullable|integer|min:1|max:120', // minutes

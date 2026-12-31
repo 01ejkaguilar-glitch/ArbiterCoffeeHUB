@@ -18,6 +18,10 @@ export interface Product {
   category?: { id: number; name: string } | null;
   stock_quantity?: number | null;
   is_available: boolean | number;
+  is_best_seller?: boolean;
+  is_auto_best_seller?: boolean;
+  is_effective_best_seller?: boolean;
+  best_seller_source?: 'pinned' | 'sales' | null;
   customization_options?: unknown;
 }
 
