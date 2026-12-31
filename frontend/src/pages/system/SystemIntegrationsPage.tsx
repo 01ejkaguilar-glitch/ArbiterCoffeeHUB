@@ -127,7 +127,10 @@ export default function SystemIntegrationsPage() {
               </span>
               <div>
                 <h3 className="font-display text-sm font-bold sm:text-base">Realtime Broadcasting</h3>
-                <p className="text-[11px] text-ink-500 sm:text-xs">Driver: {data.realtime.driver}</p>
+                <p className="text-[11px] text-ink-500 sm:text-xs">
+                  Driver: {data.realtime.driver}
+                  {data.realtime.cluster ? ` (Cluster: ${data.realtime.cluster})` : ''}
+                </p>
               </div>
             </div>
             <Badge tone={data.realtime.configured ? 'green' : 'muted'}>

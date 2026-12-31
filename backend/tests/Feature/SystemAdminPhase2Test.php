@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Product;
@@ -248,5 +249,71 @@ class SystemAdminPhase2Test extends TestCase
         $this->assertTrue(Storage::disk('public')->exists('products/keep.jpg'));
         $this->assertFalse(Storage::disk('public')->exists('products/orphan.jpg'));
         $this->assertTrue(AuditLog::where('action', 'storage_orphans_cleaned')->exists());
+    }
+
+    public function test_storage_hygiene_preserves_multi_photo_announcement_galleries(): void
+    {
+        Storage::fake('public');
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super-admin');
+
+        Announcement::create([
+            'title' => 'Multi-Photo Update',
+            'content' => 'Gallery post',
+            'category' => 'update',
+            'featured_image' => '/storage/announcements/cover.jpg',
+            'images' => [
+                '/storage/announcements/cover.jpg',
+                '/storage/announcements/gallery-1.jpg',
+                '/storage/announcements/gallery-2.jpg',
+            ],
+            'layout' => 'frame',
+            'is_published' => true,
+            'published_at' => now(),
+            'created_by' => $superAdmin->id,
+        ]);
+
+        Storage::disk('public')->put('announcements/cover.jpg', 'cover');
+        Storage::disk('public')->put('announcements/gallery-1.jpg', 'g1');
+        Storage::disk('public')->put('announcements/gallery-2.jpg', 'g2');
+        Storage::disk('public')->put('announcements/unused.jpg', 'unused');
+
+        $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/system/storage')
+            ->assertOk()
+            ->assertJsonPath('data.total_files', 4)
+            ->assertJsonPath('data.orphan_count', 1)
+            ->assertJsonPath('data.orphans.0.path', 'announcements/unused.jpg');
+    }
+
+    public function test_integrations_reports_pusher_configuration_accurately(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super-admin');
+
+        config([
+            'broadcasting.default' => 'pusher',
+            'broadcasting.connections.pusher.app_id' => '123456',
+            'broadcasting.connections.pusher.key' => 'public-key',
+            'broadcasting.connections.pusher.secret' => 'SUPER_SECRET_PUSHER_VAL',
+            'broadcasting.connections.pusher.options.cluster' => 'ap1',
+        ]);
+
+        $res = $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/system/integrations')
+            ->assertOk()
+            ->assertJsonPath('data.realtime.driver', 'pusher')
+            ->assertJsonPath('data.realtime.configured', true)
+            ->assertJsonPath('data.realtime.cluster', 'ap1');
+
+        $this->assertStringNotContainsString('SUPER_SECRET_PUSHER_VAL', $res->getContent());
+
+        config(['broadcasting.connections.pusher.secret' => '']);
+
+        $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/system/integrations')
+            ->assertOk()
+            ->assertJsonPath('data.realtime.configured', false);
     }
 }

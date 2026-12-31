@@ -113,6 +113,8 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.arbitercoffeeshop.com/api/v1' }}
+          VITE_PUSHER_APP_KEY: ${{ vars.VITE_PUSHER_APP_KEY || '' }}
+          VITE_PUSHER_APP_CLUSTER: ${{ vars.VITE_PUSHER_APP_CLUSTER || 'ap1' }}
           VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY || '' }}
           VITE_REVERB_HOST: ${{ vars.VITE_REVERB_HOST || '' }}
           VITE_REVERB_PORT: ${{ vars.VITE_REVERB_PORT || '443' }}
@@ -183,9 +185,44 @@ jobs:
         env:
           HOSTINGER_BACKEND_PATH: ${{ secrets.HOSTINGER_BACKEND_PATH }}
           HOSTINGER_PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN || 'php' }}
+          PUSHER_APP_ID: ${{ secrets.PUSHER_APP_ID }}
+          PUSHER_APP_KEY: ${{ secrets.PUSHER_APP_KEY }}
+          PUSHER_APP_SECRET: ${{ secrets.PUSHER_APP_SECRET }}
+          PUSHER_APP_CLUSTER: ${{ secrets.PUSHER_APP_CLUSTER || 'ap1' }}
         run: |
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
+          if [ -n "${PUSHER_APP_ID:-}" ] && [ -n "${PUSHER_APP_KEY:-}" ] && [ -n "${PUSHER_APP_SECRET:-}" ]; then
+            printf '%s\n%s\n%s\n%s\n' "$PUSHER_APP_ID" "$PUSHER_APP_KEY" "$PUSHER_APP_SECRET" "$PUSHER_APP_CLUSTER" \
+              | ssh hostinger "$HOSTINGER_PHP_BIN -r '
+                \$appDir = \$argv[1];
+                \$envFile = \$appDir . \"/.env\";
+                if (!is_file(\$envFile)) { fwrite(STDERR, \"Missing .env\\n\"); exit(1); }
+                \$lines = file(\"php://stdin\", FILE_IGNORE_NEW_LINES);
+                list(\$appId, \$appKey, \$appSecret, \$cluster) = array_pad(\$lines ?: [], 4, \"\");
+                if (\$appId === \"\" || \$appKey === \"\" || \$appSecret === \"\") { exit(0); }
+                \$content = file_get_contents(\$envFile);
+                \$updates = [
+                    \"BROADCAST_CONNECTION\" => \"pusher\",
+                    \"BROADCAST_DRIVER\" => \"pusher\",
+                    \"PUSHER_APP_ID\" => \$appId,
+                    \"PUSHER_APP_KEY\" => \$appKey,
+                    \"PUSHER_APP_SECRET\" => \$appSecret,
+                    \"PUSHER_APP_CLUSTER\" => \$cluster ?: \"ap1\",
+                ];
+                foreach (\$updates as \$k => \$v) {
+                    \$pattern = \"/^\" . preg_quote(\$k, \"/\") . \"=.*$/m\";
+                    \$line = \$k . \"=\" . \$v;
+                    if (preg_match(\$pattern, \$content)) {
+                        \$content = preg_replace_callback(\$pattern, static function () use (\$line) { return \$line; }, \$content, 1);
+                    } else {
+                        \$content = rtrim(\$content, \"\\r\\n\") . \"\\n\" . \$line . \"\\n\";
+                    }
+                }
+                file_put_contents(\$envFile, \$content);
+                echo \"Updated Pusher broadcasting settings in remote .env\\n\";
+              ' -- '${HOSTINGER_BACKEND_PATH}'"
+          fi
           ssh hostinger bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
           set -euo pipefail
           APP_DIR="$1"

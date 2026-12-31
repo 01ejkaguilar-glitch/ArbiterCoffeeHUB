@@ -302,7 +302,15 @@ class PosController extends BaseController
 
             // Build response
             $order->load('orderItems.product.category', 'user.arbiterPass', 'user.customerProfile');
-            event(new OrderCreated($order));
+
+            try {
+                event(new OrderCreated($order));
+            } catch (\Throwable $broadcastError) {
+                Log::warning('POS order broadcast failed', [
+                    'order_id' => $order->id,
+                    'error' => $broadcastError->getMessage(),
+                ]);
+            }
 
             try {
                 app(\App\Services\OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'pos', $barista->id);

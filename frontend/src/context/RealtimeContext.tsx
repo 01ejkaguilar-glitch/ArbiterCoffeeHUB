@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { MANAGER_ROLES, canAccessFeature } from '@/lib/auth';
-import { createEchoClient, isReverbConfigured } from '@/lib/realtime';
+import { createEchoClient, isRealtimeConfigured } from '@/lib/realtime';
 import { router } from '@/app/router';
 import type { AppNotification } from '@/types/api';
 import { playChime } from '@/lib/utils';
@@ -34,7 +34,7 @@ interface RealtimeContextValue {
 
 const RealtimeContext = createContext<RealtimeContextValue>({
   connected: false,
-  configured: isReverbConfigured(),
+  configured: isRealtimeConfigured(),
 });
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
@@ -184,10 +184,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           .listen('.order.created', (e: { order_number?: string }) => {
             playChime();
             void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+            void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
             pushToast('New Order', `${e.order_number ?? 'Walk-in/Online order'} added to barista queue.`);
           })
           .listen('.order.status.updated', () => {
             void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+            void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
           });
       }
 
@@ -225,7 +227,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated, user, token, queryClient]);
 
   return (
-    <RealtimeContext.Provider value={{ connected, configured: isReverbConfigured() }}>
+    <RealtimeContext.Provider value={{ connected, configured: isRealtimeConfigured() }}>
       {children}
       {toast && (
         <div

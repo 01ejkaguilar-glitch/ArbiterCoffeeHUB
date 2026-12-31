@@ -12,6 +12,7 @@ use App\Models\SystemConfig;
 use App\Services\AuditLogService;
 use App\Services\PlatformStatusService;
 use App\Services\WebPushService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -157,9 +158,11 @@ class SystemControlController extends BaseController
             ->groupBy('role_id')
             ->pluck('cnt', 'role_id');
 
-        $roles = Role::with('permissions:id,name')
+        /** @var Collection<int, Role> $roleModels */
+        $roleModels = Role::with('permissions:id,name')
             ->orderBy('id')
-            ->get()
+            ->get();
+        $roles = $roleModels
             ->map(fn (Role $role) => [
                 'id' => $role->id,
                 'name' => $role->name,
@@ -169,8 +172,9 @@ class SystemControlController extends BaseController
             ])
             ->values();
 
-        $permissions = Permission::orderBy('name')
-            ->get(['id', 'name'])
+        /** @var Collection<int, Permission> $permissionModels */
+        $permissionModels = Permission::orderBy('name')->get(['id', 'name']);
+        $permissions = $permissionModels
             ->map(fn (Permission $perm) => $this->formatPermissionMeta($perm))
             ->sortBy([
                 ['_order', 'asc'],
@@ -249,6 +253,7 @@ class SystemControlController extends BaseController
         ]);
 
         $name = trim($validated['name']);
+        /** @var Role|null $superAdmin */
         $superAdmin = Role::where('name', 'super-admin')->first();
         $guardName = $superAdmin?->guard_name
             ?? (Permission::query()->value('guard_name') ?? config('auth.defaults.guard', 'web'));
@@ -323,6 +328,16 @@ class SystemControlController extends BaseController
         }
 
         $broadcastDriver = (string) config('broadcasting.default', 'null');
+        $realtimeConfigured = match ($broadcastDriver) {
+            'pusher' => trim((string) config('broadcasting.connections.pusher.key')) !== ''
+                && trim((string) config('broadcasting.connections.pusher.secret')) !== ''
+                && trim((string) config('broadcasting.connections.pusher.app_id')) !== '',
+            'reverb' => trim((string) config('broadcasting.connections.reverb.key')) !== '',
+            default => !in_array($broadcastDriver, ['', 'null', 'log'], true),
+        };
+        $realtimeCluster = $broadcastDriver === 'pusher'
+            ? (string) config('broadcasting.connections.pusher.options.cluster', '')
+            : null;
 
         return $this->sendResponse([
             'google_oauth' => [
@@ -375,7 +390,8 @@ class SystemControlController extends BaseController
             ],
             'realtime' => [
                 'driver' => $broadcastDriver,
-                'configured' => !in_array($broadcastDriver, ['', 'null', 'log'], true),
+                'configured' => $realtimeConfigured,
+                'cluster' => ($realtimeCluster !== null && $realtimeCluster !== '') ? $realtimeCluster : null,
             ],
         ], 'Integrations status retrieved');
     }
@@ -906,6 +922,18 @@ class SystemControlController extends BaseController
                 Announcement::withTrashed()->whereNotNull('featured_image')->pluck('featured_image')->all(),
                 CustomerProfile::whereNotNull('profile_picture')->pluck('profile_picture')->all()
             );
+
+            $announcementGalleries = Announcement::withTrashed()->whereNotNull('images')->pluck('images')->all();
+            foreach ($announcementGalleries as $gallery) {
+                $list = is_string($gallery) ? json_decode($gallery, true) : $gallery;
+                if (is_array($list)) {
+                    foreach ($list as $imgUrl) {
+                        if (is_string($imgUrl) && trim($imgUrl) !== '') {
+                            $rawUrls[] = $imgUrl;
+                        }
+                    }
+                }
+            }
 
             $team = SystemConfig::getValue('team_members', []);
             if (is_array($team)) {

@@ -57,7 +57,9 @@ return [
                 'useTLS' => env('PUSHER_SCHEME', 'https') === 'https',
             ],
             'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                // Prevent transient network issues from stalling order/checkout requests
+                'timeout' => 3,
+                'connect_timeout' => 2,
             ],
         ],
 

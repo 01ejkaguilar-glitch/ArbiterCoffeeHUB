@@ -17,6 +17,7 @@
     "laravel/tinker": "^3.0",
     "minishlink/web-push": "^11.0",
     "predis/predis": "^2.2",
+    "pusher/pusher-php-server": "^7.3",
     "sentry/sentry-laravel": "^4.26",
     "spatie/laravel-permission": "^6.24"
   },

@@ -1050,6 +1050,7 @@ export interface SystemIntegrationsStatus {
   realtime: {
     driver: string;
     configured: boolean;
+    cluster?: string | null;
   };
 }
 
