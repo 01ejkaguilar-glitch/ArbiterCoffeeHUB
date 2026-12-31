@@ -46,6 +46,7 @@ const VisitPage = lazy(() => import('@/pages/VisitPage'));
 const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const InquiriesPage = lazy(() => import('@/pages/InquiriesPage'));
 const LegalPage = lazy(() => import('@/pages/LegalPage'));
+const DownloadAppPage = lazy(() => import('@/pages/DownloadAppPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 // Auth routes (all auth flows open inside AuthModal; Google redirect lands on GoogleCallbackPage)
@@ -138,6 +139,8 @@ export const router = createBrowserRouter([
       { path: 'visit', element: <VisitPage /> },
       { path: 'contact', element: <ContactPage /> },
       { path: 'inquiries', element: <InquiriesPage /> },
+      { path: 'app', element: <DownloadAppPage /> },
+      { path: 'download', element: <Navigate to="/app" replace /> },
       { path: 'legal', element: <LegalPage tab="privacy" /> },
       { path: 'loyalty-terms', element: <LegalPage tab="loyalty" /> },
       { path: 'privacy-policy', element: <LegalPage tab="privacy" /> },

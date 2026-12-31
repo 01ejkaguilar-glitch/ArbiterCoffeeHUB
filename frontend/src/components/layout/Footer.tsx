@@ -32,6 +32,7 @@ export function Footer() {
               </li>
             ))}
             <li><Link to="/inquiries" className="text-white/80 transition-colors hover:text-white">Training & Events</Link></li>
+            <li><Link to="/app" className="text-white/80 transition-colors hover:text-white">Get the App</Link></li>
           </ul>
         </div>
 

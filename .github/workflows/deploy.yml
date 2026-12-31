@@ -130,6 +130,17 @@ jobs:
           test -f dist/push-sw.js
           test -f dist/manifest.webmanifest
 
+      - name: Package self-hosted Capacitor OTA bundle
+        working-directory: frontend
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          OTA_VERSION="1.0.${GITHUB_RUN_NUMBER}-${SHORT_SHA}" npm run ota:package
+          test -f dist/ota/latest.json
+          test -f "dist/ota/bundles/1.0.${GITHUB_RUN_NUMBER}-${SHORT_SHA}.zip"
+
       - name: Configure SSH deploy key and multiplexed host
         env:
           HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
@@ -249,9 +260,17 @@ jobs:
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
           test -n "$HOSTINGER_FRONTEND_PATH"
+          ssh hostinger "mkdir -p '${HOSTINGER_FRONTEND_PATH}/ota/bundles' '${HOSTINGER_FRONTEND_PATH}/downloads'"
+          # Upload versioned OTA bundles first without --delete so in-flight downloads never 404
+          rsync -avz \
+            frontend/dist/ota/bundles/ \
+            "hostinger:${HOSTINGER_FRONTEND_PATH}/ota/bundles/"
+          # Then swap frontend + ota/latest.json atomically while keeping historical OTA bundles & hosted APKs intact
           rsync -avz --delete \
             --exclude='.well-known/' \
             --exclude='api/' \
+            --exclude='ota/bundles/' \
+            --exclude='downloads/' \
             frontend/dist/ \
             "hostinger:${HOSTINGER_FRONTEND_PATH}/"
 

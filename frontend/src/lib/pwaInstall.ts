@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isNativeApp } from '@/lib/nativeApp';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -10,6 +11,7 @@ const DISMISS_COOLDOWN_MS = 3 * 864e5; // 3 days
 
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
+  if (isNativeApp()) return true;
   return (
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true

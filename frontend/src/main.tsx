@@ -9,12 +9,14 @@ import { ImpersonationBanner } from '@/components/system/ImpersonationBanner';
 import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initGlobalErrorHandlers } from '@/lib/monitoring';
+import { initNativeShell } from '@/lib/nativeApp';
 import { initPwaInstallCapture } from '@/lib/pwaInstall';
 import { initAudioUnlock } from '@/lib/utils';
 import { router } from '@/app/router';
 import '@/styles/index.css';
 
 initGlobalErrorHandlers();
+initNativeShell();
 initPwaInstallCapture();
 initAudioUnlock();
 

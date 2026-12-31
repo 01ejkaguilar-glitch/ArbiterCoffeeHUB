@@ -34,6 +34,19 @@ frontend/dist/
 frontend/build/
 frontend/coverage/
 
+# Mobile (Capacitor Android & iOS generated build artifacts)
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/app/src/main/assets/public/
+frontend/ios/App/Pods/
+frontend/ios/App/build/
+frontend/ios/App/App/public/
+frontend/ios/DerivedData/
+*.keystore
+*.jks
+
 # Backend (Laravel)
 backend/vendor/
 backend/storage/*.key

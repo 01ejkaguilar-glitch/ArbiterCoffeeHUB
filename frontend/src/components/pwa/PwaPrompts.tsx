@@ -5,6 +5,8 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import { isNativeApp } from '@/lib/nativeApp';
+import { OTA_READY_EVENT, applyPendingOtaNow, type OtaUpdateReadyDetail } from '@/lib/otaUpdater';
 import { usePwaInstall } from '@/lib/pwaInstall';
 import {
   fetchPushStatus,
@@ -51,9 +53,11 @@ export function PwaPrompts() {
   const queryClient = useQueryClient();
   const { showPrompt, ios, install, dismiss } = usePwaInstall();
 
+  const native = isNativeApp();
   const [showPushCard, setShowPushCard] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [otaUpdate, setOtaUpdate] = useState<OtaUpdateReadyDetail | null>(null);
 
   const isStaffOrAdmin =
     hasAnyRole(user, STAFF_ROLES) ||
@@ -65,14 +69,26 @@ export function PwaPrompts() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
+      if (native) return;
       // Check for a new version every hour while the app is open
       if (registration) setInterval(() => registration.update(), 60 * 60 * 1000);
     },
   });
 
+  // Listen for downloaded self-hosted OTA updates inside Capacitor native apps.
+  useEffect(() => {
+    if (!native) return;
+    const onOtaReady = (event: Event) => {
+      const detail = (event as CustomEvent<OtaUpdateReadyDetail>).detail;
+      if (detail?.version) setOtaUpdate(detail);
+    };
+    window.addEventListener(OTA_READY_EVENT, onOtaReady);
+    return () => window.removeEventListener(OTA_READY_EVENT, onOtaReady);
+  }, [native]);
+
   // Automatically sync granted push subscriptions on login, or offer a 1-tap opt-in card.
   useEffect(() => {
-    if (!isAuthenticated || !user?.id || !isPushSupported()) {
+    if (native || !isAuthenticated || !user?.id || !isPushSupported()) {
       setShowPushCard(false);
       return;
     }
@@ -147,7 +163,30 @@ export function PwaPrompts() {
         </div>
       )}
 
-      {needRefresh ? (
+      {native && otaUpdate ? (
+        <div role="alert" className={`${toast} animate-fade-up border border-brand-green/40 bg-brand-black text-white`}>
+          <div className="flex items-center gap-3">
+            <RefreshCw className="size-5 shrink-0 text-brand-green" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">App update ready</p>
+              <p className="truncate text-xs text-white/75">
+                Version {otaUpdate.version} downloaded — restart to apply.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => void applyPendingOtaNow()}>
+              Restart now
+            </Button>
+            <button
+              type="button"
+              onClick={() => setOtaUpdate(null)}
+              aria-label="Dismiss"
+              className="rounded-full p-1 text-white/60 hover:text-white"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : !native && needRefresh ? (
         <div role="alert" className={`${toast} animate-fade-up bg-brand-black text-white`}>
           <div className="flex items-center gap-3">
             <RefreshCw className="size-5 shrink-0 text-brand-green" aria-hidden />
@@ -165,7 +204,7 @@ export function PwaPrompts() {
             </button>
           </div>
         </div>
-      ) : showPrompt ? (
+      ) : !native && showPrompt ? (
         <div role="dialog" aria-label="Install app" className={`${toast} animate-fade-up border border-ink-100 bg-white`}>
           <div className="flex items-start gap-3">
             <img src="/icons/mark-color.png" alt="" className="size-12 shrink-0 rounded-xl bg-leaf-50 object-contain p-1.5" />
@@ -194,7 +233,7 @@ export function PwaPrompts() {
             </button>
           </div>
         </div>
-      ) : showPushCard ? (
+      ) : !native && showPushCard ? (
         <div role="dialog" aria-label="Enable notifications" className={`${toast} animate-fade-up border border-brand-green/25 bg-white`}>
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">

@@ -1,0 +1,61 @@
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { checkForOtaUpdate, notifyNativeAppReady } from '@/lib/otaUpdater';
+
+let nativeShellInitialized = false;
+
+export function isNativeApp(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+export function nativePlatform(): 'android' | 'ios' | 'web' {
+  const platform = Capacitor.getPlatform();
+  if (platform === 'android' || platform === 'ios') return platform;
+  return 'web';
+}
+
+/**
+ * Bootstraps native Capacitor integrations (status bar, hardware back button,
+ * OTA rollback watchdog acknowledgement, and background OTA update checks).
+ * Safe no-op on web browsers.
+ */
+export function initNativeShell(): void {
+  if (!isNativeApp() || nativeShellInitialized) return;
+  nativeShellInitialized = true;
+
+  // Acknowledge bundle boot immediately so @capgo/capacitor-updater keeps it active
+  void notifyNativeAppReady();
+
+  // Match Arbiter Coffee emerald brand chrome on native status bars
+  void (async () => {
+    try {
+      await StatusBar.setStyle({ style: Style.Light });
+      if (nativePlatform() === 'android') {
+        await StatusBar.setBackgroundColor({ color: '#006837' });
+      }
+    } catch {
+      // Ignore on unsupported webviews/devices
+    }
+  })();
+
+  // Android hardware back button navigates SPA history instead of closing abruptly
+  void App.addListener('backButton', ({ canGoBack }) => {
+    if (canGoBack) {
+      window.history.back();
+    } else {
+      void App.minimizeApp();
+    }
+  });
+
+  // Check for OTA updates slightly after initial paint and whenever the app resumes
+  window.setTimeout(() => {
+    void checkForOtaUpdate();
+  }, 2500);
+
+  void App.addListener('appStateChange', ({ isActive }) => {
+    if (isActive) {
+      void checkForOtaUpdate();
+    }
+  });
+}

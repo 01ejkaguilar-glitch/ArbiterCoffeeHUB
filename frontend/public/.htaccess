@@ -22,8 +22,10 @@ DirectoryIndex home.html index.html
     # Serve prerendered Hero shell for / so FCP/LCP paint before JS hydrates
     RewriteRule ^$ /home.html [L]
 
-    # Do not rewrite SSL validation or existing files/directories
+    # Do not rewrite SSL validation, OTA updates, APK downloads, or existing files/directories
     RewriteCond %{REQUEST_URI} !^/?\.well-known/
+    RewriteCond %{REQUEST_URI} !^/?ota/
+    RewriteCond %{REQUEST_URI} !^/?downloads/
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
 
@@ -68,4 +70,31 @@ DirectoryIndex home.html index.html
     <Files "llms.txt">
         ForceType "text/plain; charset=utf-8"
     </Files>
+
+    # Android direct APK download MIME type
+    AddType application/vnd.android.package-archive .apk
+
+    # Self-hosted Capacitor OTA & Android APK metadata (never cached)
+    <Files "latest.json">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+        Header set Access-Control-Allow-Origin "*"
+    </Files>
+
+    <Files "android-latest.json">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+        Header set Access-Control-Allow-Origin "*"
+    </Files>
+
+    <FilesMatch "\.zip$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+
+    <FilesMatch "\.apk$">
+        Header set Content-Disposition "attachment; filename=\"arbiter-coffee.apk\""
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
 </IfModule>

@@ -27,6 +27,8 @@ return [
         [
             'https://arbitercoffeeshop.com',
             'https://www.arbitercoffeeshop.com',
+            'capacitor://localhost',
+            'https://localhost',
         ],
         env('APP_ENV', 'production') !== 'production' ? [
             'http://localhost:3000',
