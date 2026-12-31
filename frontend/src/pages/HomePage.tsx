@@ -276,7 +276,7 @@ function ArbiterPassShowcase() {
   return (
     <div
       id="arbiter-pass"
-      className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-5 text-white shadow-lift sm:rounded-4xl sm:p-10 lg:p-12"
+      className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-4 text-white shadow-lift sm:rounded-4xl sm:p-7 lg:p-9"
     >
           <div
             aria-hidden
@@ -287,8 +287,8 @@ function ArbiterPassShowcase() {
             className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-[#d9b15e]/15 blur-3xl"
           />
 
-          <div className="relative grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
+          <div className="relative grid items-center gap-5 lg:grid-cols-12 lg:gap-8">
+            <div className="lg:col-span-8">
               <div className="flex flex-wrap items-center gap-2.5">
                 <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] text-[#e6c884] uppercase">
                   <Crown className="size-3.5 text-[#e6c884]" aria-hidden />
@@ -392,8 +392,8 @@ function ArbiterPassShowcase() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-65 sm:max-w-70">
+            <div className="lg:col-span-4">
+              <div className="relative mx-auto max-w-44 sm:max-w-50">
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-2 rounded-2xl border border-[#d9b15e]/25 bg-[#0a140e]/80"
@@ -424,7 +424,7 @@ function ArbiterPassShowcase() {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-col items-center gap-2">
+              <div className="mt-3 flex flex-col items-center gap-2">
                 <div
                   className="inline-flex rounded-full border border-white/15 bg-white/5 p-1"
                   role="tablist"

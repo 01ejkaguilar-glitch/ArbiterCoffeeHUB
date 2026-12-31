@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { formatPassExpiryMmYyyy } from '@/components/arbiter-pass/ArbiterPassCard';
+import { formatPassExpiryMmYyyy, splitMemberName } from '@/components/arbiter-pass/ArbiterPassCard';
 
 export interface PrintablePassData {
   pass_number: string;
@@ -61,40 +61,12 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function wrapIntoTwoLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
-  const clean = text.trim().toUpperCase();
-  if (!clean) return ['MEMBER'];
-  const words = clean.split(/\s+/);
-  if (words.length === 1) return [clean];
-
-  // Try balanced 2-line wrap preferring up to ~220px like mockup, expanding up to maxWidth
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === 2) break;
-    }
-  }
-  if (current && lines.length < 2) {
-    lines.push(current);
-  }
-  return lines.slice(0, 2);
-}
-
 async function ensureMontserratLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.allSettled([
       document.fonts.load('600 24px "Montserrat"'),
+      document.fonts.load('700 18px "Montserrat"'),
       document.fonts.load('800 32px "Montserrat"'),
     ]);
     await document.fonts.ready;
@@ -133,21 +105,16 @@ export async function renderArbiterPassCanvas(
 
   if (side === 'front') {
     const maxWidth = 550;
-    const upperName = pass.member_name.trim().toUpperCase();
+    const { firstLine, lastLine } = splitMemberName(pass.member_name);
+    const lines = lastLine ? [firstLine, lastLine] : [firstLine];
+
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'alphabetic';
     ctx.font = '600 24px "Montserrat", "Inter", sans-serif';
 
-    // Target a crisp 2-line wrap matching mockup when name has 2+ words
-    let lines = wrapIntoTwoLines(ctx, upperName, upperName.split(/\s+/).length >= 3 ? 260 : maxWidth);
-    if (lines.length === 2 && (ctx.measureText(lines[0]).width > maxWidth || ctx.measureText(lines[1]).width > maxWidth)) {
-      lines = wrapIntoTwoLines(ctx, upperName, maxWidth);
-    }
-
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
     if (widest > maxWidth) {
       ctx.font = '600 21px "Montserrat", "Inter", sans-serif';
-      lines = wrapIntoTwoLines(ctx, upperName, maxWidth);
     }
 
     const startX = 79;
@@ -165,6 +132,14 @@ export async function renderArbiterPassCanvas(
     const qrUrl = await generatePassQrDataUrl(pass.pass_number, 480);
     const qrImg = await loadImage(qrUrl);
     ctx.drawImage(qrImg, 299, 115, 263, 263);
+
+    // "SCAN AT COUNTER" centered inside bottom chin of QR card
+    ctx.fillStyle = '#07150d';
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'center';
+    ctx.font = '700 18px "Montserrat", "Inter", sans-serif';
+    ctx.fillText('SCAN AT COUNTER', 430.5, 431);
+    ctx.textAlign = 'left';
 
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'alphabetic';

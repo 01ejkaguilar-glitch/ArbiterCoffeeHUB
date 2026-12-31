@@ -89,14 +89,14 @@ export default function ArbiterPassPage() {
         </div>
 
         {isActive && pass ? (
-          <div className="mx-auto mt-5 grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="mx-auto mt-5 grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
             <ArbiterPassCard
               passNumber={pass.pass_number}
               cardNumber={pass.card_number}
               memberName={pass.member_name}
               expiresAt={pass.expires_at}
               side="front"
-              className="mx-auto max-w-68"
+              className="mx-auto max-w-48 sm:max-w-52"
             />
             <ArbiterPassCard
               passNumber={pass.pass_number}
@@ -104,7 +104,7 @@ export default function ArbiterPassPage() {
               memberName={pass.member_name}
               expiresAt={pass.expires_at}
               side="back"
-              className="mx-auto max-w-68"
+              className="mx-auto max-w-48 sm:max-w-52"
             />
           </div>
         ) : (

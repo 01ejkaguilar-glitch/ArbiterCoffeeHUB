@@ -19,6 +19,24 @@ export function formatPassExpiryMmYyyy(iso?: string | null): string {
   return `${month}/${year}`;
 }
 
+const NAME_SUFFIXES = new Set(['JR', 'JR.', 'SR', 'SR.', 'II', 'III', 'IV', 'V']);
+
+export function splitMemberName(fullName: string): { firstLine: string; lastLine: string | null } {
+  const parts = fullName.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstLine: 'MEMBER', lastLine: null };
+  if (parts.length === 1) return { firstLine: parts[0], lastLine: null };
+  if (parts.length >= 3 && NAME_SUFFIXES.has(parts[parts.length - 1])) {
+    return {
+      firstLine: parts.slice(0, -2).join(' '),
+      lastLine: parts.slice(-2).join(' '),
+    };
+  }
+  return {
+    firstLine: parts.slice(0, -1).join(' '),
+    lastLine: parts[parts.length - 1],
+  };
+}
+
 export function ArbiterPassCard({
   passNumber,
   cardNumber,
@@ -78,27 +96,31 @@ export function ArbiterPassCard({
         className="pointer-events-none absolute inset-0 h-full w-full object-cover"
       />
 
-      {side === 'front' ? (
-        <div
-          className="absolute"
-          style={{
-            left: '11.1%',
-            top: '87.6%',
-            right: '11%',
-          }}
-        >
-          <p
-            className="line-clamp-2 font-semibold uppercase text-white"
+      {side === 'front' ? (() => {
+        const { firstLine, lastLine } = splitMemberName(memberName);
+        return (
+          <div
+            className="absolute"
             style={{
-              fontSize: '3.35cqw',
-              lineHeight: 1.2,
-              letterSpacing: '0.03em',
+              left: '11.1%',
+              top: '87.6%',
+              right: '11%',
             }}
           >
-            {memberName}
-          </p>
-        </div>
-      ) : (
+            <p
+              className="font-semibold uppercase text-white"
+              style={{
+                fontSize: '3.35cqw',
+                lineHeight: 1.2,
+                letterSpacing: '0.03em',
+              }}
+            >
+              <span className="block truncate">{firstLine}</span>
+              {lastLine && <span className="block truncate">{lastLine}</span>}
+            </p>
+          </div>
+        );
+      })() : (
         <>
           {/* Opaque white QR container covering the 3 placeholder squares on back-blank.png */}
           <div
@@ -119,6 +141,28 @@ export function ArbiterPassCard({
             ) : (
               <div className="h-full w-full animate-pulse rounded bg-ink-100" />
             )}
+          </div>
+
+          {/* Scan at Counter label inside bottom chin of QR card */}
+          <div
+            className="absolute flex items-center justify-center"
+            style={{
+              left: '37.0%',
+              width: '46.8%',
+              top: '35.7%',
+              height: '6.3%',
+            }}
+          >
+            <span
+              className="whitespace-nowrap font-bold uppercase text-[#07150d]"
+              style={{
+                fontSize: '2.45cqw',
+                letterSpacing: '0.12em',
+                lineHeight: 1,
+              }}
+            >
+              SCAN AT COUNTER
+            </span>
           </div>
 
           {/* Card Number */}

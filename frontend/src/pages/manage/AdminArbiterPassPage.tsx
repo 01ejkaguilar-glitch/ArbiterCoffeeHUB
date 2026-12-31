@@ -321,14 +321,14 @@ export default function AdminArbiterPassPage() {
       >
         {previewPass && (
           <div className="space-y-4">
-            <div className="mx-auto grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="mx-auto grid max-w-md grid-cols-1 gap-4 sm:grid-cols-2">
               <ArbiterPassCard
                 passNumber={previewPass.pass_number}
                 cardNumber={previewPass.card_number}
                 memberName={previewPass.member_name}
                 expiresAt={previewPass.expires_at}
                 side="front"
-                className="mx-auto max-w-64"
+                className="mx-auto max-w-44 sm:max-w-48"
               />
               <ArbiterPassCard
                 passNumber={previewPass.pass_number}
@@ -336,7 +336,7 @@ export default function AdminArbiterPassPage() {
                 memberName={previewPass.member_name}
                 expiresAt={previewPass.expires_at}
                 side="back"
-                className="mx-auto max-w-64"
+                className="mx-auto max-w-44 sm:max-w-48"
               />
             </div>
             <p className="text-center text-xs text-ink-500">
