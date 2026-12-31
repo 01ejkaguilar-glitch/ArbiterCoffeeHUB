@@ -255,6 +255,13 @@ class NotificationController extends Controller
             'online_orders' => 'sometimes|boolean',
             'pos_orders' => 'sometimes|boolean',
             'station_filter' => 'sometimes|in:smart,all',
+            'loyalty_and_vip' => 'sometimes|boolean',
+            'announcements_and_promos' => 'sometimes|boolean',
+            'featured_origins' => 'sometimes|boolean',
+            'staff_reminders' => 'sometimes|boolean',
+            'quiet_hours_enabled' => 'sometimes|boolean',
+            'quiet_hours_start' => ['sometimes', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'quiet_hours_end' => ['sometimes', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
         ]);
 
         return response()->json([

@@ -352,6 +352,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/admin/system/config/{key}', [SystemConfigController::class, 'show'])->middleware('perm.enforce:manage settings,admin|super-admin');
             Route::post('/admin/system/config', [SystemConfigController::class, 'update'])->middleware('perm.enforce:manage settings,admin|super-admin');
             Route::delete('/admin/system/config/{key}', [SystemConfigController::class, 'destroy'])->middleware('perm.enforce:manage settings,admin|super-admin');
+            Route::get('/admin/reminders/summary', [SystemConfigController::class, 'reminderSummary'])->middleware('perm.enforce:manage settings,admin|super-admin');
+            Route::post('/admin/reminders/run', [SystemConfigController::class, 'runRemindersNow'])->middleware('perm.enforce:manage settings,admin|super-admin');
 
             // Product Management
             Route::get('/admin/products', [ProductController::class, 'adminIndex'])->middleware('perm.enforce:manage products,admin|super-admin'); // uncached admin list

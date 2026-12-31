@@ -6,7 +6,9 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
 use App\Models\Announcement;
 use App\Models\ArbiterPass;
+use App\Models\User;
 use App\Notifications\AppAlertNotification;
+use App\Services\OrderAlertService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -138,6 +140,8 @@ class AnnouncementController extends BaseController
 
         if ($announcement->is_published && $announcement->audience === 'vip_only') {
             $this->notifyActiveVipMembers($announcement);
+        } elseif ($announcement->is_published && $announcement->audience === 'public') {
+            $this->notifyPublicAnnouncement($announcement);
         }
 
         return $this->sendCreated($announcement, 'Announcement created successfully');
@@ -193,11 +197,14 @@ class AnnouncementController extends BaseController
         }
 
         $wasVipPublished = $announcement->is_published && $announcement->audience === 'vip_only';
+        $wasPublicPublished = $announcement->is_published && $announcement->audience === 'public';
         $announcement->update($data);
         CacheResponse::invalidate();
 
         if (!$wasVipPublished && $announcement->is_published && $announcement->audience === 'vip_only') {
             $this->notifyActiveVipMembers($announcement);
+        } elseif (!$wasPublicPublished && $announcement->is_published && $announcement->audience === 'public') {
+            $this->notifyPublicAnnouncement($announcement);
         }
 
         return $this->sendResponse($announcement, 'Announcement updated successfully');
@@ -206,7 +213,8 @@ class AnnouncementController extends BaseController
     private function notifyActiveVipMembers(Announcement $announcement): void
     {
         try {
-            $passes = ArbiterPass::with('user')
+            $orderAlerts = app(OrderAlertService::class);
+            $passes = ArbiterPass::with('user.customerProfile')
                 ->where('status', ArbiterPass::STATUS_ACTIVE)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
@@ -224,10 +232,47 @@ class AnnouncementController extends BaseController
             );
 
             foreach ($passes as $pass) {
-                $pass->user?->notifyNow($alert);
+                $user = $pass->user;
+                if (!$user) {
+                    continue;
+                }
+                if (!$orderAlerts->getPreferencesForUser($user)['loyalty_and_vip']) {
+                    continue;
+                }
+                $user->notifyNow($alert);
             }
         } catch (\Throwable $e) {
             Log::warning('Failed to notify VIP members of announcement', ['error' => $e->getMessage()]);
+        }
+    }
+
+    private function notifyPublicAnnouncement(Announcement $announcement): void
+    {
+        try {
+            $orderAlerts = app(OrderAlertService::class);
+            $categoryLabel = ucfirst((string) $announcement->category);
+            $alert = new AppAlertNotification(
+                title: "New {$categoryLabel} · {$announcement->title}",
+                message: 'Check out the latest update from Arbiter Coffee Shop.',
+                type: 'announcement',
+                actionUrl: '/news',
+                actionLabel: 'Read Update',
+                tag: 'announcement-' . $announcement->id,
+                data: ['announcement_id' => $announcement->id, 'category' => $announcement->category],
+            );
+
+            User::whereHas('roles', function ($q): void {
+                $q->where('name', 'customer');
+            })->with('customerProfile')->chunkById(200, function ($users) use ($orderAlerts, $alert): void {
+                foreach ($users as $user) {
+                    if (!$orderAlerts->getPreferencesForUser($user)['announcements_and_promos']) {
+                        continue;
+                    }
+                    $user->notifyNow($alert);
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify customers of announcement', ['error' => $e->getMessage()]);
         }
     }
 

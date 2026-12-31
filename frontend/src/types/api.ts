@@ -387,8 +387,42 @@ export interface OrderAlertPreferences {
   online_orders: boolean;
   pos_orders: boolean;
   station_filter: 'smart' | 'all';
+  loyalty_and_vip?: boolean;
+  announcements_and_promos?: boolean;
+  featured_origins?: boolean;
+  staff_reminders?: boolean;
+  quiet_hours_enabled?: boolean;
+  quiet_hours_start?: string;
+  quiet_hours_end?: string;
   is_staff_or_admin: boolean;
   show_station_filter: boolean;
+}
+
+export interface ReminderAutomationConfig {
+  enabled: boolean;
+  loyalty_stamp_alerts: boolean;
+  loyalty_expiry_reminders: boolean;
+  vip_qualification_alerts: boolean;
+  vip_birth_month_reminders: boolean;
+  vip_expiry_reminders: boolean;
+  featured_origin_alerts: boolean;
+  profile_birthday_nudges: boolean;
+  low_stock_alerts: boolean;
+  shift_reminders: boolean;
+  task_reminders: boolean;
+  unattended_order_escalations: boolean;
+  unattended_order_minutes: number;
+  quiet_hours_default_start: string;
+  quiet_hours_default_end: string;
+}
+
+export interface ReminderSummaryData {
+  config: ReminderAutomationConfig;
+  dispatched_24h: {
+    total: number;
+    by_category: Record<string, number>;
+  };
+  last_dispatched_at: string | null;
 }
 
 export interface OrderQueueData {

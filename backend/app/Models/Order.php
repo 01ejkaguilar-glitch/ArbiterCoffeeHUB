@@ -128,6 +128,13 @@ class Order extends Model
                     $loyalty->revokeStampForOrder($order);
                 } elseif ($order->user_id !== null && ($order->payment_status === 'paid' || $order->status === 'completed')) {
                     $loyalty->awardStampForOrder($order);
+
+                    $customer = User::find($order->user_id);
+                    if ($customer) {
+                        $reminders = app(\App\Services\ReminderService::class);
+                        $reminders->checkAndNotifyVipQualification($customer);
+                        $reminders->checkAndNotifyProfileBirthdayNudge($customer);
+                    }
                 }
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Loyalty stamp sync failed for order.', [

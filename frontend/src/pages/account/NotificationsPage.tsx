@@ -1,27 +1,133 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, CheckCheck, Gift, Receipt, Sparkles, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  CheckCheck,
+  CheckCircle2,
+  Crown,
+  Gift,
+  Leaf,
+  Moon,
+  Package,
+  Receipt,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
-import { useNotificationActions, useNotifications } from '@/lib/customerQueries';
+import {
+  useNotificationActions,
+  useNotifications,
+  useOrderAlertPreferences,
+  useUpdateOrderAlertPreferences,
+} from '@/lib/customerQueries';
 import { cn, formatDate } from '@/lib/utils';
 
 function notificationIcon(title: string, message: string) {
   const text = `${title} ${message}`.toLowerCase();
+  if (text.includes('vip') || text.includes('arbiter pass') || text.includes('birth month')) return Crown;
+  if (text.includes('origin') || text.includes('brewing today')) return Leaf;
+  if (text.includes('shift') || text.includes('clock in') || text.includes('clock out') || text.includes('task')) {
+    return CalendarClock;
+  }
+  if (text.includes('low stock') || text.includes('stock check') || text.includes('reorder')) return Package;
   if (text.includes('order') || text.includes('ready') || text.includes('brew')) return Receipt;
   if (text.includes('reward') || text.includes('stamp') || text.includes('free')) return Gift;
   if (text.includes('promo') || text.includes('offer') || text.includes('welcome')) return Sparkles;
   return Bell;
 }
 
+function PreferenceToggle({
+  label,
+  description,
+  checked,
+  disabled,
+  onToggle,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-2xl border border-ink-100 bg-ink-50/60 px-3.5 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-brand-black">{label}</p>
+        <p className="mt-0.5 text-xs text-ink-500">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(
+          'relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50',
+          checked ? 'bg-brand-green-dark' : 'bg-ink-200',
+        )}
+      >
+        <span
+          className={cn(
+            'inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform',
+            checked ? 'translate-x-5.5' : 'translate-x-1',
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { data: items = [], isLoading } = useNotifications();
   const { markRead, markAllRead, remove, clearAll } = useNotificationActions();
+  const { data: prefs } = useOrderAlertPreferences();
+  const updatePrefs = useUpdateOrderAlertPreferences();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [quietStart, setQuietStart] = useState('21:00');
+  const [quietEnd, setQuietEnd] = useState('08:00');
+  const [prefSavedMsg, setPrefSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prefs) return;
+    setQuietStart(prefs.quiet_hours_start ?? '21:00');
+    setQuietEnd(prefs.quiet_hours_end ?? '08:00');
+  }, [prefs]);
+
+  const togglePref = (
+    key: 'loyalty_and_vip' | 'announcements_and_promos' | 'featured_origins' | 'staff_reminders' | 'quiet_hours_enabled',
+    current: boolean,
+  ) => {
+    setPrefSavedMsg(null);
+    updatePrefs.mutate(
+      { [key]: !current },
+      {
+        onSuccess: () => setPrefSavedMsg('Preferences saved.'),
+      },
+    );
+  };
+
+  const saveQuietHours = () => {
+    setPrefSavedMsg(null);
+    updatePrefs.mutate(
+      { quiet_hours_start: quietStart, quiet_hours_end: quietEnd },
+      {
+        onSuccess: () => setPrefSavedMsg('Quiet hours updated.'),
+      },
+    );
+  };
+
+  const quietDirty =
+    Boolean(prefs) &&
+    (quietStart !== (prefs?.quiet_hours_start ?? '21:00') ||
+      quietEnd !== (prefs?.quiet_hours_end ?? '08:00'));
 
   const unreadCount = useMemo(() => items.filter((n) => !n.read).length, [items]);
   const visible = useMemo(
@@ -33,6 +139,120 @@ export default function NotificationsPage() {
     <div className="space-y-3.5 sm:space-y-6">
       <Seo title="Notifications" path="/account/notifications" />
       <WebPushToggle variant="light" />
+
+      {prefs && (
+        <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold sm:text-xl">Reminder &amp; Alert Preferences</h2>
+              <p className="mt-0.5 text-xs text-ink-500 sm:text-sm">
+                Choose which updates and reminders we send you. Order status updates always come through immediately.
+              </p>
+            </div>
+            {prefSavedMsg && (
+              <span role="status" className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2.5 py-1 text-xs font-semibold text-brand-green-dark">
+                <CheckCircle2 className="size-3.5" aria-hidden /> {prefSavedMsg}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <PreferenceToggle
+              label="Loyalty & Arbiter Pass VIP"
+              description="Stamps earned, free snacks/coffee, ₱5,000 VIP unlock, birth-month drink & expiry warnings."
+              checked={prefs.loyalty_and_vip ?? true}
+              disabled={updatePrefs.isPending}
+              onToggle={() => togglePref('loyalty_and_vip', prefs.loyalty_and_vip ?? true)}
+            />
+            <PreferenceToggle
+              label="Announcements & Promos"
+              description="New drinks, events, seasonal releases, and shop updates."
+              checked={prefs.announcements_and_promos ?? true}
+              disabled={updatePrefs.isPending}
+              onToggle={() => togglePref('announcements_and_promos', prefs.announcements_and_promos ?? true)}
+            />
+            <PreferenceToggle
+              label="Today's Featured Origins"
+              description="Optional morning alert when fresh single-origin beans go live on bar."
+              checked={prefs.featured_origins ?? false}
+              disabled={updatePrefs.isPending}
+              onToggle={() => togglePref('featured_origins', prefs.featured_origins ?? false)}
+            />
+            {prefs.is_staff_or_admin && (
+              <PreferenceToggle
+                label="Shift, Attendance & Task Reminders"
+                description="Pre-shift clock-in nudges, missed clock-out alerts, due tasks & low-stock digests."
+                checked={prefs.staff_reminders ?? true}
+                disabled={updatePrefs.isPending}
+                onToggle={() => togglePref('staff_reminders', prefs.staff_reminders ?? true)}
+              />
+            )}
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-ink-100 bg-ink-50/60 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white text-brand-green-dark shadow-xs">
+                  <Moon className="size-4" aria-hidden />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-brand-black">Quiet Hours (Asia/Manila)</p>
+                  <p className="text-xs text-ink-500">
+                    Pause scheduled marketing &amp; reminder alerts overnight. Urgent order alerts bypass quiet hours.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs.quiet_hours_enabled ?? true}
+                aria-label="Quiet Hours"
+                disabled={updatePrefs.isPending}
+                onClick={() => togglePref('quiet_hours_enabled', prefs.quiet_hours_enabled ?? true)}
+                className={cn(
+                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50',
+                  (prefs.quiet_hours_enabled ?? true) ? 'bg-brand-green-dark' : 'bg-ink-200',
+                )}
+              >
+                <span
+                  className={cn(
+                    'inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform',
+                    (prefs.quiet_hours_enabled ?? true) ? 'translate-x-5.5' : 'translate-x-1',
+                  )}
+                />
+              </button>
+            </div>
+
+            {(prefs.quiet_hours_enabled ?? true) && (
+              <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-ink-200/70 pt-3">
+                <label className="text-xs font-semibold text-ink-600">
+                  Start
+                  <input
+                    type="time"
+                    value={quietStart}
+                    onChange={(e) => setQuietStart(e.target.value)}
+                    className="mt-1 block h-9 rounded-xl border border-ink-200 bg-white px-2.5 text-sm font-medium text-brand-black"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-600">
+                  End
+                  <input
+                    type="time"
+                    value={quietEnd}
+                    onChange={(e) => setQuietEnd(e.target.value)}
+                    className="mt-1 block h-9 rounded-xl border border-ink-200 bg-white px-2.5 text-sm font-medium text-brand-black"
+                  />
+                </label>
+                {quietDirty && (
+                  <Button size="sm" loading={updatePrefs.isPending} onClick={saveQuietHours}>
+                    Save Hours
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
         <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3">

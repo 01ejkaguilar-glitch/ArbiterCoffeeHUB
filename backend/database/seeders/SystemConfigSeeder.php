@@ -105,6 +105,31 @@ class SystemConfigSeeder extends Seeder
         );
 
         SystemConfig::firstOrCreate(
+            ['key' => 'reminder_automation'],
+            [
+                'value' => [
+                    'enabled' => true,
+                    'loyalty_stamp_alerts' => true,
+                    'loyalty_expiry_reminders' => true,
+                    'vip_qualification_alerts' => true,
+                    'vip_birth_month_reminders' => true,
+                    'vip_expiry_reminders' => true,
+                    'featured_origin_alerts' => true,
+                    'profile_birthday_nudges' => true,
+                    'low_stock_alerts' => true,
+                    'shift_reminders' => true,
+                    'task_reminders' => true,
+                    'unattended_order_escalations' => true,
+                    'unattended_order_minutes' => 10,
+                    'quiet_hours_default_start' => '21:00',
+                    'quiet_hours_default_end' => '08:00',
+                ],
+                'type' => 'json',
+                'description' => 'Automated customer & operations notification and reminder rules',
+            ]
+        );
+
+        SystemConfig::firstOrCreate(
             ['key' => 'company_timeline'],
             [
                 'value' => [

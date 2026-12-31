@@ -116,7 +116,8 @@ class LoyaltyCardService
             return null;
         }
 
-        return DB::transaction(function () use ($order, $user, $stampedByUserId): ?LoyaltyStamp {
+        /** @var array{card: LoyaltyCard, stamp: LoyaltyStamp}|null $result */
+        $result = DB::transaction(function () use ($order, $user, $stampedByUserId): ?array {
             $existing = LoyaltyStamp::where('order_id', $order->id)->first();
             if ($existing) {
                 if ($stampedByUserId !== null && $existing->stamped_by === null) {
@@ -152,7 +153,7 @@ class LoyaltyCardService
 
             $source = str_starts_with((string) $order->order_number, 'POS-') ? 'pos_order' : 'online_order';
 
-            return LoyaltyStamp::create([
+            $stamp = LoyaltyStamp::create([
                 'loyalty_card_id' => $card->id,
                 'order_id' => $order->id,
                 'stamped_by' => $stampedByUserId ?? $order->barista_id,
@@ -162,7 +163,21 @@ class LoyaltyCardService
                 'notes' => "Order {$order->order_number} ({$order->order_type})",
                 'stamped_at' => $now,
             ]);
+
+            return ['card' => $card, 'stamp' => $stamp];
         });
+
+        if ($result !== null) {
+            try {
+                app(ReminderService::class)->notifyLoyaltyStampAwarded($result['card'], $result['stamp'], $order);
+            } catch (\Throwable) {
+                // Never block stamp creation on notification errors
+            }
+
+            return $result['stamp'];
+        }
+
+        return null;
     }
 
     /**

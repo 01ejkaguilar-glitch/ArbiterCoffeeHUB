@@ -16,6 +16,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('db:optimize-queries')->weekly()->sundays()->at('02:00');
         $schedule->command('queue:work --stop-when-empty')->everyMinute()->withoutOverlapping();
         $schedule->command('cache:clear')->weekly()->mondays()->at('01:00');
+        $schedule->command('reminders:dispatch --scope=frequent')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('reminders:dispatch --scope=daily')->dailyAt('08:30')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('reminders:dispatch --scope=daily')->dailyAt('09:00')->timezone('Asia/Manila')->withoutOverlapping();
         // $schedule->command('telescope:prune --hours=48')->daily(); // Requires laravel/telescope
 
         // Database backup daily at 2:00 AM

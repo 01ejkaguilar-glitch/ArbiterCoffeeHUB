@@ -16,6 +16,7 @@ class SystemConfigController extends BaseController
         'gcash_payment',
         'arbiter_pass_config',
         'attendance_geofence',
+        'reminder_automation',
     ];
     /**
      * Get all system configurations
@@ -237,5 +238,43 @@ class SystemConfigController extends BaseController
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve company timeline', 500, ['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Get automated reminder settings and 24-hour dispatch summary.
+     */
+    public function reminderSummary(\App\Services\ReminderService $reminders)
+    {
+        return $this->sendResponse($reminders->getRecentSummary(), 'Reminder summary retrieved successfully');
+    }
+
+    /**
+     * Manually trigger scheduled reminder dispatch (admin only).
+     */
+    public function runRemindersNow(Request $request, \App\Services\ReminderService $reminders)
+    {
+        $validated = $request->validate([
+            'scope' => 'sometimes|in:all,daily,frequent',
+        ]);
+
+        $scope = $validated['scope'] ?? 'all';
+        $stats = $reminders->dispatchScheduledReminders($scope);
+
+        app(AuditLogService::class)->record(
+            'system_control',
+            'reminders_dispatched_manual',
+            "Manually ran reminders (scope: {$scope}, sent: {$stats['total_sent']})",
+            $request,
+            $request->user(),
+            null,
+            null,
+            $stats,
+            'info',
+        );
+
+        return $this->sendResponse([
+            'dispatch' => $stats,
+            'summary' => $reminders->getRecentSummary(),
+        ], "Reminders executed ({$stats['total_sent']} sent).");
     }
 }

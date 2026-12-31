@@ -24,7 +24,19 @@ class OrderAlertService
     public const PREFERENCE_KEY = 'order_alert_preferences';
 
     /**
-     * @return array{enabled: bool, online_orders: bool, pos_orders: bool, station_filter: string}
+     * @return array{
+     *     enabled: bool,
+     *     online_orders: bool,
+     *     pos_orders: bool,
+     *     station_filter: string,
+     *     loyalty_and_vip: bool,
+     *     announcements_and_promos: bool,
+     *     featured_origins: bool,
+     *     staff_reminders: bool,
+     *     quiet_hours_enabled: bool,
+     *     quiet_hours_start: string,
+     *     quiet_hours_end: string
+     * }
      */
     public function defaultPreferencesForUser(User $user): array
     {
@@ -36,11 +48,30 @@ class OrderAlertService
             'online_orders' => true,
             'pos_orders' => $isFloorStaff,
             'station_filter' => ($isFloorStaff && !$isManager) ? 'smart' : 'all',
+            'loyalty_and_vip' => true,
+            'announcements_and_promos' => true,
+            'featured_origins' => false,
+            'staff_reminders' => true,
+            'quiet_hours_enabled' => true,
+            'quiet_hours_start' => '21:00',
+            'quiet_hours_end' => '08:00',
         ];
     }
 
     /**
-     * @return array{enabled: bool, online_orders: bool, pos_orders: bool, station_filter: string}
+     * @return array{
+     *     enabled: bool,
+     *     online_orders: bool,
+     *     pos_orders: bool,
+     *     station_filter: string,
+     *     loyalty_and_vip: bool,
+     *     announcements_and_promos: bool,
+     *     featured_origins: bool,
+     *     staff_reminders: bool,
+     *     quiet_hours_enabled: bool,
+     *     quiet_hours_start: string,
+     *     quiet_hours_end: string
+     * }
      */
     public function getPreferencesForUser(User $user): array
     {
@@ -57,16 +88,47 @@ class OrderAlertService
             $stationFilter = $defaults['station_filter'];
         }
 
+        $quietStart = isset($stored['quiet_hours_start']) && is_string($stored['quiet_hours_start'])
+            && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $stored['quiet_hours_start'])
+            ? $stored['quiet_hours_start']
+            : $defaults['quiet_hours_start'];
+
+        $quietEnd = isset($stored['quiet_hours_end']) && is_string($stored['quiet_hours_end'])
+            && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $stored['quiet_hours_end'])
+            ? $stored['quiet_hours_end']
+            : $defaults['quiet_hours_end'];
+
         return [
             'enabled' => array_key_exists('enabled', $stored) ? (bool) $stored['enabled'] : $defaults['enabled'],
             'online_orders' => array_key_exists('online_orders', $stored) ? (bool) $stored['online_orders'] : $defaults['online_orders'],
             'pos_orders' => array_key_exists('pos_orders', $stored) ? (bool) $stored['pos_orders'] : $defaults['pos_orders'],
             'station_filter' => $stationFilter,
+            'loyalty_and_vip' => array_key_exists('loyalty_and_vip', $stored) ? (bool) $stored['loyalty_and_vip'] : $defaults['loyalty_and_vip'],
+            'announcements_and_promos' => array_key_exists('announcements_and_promos', $stored) ? (bool) $stored['announcements_and_promos'] : $defaults['announcements_and_promos'],
+            'featured_origins' => array_key_exists('featured_origins', $stored) ? (bool) $stored['featured_origins'] : $defaults['featured_origins'],
+            'staff_reminders' => array_key_exists('staff_reminders', $stored) ? (bool) $stored['staff_reminders'] : $defaults['staff_reminders'],
+            'quiet_hours_enabled' => array_key_exists('quiet_hours_enabled', $stored) ? (bool) $stored['quiet_hours_enabled'] : $defaults['quiet_hours_enabled'],
+            'quiet_hours_start' => $quietStart,
+            'quiet_hours_end' => $quietEnd,
         ];
     }
 
     /**
-     * @return array{enabled: bool, online_orders: bool, pos_orders: bool, station_filter: string, is_staff_or_admin: bool, show_station_filter: bool}
+     * @return array{
+     *     enabled: bool,
+     *     online_orders: bool,
+     *     pos_orders: bool,
+     *     station_filter: string,
+     *     loyalty_and_vip: bool,
+     *     announcements_and_promos: bool,
+     *     featured_origins: bool,
+     *     staff_reminders: bool,
+     *     quiet_hours_enabled: bool,
+     *     quiet_hours_start: string,
+     *     quiet_hours_end: string,
+     *     is_staff_or_admin: bool,
+     *     show_station_filter: bool
+     * }
      */
     public function getPreferencesPayloadForUser(User $user): array
     {
@@ -78,7 +140,21 @@ class OrderAlertService
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{enabled: bool, online_orders: bool, pos_orders: bool, station_filter: string, is_staff_or_admin: bool, show_station_filter: bool}
+     * @return array{
+     *     enabled: bool,
+     *     online_orders: bool,
+     *     pos_orders: bool,
+     *     station_filter: string,
+     *     loyalty_and_vip: bool,
+     *     announcements_and_promos: bool,
+     *     featured_origins: bool,
+     *     staff_reminders: bool,
+     *     quiet_hours_enabled: bool,
+     *     quiet_hours_start: string,
+     *     quiet_hours_end: string,
+     *     is_staff_or_admin: bool,
+     *     show_station_filter: bool
+     * }
      */
     public function updatePreferencesForUser(User $user, array $input): array
     {
@@ -92,6 +168,19 @@ class OrderAlertService
             'station_filter' => isset($input['station_filter']) && in_array($input['station_filter'], ['smart', 'all'], true)
                 ? $input['station_filter']
                 : $current['station_filter'],
+            'loyalty_and_vip' => array_key_exists('loyalty_and_vip', $input) ? (bool) $input['loyalty_and_vip'] : $current['loyalty_and_vip'],
+            'announcements_and_promos' => array_key_exists('announcements_and_promos', $input) ? (bool) $input['announcements_and_promos'] : $current['announcements_and_promos'],
+            'featured_origins' => array_key_exists('featured_origins', $input) ? (bool) $input['featured_origins'] : $current['featured_origins'],
+            'staff_reminders' => array_key_exists('staff_reminders', $input) ? (bool) $input['staff_reminders'] : $current['staff_reminders'],
+            'quiet_hours_enabled' => array_key_exists('quiet_hours_enabled', $input) ? (bool) $input['quiet_hours_enabled'] : $current['quiet_hours_enabled'],
+            'quiet_hours_start' => isset($input['quiet_hours_start']) && is_string($input['quiet_hours_start'])
+                && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $input['quiet_hours_start'])
+                ? $input['quiet_hours_start']
+                : $current['quiet_hours_start'],
+            'quiet_hours_end' => isset($input['quiet_hours_end']) && is_string($input['quiet_hours_end'])
+                && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $input['quiet_hours_end'])
+                ? $input['quiet_hours_end']
+                : $current['quiet_hours_end'],
         ];
 
         $tastePrefs[self::PREFERENCE_KEY] = $updated;

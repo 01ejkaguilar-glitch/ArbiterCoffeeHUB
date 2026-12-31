@@ -106,9 +106,14 @@ class OrderStatusNotification extends Notification implements ShouldQueue
                 break;
 
             case 'order_ready':
-                $message->line('Great news! Your order is ready!')
-                    ->line('Order #' . $this->order->order_number . ' is now ready for pickup.')
-                    ->line('Please proceed to the counter to collect your order.');
+                if ($this->order->order_type === 'delivery') {
+                    $message->line('Great news! Your order is ready for delivery!')
+                        ->line('Order #' . $this->order->order_number . ' is being dispatched to your delivery address.');
+                } else {
+                    $message->line('Great news! Your order is ready!')
+                        ->line('Order #' . $this->order->order_number . ' is now ready for pickup.')
+                        ->line('Please proceed to the counter to collect your order.');
+                }
                 break;
 
             case 'order_completed':
@@ -169,7 +174,9 @@ class OrderStatusNotification extends Notification implements ShouldQueue
             case 'preparing':
                 return 'Our baristas are preparing your order with care.';
             case 'ready':
-                return 'Your order is ready for pickup!';
+                return $this->order->order_type === 'delivery'
+                    ? 'Your order is ready and being dispatched for delivery!'
+                    : 'Your order is ready for pickup!';
             case 'completed':
                 return 'Your order has been completed. Thank you!';
             case 'cancelled':

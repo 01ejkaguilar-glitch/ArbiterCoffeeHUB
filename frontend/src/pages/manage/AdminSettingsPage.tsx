@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  BellRing,
   CheckCircle2,
   Clock,
   Copy,
@@ -11,6 +12,8 @@ import {
   Lock,
   MapPin,
   Navigation,
+  Play,
+  RefreshCw,
   Save,
   Smartphone,
   Trash2,
@@ -32,10 +35,11 @@ import {
 } from '@/config/brand';
 import { DAY_LABEL } from '@/lib/hours';
 import { parseGoogleMapsCoords } from '@/lib/googleMaps';
-import { deleteData, errorMessage, postData } from '@/lib/api';
-import { cn, formatPrice } from '@/lib/utils';
+import { deleteData, errorMessage, getData, postData } from '@/lib/api';
+import { cn, formatDate, formatPrice } from '@/lib/utils';
+import type { ReminderAutomationConfig, ReminderSummaryData } from '@/types/api';
 
-type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'keys';
+type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'reminders' | 'keys';
 
 const PROTECTED_KEYS = new Set([
   'operating_hours',
@@ -44,7 +48,26 @@ const PROTECTED_KEYS = new Set([
   'gcash_payment',
   'arbiter_pass_config',
   'attendance_geofence',
+  'reminder_automation',
 ]);
+
+const DEFAULT_REMINDER_CONFIG: ReminderAutomationConfig = {
+  enabled: true,
+  loyalty_stamp_alerts: true,
+  loyalty_expiry_reminders: true,
+  vip_qualification_alerts: true,
+  vip_birth_month_reminders: true,
+  vip_expiry_reminders: true,
+  featured_origin_alerts: true,
+  profile_birthday_nudges: true,
+  low_stock_alerts: true,
+  shift_reminders: true,
+  task_reminders: true,
+  unattended_order_escalations: true,
+  unattended_order_minutes: 10,
+  quiet_hours_default_start: '21:00',
+  quiet_hours_default_end: '08:00',
+};
 
 const RADIUS_PRESETS = [
   { label: '250 m', value: 250 },
@@ -114,6 +137,10 @@ export default function AdminSettingsPage() {
     radius_meters: 1000,
   });
   const [mapsLinkInput, setMapsLinkInput] = useState('');
+  const [reminderCfg, setReminderCfg] = useState<ReminderAutomationConfig>(DEFAULT_REMINDER_CONFIG);
+  const [reminderSummary, setReminderSummary] = useState<ReminderSummaryData | null>(null);
+  const [loadingReminders, setLoadingReminders] = useState(false);
+  const [runningReminders, setRunningReminders] = useState(false);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -168,7 +195,53 @@ export default function AdminSettingsPage() {
       shop_longitude: Number(parsedGeo.shop_longitude ?? 121.4825682),
       radius_meters: Math.max(50, Number(parsedGeo.radius_meters ?? 1000)),
     });
+
+    const parsedReminders = parseConfigJson<ReminderAutomationConfig>(
+      configMap.get('reminder_automation'),
+      DEFAULT_REMINDER_CONFIG,
+    );
+    setReminderCfg({
+      ...DEFAULT_REMINDER_CONFIG,
+      ...parsedReminders,
+      unattended_order_minutes: Math.max(5, Math.min(60, Number(parsedReminders.unattended_order_minutes ?? 10))),
+    });
   }, [configMap, liveContact]);
+
+  const loadReminderSummary = async () => {
+    setLoadingReminders(true);
+    try {
+      const data = await getData<ReminderSummaryData>('/admin/reminders/summary');
+      setReminderSummary(data);
+    } catch {
+      // Ignore summary load failure when offline
+    } finally {
+      setLoadingReminders(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'reminders') {
+      void loadReminderSummary();
+    }
+  }, [tab]);
+
+  const handleRunRemindersNow = async () => {
+    setMsg(null);
+    setErr(null);
+    setRunningReminders(true);
+    try {
+      const res = await postData<{
+        dispatch: { total_sent: number };
+        summary: ReminderSummaryData;
+      }>('/admin/reminders/run', { scope: 'all' });
+      setReminderSummary(res.data.summary);
+      setMsg(`Reminders executed cleanly (${res.data.dispatch.total_sent} sent).`);
+    } catch (e) {
+      setErr(errorMessage(e));
+    } finally {
+      setRunningReminders(false);
+    }
+  };
 
   const saveConfig = async (
     key: string,
@@ -276,6 +349,7 @@ export default function AdminSettingsPage() {
     { id: 'commerce', label: 'Delivery & GCash', Icon: Smartphone },
     { id: 'vip', label: 'Arbiter Pass VIP', Icon: Crown },
     { id: 'geofence', label: 'Clock-In Geofence', Icon: Navigation },
+    { id: 'reminders', label: 'Reminders', Icon: BellRing },
     { id: 'keys', label: 'Config Keys', Icon: KeyRound, count: configs.length },
   ];
 
@@ -841,6 +915,172 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
         </form>
+      )}
+
+      {/* Automated Reminders */}
+      {tab === 'reminders' && (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveConfig(
+                'reminder_automation',
+                reminderCfg,
+                'Automated customer & operations notification and reminder rules',
+                'json',
+              );
+            }}
+            className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold sm:text-xl">Automated Reminders &amp; Alerts</h2>
+                <p className="mt-0.5 text-xs text-ink-500">
+                  Control instant reward alerts, scheduled customer reminders, and staff operations escalations.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reminderCfg.enabled}
+                onClick={() => setReminderCfg((c) => ({ ...c, enabled: !c.enabled }))}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                  reminderCfg.enabled
+                    ? 'border-brand-green/30 bg-leaf-50 text-brand-green-dark'
+                    : 'border-ink-200 bg-ink-50 text-ink-600',
+                )}
+              >
+                <span className={cn('size-2 rounded-full', reminderCfg.enabled ? 'bg-brand-green' : 'bg-ink-400')} />
+                {reminderCfg.enabled ? 'Automation Active' : 'Automation Paused'}
+              </button>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-2 rounded-2xl bg-ink-50/70 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-500">Customer Reminders</h3>
+                {(
+                  [
+                    ['loyalty_stamp_alerts', 'Loyalty Stamp & 5th/10th Rewards', 'Instant alert on every stamp and unlocked free treat.'],
+                    ['loyalty_expiry_reminders', 'Loyalty Card Expiry Warnings', '14-day & 3-day warnings for active stamped cards.'],
+                    ['vip_qualification_alerts', 'Arbiter Pass VIP Qualification', 'One-time alert when settled spend hits threshold.'],
+                    ['vip_birth_month_reminders', 'VIP Birth-Month Free Drink', 'Start of birth month + final 5-day nudge if unclaimed.'],
+                    ['vip_expiry_reminders', 'VIP Pass Expiry Warnings', '30-day & 7-day notices before 1-year expiration.'],
+                    ['featured_origin_alerts', "Today's Featured Origin Alerts", 'Morning alert for customers who opted in.'],
+                    ['profile_birthday_nudges', 'Profile Birthday Nudge', 'One-time nudge after 2nd completed order without birthday.'],
+                  ] as const
+                ).map(([key, label, desc]) => (
+                  <label key={key} className="flex cursor-pointer items-start justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-ink-100">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-brand-black sm:text-sm">{label}</p>
+                      <p className="text-[11px] text-ink-500">{desc}</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={reminderCfg[key]}
+                      onChange={(e) => setReminderCfg((c) => ({ ...c, [key]: e.target.checked }))}
+                      className="mt-1 size-4 shrink-0 accent-brand-green-dark"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="space-y-2 rounded-2xl bg-ink-50/70 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-500">Staff &amp; Operations</h3>
+                {(
+                  [
+                    ['low_stock_alerts', 'Low-Stock Alerts & Morning Digest', 'Persistent deduplicated alerts + 8:30 AM summary.'],
+                    ['shift_reminders', 'Shift & Clock-In / Clock-Out Nudges', 'Pre-shift reminder, missed clock-in & forgot clock-out.'],
+                    ['task_reminders', 'Task Due Today & Overdue Alerts', 'Daily reminders to assigned staff members.'],
+                    ['unattended_order_escalations', 'Unattended Online Order Escalation', 'Escalate untouched pending orders / GCash verifications.'],
+                  ] as const
+                ).map(([key, label, desc]) => (
+                  <label key={key} className="flex cursor-pointer items-start justify-between gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-ink-100">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-brand-black sm:text-sm">{label}</p>
+                      <p className="text-[11px] text-ink-500">{desc}</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={reminderCfg[key]}
+                      onChange={(e) => setReminderCfg((c) => ({ ...c, [key]: e.target.checked }))}
+                      className="mt-1 size-4 shrink-0 accent-brand-green-dark"
+                    />
+                  </label>
+                ))}
+
+                <div className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-ink-100">
+                  <Field label="Escalation Wait Threshold (Minutes)">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        type="number"
+                        min={5}
+                        max={60}
+                        value={reminderCfg.unattended_order_minutes}
+                        onChange={(e) =>
+                          setReminderCfg((c) => ({
+                            ...c,
+                            unattended_order_minutes: Math.max(5, Math.min(60, Number(e.target.value) || 10)),
+                          }))
+                        }
+                      />
+                    )}
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" loading={saving}>
+                <Save className="size-4" aria-hidden /> Save Reminder Settings
+              </Button>
+            </div>
+          </form>
+
+          <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold sm:text-lg">24-Hour Activity &amp; Manual Dispatch</h3>
+                <p className="text-xs text-ink-500">
+                  {reminderSummary?.last_dispatched_at
+                    ? `Last dispatched ${formatDate(reminderSummary.last_dispatched_at)}`
+                    : 'No reminders dispatched yet.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={loadingReminders}
+                  onClick={() => void loadReminderSummary()}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden /> Refresh
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={runningReminders}
+                  onClick={() => void handleRunRemindersNow()}
+                >
+                  <Play className="size-3.5" aria-hidden /> Run Reminders Now
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Badge tone="green" className="tabular-nums">
+                Total (24h): {reminderSummary?.dispatched_24h.total ?? 0}
+              </Badge>
+              {Object.entries(reminderSummary?.dispatched_24h.by_category ?? {}).map(([cat, count]) => (
+                <Badge key={cat} tone="muted" className="tabular-nums">
+                  {cat.replace(/_/g, ' ')}: {count}
+                </Badge>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
 
       {/* Stored Config Keys */}

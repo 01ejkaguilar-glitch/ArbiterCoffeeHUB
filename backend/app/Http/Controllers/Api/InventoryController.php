@@ -283,6 +283,11 @@ class InventoryController extends BaseController
             // Dispatch low stock alert if quantity dropped to/below reorder level
             if ($newQuantity <= $item->reorder_level && $oldQuantity > $item->reorder_level) {
                 event(new LowStockAlert($item));
+                try {
+                    app(\App\Services\ReminderService::class)->notifyLowStock($item);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Low stock alert notification failed', ['error' => $e->getMessage()]);
+                }
             }
 
             $item->load(['logs' => function($query) {

@@ -179,7 +179,7 @@ export function useOrderAlertPreferences() {
 export function useUpdateOrderAlertPreferences() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<Pick<OrderAlertPreferences, 'enabled' | 'online_orders' | 'pos_orders' | 'station_filter'>>) =>
+    mutationFn: (body: Partial<Omit<OrderAlertPreferences, 'is_staff_or_admin' | 'show_station_filter'>>) =>
       putData<OrderAlertPreferences>('/notifications/preferences', body),
     onSuccess: (data) => {
       queryClient.setQueryData(['notifications', 'preferences'], data);
