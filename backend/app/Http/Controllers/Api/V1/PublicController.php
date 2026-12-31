@@ -79,6 +79,8 @@ class PublicController extends Controller
                 'discount_percent' => $arbiterPassCfg['discount_percent'],
                 'validity_months' => $arbiterPassCfg['validity_months'],
             ];
+
+            $contactInfo['combo_set'] = app(\App\Services\ComboSetService::class)->getPublicPayload();
         }
 
         return $this->sendResponse($contactInfo, 'Contact information retrieved successfully');

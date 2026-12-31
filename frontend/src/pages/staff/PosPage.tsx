@@ -20,6 +20,7 @@ import {
   Search,
   ShoppingBag,
   Smartphone,
+  Sparkles,
   Store,
   X,
   XCircle,
@@ -32,6 +33,25 @@ import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { QrScannerModal } from '@/components/staff/QrScannerModal';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
+import { useContactInfo } from '@/lib/queries';
+import { DEFAULT_CONTACT } from '@/config/brand';
+import {
+  DEFAULT_COMBO_SET_CONFIG,
+  buildComboCustomization,
+  extractComboDetails,
+  formatComboBadgeText,
+  isComboEligibleProduct,
+  isStandaloneComboDummy,
+} from '@/lib/comboSet';
+import {
+  buildItemLineKey,
+  formatModifierChips,
+  hasProductOptions,
+  parseProductOptions,
+  pickDefaultSizeOption,
+  stripComboKeys,
+  type ProductAddOnOption,
+} from '@/lib/productCustomizations';
 import { enqueuePosOrder, flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
 import { extractLoyaltyScanValue } from '@/lib/qrScanner';
 import { errorMessage, getData, postData } from '@/lib/api';
@@ -47,11 +67,16 @@ import type {
 } from '@/types/api';
 
 interface TicketItem {
+  line_key: string;
   product_id: number;
   name: string;
   price: number;
+  base_price: number;
   quantity: number;
+  category_id?: number | null;
+  category_name?: string | null;
   special_instructions?: string;
+  customizations?: Record<string, unknown> | null;
 }
 
 const DISCOUNTS: Record<PosDiscountType, { label: string; percent: number }> = {
@@ -62,6 +87,8 @@ const DISCOUNTS: Record<PosDiscountType, { label: string; percent: number }> = {
 
 export default function PosPage() {
   const queryClient = useQueryClient();
+  const { data: contact = DEFAULT_CONTACT } = useContactInfo();
+  const comboCfg = contact.combo_set ?? DEFAULT_COMBO_SET_CONFIG;
   const { data: categories = [], isLoading } = usePosProducts();
   const { data: heldOrders = [] } = usePosHeldOrders();
   const { data: summary } = usePosDailySummary();
@@ -85,6 +112,12 @@ export default function PosPage() {
   const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
   const [showLoyaltyBox, setShowLoyaltyBox] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
+  const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
+  const [posSizeLabel, setPosSizeLabel] = useState<string | null>(null);
+  const [posTemp, setPosTemp] = useState<string | null>(null);
+  const [posStyle, setPosStyle] = useState<string | null>(null);
+  const [posAddOns, setPosAddOns] = useState<string[]>([]);
 
   const [modal, setModal] = useState<'none' | 'held' | 'history'>('none');
   const [receipt, setReceipt] = useState<PosOrderReceipt | null>(null);
@@ -111,44 +144,127 @@ export default function PosPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [receipt, modal]);
 
+  const productCategoryMap = useMemo(() => {
+    const map = new Map<number, { id: number; name: string }>();
+    for (const c of categories) {
+      for (const p of c.products) {
+        map.set(p.id, { id: c.id, name: c.name });
+      }
+    }
+    return map;
+  }, [categories]);
+
   const visibleProducts = useMemo(() => {
     const base =
       selectedCat === 'all'
         ? categories.flatMap((c) => c.products)
         : categories.find((c) => c.id === selectedCat)?.products ?? [];
+    const withoutDummy = comboCfg.enabled ? base.filter((p) => !isStandaloneComboDummy(p)) : base;
     const q = search.trim().toLowerCase();
-    return q ? base.filter((p) => p.name.toLowerCase().includes(q)) : base;
-  }, [categories, selectedCat, search]);
+    return q ? withoutDummy.filter((p) => p.name.toLowerCase().includes(q)) : withoutDummy;
+  }, [categories, selectedCat, search, comboCfg.enabled]);
 
   const subtotal = useMemo(() => ticket.reduce((s, i) => s + i.price * i.quantity, 0), [ticket]);
   const ticketCount = useMemo(() => ticket.reduce((s, i) => s + i.quantity, 0), [ticket]);
-  const qtyByProductId = useMemo(
-    () => new Map(ticket.map((i) => [i.product_id, i.quantity])),
-    [ticket],
-  );
+  const qtyByProductId = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const i of ticket) {
+      map.set(i.product_id, (map.get(i.product_id) ?? 0) + i.quantity);
+    }
+    return map;
+  }, [ticket]);
   const discountPercent = discountType === 'none' ? 0 : DISCOUNTS[discountType].percent;
   const discountAmount = Math.round(subtotal * (discountPercent / 100) * 100) / 100;
   const total = Math.max(0, subtotal - discountAmount);
   const tenderedNum = Number.parseFloat(amountTendered) || 0;
   const changeDue = paymentMethod === 'cash' && tenderedNum > total ? tenderedNum - total : 0;
 
-  const addToTicket = (p: PosProduct) => {
+  const addCustomizedToTicket = (
+    p: PosProduct,
+    customizations: Record<string, unknown> | null,
+    unitPriceOverride?: number,
+  ) => {
     setError(null);
+    const key = buildItemLineKey(p.id, customizations);
+    const finalPrice = unitPriceOverride ?? p.price;
+    const cat = productCategoryMap.get(p.id);
     setTicket((prev) => {
-      const idx = prev.findIndex((i) => i.product_id === p.id);
+      const idx = prev.findIndex((i) => i.line_key === key);
       if (idx >= 0) {
         return prev.map((item, i) => (i === idx ? { ...item, quantity: item.quantity + 1 } : item));
       }
-      return [...prev, { product_id: p.id, name: p.name, price: p.price, quantity: 1 }];
+      return [
+        ...prev,
+        {
+          line_key: key,
+          product_id: p.id,
+          name: p.name,
+          price: finalPrice,
+          base_price: p.price,
+          quantity: 1,
+          category_id: cat?.id ?? null,
+          category_name: cat?.name ?? null,
+          customizations,
+        },
+      ];
     });
   };
 
-  const updateQty = (productId: number, delta: number) => {
+  const addToTicket = (p: PosProduct) => {
+    if (hasProductOptions(p)) {
+      const parsed = parseProductOptions(p.customization_options);
+      const defSize = pickDefaultSizeOption(parsed.size, p.price);
+      setCustomizingProduct(p);
+      setPosSizeLabel(defSize?.label ?? null);
+      setPosTemp(parsed.temperature[0] ?? null);
+      setPosStyle(parsed.style[0] ?? null);
+      setPosAddOns([]);
+      return;
+    }
+    addCustomizedToTicket(p, null, p.price);
+  };
+
+  const updateQty = (lineKey: string, delta: number) => {
     setTicket((prev) =>
       prev
-        .map((i) => (i.product_id === productId ? { ...i, quantity: i.quantity + delta } : i))
+        .map((i) => (i.line_key === lineKey ? { ...i, quantity: i.quantity + delta } : i))
         .filter((i) => i.quantity > 0),
     );
+  };
+
+  const applyComboToLine = (lineKey: string, customizations: Record<string, unknown> | null) => {
+    setTicket((prev) => {
+      const target = prev.find((i) => i.line_key === lineKey);
+      if (!target) return prev;
+      const combo = extractComboDetails(customizations);
+      const sizePrice =
+        customizations && typeof customizations.size_price === 'number'
+          ? customizations.size_price
+          : target.base_price;
+      const addOnSum =
+        customizations && Array.isArray(customizations.add_ons)
+          ? (customizations.add_ons as ProductAddOnOption[]).reduce((s, a) => s + (Number(a.price_delta) || 0), 0)
+          : 0;
+      const nextKey = buildItemLineKey(target.product_id, customizations);
+      const nextPrice = Math.round((sizePrice + addOnSum + (combo ? combo.price : 0)) * 100) / 100;
+
+      // Merge if another line with the same variant+combo already exists
+      if (nextKey !== lineKey) {
+        const existingTarget = prev.find((i) => i.line_key === nextKey);
+        if (existingTarget) {
+          return prev
+            .filter((i) => i.line_key !== lineKey)
+            .map((i) => (i.line_key === nextKey ? { ...i, quantity: i.quantity + target.quantity } : i));
+        }
+      }
+
+      return prev.map((i) =>
+        i.line_key === lineKey
+          ? { ...i, line_key: nextKey, price: nextPrice, customizations }
+          : i,
+      );
+    });
+    setComboPickerLineKey(null);
   };
 
   const resetTicket = () => {
@@ -279,6 +395,7 @@ export default function PosPage() {
       product_id: i.product_id,
       quantity: i.quantity,
       ...(i.special_instructions ? { special_instructions: i.special_instructions } : {}),
+      ...(i.customizations ? { customizations: i.customizations } : {}),
     })),
     order_type: orderType,
     payment_method: paymentMethod,
@@ -340,7 +457,11 @@ export default function PosPage() {
     setSubmitting(true);
     try {
       await postData('/barista/pos/orders/hold', {
-        items: ticket.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        items: ticket.map((i) => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+          ...(i.customizations ? { customizations: i.customizations } : {}),
+        })),
         order_type: orderType,
         ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -363,13 +484,20 @@ export default function PosPage() {
       setOrderType(d.order_type);
       setCustomerName(d.customer_name ?? '');
       setTicket(
-        d.items.map((i) => ({
-          product_id: i.product_id,
-          name: i.product_name,
-          price: i.price,
-          quantity: i.quantity,
-          special_instructions: i.special_instructions ?? undefined,
-        })),
+        d.items.map((i) => {
+          const combo = extractComboDetails(i.customizations);
+          const basePrice = combo ? Math.max(0, i.price - combo.price) : i.price;
+          return {
+            line_key: buildItemLineKey(i.product_id, i.customizations),
+            product_id: i.product_id,
+            name: i.product_name,
+            price: i.price,
+            base_price: basePrice,
+            quantity: i.quantity,
+            special_instructions: i.special_instructions ?? undefined,
+            customizations: i.customizations ?? null,
+          };
+        }),
       );
       setModal('none');
       setMobilePane('ticket');
@@ -560,6 +688,11 @@ export default function PosPage() {
                       <span className="text-xs font-bold tabular-nums text-brand-green sm:text-sm">
                         {formatPrice(product.price)}
                       </span>
+                      {hasProductOptions(product) && (
+                        <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/75">
+                          Options
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
@@ -800,33 +933,73 @@ export default function PosPage() {
                 Tap products from the menu to build an order
               </p>
             ) : (
-              ticket.map((item) => (
-                <div key={item.product_id} className="flex items-center justify-between gap-2 rounded-xl bg-white/5 p-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-white sm:text-sm">{item.name}</p>
-                    <p className="text-[11px] tabular-nums text-brand-green sm:text-xs">{formatPrice(item.price * item.quantity)}</p>
+              ticket.map((item) => {
+                const combo = extractComboDetails(item.customizations);
+                const canCombo = isComboEligibleProduct(
+                  { category_id: item.category_id, category_name: item.category_name },
+                  comboCfg,
+                );
+                return (
+                <div key={item.line_key} className="rounded-xl bg-white/5 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-white sm:text-sm">{item.name}</p>
+                      {(() => {
+                        const modChips = formatModifierChips(item.customizations);
+                        return modChips.length > 0 ? (
+                          <p className="truncate text-[10px] font-medium text-sky-300">
+                            {modChips.join(' · ')}
+                          </p>
+                        ) : null;
+                      })()}
+                      <p className="text-[11px] tabular-nums text-brand-green sm:text-xs">{formatPrice(item.price * item.quantity)}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item.line_key, -1)}
+                        className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                        aria-label={`Decrease ${item.name}`}
+                      >
+                        <Minus className="size-3" />
+                      </button>
+                      <span className="min-w-6 text-center text-xs font-bold tabular-nums sm:text-sm">{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item.line_key, 1)}
+                        className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                        aria-label={`Increase ${item.name}`}
+                      >
+                        <Plus className="size-3" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => updateQty(item.product_id, -1)}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-                      aria-label={`Decrease ${item.name}`}
-                    >
-                      <Minus className="size-3" />
-                    </button>
-                    <span className="min-w-6 text-center text-xs font-bold tabular-nums sm:text-sm">{item.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => updateQty(item.product_id, 1)}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-                      aria-label={`Increase ${item.name}`}
-                    >
-                      <Plus className="size-3" />
-                    </button>
-                  </div>
+                  {(combo || canCombo) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {combo ? (
+                        <button
+                          type="button"
+                          onClick={() => setComboPickerLineKey(item.line_key)}
+                          className="inline-flex items-center gap-1 rounded-full bg-brand-green-dark/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 ring-1 ring-emerald-400/30 hover:bg-brand-green-dark"
+                        >
+                          <Sparkles className="size-2.5" aria-hidden />
+                          Combo: {formatComboBadgeText(combo)}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setComboPickerLineKey(item.line_key)}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                        >
+                          <Sparkles className="size-2.5" aria-hidden />
+                          + Combo (+{formatPrice(comboCfg.addon_price)})
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -1225,6 +1398,280 @@ export default function PosPage() {
         onClose={() => setScannerOpen(false)}
         onScan={handleQrScan}
       />
+
+      {comboPickerLineKey && (() => {
+        const line = ticket.find((i) => i.line_key === comboPickerLineKey);
+        if (!line) return null;
+        const currentCombo = extractComboDetails(line.customizations);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#121614] p-5 text-white shadow-2xl">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    <Sparkles className="size-3.5" aria-hidden />
+                    Combo Set (+{formatPrice(comboCfg.addon_price)})
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-bold">{line.name}</h3>
+                  <p className="text-xs text-white/65">
+                    Includes {comboCfg.included_soup} + {comboCfg.drink_size_label} selected drink:
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setComboPickerLineKey(null)}
+                  className="rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+                  aria-label="Close combo picker"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {comboCfg.drink_options.map((drink) => {
+                  const selected = currentCombo?.drinkId === drink.id;
+                  return (
+                    <button
+                      key={drink.id}
+                      type="button"
+                      onClick={() =>
+                        applyComboToLine(line.line_key, {
+                          ...stripComboKeys(line.customizations),
+                          ...buildComboCustomization(comboCfg, drink, line.special_instructions),
+                        })
+                      }
+                      className={cn(
+                        'rounded-2xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors',
+                        selected
+                          ? 'border-brand-green bg-brand-green-dark text-white'
+                          : 'border-white/15 bg-white/5 text-white/85 hover:border-brand-green hover:bg-white/10',
+                      )}
+                    >
+                      <span className="block truncate">{drink.name}</span>
+                      {drink.category_name && (
+                        <span className="mt-0.5 block truncate text-[10px] font-normal text-white/50">
+                          {drink.category_name}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                {currentCombo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseCust = stripComboKeys(line.customizations);
+                      const nextCust =
+                        Object.keys(baseCust).length > 0
+                          ? baseCust
+                          : line.special_instructions
+                            ? { special_instructions: line.special_instructions }
+                            : null;
+                      applyComboToLine(line.line_key, nextCust);
+                    }}
+                    className="rounded-full border border-red-400/35 bg-red-500/15 px-3.5 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/25"
+                  >
+                    Switch to Ala Carte
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setComboPickerLineKey(null)}
+                  className="rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white/75 hover:bg-white/10"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {customizingProduct && (() => {
+        const parsed = parseProductOptions(customizingProduct.customization_options);
+        const activeSize =
+          parsed.size.find((s) => s.label === posSizeLabel) ??
+          pickDefaultSizeOption(parsed.size, customizingProduct.price);
+        const selectedAddOnObjs = parsed.add_ons.filter((a) => posAddOns.includes(a.label));
+        const unitPrice = Math.round(
+          ((activeSize ? activeSize.price : customizingProduct.price) +
+            selectedAddOnObjs.reduce((s, a) => s + a.price_delta, 0)) * 100,
+        ) / 100;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#121614] p-5 text-white shadow-2xl">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-brand-green">
+                    Customize Item
+                  </p>
+                  <h3 className="mt-0.5 font-display text-lg font-bold">{customizingProduct.name}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomizingProduct(null)}
+                  className="rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+                  aria-label="Close customize modal"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                {parsed.size.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                      Size / Volume
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {parsed.size.map((opt) => {
+                        const selected = activeSize?.label === opt.label;
+                        return (
+                          <button
+                            key={opt.label}
+                            type="button"
+                            onClick={() => setPosSizeLabel(opt.label)}
+                            className={cn(
+                              'flex items-center justify-between rounded-2xl border px-3 py-2.5 text-xs font-semibold transition-colors',
+                              selected
+                                ? 'border-brand-green bg-brand-green-dark text-white'
+                                : 'border-white/15 bg-white/5 text-white/85 hover:border-brand-green',
+                            )}
+                          >
+                            <span>{opt.label}</span>
+                            <span className="tabular-nums text-emerald-200">{formatPrice(opt.price)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {parsed.temperature.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                      Temperature
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {parsed.temperature.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setPosTemp(opt)}
+                          className={cn(
+                            'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                            posTemp === opt
+                              ? 'border-brand-green bg-brand-green-dark text-white'
+                              : 'border-white/15 bg-white/5 text-white/85 hover:border-brand-green',
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {parsed.style.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                      Style
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {parsed.style.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setPosStyle(opt)}
+                          className={cn(
+                            'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                            posStyle === opt
+                              ? 'border-brand-green bg-brand-green-dark text-white'
+                              : 'border-white/15 bg-white/5 text-white/85 hover:border-brand-green',
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {parsed.add_ons.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                      Optional Add-Ons
+                    </p>
+                    <div className="space-y-1.5">
+                      {parsed.add_ons.map((addon) => {
+                        const selected = posAddOns.includes(addon.label);
+                        return (
+                          <button
+                            key={addon.label}
+                            type="button"
+                            onClick={() =>
+                              setPosAddOns((prev) =>
+                                prev.includes(addon.label)
+                                  ? prev.filter((x) => x !== addon.label)
+                                  : [...prev, addon.label],
+                              )
+                            }
+                            className={cn(
+                              'flex w-full items-center justify-between rounded-2xl border px-3 py-2 text-xs font-semibold transition-colors',
+                              selected
+                                ? 'border-brand-green bg-brand-green-dark/45 text-white'
+                                : 'border-white/15 bg-white/5 text-white/85 hover:border-brand-green',
+                            )}
+                          >
+                            <span>{selected ? '✓ ' : '+ '}{addon.label}</span>
+                            <span className="tabular-nums text-emerald-300">+{formatPrice(addon.price_delta)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCustomizingProduct(null)}
+                  className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white/75 hover:bg-white/10"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cust: Record<string, unknown> = {};
+                    if (activeSize) {
+                      cust.size = activeSize.label;
+                      cust.size_price = activeSize.price;
+                    }
+                    if (posTemp) cust.temperature = posTemp;
+                    if (posStyle) cust.style = posStyle;
+                    if (selectedAddOnObjs.length > 0) cust.add_ons = selectedAddOnObjs;
+                    addCustomizedToTicket(
+                      customizingProduct,
+                      Object.keys(cust).length > 0 ? cust : null,
+                      unitPrice,
+                    );
+                    setCustomizingProduct(null);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-green px-4 py-2 text-xs font-bold text-white hover:bg-brand-green-dark sm:text-sm"
+                >
+                  Add to Ticket · {formatPrice(unitPrice)}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

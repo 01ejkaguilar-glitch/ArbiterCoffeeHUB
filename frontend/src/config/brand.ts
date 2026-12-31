@@ -6,6 +6,8 @@
  * them in System Settings without a redeploy.
  */
 
+import { DEFAULT_COMBO_SET_CONFIG, type ComboSetPublicConfig } from '@/lib/comboSet';
+
 export const BRAND_COLORS = {
   black: '#1A1A1A',
   greenDark: '#006837',
@@ -64,6 +66,7 @@ export interface ContactInfo {
     discount_percent: number;
     validity_months: number;
   };
+  combo_set?: ComboSetPublicConfig;
 }
 
 const OPEN: DayHours = { open: '09:00', close: '21:00', is_open: true };
@@ -102,6 +105,7 @@ export const DEFAULT_CONTACT: ContactInfo = {
     discount_percent: 5,
     validity_months: 12,
   },
+  combo_set: DEFAULT_COMBO_SET_CONFIG,
 };
 
 export const GCASH_ACCOUNT_NAME = 'Cyril Fregian Eson';

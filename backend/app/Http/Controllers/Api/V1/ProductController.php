@@ -306,6 +306,10 @@ class ProductController extends BaseController
         $this->authorize('create', Product::class);
 
         $productData = $request->except(['image', '_method']);
+        if ($request->exists('customization_options')) {
+            $productData['customization_options'] = app(\App\Services\ProductCustomizationService::class)
+                ->sanitizeOptionsForStorage($request->input('customization_options'));
+        }
 
         // Handle image upload
         if ($request->hasFile('image')) {
@@ -461,6 +465,10 @@ class ProductController extends BaseController
         $this->authorize('update', $product);
 
         $productData = $request->except(['image', '_method']);
+        if ($request->exists('customization_options')) {
+            $productData['customization_options'] = app(\App\Services\ProductCustomizationService::class)
+                ->sanitizeOptionsForStorage($request->input('customization_options'));
+        }
 
         // Handle image upload
         if ($request->hasFile('image')) {

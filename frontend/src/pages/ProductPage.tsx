@@ -24,37 +24,22 @@ import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/compo
 import { isBestSellerProduct } from '@/data/brandStory';
 import { useContactInfo, useProduct, useProducts, useRecipe } from '@/lib/queries';
 import { useFavorites, useToggleFavorite } from '@/lib/customerQueries';
+import {
+  DEFAULT_COMBO_SET_CONFIG,
+  buildComboCustomization,
+  isComboEligibleProduct,
+  type ComboSetDrinkOption,
+} from '@/lib/comboSet';
+import {
+  parseProductOptions,
+  pickDefaultSizeOption,
+  type ProductAddOnOption,
+} from '@/lib/productCustomizations';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { DEFAULT_CONTACT, toTelHref } from '@/config/brand';
 import { assetUrl } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
-
-function extractCustomizationLabels(raw: unknown): string[] {
-  if (!raw) return [];
-  if (typeof raw === 'string') {
-    try {
-      return extractCustomizationLabels(JSON.parse(raw));
-    } catch {
-      return raw.split(',').map((s) => s.trim()).filter(Boolean);
-    }
-  }
-  if (Array.isArray(raw)) {
-    return raw.flatMap((item) => {
-      if (typeof item === 'string') return [item];
-      if (item && typeof item === 'object' && 'name' in item) return [String((item as { name: unknown }).name)];
-      return [];
-    });
-  }
-  if (typeof raw === 'object') {
-    return Object.entries(raw as Record<string, unknown>).map(([key, val]) => {
-      const cleanKey = key.replace(/_/g, ' ');
-      if (Array.isArray(val)) return `${cleanKey}: ${val.join(', ')}`;
-      return cleanKey;
-    });
-  }
-  return [];
-}
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +52,12 @@ export default function ProductPage() {
   const toggleFav = useToggleFavorite();
   const [qty, setQty] = useState(1);
   const [instructions, setInstructions] = useState('');
+  const [selectedSizeLabel, setSelectedSizeLabel] = useState<string | null>(null);
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
+  const [selectedTemp, setSelectedTemp] = useState<string | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
+  const [upgradeToCombo, setUpgradeToCombo] = useState(false);
+  const [selectedDrinkId, setSelectedDrinkId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [shared, setShared] = useState(false);
@@ -84,26 +75,82 @@ export default function ProductPage() {
     [relatedRaw, id],
   );
 
-  const customizations = useMemo(
-    () => extractCustomizationLabels(product?.customization_options),
+  const parsedOptions = useMemo(
+    () => parseProductOptions(product?.customization_options),
     [product?.customization_options],
   );
+  const hasInteractiveOptions =
+    parsedOptions.size.length > 0 ||
+    parsedOptions.add_ons.length > 0 ||
+    parsedOptions.temperature.length > 0 ||
+    parsedOptions.style.length > 0;
 
-  const hasRecipe = Boolean(
-    recipe &&
-      (recipe.brewing_method ||
-        recipe.recommended_water_temp ||
-        recipe.recommended_brew_time ||
-        recipe.coffee_to_water_ratio ||
-        recipe.grind_size ||
-        (recipe.steps && recipe.steps.length > 0)),
+  const activeSize = useMemo(() => {
+    if (!parsedOptions.size.length) return null;
+    if (selectedSizeLabel) {
+      const match = parsedOptions.size.find((s) => s.label === selectedSizeLabel);
+      if (match) return match;
+    }
+    return product ? pickDefaultSizeOption(parsedOptions.size, product.price) : parsedOptions.size[0];
+  }, [parsedOptions.size, selectedSizeLabel, product]);
+
+  const activeTemp = useMemo(() => {
+    if (!parsedOptions.temperature.length) return null;
+    return selectedTemp && parsedOptions.temperature.includes(selectedTemp)
+      ? selectedTemp
+      : parsedOptions.temperature[0];
+  }, [parsedOptions.temperature, selectedTemp]);
+
+  const activeStyle = useMemo(() => {
+    if (!parsedOptions.style.length) return null;
+    return selectedStyle && parsedOptions.style.includes(selectedStyle)
+      ? selectedStyle
+      : parsedOptions.style[0];
+  }, [parsedOptions.style, selectedStyle]);
+
+  const activeAddOns: ProductAddOnOption[] = useMemo(
+    () => parsedOptions.add_ons.filter((a) => selectedAddOns.includes(a.label)),
+    [parsedOptions.add_ons, selectedAddOns],
   );
+
+  const toggleAddOn = (label: string) => {
+    setSelectedAddOns((prev) =>
+      prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label],
+    );
+  };
+
+  const comboCfg = contact.combo_set ?? DEFAULT_COMBO_SET_CONFIG;
+  const comboEligible = useMemo(
+    () => (product ? isComboEligibleProduct(product, comboCfg) : false),
+    [product, comboCfg],
+  );
+  const selectedDrink: ComboSetDrinkOption | null = useMemo(() => {
+    if (!comboCfg.drink_options.length) return null;
+    return (
+      comboCfg.drink_options.find((d) => d.id === selectedDrinkId) ??
+      comboCfg.drink_options[0] ??
+      null
+    );
+  }, [comboCfg.drink_options, selectedDrinkId]);
 
   const handleAdd = async () => {
     if (!product) return;
     setAdding(true);
     try {
-      const ok = await addItem(product, qty, instructions);
+      const cust: Record<string, unknown> = {};
+      if (activeSize) {
+        cust.size = activeSize.label;
+        cust.size_price = activeSize.price;
+      }
+      if (activeAddOns.length > 0) {
+        cust.add_ons = activeAddOns;
+      }
+      if (activeTemp) cust.temperature = activeTemp;
+      if (activeStyle) cust.style = activeStyle;
+      if (upgradeToCombo && comboEligible && selectedDrink) {
+        Object.assign(cust, buildComboCustomization(comboCfg, selectedDrink, instructions));
+      }
+      const ok = await addItem(product, qty, instructions, Object.keys(cust).length > 0 ? cust : null);
       if (ok) {
         setAdded(true);
         openDrawer();
@@ -162,7 +209,20 @@ export default function ProductPage() {
   }
 
   const available = Boolean(product.is_available);
-  const lineTotal = Number(product.price) * qty;
+  const unitBasePrice = activeSize ? activeSize.price : Number(product.price);
+  const addOnsTotal = activeAddOns.reduce((sum, a) => sum + a.price_delta, 0);
+  const activeComboSurcharge = upgradeToCombo && comboEligible ? comboCfg.addon_price : 0;
+  const displayUnitPrice = Math.round((unitBasePrice + addOnsTotal + activeComboSurcharge) * 100) / 100;
+  const lineTotal = displayUnitPrice * qty;
+  const hasRecipe = Boolean(
+    recipe &&
+      (recipe.brewing_method ||
+        recipe.recommended_water_temp ||
+        recipe.recommended_brew_time ||
+        recipe.coffee_to_water_ratio ||
+        recipe.grind_size ||
+        (recipe.steps && recipe.steps.length > 0)),
+  );
 
   return (
     <>
@@ -238,7 +298,12 @@ export default function ProductPage() {
               {product.category && <p className="eyebrow mb-2.5">{product.category.name}</p>}
               <h1 className="text-3xl font-bold text-brand-black sm:text-5xl">{product.name}</h1>
               <p className="mt-3 font-display text-3xl font-bold text-brand-green-dark tabular-nums">
-                {formatPrice(product.price)}
+                {formatPrice(displayUnitPrice)}
+                {activeSize && (
+                  <span className="ml-2 align-middle font-sans text-sm font-semibold text-ink-500">
+                    ({activeSize.label})
+                  </span>
+                )}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
@@ -256,18 +321,208 @@ export default function ProductPage() {
                 </p>
               )}
 
-              {customizations.length > 0 && (
-                <div className="mt-6 rounded-2xl border border-ink-100 bg-ink-50 p-4 sm:p-5">
-                  <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">
-                    Customization Options
-                  </h2>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {customizations.map((opt) => (
-                      <Badge key={opt} tone="green" className="capitalize">
-                        {opt}
-                      </Badge>
-                    ))}
+              {available && hasInteractiveOptions && (
+                <div className="mt-5 space-y-4 rounded-2xl border border-ink-100 bg-ink-50/75 p-4 sm:p-5">
+                  {parsedOptions.size.length > 0 && (
+                    <div>
+                      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">
+                        Size / Volume
+                      </h2>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {parsedOptions.size.map((opt) => {
+                          const active = activeSize?.label === opt.label;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => setSelectedSizeLabel(opt.label)}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
+                                active
+                                  ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                                  : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50',
+                              )}
+                            >
+                              <span>{opt.label}</span>
+                              <span className={cn('tabular-nums', active ? 'text-emerald-200' : 'text-ink-500')}>
+                                {formatPrice(opt.price)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedOptions.temperature.length > 0 && (
+                    <div>
+                      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">
+                        Temperature
+                      </h2>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {parsedOptions.temperature.map((opt) => {
+                          const active = activeTemp === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setSelectedTemp(opt)}
+                              className={cn(
+                                'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
+                                active
+                                  ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                                  : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50',
+                              )}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedOptions.style.length > 0 && (
+                    <div>
+                      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">
+                        Style
+                      </h2>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {parsedOptions.style.map((opt) => {
+                          const active = activeStyle === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setSelectedStyle(opt)}
+                              className={cn(
+                                'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
+                                active
+                                  ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                                  : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50',
+                              )}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedOptions.add_ons.length > 0 && (
+                    <div>
+                      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">
+                        Optional Add-Ons
+                      </h2>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {parsedOptions.add_ons.map((addon) => {
+                          const active = selectedAddOns.includes(addon.label);
+                          return (
+                            <button
+                              key={addon.label}
+                              type="button"
+                              onClick={() => toggleAddOn(addon.label)}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
+                                active
+                                  ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark ring-1 ring-brand-green-dark'
+                                  : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green',
+                              )}
+                            >
+                              <span>{active ? '✓' : '+'} {addon.label}</span>
+                              <span className="tabular-nums text-brand-green-dark">
+                                +{formatPrice(addon.price_delta)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {available && comboEligible && (
+                <div className="mt-4 rounded-2xl border border-brand-green/30 bg-leaf-50/75 p-3.5 sm:mt-6 sm:rounded-3xl sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white">
+                        <Sparkles className="size-4" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-brand-black sm:text-sm">
+                          Combo Set Upgrade (+{formatPrice(comboCfg.addon_price)})
+                        </p>
+                        <p className="text-[11px] text-ink-600">
+                          Includes <strong>{comboCfg.included_soup}</strong> + a{' '}
+                          <strong>{comboCfg.drink_size_label}</strong> drink
+                        </p>
+                      </div>
+                    </div>
+                    <div className="inline-flex rounded-full border border-ink-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setUpgradeToCombo(false)}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
+                          !upgradeToCombo
+                            ? 'bg-brand-black text-white'
+                            : 'text-ink-600 hover:text-brand-black',
+                        )}
+                      >
+                        Ala Carte
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUpgradeToCombo(true);
+                          if (!selectedDrinkId && comboCfg.drink_options[0]) {
+                            setSelectedDrinkId(comboCfg.drink_options[0].id);
+                          }
+                        }}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
+                          upgradeToCombo
+                            ? 'bg-brand-green-dark text-white'
+                            : 'text-ink-600 hover:text-brand-green-dark',
+                        )}
+                      >
+                        + Combo
+                      </button>
+                    </div>
                   </div>
+
+                  {upgradeToCombo && (
+                    <div className="mt-3 border-t border-brand-green/15 pt-3">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <Badge tone="green">Included: {comboCfg.included_soup}</Badge>
+                        <span className="text-[11px] font-semibold text-ink-600">
+                          Choose your {comboCfg.drink_size_label} drink:
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {comboCfg.drink_options.map((drink) => {
+                          const active = selectedDrink?.id === drink.id;
+                          return (
+                            <button
+                              key={drink.id}
+                              type="button"
+                              onClick={() => setSelectedDrinkId(drink.id)}
+                              className={cn(
+                                'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                                active
+                                  ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                                  : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green hover:bg-leaf-50',
+                              )}
+                            >
+                              {drink.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

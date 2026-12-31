@@ -8,8 +8,10 @@ import { ProductCard } from '@/components/Cards';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
-import { useCategories, useProducts } from '@/lib/queries';
-import { cn } from '@/lib/utils';
+import { useCategories, useContactInfo, useProducts } from '@/lib/queries';
+import { DEFAULT_CONTACT } from '@/config/brand';
+import { DEFAULT_COMBO_SET_CONFIG, isStandaloneComboDummy } from '@/lib/comboSet';
+import { cn, formatPrice } from '@/lib/utils';
 
 type SortOption = 'name-asc' | 'price-asc' | 'price-desc';
 
@@ -32,6 +34,8 @@ export default function MenuPage() {
   const [sort, setSort] = useState<SortOption>('name-asc');
 
   const { data: categories = [], isLoading: loadingCats } = useCategories();
+  const { data: contact = DEFAULT_CONTACT } = useContactInfo();
+  const comboCfg = contact.combo_set ?? DEFAULT_COMBO_SET_CONFIG;
   const { data: products = [], isLoading: loadingProducts } = useProducts({
     category_id: selectedCategory,
     search: search.trim() || undefined,
@@ -64,7 +68,10 @@ export default function MenuPage() {
   };
 
   const filtered = useMemo(() => {
-    const list = availableOnly ? products.filter((p) => Boolean(p.is_available)) : [...products];
+    let list = availableOnly ? products.filter((p) => Boolean(p.is_available)) : [...products];
+    if (comboCfg.enabled) {
+      list = list.filter((p) => !isStandaloneComboDummy(p));
+    }
     if (sort === 'name-asc') {
       list.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sort === 'price-asc') {
@@ -73,7 +80,7 @@ export default function MenuPage() {
       list.sort((a, b) => Number(b.price) - Number(a.price));
     }
     return list;
-  }, [products, availableOnly, sort]);
+  }, [products, availableOnly, sort, comboCfg.enabled]);
 
   const activeFilterCount =
     (selectedCategory !== undefined ? 1 : 0) +
@@ -82,9 +89,21 @@ export default function MenuPage() {
     (sort !== 'name-asc' ? 1 : 0);
 
   const selectedCategoryName = categories.find((c) => c.id === selectedCategory)?.name;
+  const eligibleComboCategories = useMemo(
+    () =>
+      categories.filter((c) => {
+        if (comboCfg.eligible_category_ids.includes(c.id)) return true;
+        return comboCfg.eligible_category_names.some(
+          (n) => n.trim().toLowerCase() === c.name.trim().toLowerCase(),
+        );
+      }),
+    [categories, comboCfg.eligible_category_ids, comboCfg.eligible_category_names],
+  );
   const showComboPromo =
-    selectedCategory === undefined ||
-    /rice|bowl|noodle|ramen|udon|combo/i.test(selectedCategoryName ?? '');
+    comboCfg.enabled &&
+    comboCfg.drink_options.length > 0 &&
+    (selectedCategory === undefined ||
+      eligibleComboCategories.some((c) => c.id === selectedCategory));
 
   const clearFilters = () => {
     setSearch('');
@@ -243,13 +262,38 @@ export default function MenuPage() {
           </div>
 
           {showComboPromo && (
-            <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-brand-green/25 bg-leaf-50/80 px-3.5 py-2.5 text-xs text-ink-700 sm:mb-6 sm:px-4 sm:py-3 sm:text-sm">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white">
-                <Sparkles className="size-4" aria-hidden />
-              </span>
-              <p className="leading-snug">
-                <strong className="text-brand-green-dark">Combo Set Add-On (+₱145):</strong> Upgrade any Ala Carte Rice Bowl or Noodle with <strong>Miso Soup</strong> and a <strong>12oz selected infused drink</strong>.
-              </p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-brand-green/25 bg-leaf-50/80 px-3.5 py-2.5 text-xs text-ink-700 sm:mb-6 sm:px-4 sm:py-3 sm:text-sm">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white">
+                  <Sparkles className="size-4" aria-hidden />
+                </span>
+                <p className="leading-snug">
+                  <strong className="text-brand-green-dark">
+                    Combo Set Add-On (+{formatPrice(comboCfg.addon_price)}):
+                  </strong>{' '}
+                  Upgrade any eligible bowl or noodle with <strong>{comboCfg.included_soup}</strong>{' '}
+                  and a <strong>{comboCfg.drink_size_label}</strong> drink right on the item page or in your cart.
+                </p>
+              </div>
+              {eligibleComboCategories.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {eligibleComboCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => handleCategoryChange(cat.id)}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                        selectedCategory === cat.id
+                          ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                          : 'border-brand-green/30 bg-white text-brand-green-dark hover:bg-leaf-100',
+                      )}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

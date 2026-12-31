@@ -41,6 +41,8 @@ import {
 import { formatTime } from '@/lib/hours';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop, googleMapsDirectionsUrl } from '@/lib/googleMaps';
+import { extractComboDetails } from '@/lib/comboSet';
+import { formatModifierChips } from '@/lib/productCustomizations';
 import { cn, elapsedMinutes, formatPrice, playChime } from '@/lib/utils';
 import { deleteData, errorMessage } from '@/lib/api';
 import type { DailyFeaturedOrigin, Order, OrderStatus } from '@/types/api';
@@ -186,6 +188,22 @@ function TicketCard({
                       </span>{' '}
                       {item.product?.name ?? `Item #${item.product_id}`}
                     </p>
+                    {(() => {
+                      const chips = formatModifierChips(item.customizations);
+                      return chips.length > 0 ? (
+                        <p className="mt-0.5 text-[11px] font-semibold text-sky-200 no-underline">
+                          {chips.join(' · ')}
+                        </p>
+                      ) : null;
+                    })()}
+                    {(() => {
+                      const combo = extractComboDetails(item.customizations);
+                      return combo ? (
+                        <p className="mt-0.5 rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 no-underline">
+                          COMBO · Prepare {combo.drinkSize} {combo.drinkName} (w/ {combo.soup})
+                        </p>
+                      ) : null;
+                    })()}
                     {item.special_instructions && (
                       <p className="mt-0.5 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 no-underline">
                         Note: {item.special_instructions}

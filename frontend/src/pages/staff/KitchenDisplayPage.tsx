@@ -21,6 +21,8 @@ import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { useKitchenDashboard, useKitchenQueue, useUpdateKitchenOrderStatus } from '@/lib/staffQueries';
+import { extractComboDetails } from '@/lib/comboSet';
+import { formatModifierChips } from '@/lib/productCustomizations';
 import { cn, elapsedMinutes, playChime } from '@/lib/utils';
 import { errorMessage } from '@/lib/api';
 import type { Order, OrderStatus } from '@/types/api';
@@ -525,10 +527,26 @@ export default function KitchenDisplayPage() {
                               >
                                 {item.quantity}×
                               </Badge>
-                              <span className="break-words font-semibold">
+                              <span className="wrap-break-word font-semibold">
                                 {item.product?.name ?? `Item #${item.product_id}`}
                               </span>
                             </div>
+                            {(() => {
+                              const chips = formatModifierChips(item.customizations);
+                              return chips.length > 0 ? (
+                                <p className="mt-1 text-[11px] font-semibold text-sky-200 no-underline">
+                                  {chips.join(' · ')}
+                                </p>
+                              ) : null;
+                            })()}
+                            {(() => {
+                              const combo = extractComboDetails(item.customizations);
+                              return combo ? (
+                                <p className="mt-1 rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 no-underline">
+                                  COMBO · Include {combo.soup} (Barista: {combo.drinkSize} {combo.drinkName})
+                                </p>
+                              ) : null;
+                            })()}
                             {item.special_instructions && (
                               <p className="mt-1 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 no-underline">
                                 Note: {item.special_instructions}

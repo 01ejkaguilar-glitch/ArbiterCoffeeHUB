@@ -24,6 +24,8 @@ import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { isActiveOrderStatus, useOrder } from '@/lib/customerQueries';
 import { errorMessage, postData } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
+import { extractComboDetails, formatComboBadgeText } from '@/lib/comboSet';
+import { formatModifierChips } from '@/lib/productCustomizations';
 import { addressDistanceFromShop, googleMapsPinUrl } from '@/lib/googleMaps';
 import { cn, formatDate, formatDateTime, formatPrice } from '@/lib/utils';
 import type { Order } from '@/types/api';
@@ -236,6 +238,29 @@ export default function OrderDetailPage() {
                       </span>
                       {item.product?.name ?? `Item #${item.product_id}`}
                     </p>
+                    {(() => {
+                      const chips = formatModifierChips(item.customizations);
+                      return chips.length > 0 ? (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {chips.map((chip) => (
+                            <span
+                              key={chip}
+                              className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700"
+                            >
+                              {chip}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null;
+                    })()}
+                    {(() => {
+                      const combo = extractComboDetails(item.customizations);
+                      return combo ? (
+                        <p className="mt-1 inline-flex items-center rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/20">
+                          Combo Set · {formatComboBadgeText(combo)}
+                        </p>
+                      ) : null;
+                    })()}
                     {item.special_instructions && (
                       <p className="mt-1 text-xs text-ink-500">Note: {item.special_instructions}</p>
                     )}

@@ -17,6 +17,7 @@ class SystemConfigController extends BaseController
         'arbiter_pass_config',
         'attendance_geofence',
         'reminder_automation',
+        'combo_set_config',
     ];
     /**
      * Get all system configurations

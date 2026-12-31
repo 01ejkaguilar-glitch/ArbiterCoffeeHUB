@@ -3,6 +3,7 @@ import { AxiosError } from 'axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteData, errorMessage, getData, postData, putData } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { buildItemLineKey, computeCustomizedUnitPrice } from '@/lib/productCustomizations';
 import type { CartData, CartItem, Product } from '@/types/api';
 
 const GUEST_CART_KEY = 'arbiter.guest_cart';
@@ -47,8 +48,18 @@ interface CartContextValue {
   clearCartError: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
-  addItem: (product: Product, quantity?: number, specialInstructions?: string) => Promise<boolean>;
+  addItem: (
+    product: Product,
+    quantity?: number,
+    specialInstructions?: string,
+    customizations?: Record<string, unknown> | null,
+  ) => Promise<boolean>;
   updateQuantity: (itemId: number, quantity: number) => Promise<void>;
+  updateItemCustomizations: (
+    itemId: number,
+    quantity: number,
+    customizations: Record<string, unknown> | null,
+  ) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
   clearCart: () => Promise<void>;
 }
@@ -81,12 +92,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         for (const item of pending) {
+          const mergedCustomizations: Record<string, unknown> = {
+            ...(item.customizations ?? {}),
+            ...(item.special_instructions ? { special_instructions: item.special_instructions } : {}),
+          };
           await postData('/cart/items', {
             product_id: item.product_id,
             quantity: item.quantity,
-            ...(item.special_instructions
-              ? { customizations: { special_instructions: item.special_instructions } }
-              : {}),
+            ...(Object.keys(mergedCustomizations).length > 0 ? { customizations: mergedCustomizations } : {}),
           });
         }
         writeGuestItems([]);
@@ -131,15 +144,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addItem = useCallback(
-    async (product: Product, quantity = 1, specialInstructions?: string): Promise<boolean> => {
+    async (
+      product: Product,
+      quantity = 1,
+      specialInstructions?: string,
+      customizations?: Record<string, unknown> | null,
+    ): Promise<boolean> => {
       const cleanNote = specialInstructions?.trim() || undefined;
+      const mergedCust: Record<string, unknown> = {
+        ...(customizations ?? {}),
+        ...(cleanNote ? { special_instructions: cleanNote } : {}),
+      };
+      const hasCust = Object.keys(mergedCust).length > 0;
+      const payloadCust = hasCust ? mergedCust : null;
+
       setCartError(null);
       if (isAuthenticated) {
         try {
           const res = await postData<CartData>('/cart/items', {
             product_id: product.id,
             quantity,
-            ...(cleanNote ? { customizations: { special_instructions: cleanNote } } : {}),
+            ...(payloadCust ? { customizations: payloadCust } : {}),
           });
           queryClient.setQueryData(['cart'], res.data);
           showToast(product.name);
@@ -150,26 +175,30 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
       } else {
         setGuestItems((prev) => {
-          const existing = prev.find((i) => i.product_id === product.id);
+          const incomingKey = buildItemLineKey(product.id, payloadCust);
+          const existing = prev.find((i) => buildItemLineKey(i.product_id, i.customizations) === incomingKey);
+          const unitPrice = computeCustomizedUnitPrice(product, payloadCust);
           const next = existing
             ? prev.map((i) =>
-                i.product_id === product.id
+                buildItemLineKey(i.product_id, i.customizations) === incomingKey
                   ? {
                       ...i,
                       quantity: i.quantity + quantity,
+                      unit_price: unitPrice,
                       special_instructions: cleanNote ?? i.special_instructions,
+                      customizations: payloadCust ?? i.customizations,
                     }
                   : i,
               )
             : [
                 ...prev,
                 {
-                  id: -product.id,
+                  id: -Date.now() - Math.floor(Math.random() * 1000),
                   product_id: product.id,
                   quantity,
-                  unit_price: Number(product.price),
+                  unit_price: unitPrice,
                   special_instructions: cleanNote ?? null,
-                  customizations: cleanNote ? { special_instructions: cleanNote } : null,
+                  customizations: payloadCust,
                   product,
                 },
               ];
@@ -181,6 +210,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
     },
     [handleCartMutationError, isAuthenticated, queryClient, showToast],
+  );
+
+  const updateItemCustomizations = useCallback(
+    async (itemId: number, quantity: number, customizations: Record<string, unknown> | null) => {
+      setCartError(null);
+      if (isAuthenticated) {
+        try {
+          const res = await putData<CartData>(`/cart/items/${itemId}`, {
+            quantity,
+            customizations: customizations ?? {},
+          });
+          queryClient.setQueryData(['cart'], res.data);
+        } catch (err) {
+          handleCartMutationError(err);
+        }
+      } else {
+        setGuestItems((prev) => {
+          const next = prev.map((i) => {
+            if (i.id !== itemId) return i;
+            const unitPrice = computeCustomizedUnitPrice(i.product, customizations);
+            const note =
+              customizations && typeof customizations.special_instructions === 'string'
+                ? customizations.special_instructions
+                : null;
+            return {
+              ...i,
+              quantity,
+              unit_price: unitPrice,
+              customizations,
+              special_instructions: note,
+            };
+          });
+          writeGuestItems(next);
+          return next;
+        });
+      }
+    },
+    [handleCartMutationError, isAuthenticated, queryClient],
   );
 
   const updateQuantity = useCallback(
@@ -278,6 +345,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         closeDrawer: () => setIsOpen(false),
         addItem,
         updateQuantity,
+        updateItemCustomizations,
         removeItem,
         clearCart,
       }}

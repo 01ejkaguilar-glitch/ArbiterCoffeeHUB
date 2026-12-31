@@ -24,6 +24,8 @@ import { useAdminOrders } from '@/lib/manageQueries';
 import { errorMessage, patchData } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop, googleMapsDirectionsUrl } from '@/lib/googleMaps';
+import { extractComboDetails, formatComboBadgeText } from '@/lib/comboSet';
+import { formatModifierChips } from '@/lib/productCustomizations';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 import type { OrderStatus } from '@/types/api';
 
@@ -333,6 +335,22 @@ export default function AdminOrdersPage() {
                           <li key={item.id} className="flex items-start justify-between gap-2 py-1.5">
                             <span className="text-ink-800">
                               <strong>{item.quantity}×</strong> {item.product?.name ?? `Item #${item.product_id}`}
+                              {(() => {
+                                const chips = formatModifierChips(item.customizations);
+                                return chips.length > 0 ? (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700">
+                                    {chips.join(' · ')}
+                                  </span>
+                                ) : null;
+                              })()}
+                              {(() => {
+                                const combo = extractComboDetails(item.customizations);
+                                return combo ? (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full bg-leaf-50 px-2 py-0.5 text-[10px] font-semibold text-brand-green-dark ring-1 ring-brand-green/20">
+                                    Combo: {formatComboBadgeText(combo)}
+                                  </span>
+                                ) : null;
+                              })()}
                               {item.special_instructions && (
                                 <span className="ml-1 text-ink-500">({item.special_instructions})</span>
                               )}

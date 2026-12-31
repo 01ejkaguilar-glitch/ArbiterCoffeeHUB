@@ -55,7 +55,9 @@ class OrderController extends BaseController
             // Batch-load all products with pessimistic lock in deterministic order
             $productIds = array_unique(array_column($items, 'product_id'));
             sort($productIds);
-            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+            $products = Product::with('category')->whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+            $custService = app(\App\Services\ProductCustomizationService::class);
+            $requestedTotals = [];
 
             foreach ($items as $item) {
                 $product = $products->get($item['product_id']);
@@ -67,10 +69,10 @@ class OrderController extends BaseController
                     ]);
                 }
 
-                $unitPrice = $product->price;
                 $quantity = (int) $item['quantity'];
+                $requestedTotals[$product->id] = ($requestedTotals[$product->id] ?? 0) + $quantity;
 
-                if ($product->stock_quantity !== null && $product->stock_quantity < $quantity) {
+                if ($product->stock_quantity !== null && $product->stock_quantity < $requestedTotals[$product->id]) {
                     DB::rollBack();
                     return $this->sendError('Insufficient product stock', 422, [
                         'product' => $product->name,
@@ -78,6 +80,18 @@ class OrderController extends BaseController
                     ]);
                 }
 
+                try {
+                    $resolved = $custService->resolveForProduct(
+                        $product,
+                        isset($item['customizations']) && is_array($item['customizations']) ? $item['customizations'] : null,
+                        $item['special_instructions'] ?? null,
+                    );
+                } catch (\Illuminate\Validation\ValidationException $ve) {
+                    DB::rollBack();
+                    return $this->sendValidationError($ve->errors());
+                }
+
+                $unitPrice = $resolved['unit_price'];
                 $subtotal += $unitPrice * $quantity;
 
                 $orderItems[] = [
@@ -85,10 +99,15 @@ class OrderController extends BaseController
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'special_instructions' => $item['special_instructions'] ?? null,
+                    'customizations' => $resolved['normalized'],
                 ];
+            }
 
-                if ($product->stock_quantity !== null) {
-                    $product->decrement('stock_quantity', $quantity);
+            ksort($requestedTotals);
+            foreach ($requestedTotals as $pid => $totalQty) {
+                $product = $products->get($pid);
+                if ($product && $product->stock_quantity !== null) {
+                    $product->decrement('stock_quantity', $totalQty);
                 }
             }
 
@@ -150,6 +169,7 @@ class OrderController extends BaseController
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
                     'special_instructions' => $item['special_instructions'],
+                    'customizations' => $item['customizations'] ?? null,
                 ]);
             }
 

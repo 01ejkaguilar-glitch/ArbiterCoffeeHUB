@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Product;
+use App\Services\ProductCustomizationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CartController extends BaseController
 {
@@ -18,17 +20,21 @@ class CartController extends BaseController
     {
         $cartItems = CartItem::where('cart_id', $cart->id)
             ->whereHas('product')
-            ->with('product')
+            ->with('product.category')
             ->get();
 
-        // Map items so every item carries unit_price from product
-        $items = $cartItems->map(function ($item) {
+        $custService = app(ProductCustomizationService::class);
+
+        // Map items so every item carries effective unit_price (size + add-ons + combo surcharge)
+        $items = $cartItems->map(function ($item) use ($custService) {
+            $unitPrice = $custService->effectiveUnitPrice($item->product, is_array($item->customizations) ? $item->customizations : null);
+
             return [
                 'id'                   => $item->id,
                 'cart_id'              => $item->cart_id,
                 'product_id'           => $item->product_id,
                 'quantity'             => $item->quantity,
-                'unit_price'           => (float) ($item->product->price ?? 0),
+                'unit_price'           => $unitPrice,
                 'customizations'       => $item->customizations,
                 'special_instructions' => $item->customizations['special_instructions'] ?? null,
                 'product'              => $item->product,
@@ -82,7 +88,7 @@ class CartController extends BaseController
             $user = Auth::user();
 
             $productId = $request->input('product_id');
-            $product = Product::findOrFail($productId);
+            $product = Product::with('category')->findOrFail($productId);
             if (!$product->is_available) {
                 return $this->sendError('Product is not available', 400);
             }
@@ -92,24 +98,33 @@ class CartController extends BaseController
                 ['user_id' => $user->id]
             );
 
-            $existingItem = CartItem::where('cart_id', $cart->id)
+            $custService = app(ProductCustomizationService::class);
+            $rawCustomizations = $request->has('customizations') ? $request->input('customizations') : null;
+            $resolved = $custService->resolveForProduct($product, is_array($rawCustomizations) ? $rawCustomizations : null);
+            $incomingSig = $custService->lineSignature($resolved['normalized']);
+
+            $allLinesForProduct = CartItem::where('cart_id', $cart->id)
                 ->where('product_id', $productId)
-                ->first();
+                ->get();
+
+            $existingItem = $allLinesForProduct->first(function (CartItem $line) use ($custService, $incomingSig): bool {
+                return $custService->lineSignature(is_array($line->customizations) ? $line->customizations : null) === $incomingSig;
+            });
 
             $quantity = (int) $request->input('quantity');
-            $customizations = $request->has('customizations') ? $request->input('customizations') : null;
+            $currentTotalForProduct = (int) $allLinesForProduct->sum('quantity');
+            $newTotalForProduct = $currentTotalForProduct + $quantity;
 
-            $newQuantity = $existingItem ? ($existingItem->quantity + $quantity) : $quantity;
-            if ($product->stock_quantity !== null && $product->stock_quantity < $newQuantity) {
+            if ($product->stock_quantity !== null && $product->stock_quantity < $newTotalForProduct) {
                 return $this->sendError('Requested quantity exceeds available stock', 422, [
                     'available_stock' => $product->stock_quantity,
                 ]);
             }
 
             if ($existingItem) {
-                $existingItem->quantity = $newQuantity;
-                if ($customizations !== null) {
-                    $existingItem->customizations = $customizations;
+                $existingItem->quantity = $existingItem->quantity + $quantity;
+                if ($resolved['normalized'] !== null) {
+                    $existingItem->customizations = $resolved['normalized'];
                 }
                 $existingItem->save();
             } else {
@@ -117,13 +132,13 @@ class CartController extends BaseController
                     'cart_id' => $cart->id,
                     'product_id' => $productId,
                     'quantity' => $quantity,
-                    'customizations' => $customizations,
+                    'customizations' => $resolved['normalized'],
                 ]);
             }
 
             return $this->sendResponse($this->cartResponse($cart), 'Item added to cart successfully', 201);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to add item to cart', 500, ['error' => $e->getMessage()]);
@@ -150,7 +165,7 @@ class CartController extends BaseController
 
             $cartItem = CartItem::where('cart_id', $cart->id)
                 ->where('id', $id)
-                ->with('product')
+                ->with('product.category')
                 ->first();
 
             if (!$cartItem) {
@@ -162,15 +177,30 @@ class CartController extends BaseController
             }
 
             $newQty = (int) $request->input('quantity');
-            if ($cartItem->product->stock_quantity !== null && $cartItem->product->stock_quantity < $newQty) {
+            $otherQty = (int) CartItem::where('cart_id', $cart->id)
+                ->where('product_id', $cartItem->product_id)
+                ->where('id', '!=', $cartItem->id)
+                ->sum('quantity');
+
+            if ($cartItem->product->stock_quantity !== null && $cartItem->product->stock_quantity < ($otherQty + $newQty)) {
                 return $this->sendError('Requested quantity exceeds available stock', 422, [
                     'available_stock' => $cartItem->product->stock_quantity,
                 ]);
             }
 
+            $nextCustomizations = $cartItem->customizations;
+            if ($request->has('customizations')) {
+                $rawCust = $request->input('customizations');
+                $resolved = app(ProductCustomizationService::class)->resolveForProduct(
+                    $cartItem->product,
+                    is_array($rawCust) ? $rawCust : null,
+                );
+                $nextCustomizations = $resolved['normalized'];
+            }
+
             $cartItem->update([
                 'quantity' => $newQty,
-                'customizations' => $request->has('customizations') ? $request->input('customizations') : $cartItem->customizations,
+                'customizations' => $nextCustomizations,
             ]);
 
             return $this->sendResponse($this->cartResponse($cart), 'Cart item updated successfully');

@@ -95,6 +95,7 @@ class PosController extends BaseController
             'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.special_instructions' => 'nullable|string|max:255',
+            'items.*.customizations' => 'nullable|array',
             'order_type' => 'required|in:dine-in,take-out',
             'payment_method' => 'required|in:cash,gcash,card',
             'amount_tendered' => 'nullable|numeric|min:0',
@@ -156,7 +157,8 @@ class PosController extends BaseController
             // Batch-load all products with pessimistic lock in deterministic order
             $productIds = array_values(array_unique(array_map('intval', array_column($items, 'product_id'))));
             sort($productIds);
-            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+            $products = Product::with('category')->whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+            $custService = app(\App\Services\ProductCustomizationService::class);
 
             foreach ($items as $item) {
                 $product = $products->get((int) $item['product_id']);
@@ -176,7 +178,18 @@ class PosController extends BaseController
                     ]);
                 }
 
-                $unitPrice = (float) $product->price;
+                try {
+                    $resolved = $custService->resolveForProduct(
+                        $product,
+                        isset($item['customizations']) && is_array($item['customizations']) ? $item['customizations'] : null,
+                        $item['special_instructions'] ?? null,
+                    );
+                } catch (\Illuminate\Validation\ValidationException $ve) {
+                    DB::rollBack();
+                    return $this->sendValidationError($ve->errors());
+                }
+
+                $unitPrice = $resolved['unit_price'];
                 $subtotal += $unitPrice * $quantity;
 
                 $orderItems[] = [
@@ -184,6 +197,7 @@ class PosController extends BaseController
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'special_instructions' => $item['special_instructions'] ?? null,
+                    'customizations' => $resolved['normalized'],
                 ];
             }
 
@@ -243,6 +257,7 @@ class PosController extends BaseController
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
                     'special_instructions' => $item['special_instructions'],
+                    'customizations' => $item['customizations'] ?? null,
                 ]);
             }
 
@@ -389,12 +404,18 @@ class PosController extends BaseController
                     'payment_status' => $order->payment_status,
                     'customer_name' => $customerName,
                     'barista_name' => $barista->name,
-                    'items' => $order->orderItems->map(function ($oi) {
+                    'items' => $order->orderItems->map(function ($oi) use ($custService) {
+                        $cust = is_array($oi->customizations) ? $oi->customizations : null;
+                        $baseName = $oi->product->name ?? 'Unknown';
+                        $summary = $custService->formatModifierSummary($cust);
+                        $displayName = $summary ? "{$baseName} ({$summary})" : $baseName;
+
                         return [
-                            'product_name' => $oi->product->name ?? 'Unknown',
+                            'product_name' => $displayName,
                             'quantity' => $oi->quantity,
                             'unit_price' => (float) $oi->unit_price,
                             'total' => (float) ($oi->quantity * $oi->unit_price),
+                            'customizations' => $cust,
                         ];
                     }),
                     'created_at' => $order->created_at->toDateTimeString(),
@@ -427,6 +448,7 @@ class PosController extends BaseController
             'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.special_instructions' => 'nullable|string|max:255',
+            'items.*.customizations' => 'nullable|array',
             'order_type' => 'required|in:dine-in,take-out',
             'customer_name' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
@@ -444,9 +466,20 @@ class PosController extends BaseController
             $subtotal = 0;
             $orderItems = [];
 
+            $custService = app(\App\Services\ProductCustomizationService::class);
             foreach ($items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $unitPrice = (float) $product->price;
+                $product = Product::with('category')->findOrFail($item['product_id']);
+                try {
+                    $resolved = $custService->resolveForProduct(
+                        $product,
+                        isset($item['customizations']) && is_array($item['customizations']) ? $item['customizations'] : null,
+                        $item['special_instructions'] ?? null,
+                    );
+                } catch (\Illuminate\Validation\ValidationException $ve) {
+                    DB::rollBack();
+                    return $this->sendValidationError($ve->errors());
+                }
+                $unitPrice = $resolved['unit_price'];
                 $quantity = $item['quantity'];
                 $subtotal += $unitPrice * $quantity;
 
@@ -455,6 +488,7 @@ class PosController extends BaseController
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'special_instructions' => $item['special_instructions'] ?? null,
+                    'customizations' => $resolved['normalized'],
                 ];
             }
 
@@ -485,6 +519,7 @@ class PosController extends BaseController
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
                     'special_instructions' => $item['special_instructions'],
+                    'customizations' => $item['customizations'] ?? null,
                 ]);
             }
 
@@ -553,6 +588,7 @@ class PosController extends BaseController
                                 'product_name' => $oi->product->name ?? 'Unknown',
                                 'quantity' => $oi->quantity,
                                 'unit_price' => (float) $oi->unit_price,
+                                'customizations' => $oi->customizations,
                             ];
                         }),
                         'total_amount' => (float) $order->total_amount,
@@ -594,6 +630,7 @@ class PosController extends BaseController
                         'quantity' => $oi->quantity,
                         'image_url' => $oi->product->image_url ?? null,
                         'special_instructions' => $oi->special_instructions,
+                        'customizations' => $oi->customizations,
                     ];
                 }),
             ];

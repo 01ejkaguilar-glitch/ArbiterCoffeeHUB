@@ -210,6 +210,12 @@ class OrderAlertService
         $hasFood = false;
 
         foreach ($order->orderItems as $item) {
+            if (is_array($item->customizations) && !empty($item->customizations['combo_set'])) {
+                $hasBeverage = true;
+                $hasFood = true;
+                continue;
+            }
+
             $categoryName = strtolower(trim((string) ($item->product?->category?->name ?? '')));
 
             if ($categoryName === '') {

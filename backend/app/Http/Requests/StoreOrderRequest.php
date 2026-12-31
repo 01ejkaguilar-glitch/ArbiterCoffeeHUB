@@ -26,6 +26,7 @@ class StoreOrderRequest extends FormRequest
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1|max:99',
             'items.*.special_instructions' => 'nullable|string|max:500',
+            'items.*.customizations' => 'nullable|array',
             'payment_method' => 'required|in:cash,gcash,maya,card',
             'delivery_address_id' => [
                 'required_if:order_type,delivery',

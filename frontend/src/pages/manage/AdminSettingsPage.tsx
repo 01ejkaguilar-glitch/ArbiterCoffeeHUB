@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Save,
   Smartphone,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
@@ -23,7 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge } from '@/components/ui/primitives';
-import { useContactInfo, useOperatingHours } from '@/lib/queries';
+import { useCategories, useContactInfo, useOperatingHours, useProducts } from '@/lib/queries';
 import { useSystemConfigs } from '@/lib/manageQueries';
 import {
   DAY_ORDER,
@@ -39,7 +40,7 @@ import { deleteData, errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 import type { ReminderAutomationConfig, ReminderSummaryData } from '@/types/api';
 
-type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'reminders' | 'keys';
+type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'keys';
 
 const PROTECTED_KEYS = new Set([
   'operating_hours',
@@ -49,7 +50,26 @@ const PROTECTED_KEYS = new Set([
   'arbiter_pass_config',
   'attendance_geofence',
   'reminder_automation',
+  'combo_set_config',
 ]);
+
+interface ComboSetAdminConfig {
+  enabled: boolean;
+  addon_price: number;
+  included_soup: string;
+  drink_size_label: string;
+  eligible_category_names: string[];
+  drink_category_names: string[];
+}
+
+const DEFAULT_COMBO_ADMIN_CONFIG: ComboSetAdminConfig = {
+  enabled: true,
+  addon_price: 145,
+  included_soup: 'Miso Soup',
+  drink_size_label: '12oz',
+  eligible_category_names: ['Japanese Rice Bowls', 'Japanese Noodles'],
+  drink_category_names: ['Global Signature Beverages', 'Signature Beverages'],
+};
 
 const DEFAULT_REMINDER_CONFIG: ReminderAutomationConfig = {
   enabled: true,
@@ -109,6 +129,8 @@ export default function AdminSettingsPage() {
   const { data: liveContact = DEFAULT_CONTACT } = useContactInfo();
   const { data: liveHours = DEFAULT_HOURS } = useOperatingHours();
   const { data: configs = [] } = useSystemConfigs();
+  const { data: liveCategories = [] } = useCategories();
+  const { data: liveProducts = [] } = useProducts();
 
   const configMap = useMemo(() => {
     const map = new Map<string, unknown>();
@@ -138,6 +160,7 @@ export default function AdminSettingsPage() {
   });
   const [mapsLinkInput, setMapsLinkInput] = useState('');
   const [reminderCfg, setReminderCfg] = useState<ReminderAutomationConfig>(DEFAULT_REMINDER_CONFIG);
+  const [comboCfg, setComboCfg] = useState<ComboSetAdminConfig>(DEFAULT_COMBO_ADMIN_CONFIG);
   const [reminderSummary, setReminderSummary] = useState<ReminderSummaryData | null>(null);
   const [loadingReminders, setLoadingReminders] = useState(false);
   const [runningReminders, setRunningReminders] = useState(false);
@@ -204,6 +227,23 @@ export default function AdminSettingsPage() {
       ...DEFAULT_REMINDER_CONFIG,
       ...parsedReminders,
       unattended_order_minutes: Math.max(5, Math.min(60, Number(parsedReminders.unattended_order_minutes ?? 10))),
+    });
+
+    const parsedCombo = parseConfigJson<ComboSetAdminConfig>(
+      configMap.get('combo_set_config'),
+      DEFAULT_COMBO_ADMIN_CONFIG,
+    );
+    setComboCfg({
+      enabled: Boolean(parsedCombo.enabled ?? true),
+      addon_price: Math.max(0, Number(parsedCombo.addon_price ?? 145)),
+      included_soup: String(parsedCombo.included_soup || 'Miso Soup'),
+      drink_size_label: String(parsedCombo.drink_size_label || '12oz'),
+      eligible_category_names: Array.isArray(parsedCombo.eligible_category_names)
+        ? parsedCombo.eligible_category_names.filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+        : DEFAULT_COMBO_ADMIN_CONFIG.eligible_category_names,
+      drink_category_names: Array.isArray(parsedCombo.drink_category_names)
+        ? parsedCombo.drink_category_names.filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+        : DEFAULT_COMBO_ADMIN_CONFIG.drink_category_names,
     });
   }, [configMap, liveContact]);
 
@@ -343,12 +383,37 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const toggleComboCategory = (field: 'eligible_category_names' | 'drink_category_names', name: string) => {
+    setComboCfg((prev) => {
+      const lower = name.trim().toLowerCase();
+      const exists = prev[field].some((item) => item.trim().toLowerCase() === lower);
+      return {
+        ...prev,
+        [field]: exists
+          ? prev[field].filter((item) => item.trim().toLowerCase() !== lower)
+          : [...prev[field], name],
+      };
+    });
+  };
+
+  const matchedComboDrinkCount = useMemo(() => {
+    const allowedCats = new Set(comboCfg.drink_category_names.map((n) => n.trim().toLowerCase()));
+    return liveProducts.filter((p) => {
+      if (!p.is_available) return false;
+      const catName = (p.category?.name ?? liveCategories.find((c) => c.id === p.category_id)?.name ?? '')
+        .trim()
+        .toLowerCase();
+      return allowedCats.has(catName);
+    }).length;
+  }, [comboCfg.drink_category_names, liveProducts, liveCategories]);
+
   const tabs: Array<{ id: Tab; label: string; Icon: typeof MapPin; count?: number }> = [
     { id: 'contact', label: 'Contact & Socials', Icon: MapPin },
     { id: 'hours', label: 'Operating Hours', Icon: Clock },
     { id: 'commerce', label: 'Delivery & GCash', Icon: Smartphone },
     { id: 'vip', label: 'Arbiter Pass VIP', Icon: Crown },
     { id: 'geofence', label: 'Clock-In Geofence', Icon: Navigation },
+    { id: 'combo', label: 'Combo Set', Icon: Sparkles },
     { id: 'reminders', label: 'Reminders', Icon: BellRing },
     { id: 'keys', label: 'Config Keys', Icon: KeyRound, count: configs.length },
   ];
@@ -912,6 +977,158 @@ export default function AdminSettingsPage() {
           <div className="flex justify-end">
             <Button type="submit" loading={saving}>
               <Save className="size-4" aria-hidden /> Save Geofence Settings
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Inline Combo Set Add-On */}
+      {tab === 'combo' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveConfig(
+              'combo_set_config',
+              comboCfg,
+              'Inline Combo Set upgrade price, included soup, eligible main categories, and drink categories',
+              'json',
+            );
+          }}
+          className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold sm:text-xl">Inline Combo Set Add-On</h2>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Attach the upgrade directly to eligible Rice Bowls &amp; Noodles across Web, Cart, POS, KDS, and Barista Queue.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={comboCfg.enabled}
+              onClick={() => setComboCfg((c) => ({ ...c, enabled: !c.enabled }))}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                comboCfg.enabled
+                  ? 'border-brand-green/30 bg-leaf-50 text-brand-green-dark'
+                  : 'border-ink-200 bg-ink-50 text-ink-600',
+              )}
+            >
+              <span className={cn('size-2 rounded-full', comboCfg.enabled ? 'bg-brand-green' : 'bg-ink-400')} />
+              {comboCfg.enabled ? 'Combo Upgrade Active' : 'Disabled'}
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Add-On Price (PHP)">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={comboCfg.addon_price}
+                  onChange={(e) => setComboCfg((c) => ({ ...c, addon_price: Math.max(0, Number(e.target.value) || 0) }))}
+                />
+              )}
+            </Field>
+            <Field label="Included Soup">
+              {(p) => (
+                <Input
+                  {...p}
+                  value={comboCfg.included_soup}
+                  onChange={(e) => setComboCfg((c) => ({ ...c, included_soup: e.target.value }))}
+                  placeholder="Miso Soup"
+                />
+              )}
+            </Field>
+            <Field label="Drink Size Label">
+              {(p) => (
+                <Input
+                  {...p}
+                  value={comboCfg.drink_size_label}
+                  onChange={(e) => setComboCfg((c) => ({ ...c, drink_size_label: e.target.value }))}
+                  placeholder="12oz"
+                />
+              )}
+            </Field>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2 rounded-2xl bg-ink-50/70 p-3.5">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-500">
+                  Eligible Main Dish Categories
+                </h3>
+                <p className="text-[11px] text-ink-500">
+                  Items in these categories can be upgraded with the Combo Set.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                {liveCategories.map((cat) => {
+                  const checked = comboCfg.eligible_category_names.some(
+                    (n) => n.trim().toLowerCase() === cat.name.trim().toLowerCase(),
+                  );
+                  return (
+                    <label
+                      key={cat.id}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-brand-black ring-1 ring-ink-100 sm:text-sm"
+                    >
+                      <span className="truncate">{cat.name}</span>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleComboCategory('eligible_category_names', cat.name)}
+                        className="size-4 shrink-0 accent-brand-green-dark"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-2xl bg-ink-50/70 p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-500">
+                    Combo Drink Categories
+                  </h3>
+                  <p className="text-[11px] text-ink-500">
+                    Available items in these categories appear in the Combo drink picker.
+                  </p>
+                </div>
+                <Badge tone="green" className="tabular-nums">
+                  {matchedComboDrinkCount} drink{matchedComboDrinkCount === 1 ? '' : 's'} live
+                </Badge>
+              </div>
+              <div className="space-y-1.5">
+                {liveCategories.map((cat) => {
+                  const checked = comboCfg.drink_category_names.some(
+                    (n) => n.trim().toLowerCase() === cat.name.trim().toLowerCase(),
+                  );
+                  return (
+                    <label
+                      key={cat.id}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-brand-black ring-1 ring-ink-100 sm:text-sm"
+                    >
+                      <span className="truncate">{cat.name}</span>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleComboCategory('drink_category_names', cat.name)}
+                        className="size-4 shrink-0 accent-brand-green-dark"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              <Save className="size-4" aria-hidden /> Save Combo Set Settings
             </Button>
           </div>
         </form>

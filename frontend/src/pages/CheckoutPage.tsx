@@ -34,6 +34,8 @@ import { DEFAULT_CONTACT, GCASH_ACCOUNT_NAME } from '@/config/brand';
 import { assetUrl, errorMessage, postData, validationErrors } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop } from '@/lib/googleMaps';
+import { extractComboDetails, formatComboBadgeText } from '@/lib/comboSet';
+import { formatModifierChips } from '@/lib/productCustomizations';
 import { cn, formatPrice } from '@/lib/utils';
 import type { Order, OrderType, PaymentMethod } from '@/types/api';
 
@@ -186,6 +188,7 @@ export default function CheckoutPage() {
             product_id: item.product_id,
             quantity: item.quantity,
             ...(item.special_instructions ? { special_instructions: item.special_instructions } : {}),
+            ...(item.customizations ? { customizations: item.customizations } : {}),
           })),
           payment_method: paymentMethod,
           ...(orderType === 'delivery' && selectedAddressId ? { delivery_address_id: selectedAddressId } : {}),
@@ -658,6 +661,22 @@ export default function CheckoutPage() {
                         <p className="truncate text-sm font-semibold text-brand-black">
                           {item.quantity}× {item.product?.name}
                         </p>
+                        {(() => {
+                          const chips = formatModifierChips(item.customizations);
+                          return chips.length > 0 ? (
+                            <p className="truncate text-[11px] font-medium text-ink-600">
+                              {chips.join(' · ')}
+                            </p>
+                          ) : null;
+                        })()}
+                        {(() => {
+                          const combo = extractComboDetails(item.customizations);
+                          return combo ? (
+                            <p className="truncate text-xs font-medium text-brand-green-dark">
+                              Combo: {formatComboBadgeText(combo)}
+                            </p>
+                          ) : null;
+                        })()}
                         {item.special_instructions && (
                           <p className="truncate text-xs text-ink-500">{item.special_instructions}</p>
                         )}

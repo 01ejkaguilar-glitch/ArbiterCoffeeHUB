@@ -17,6 +17,26 @@ class StoreProductRequest extends FormRequest
         return $user instanceof User && EnsureRolePermission::allows($user, ['manage products'], ['admin', 'super-admin']);
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (!$this->has('customization_options')) {
+            return;
+        }
+
+        $raw = $this->input('customization_options');
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '' || strtolower($trimmed) === 'null') {
+                $this->merge(['customization_options' => null]);
+            } else {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded)) {
+                    $this->merge(['customization_options' => $decoded]);
+                }
+            }
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      */
@@ -39,6 +59,17 @@ class StoreProductRequest extends FormRequest
             'allergens.*' => 'string|max:100',
             'calories' => 'nullable|integer|min:0|max:5000',
             'caffeine_content' => 'nullable|integer|min:0|max:1000', // mg
+            'customization_options' => 'sometimes|nullable|array',
+            'customization_options.size' => 'sometimes|array|max:12',
+            'customization_options.size.*.label' => 'required_with:customization_options.size|string|max:60',
+            'customization_options.size.*.price' => 'required_with:customization_options.size|numeric|min:0|max:99999.99',
+            'customization_options.add_ons' => 'sometimes|array|max:20',
+            'customization_options.add_ons.*.label' => 'required_with:customization_options.add_ons|string|max:80',
+            'customization_options.add_ons.*.price_delta' => 'required_with:customization_options.add_ons|numeric|min:0|max:99999.99',
+            'customization_options.temperature' => 'sometimes|array|max:6',
+            'customization_options.temperature.*' => 'string|max:40',
+            'customization_options.style' => 'sometimes|array|max:10',
+            'customization_options.style.*' => 'string|max:40',
         ];
     }
 

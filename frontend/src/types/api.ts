@@ -203,6 +203,7 @@ export interface OrderItem {
   quantity: number;
   unit_price: number | string;
   special_instructions?: string | null;
+  customizations?: Record<string, unknown> | null;
   product?: Product;
 }
 
@@ -544,6 +545,7 @@ export interface PosOrderPayload {
     product_id: number;
     quantity: number;
     special_instructions?: string;
+    customizations?: Record<string, unknown> | null;
   }>;
   order_type: 'dine-in' | 'take-out';
   payment_method: 'cash' | 'gcash' | 'card';
@@ -612,6 +614,7 @@ export interface HeldOrder {
     product_name: string;
     quantity: number;
     unit_price: number;
+    customizations?: Record<string, unknown> | null;
   }>;
   total_amount: number;
   created_at: string;
@@ -627,6 +630,7 @@ export interface ResumedHeldOrder {
     quantity: number;
     image_url?: string | null;
     special_instructions?: string | null;
+    customizations?: Record<string, unknown> | null;
   }>;
 }
 

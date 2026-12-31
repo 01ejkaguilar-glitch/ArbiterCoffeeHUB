@@ -1,17 +1,41 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertCircle, ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import { useContactInfo } from '@/lib/queries';
+import {
+  DEFAULT_COMBO_SET_CONFIG,
+  buildComboCustomization,
+  extractComboDetails,
+  formatComboBadgeText,
+  isComboEligibleProduct,
+} from '@/lib/comboSet';
+import { formatModifierChips, stripComboKeys } from '@/lib/productCustomizations';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { SmartImage } from '@/components/ui/primitives';
+import { DEFAULT_CONTACT } from '@/config/brand';
 import { assetUrl } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 
 export function CartDrawer() {
-  const { cart, isOpen, closeDrawer, updateQuantity, removeItem, clearCart, lastAddedName, cartError, clearCartError } = useCart();
+  const {
+    cart,
+    isOpen,
+    closeDrawer,
+    updateQuantity,
+    updateItemCustomizations,
+    removeItem,
+    clearCart,
+    lastAddedName,
+    cartError,
+    clearCartError,
+  } = useCart();
   const { isAuthenticated, openAuthModal } = useAuth();
+  const { data: contact = DEFAULT_CONTACT } = useContactInfo();
+  const comboCfg = contact.combo_set ?? DEFAULT_COMBO_SET_CONFIG;
+  const [editingComboItemId, setEditingComboItemId] = useState<number | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -137,11 +161,17 @@ export function CartDrawer() {
                   </div>
                 ) : (
                   <ul className="space-y-2.5 sm:space-y-4">
-                    {cart.items.map((item) => (
+                    {cart.items.map((item) => {
+                      const combo = extractComboDetails(item.customizations);
+                      const canCombo = Boolean(item.product && isComboEligibleProduct(item.product, comboCfg));
+                      const isEditingCombo = editingComboItemId === item.id;
+
+                      return (
                       <li
                         key={item.id}
-                        className="flex gap-2.5 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:gap-3.5 sm:p-3"
+                        className="rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:p-3"
                       >
+                        <div className="flex gap-2.5 sm:gap-3.5">
                         <Link
                           to={`/menu/${item.product_id}`}
                           onClick={closeDrawer}
@@ -172,6 +202,53 @@ export function CartDrawer() {
                               <Trash2 className="size-4" />
                             </button>
                           </div>
+
+                          {(() => {
+                            const modChips = formatModifierChips(item.customizations);
+                            return modChips.length > 0 ? (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {modChips.map((chip) => (
+                                  <span
+                                    key={chip}
+                                    className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700"
+                                  >
+                                    {chip}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null;
+                          })()}
+
+                          {combo && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/20">
+                                <Sparkles className="size-3" aria-hidden />
+                                {formatComboBadgeText(combo)}
+                              </span>
+                              {canCombo && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingComboItemId(isEditingCombo ? null : item.id)}
+                                  className="text-[11px] font-semibold text-ink-500 underline hover:text-brand-green-dark"
+                                >
+                                  {isEditingCombo ? 'Done' : 'Change'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {!combo && canCombo && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingComboItemId(isEditingCombo ? null : item.id)}
+                              className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-brand-green/30 bg-leaf-50/70 px-2 py-0.5 text-[11px] font-semibold text-brand-green-dark hover:bg-leaf-100"
+                            >
+                              <Sparkles className="size-3" aria-hidden />
+                              {isEditingCombo
+                                ? 'Close Combo Picker'
+                                : `Upgrade to Combo (+${formatPrice(comboCfg.addon_price)})`}
+                            </button>
+                          )}
 
                           {item.special_instructions && (
                             <p className="mt-0.5 line-clamp-1 text-xs text-ink-500">
@@ -205,8 +282,80 @@ export function CartDrawer() {
                             </div>
                           </div>
                         </div>
+                        </div>
+
+                        {isEditingCombo && canCombo && (
+                          <div className="mt-2.5 border-t border-ink-100 pt-2.5">
+                            <p className="mb-1.5 text-[11px] font-semibold text-ink-600">
+                              Pick {comboCfg.drink_size_label} drink (includes {comboCfg.included_soup}):
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {comboCfg.drink_options.map((drink) => {
+                                const selected = combo?.drinkId === drink.id;
+                                return (
+                                  <button
+                                    key={drink.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const baseCust = stripComboKeys(item.customizations);
+                                      const cust = {
+                                        ...baseCust,
+                                        ...buildComboCustomization(comboCfg, drink, item.special_instructions),
+                                      };
+                                      void updateItemCustomizations(item.id, item.quantity, cust);
+                                      setEditingComboItemId(null);
+                                    }}
+                                    className={cn(
+                                      'rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                                      selected
+                                        ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                                        : 'border-ink-200 bg-ink-50 text-ink-700 hover:border-brand-green',
+                                    )}
+                                  >
+                                    {drink.name}
+                                  </button>
+                                );
+                              })}
+                              {(() => {
+                            const modChips = formatModifierChips(item.customizations);
+                            return modChips.length > 0 ? (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {modChips.map((chip) => (
+                                  <span
+                                    key={chip}
+                                    className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700"
+                                  >
+                                    {chip}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null;
+                          })()}
+
+                          {combo && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const baseCust = stripComboKeys(item.customizations);
+                                    const nextCust = Object.keys(baseCust).length > 0
+                                      ? baseCust
+                                      : item.special_instructions
+                                        ? { special_instructions: item.special_instructions }
+                                        : null;
+                                    void updateItemCustomizations(item.id, item.quantity, nextCust);
+                                    setEditingComboItemId(null);
+                                  }}
+                                  className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                                >
+                                  Remove Combo
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </div>

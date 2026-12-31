@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Star,
   Tag,
   Trash2,
@@ -22,6 +23,11 @@ import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/Featur
 import { ImageCropModal } from '@/components/manage/ImageCropModal';
 import { TastingNotePicker } from '@/components/flavor-wheel/TastingNotePicker';
 import { formatFileSizeKb } from '@/lib/imageCrop';
+import {
+  hasProductOptions,
+  parseProductOptions,
+  summarizeProductOptionsConfig,
+} from '@/lib/productCustomizations';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -115,6 +121,13 @@ export default function AdminCatalogPage() {
     stock_quantity: 9999,
     is_best_seller: false,
   });
+  const [customOptionsEnabled, setCustomOptionsEnabled] = useState(false);
+  const [sizeOptions, setSizeOptions] = useState<Array<{ label: string; price: string }>>([]);
+  const [addOnOptions, setAddOnOptions] = useState<Array<{ label: string; price_delta: string }>>([]);
+  const [tempOptions, setTempOptions] = useState<string[]>([]);
+  const [tempInput, setTempInput] = useState('');
+  const [styleOptions, setStyleOptions] = useState<string[]>([]);
+  const [styleInput, setStyleInput] = useState('');
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [rawImageFile, setRawImageFile] = useState<File | null>(null);
@@ -302,6 +315,14 @@ export default function AdminCatalogPage() {
       stock_quantity: Number(product.stock_quantity ?? 0),
       is_best_seller: Boolean(product.is_best_seller),
     });
+    const parsedOpts = parseProductOptions(product.customization_options);
+    setCustomOptionsEnabled(hasProductOptions(product));
+    setSizeOptions(parsedOpts.size.map((s) => ({ label: s.label, price: String(s.price) })));
+    setAddOnOptions(parsedOpts.add_ons.map((a) => ({ label: a.label, price_delta: String(a.price_delta) })));
+    setTempOptions(parsedOpts.temperature);
+    setTempInput('');
+    setStyleOptions(parsedOpts.style);
+    setStyleInput('');
     setExistingImageUrl(product.image_url ?? null);
     clearSelectedImage();
     setShowProdForm(true);
@@ -322,6 +343,13 @@ export default function AdminCatalogPage() {
       stock_quantity: 9999,
       is_best_seller: false,
     }));
+    setCustomOptionsEnabled(false);
+    setSizeOptions([]);
+    setAddOnOptions([]);
+    setTempOptions([]);
+    setTempInput('');
+    setStyleOptions([]);
+    setStyleInput('');
   }, [categories]);
 
   const handleSubmitProduct = async (e: React.FormEvent) => {
@@ -353,6 +381,27 @@ export default function AdminCatalogPage() {
       formData.append('price', String(prodForm.price));
       formData.append('category_id', String(Number(prodForm.category_id)));
       formData.append('is_best_seller', prodForm.is_best_seller ? '1' : '0');
+
+      if (!customOptionsEnabled) {
+        formData.append('customization_options', 'null');
+      } else {
+        const cleanSizes = sizeOptions
+          .map((s) => ({ label: s.label.trim(), price: Number(s.price) }))
+          .filter((s) => s.label !== '' && Number.isFinite(s.price) && s.price >= 0);
+        const cleanAddOns = addOnOptions
+          .map((a) => ({ label: a.label.trim(), price_delta: Number(a.price_delta) }))
+          .filter((a) => a.label !== '' && Number.isFinite(a.price_delta) && a.price_delta >= 0);
+        const payloadOpts: Record<string, unknown> = {};
+        if (cleanSizes.length > 0) payloadOpts.size = cleanSizes;
+        if (cleanAddOns.length > 0) payloadOpts.add_ons = cleanAddOns;
+        if (tempOptions.length > 0) payloadOpts.temperature = tempOptions;
+        if (styleOptions.length > 0) payloadOpts.style = styleOptions;
+        formData.append(
+          'customization_options',
+          Object.keys(payloadOpts).length > 0 ? JSON.stringify(payloadOpts) : 'null',
+        );
+      }
+
       if (imageFile) formData.append('image', imageFile);
 
       if (editingProductId === null) {
@@ -839,6 +888,15 @@ export default function AdminCatalogPage() {
                         <p className="mt-0.5 text-sm font-bold text-brand-green-dark tabular-nums">
                           {formatPrice(p.price)}
                         </p>
+                        {(() => {
+                          const optsSummary = summarizeProductOptionsConfig(p.customization_options);
+                          return optsSummary ? (
+                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2 py-0.5 text-[10px] font-semibold text-brand-green-dark ring-1 ring-brand-green/20">
+                              <SlidersHorizontal className="size-2.5" aria-hidden />
+                              {optsSummary}
+                            </span>
+                          ) : null;
+                        })()}
                       </div>
                     </div>
 
@@ -1542,6 +1600,272 @@ export default function AdminCatalogPage() {
                 </span>
               </span>
             </label>
+
+            {/* Opt-In Per-Product Sizes, Add-Ons & Options Builder */}
+            <div className="space-y-3 rounded-xl border border-ink-200/80 bg-ink-50/50 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-black">
+                    <SlidersHorizontal className="size-3.5 text-brand-green-dark" aria-hidden />
+                    Custom Sizes, Add-Ons &amp; Options
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-500">
+                    Enable only for products that offer alternate oz/mL prices, paid add-ons, or choices.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={customOptionsEnabled}
+                  aria-label="Enable custom sizes, add-ons and options"
+                  onClick={() => setCustomOptionsEnabled((v) => !v)}
+                  className={cn(
+                    'relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                    customOptionsEnabled ? 'bg-brand-green-dark' : 'bg-ink-300',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-block size-4 rounded-full bg-white shadow-xs transition-transform',
+                      customOptionsEnabled ? 'translate-x-5' : 'translate-x-1',
+                    )}
+                  />
+                </button>
+              </div>
+
+              {customOptionsEnabled && (
+                <div className="space-y-3 border-t border-ink-200/70 pt-3 text-xs">
+                  {/* Sizes / Volumes */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-brand-black">Sizes / Volumes (oz or mL)</p>
+                        <p className="text-[10px] text-ink-500">Exact price per size — can be lower or higher than base price.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSizeOptions((prev) => [...prev, { label: '', price: String(prodForm.price || 0) }])}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/25 hover:bg-leaf-50"
+                      >
+                        <Plus className="size-3" /> Add Size
+                      </button>
+                    </div>
+                    {sizeOptions.map((row, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <Input
+                          value={row.label}
+                          onChange={(e) =>
+                            setSizeOptions((prev) =>
+                              prev.map((s, i) => (i === idx ? { ...s, label: e.target.value } : s)),
+                            )
+                          }
+                          placeholder="e.g. 200mL or 16oz"
+                          className="h-8 flex-1 px-2.5 text-xs"
+                        />
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={row.price}
+                          onChange={(e) =>
+                            setSizeOptions((prev) =>
+                              prev.map((s, i) => (i === idx ? { ...s, price: e.target.value } : s)),
+                            )
+                          }
+                          placeholder="₱"
+                          className="h-8 w-24 px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSizeOptions((prev) => prev.filter((_, i) => i !== idx))}
+                          className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                          aria-label="Remove size"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Paid Add-Ons */}
+                  <div className="space-y-1.5 border-t border-ink-200/60 pt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-brand-black">Add-Ons (+₱)</p>
+                        <p className="text-[10px] text-ink-500">Optional extras added on top of the selected size price.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAddOnOptions((prev) => [...prev, { label: '', price_delta: '10' }])}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/25 hover:bg-leaf-50"
+                      >
+                        <Plus className="size-3" /> Add-On
+                      </button>
+                    </div>
+                    {addOnOptions.map((row, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <Input
+                          value={row.label}
+                          onChange={(e) =>
+                            setAddOnOptions((prev) =>
+                              prev.map((a, i) => (i === idx ? { ...a, label: e.target.value } : a)),
+                            )
+                          }
+                          placeholder="e.g. Vanilla Ice Cream"
+                          className="h-8 flex-1 px-2.5 text-xs"
+                        />
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={row.price_delta}
+                          onChange={(e) =>
+                            setAddOnOptions((prev) =>
+                              prev.map((a, i) => (i === idx ? { ...a, price_delta: e.target.value } : a)),
+                            )
+                          }
+                          placeholder="+₱"
+                          className="h-8 w-24 px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setAddOnOptions((prev) => prev.filter((_, i) => i !== idx))}
+                          className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                          aria-label="Remove add-on"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Temperature & Style Choices */}
+                  <div className="grid gap-2.5 border-t border-ink-200/60 pt-2.5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="font-semibold text-brand-black">Temperature</p>
+                        <button
+                          type="button"
+                          onClick={() => setTempOptions(['Hot', 'Iced'])}
+                          className="text-[10px] font-semibold text-brand-green-dark hover:underline"
+                        >
+                          + Hot / Iced
+                        </button>
+                      </div>
+                      <div className="flex gap-1">
+                        <Input
+                          value={tempInput}
+                          onChange={(e) => setTempInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && tempInput.trim()) {
+                              e.preventDefault();
+                              const val = tempInput.trim();
+                              setTempOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                              setTempInput('');
+                            }
+                          }}
+                          placeholder="e.g. Hot (5oz)"
+                          className="h-8 flex-1 px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = tempInput.trim();
+                            if (!val) return;
+                            setTempOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                            setTempInput('');
+                          }}
+                          className="rounded-lg bg-white px-2.5 text-xs font-semibold text-brand-green-dark ring-1 ring-ink-200 hover:bg-leaf-50"
+                        >
+                          Add
+                        </button>
+                      </div>
+                      {tempOptions.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {tempOptions.map((opt) => (
+                            <span
+                              key={opt}
+                              className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-ink-700 ring-1 ring-ink-200"
+                            >
+                              {opt}
+                              <button
+                                type="button"
+                                onClick={() => setTempOptions((prev) => prev.filter((x) => x !== opt))}
+                                aria-label={`Remove ${opt}`}
+                                className="text-ink-400 hover:text-red-600"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="font-semibold text-brand-black">Style</p>
+                        <button
+                          type="button"
+                          onClick={() => setStyleOptions(['Diced', 'Sphere'])}
+                          className="text-[10px] font-semibold text-brand-green-dark hover:underline"
+                        >
+                          + Diced / Sphere
+                        </button>
+                      </div>
+                      <div className="flex gap-1">
+                        <Input
+                          value={styleInput}
+                          onChange={(e) => setStyleInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && styleInput.trim()) {
+                              e.preventDefault();
+                              const val = styleInput.trim();
+                              setStyleOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                              setStyleInput('');
+                            }
+                          }}
+                          placeholder="e.g. Diced"
+                          className="h-8 flex-1 px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = styleInput.trim();
+                            if (!val) return;
+                            setStyleOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                            setStyleInput('');
+                          }}
+                          className="rounded-lg bg-white px-2.5 text-xs font-semibold text-brand-green-dark ring-1 ring-ink-200 hover:bg-leaf-50"
+                        >
+                          Add
+                        </button>
+                      </div>
+                      {styleOptions.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {styleOptions.map((opt) => (
+                            <span
+                              key={opt}
+                              className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-ink-700 ring-1 ring-ink-200"
+                            >
+                              {opt}
+                              <button
+                                type="button"
+                                onClick={() => setStyleOptions((prev) => prev.filter((x) => x !== opt))}
+                                aria-label={`Remove ${opt}`}
+                                className="text-ink-400 hover:text-red-600"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </Modal>

@@ -130,6 +130,22 @@ class SystemConfigSeeder extends Seeder
         );
 
         SystemConfig::firstOrCreate(
+            ['key' => 'combo_set_config'],
+            [
+                'value' => [
+                    'enabled' => true,
+                    'addon_price' => 145,
+                    'included_soup' => 'Miso Soup',
+                    'drink_size_label' => '12oz',
+                    'eligible_category_names' => ['Japanese Rice Bowls', 'Japanese Noodles'],
+                    'drink_category_names' => ['Global Signature Beverages', 'Signature Beverages'],
+                ],
+                'type' => 'json',
+                'description' => 'Inline Combo Set upgrade price, included soup, eligible main categories, and drink categories',
+            ]
+        );
+
+        SystemConfig::firstOrCreate(
             ['key' => 'company_timeline'],
             [
                 'value' => [
