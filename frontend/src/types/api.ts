@@ -362,6 +362,15 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export interface OrderAlertPreferences {
+  enabled: boolean;
+  online_orders: boolean;
+  pos_orders: boolean;
+  station_filter: 'smart' | 'all';
+  is_staff_or_admin: boolean;
+  show_station_filter: boolean;
+}
+
 export interface OrderQueueData {
   pending_orders: Order[];
   confirmed_orders: Order[];

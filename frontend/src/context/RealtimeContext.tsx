@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Bell, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bell, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { MANAGER_ROLES, canAccessFeature } from '@/lib/auth';
 import { createEchoClient, isReverbConfigured } from '@/lib/realtime';
+import { router } from '@/app/router';
+import type { AppNotification } from '@/types/api';
 import { playChime } from '@/lib/utils';
 
 interface LiveToast {
@@ -12,6 +14,17 @@ interface LiveToast {
   title: string;
   body: string;
   tone: 'info' | 'warning';
+  actionUrl?: string;
+  actionLabel?: string;
+}
+
+function extractAction(action: AppNotification['action']): { url?: string; label?: string } {
+  if (!action) return {};
+  if (typeof action === 'string') return { url: action };
+  return {
+    url: typeof action.url === 'string' && action.url.trim() ? action.url : undefined,
+    label: typeof action.label === 'string' && action.label.trim() ? action.label : undefined,
+  };
 }
 
 interface RealtimeContextValue {
@@ -34,13 +47,23 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   const { data: polledNotifications, isFetched: notificationsFetched } = useNotifications();
 
-  const pushToast = useCallback((title: string, body: string, tone: 'info' | 'warning' = 'info') => {
-    const id = Date.now();
-    setToast({ id, title, body, tone });
-    window.setTimeout(() => {
-      setToast((curr) => (curr?.id === id ? null : curr));
-    }, 5000);
-  }, []);
+  const pushToast = useCallback(
+    (
+      title: string,
+      body: string,
+      tone: 'info' | 'warning' = 'info',
+      actionUrl?: string,
+      actionLabel?: string,
+      durationMs = 5000,
+    ) => {
+      const id = Date.now();
+      setToast({ id, title, body, tone, actionUrl, actionLabel });
+      window.setTimeout(() => {
+        setToast((curr) => (curr?.id === id ? null : curr));
+      }, durationMs);
+    },
+    [],
+  );
 
   const ringBell = useCallback(() => {
     const now = Date.now();
@@ -54,12 +77,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type !== 'ARBITER_PUSH_RECEIVED') return;
-      const payload = (event.data.payload ?? {}) as { title?: string; body?: string };
+      const payload = (event.data.payload ?? {}) as { title?: string; body?: string; url?: string };
       ringBell();
-      pushToast(payload.title ?? 'Arbiter Coffee Shop', payload.body ?? 'You have a new update.');
+      pushToast(
+        payload.title ?? 'Arbiter Coffee Shop',
+        payload.body ?? 'You have a new update.',
+        'info',
+        typeof payload.url === 'string' ? payload.url : undefined,
+        'Open',
+        7000,
+      );
       void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       void queryClient.invalidateQueries({ queryKey: ['staff'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -86,7 +117,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (unseenUnread.length > 0) {
       ringBell();
       const newest = unseenUnread[0];
-      pushToast(newest.title, newest.message);
+      const action = extractAction(newest.action);
+      const hasNewOrder = unseenUnread.some((n) => n.type === 'new_order');
+      if (hasNewOrder) {
+        void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
+        void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+        void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] });
+      }
+      pushToast(
+        newest.title,
+        newest.message,
+        'info',
+        action.url,
+        action.label ?? (hasNewOrder ? 'Open Orders' : 'View'),
+        hasNewOrder ? 7000 : 5000,
+      );
     }
   }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, ringBell]);
 
@@ -195,6 +240,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold">{toast.title}</p>
             <p className="mt-0.5 text-white/75">{toast.body}</p>
+            {toast.actionUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = toast.actionUrl!;
+                  setToast(null);
+                  void router.navigate(target);
+                }}
+                className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-green px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-green-dark"
+              >
+                {toast.actionLabel ?? 'Open'}
+                <ArrowRight className="size-3" aria-hidden />
+              </button>
+            )}
           </div>
           <button
             type="button"

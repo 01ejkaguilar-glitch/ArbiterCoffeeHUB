@@ -6,6 +6,7 @@ import {
   Briefcase,
   ChevronDown,
   Coffee,
+  Download,
   Home,
   Info,
   LayoutDashboard,
@@ -30,6 +31,7 @@ import { useContactInfo } from '@/lib/queries';
 import { useNotifications } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { usePwaInstall } from '@/lib/pwaInstall';
 import { STAFF_ROLES, SUPER_ADMIN_ROLES, canAccessManagement, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
 import { DEFAULT_CONTACT, toTelHref } from '@/config/brand';
 import { cn } from '@/lib/utils';
@@ -64,6 +66,7 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const { isAuthenticated, user, openAuthModal, logout } = useAuth();
   const { cart, openDrawer } = useCart();
+  const { canInstall, installed, install } = usePwaInstall();
   const { data: notifications = [] } = useNotifications();
   const unreadCount = notifications.filter((n) => !n.read).length;
   const transparent = pathname === '/' && !scrolled && !open;
@@ -478,6 +481,22 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
                 </div>
 
                 {/* Compact footer strip */}
+                {canInstall && !installed && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-10 w-full justify-center gap-1.5 border-brand-green/35 text-brand-green-dark hover:bg-leaf-50"
+                    onClick={() => {
+                      setOpen(false);
+                      void install();
+                    }}
+                  >
+                    <Download className="size-4 shrink-0" aria-hidden />
+                    <span>Install Arbiter Coffee App</span>
+                  </Button>
+                )}
+
                 <div className="flex items-center justify-between gap-2 border-t border-ink-100 pt-3">
                   <SocialLinks social={contact.social_media} variant="light" />
                   <span className="truncate text-xs text-ink-500">Follow us</span>

@@ -6,12 +6,17 @@ import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { RealtimeProvider } from '@/context/RealtimeContext';
 import { ImpersonationBanner } from '@/components/system/ImpersonationBanner';
+import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initGlobalErrorHandlers } from '@/lib/monitoring';
+import { initPwaInstallCapture } from '@/lib/pwaInstall';
+import { initAudioUnlock } from '@/lib/utils';
 import { router } from '@/app/router';
 import '@/styles/index.css';
 
 initGlobalErrorHandlers();
+initPwaInstallCapture();
+initAudioUnlock();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
             <CartProvider>
               <RouterProvider router={router} />
               <ImpersonationBanner />
+              <PwaPrompts />
             </CartProvider>
           </RealtimeProvider>
         </AuthProvider>

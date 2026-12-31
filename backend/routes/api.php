@@ -174,6 +174,8 @@ Route::prefix('v1')->group(function () {
 
         // Notification CRUD & Web Push Subscriptions (authenticated users)
         Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/preferences', [NotificationController::class, 'getPreferences']);
+        Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences']);
         Route::get('/notifications/subscription-status', [NotificationController::class, 'subscriptionStatus']);
         Route::post('/notifications/subscribe', [NotificationController::class, 'subscribe']);
         Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe']);

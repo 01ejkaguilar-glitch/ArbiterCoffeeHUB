@@ -6,6 +6,30 @@ export interface PushStatusData {
   vapid_configured: boolean;
 }
 
+export const PUSH_OPT_OUT_KEY = 'arbiter.push-opted-out';
+
+export function isPushOptedOut(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(PUSH_OPT_OUT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setPushOptedOut(optedOut: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (optedOut) {
+      window.localStorage.setItem(PUSH_OPT_OUT_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(PUSH_OPT_OUT_KEY);
+    }
+  } catch {
+    // Ignore storage quota/privacy restrictions
+  }
+}
+
 export function isPushSupported(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -42,16 +66,7 @@ export async function fetchVapidPublicKey(): Promise<string | null> {
   return res.data.publicKey ?? res.data.data?.publicKey ?? null;
 }
 
-export async function subscribeToWebPush(): Promise<PushSubscription> {
-  if (!isPushSupported()) {
-    throw new Error('Push notifications are not supported on this browser.');
-  }
-
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    throw new Error('Notification permission was not granted.');
-  }
-
+async function ensureBrowserSubscriptionAndSync(): Promise<PushSubscription> {
   const publicKey = await fetchVapidPublicKey();
   if (!publicKey) {
     throw new Error('Server VAPID key is not configured yet.');
@@ -90,6 +105,45 @@ export async function subscribeToWebPush(): Promise<PushSubscription> {
   return sub;
 }
 
+export async function subscribeToWebPush(): Promise<PushSubscription> {
+  if (!isPushSupported()) {
+    throw new Error('Push notifications are not supported on this browser.');
+  }
+
+  setPushOptedOut(false);
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error('Notification permission was not granted.');
+  }
+
+  return ensureBrowserSubscriptionAndSync();
+}
+
+/**
+ * Silently syncs a Web Push subscription on login/mount when the browser already
+ * has Notification permission granted and the user has not manually opted out.
+ */
+export async function syncGrantedPushSubscription(): Promise<boolean> {
+  if (!isPushSupported() || Notification.permission !== 'granted' || isPushOptedOut()) {
+    return false;
+  }
+
+  try {
+    const [status, browserSub] = await Promise.all([
+      fetchPushStatus(),
+      getBrowserPushSubscription(),
+    ]);
+    if (!status.vapid_configured) return false;
+    if (browserSub && status.subscribed) return true;
+
+    await ensureBrowserSubscriptionAndSync();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface TestPushResult {
   sent: number;
   failed: number;
@@ -111,6 +165,7 @@ export async function sendTestPush(): Promise<TestPushResult> {
 }
 
 export async function unsubscribeFromWebPush(): Promise<void> {
+  setPushOptedOut(true);
   const sub = await getBrowserPushSubscription();
   if (!sub) return;
   const endpoint = sub.endpoint;

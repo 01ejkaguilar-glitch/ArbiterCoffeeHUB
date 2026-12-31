@@ -4,7 +4,6 @@ import { AlertTriangle, Megaphone } from 'lucide-react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { MobileTabBar } from './MobileTabBar';
-import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { LocalBusinessJsonLd } from '@/components/Seo';
 import { Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
@@ -145,7 +144,6 @@ export function PublicLayout() {
       <Footer />
       <MobileTabBar />
       <DeferredOverlays />
-      <PwaPrompts />
     </div>
   );
 }

@@ -59,16 +59,52 @@ export function setNotificationSoundEnabled(enabled: boolean): void {
   }
 }
 
+let lastChimeAt = 0;
+let sharedAudioCtx: AudioContext | null = null;
+let audioUnlockBound = false;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
+/** Unlocks Web Audio on the first user gesture so background notification chimes can play reliably. */
+export function initAudioUnlock(): void {
+  if (typeof window === 'undefined' || audioUnlockBound) return;
+  audioUnlockBound = true;
+
+  const unlock = () => {
+    try {
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore browser autoplay / audio device errors
+    }
+  };
+
+  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+  window.addEventListener('keydown', unlock, { once: true, passive: true });
+}
+
 /** Plays a pleasant two-tone service bell chime via Web Audio API. */
 export function playChime(force = false): void {
   if (!force && !isNotificationSoundEnabled()) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastChimeAt < 1500) return;
+  lastChimeAt = nowMs;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
 
-    const ctx = new AudioCtx();
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }

@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ChefHat, Clock, Coffee, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { ConsoleNotificationBell } from '@/components/layout/ConsoleNotificationBell';
 import { Skeleton } from '@/components/ui/primitives';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { useAuth } from '@/context/AuthContext';
@@ -151,6 +152,7 @@ export function StaffLayout() {
               <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
             </span>
 
+            <ConsoleNotificationBell variant="dark" />
             {canAccessManagement(user) && (
               <Link
                 to={defaultManagePath(user)}

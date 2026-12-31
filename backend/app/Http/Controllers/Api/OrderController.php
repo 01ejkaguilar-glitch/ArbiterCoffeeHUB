@@ -142,7 +142,10 @@ class OrderController extends BaseController
                 // Dispatch event for real-time notification
                 event(new OrderCreated($order));
 
-                // Queue notification job
+                // Notify matching baristas, kitchen staff, and admins immediately
+                app(\App\Services\OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'online', $user->id);
+
+                // Queue customer notification job
                 ProcessOrderNotification::dispatch($order, 'created');
 
                 // Clear cache for user's orders when new order is created

@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { ConsoleNotificationBell } from '@/components/layout/ConsoleNotificationBell';
 import { Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtime } from '@/context/RealtimeContext';
@@ -241,10 +242,11 @@ export function ManagementLayout() {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {user?.name && (
                 <span className="hidden text-xs font-medium text-ink-500 lg:inline">{user.name}</span>
               )}
+              <ConsoleNotificationBell variant="light" />
               <button
                 type="button"
                 onClick={() => void handleLogout()}

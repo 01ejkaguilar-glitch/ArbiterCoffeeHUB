@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\PushSubscription;
+use App\Services\OrderAlertService;
 use App\Services\WebPushService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -230,6 +231,36 @@ class NotificationController extends Controller
                 ? 'Test notification sent.'
                 : 'Test notification attempted, but no device accepted it.',
             'data' => $stats,
+        ]);
+    }
+
+    /**
+     * Get operational order alert preferences for the authenticated user.
+     */
+    public function getPreferences(Request $request, OrderAlertService $orderAlerts): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $orderAlerts->getPreferencesPayloadForUser($request->user()),
+        ]);
+    }
+
+    /**
+     * Update operational order alert preferences for the authenticated user.
+     */
+    public function updatePreferences(Request $request, OrderAlertService $orderAlerts): JsonResponse
+    {
+        $validated = $request->validate([
+            'enabled' => 'sometimes|boolean',
+            'online_orders' => 'sometimes|boolean',
+            'pos_orders' => 'sometimes|boolean',
+            'station_filter' => 'sometimes|in:smart,all',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Alert preferences saved.',
+            'data' => $orderAlerts->updatePreferencesForUser($request->user(), $validated),
         ]);
     }
 }

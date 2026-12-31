@@ -275,8 +275,17 @@ class PosController extends BaseController
             DB::commit();
 
             // Build response
-            $order->load('orderItems.product', 'user');
+            $order->load('orderItems.product.category', 'user');
             event(new OrderCreated($order));
+
+            try {
+                app(\App\Services\OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'pos', $barista->id);
+            } catch (\Throwable $alertError) {
+                Log::warning('POS order staff alert failed', [
+                    'order_id' => $order->id,
+                    'error' => $alertError->getMessage(),
+                ]);
+            }
 
             $change = 0;
             $amountTendered = $request->input('amount_tendered', 0);

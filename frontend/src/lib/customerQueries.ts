@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteData, getData, patchData, postData, putData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import type {
   Address,
   AppNotification,
@@ -10,6 +11,7 @@ import type {
   LoyaltyCardData,
   LoyaltyCardSummary,
   Order,
+  OrderAlertPreferences,
   OrderStatus,
 } from '@/types/api';
 
@@ -148,13 +150,39 @@ export function useRedeemReward() {
 }
 
 export function useNotifications() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isStaffOrAdmin =
+    hasAnyRole(user, STAFF_ROLES) ||
+    hasAnyRole(user, MANAGER_ROLES) ||
+    hasAnyRole(user, SUPER_ADMIN_ROLES);
+
   return useQuery({
     queryKey: ['customer', 'notifications'],
     queryFn: async () => toList<AppNotification>(await getData('/notifications')),
     enabled: isAuthenticated,
-    refetchInterval: 30_000,
+    refetchInterval: isStaffOrAdmin ? 15_000 : 30_000,
     refetchIntervalInBackground: false,
+  });
+}
+
+export function useOrderAlertPreferences() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['notifications', 'preferences'],
+    queryFn: () => getData<OrderAlertPreferences>('/notifications/preferences'),
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+}
+
+export function useUpdateOrderAlertPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<Pick<OrderAlertPreferences, 'enabled' | 'online_orders' | 'pos_orders' | 'station_filter'>>) =>
+      putData<OrderAlertPreferences>('/notifications/preferences', body),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['notifications', 'preferences'], data);
+    },
   });
 }
 
