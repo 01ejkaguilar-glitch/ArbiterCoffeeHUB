@@ -145,8 +145,8 @@ class OrderController extends BaseController
                 // Notify matching baristas, kitchen staff, and admins immediately
                 app(\App\Services\OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'online', $user->id);
 
-                // Queue customer notification job
-                ProcessOrderNotification::dispatch($order, 'created');
+                // Queue customer notification job (staff/admin already alerted above)
+                ProcessOrderNotification::dispatch($order, 'created', false);
 
                 // Clear cache for user's orders when new order is created
                 $this->clearTaggedCache(['orders']);

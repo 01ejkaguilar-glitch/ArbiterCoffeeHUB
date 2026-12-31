@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Order;
 use App\Notifications\OrderStatusNotification;
+use App\Services\OrderAlertService;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -13,14 +14,16 @@ class ProcessOrderNotification extends BaseJob
 {
     public $order;
     public $notificationType;
+    public bool $notifyStaff;
 
     /**
      * Create a new job instance.
      */
-    public function __construct(Order $order, $notificationType = 'created')
+    public function __construct(Order $order, $notificationType = 'created', bool $notifyStaff = true)
     {
         $this->order = $order;
         $this->notificationType = $notificationType;
+        $this->notifyStaff = $notifyStaff;
     }
 
     /**
@@ -47,6 +50,19 @@ class ProcessOrderNotification extends BaseJob
             default     => 'status_update',
         };
         $order->user->notify(new OrderStatusNotification($order, $notifType));
+
+        // Notify matching baristas, kitchen staff, and admins when dispatched directly
+        // (OrderController::store passes notifyStaff=false since it alerts synchronously post-commit).
+        if ($this->notificationType === 'created' && $this->notifyStaff) {
+            try {
+                app(OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'online', $order->user_id);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to dispatch staff new-order alert', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     /**
