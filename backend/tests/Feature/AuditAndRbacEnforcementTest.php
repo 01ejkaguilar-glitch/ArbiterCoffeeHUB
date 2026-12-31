@@ -230,7 +230,7 @@ class AuditAndRbacEnforcementTest extends TestCase
 
         $usePosMeta = collect($rbacRes->json('data.permissions'))->firstWhere('name', 'use pos');
         $this->assertNotNull($usePosMeta);
-        $this->assertSame('POS — Register & Loyalty Scanner', $usePosMeta['label']);
+        $this->assertSame('POS — Register & QR Scanner', $usePosMeta['label']);
         $this->assertSame('Staff Operations', $usePosMeta['group']);
 
         // Barista initially has 'use pos'
