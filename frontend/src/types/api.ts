@@ -90,7 +90,9 @@ export interface Announcement {
   images?: string[] | null;
   layout?: AnnouncementLayout | null;
   is_published?: boolean;
+  is_pinned?: boolean;
   published_at?: string | null;
+  expires_at?: string | null;
   created_at?: string;
 }
 

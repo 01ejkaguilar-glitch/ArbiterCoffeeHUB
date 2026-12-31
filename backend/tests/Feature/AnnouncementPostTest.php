@@ -94,4 +94,123 @@ class AnnouncementPostTest extends TestCase
             ->assertJsonPath('data.data.0.layout', 'columns')
             ->assertJsonPath('data.data.0.images', $updatedImages);
     }
+
+    public function test_pinned_announcements_sort_first_and_expired_posts_hide_from_public_feed(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $pinnedRes = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/announcements', [
+            'title' => 'Pinned Holiday Hours',
+            'content' => 'We are open special hours this week.',
+            'category' => 'update',
+            'is_published' => true,
+            'is_pinned' => true,
+            'published_at' => now()->subDays(5)->toIso8601String(),
+        ]);
+        $pinnedRes->assertStatus(201)->assertJsonPath('data.is_pinned', true);
+        $pinnedId = $pinnedRes->json('data.id');
+
+        $newerRes = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/announcements', [
+            'title' => 'Fresh Micro-Lot Release',
+            'content' => 'New beans are on bar today.',
+            'category' => 'news',
+            'is_published' => true,
+            'published_at' => now()->subHour()->toIso8601String(),
+        ]);
+        $newerRes->assertStatus(201);
+        $newerId = $newerRes->json('data.id');
+
+        $futureRes = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/announcements', [
+            'title' => 'Weekend Promo',
+            'content' => 'Valid through tomorrow.',
+            'category' => 'promo',
+            'is_published' => true,
+            'published_at' => now()->subHours(2)->toIso8601String(),
+            'expires_at' => now()->addDay()->toIso8601String(),
+        ]);
+        $futureRes->assertStatus(201);
+        $futureId = $futureRes->json('data.id');
+
+        $expiredRes = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/announcements', [
+            'title' => 'Old Flash Notice',
+            'content' => 'Already expired.',
+            'category' => 'promo',
+            'is_published' => true,
+            'published_at' => now()->subDays(2)->toIso8601String(),
+            'expires_at' => now()->subHour()->toIso8601String(),
+        ]);
+        $expiredRes->assertStatus(201);
+        $expiredId = $expiredRes->json('data.id');
+
+        // Public feed puts pinned first, includes newer + future, excludes expired
+        $publicIds = collect($this->getJson('/api/v1/announcements')->assertOk()->json('data.data'))
+            ->pluck('id')
+            ->all();
+
+        $this->assertSame([$pinnedId, $newerId, $futureId], $publicIds);
+        $this->assertNotContains($expiredId, $publicIds);
+
+        // Public show endpoint hides expired announcement
+        $this->getJson("/api/v1/announcements/{$expiredId}")->assertStatus(404);
+
+        // Admin index includes expired, and ?status=expired returns only expired
+        $adminAllIds = collect($this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/announcements')->assertOk()->json('data.data'))
+            ->pluck('id')
+            ->all();
+        $this->assertContains($expiredId, $adminAllIds);
+
+        $adminExpiredIds = collect($this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/announcements?status=expired')->assertOk()->json('data.data'))
+            ->pluck('id')
+            ->all();
+        $this->assertSame([$expiredId], $adminExpiredIds);
+
+        // Clearing expires_at restores it to public feed
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/announcements/{$expiredId}", ['expires_at' => null])
+            ->assertOk()
+            ->assertJsonPath('data.expires_at', null);
+
+        $restoredIds = collect($this->getJson('/api/v1/announcements')->assertOk()->json('data.data'))
+            ->pluck('id')
+            ->all();
+        $this->assertContains($expiredId, $restoredIds);
+    }
+
+    public function test_deleting_announcement_removes_uploaded_media_files(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $photo0 = UploadedFile::fake()->createWithContent('del1.png', base64_decode(self::PNG_1X1_BASE64));
+        $photo1 = UploadedFile::fake()->createWithContent('del2.png', base64_decode(self::PNG_1X1_BASE64));
+
+        $createRes = $this->actingAs($admin, 'sanctum')->post('/api/v1/announcements', [
+            'title' => 'Temporary Gallery',
+            'content' => 'Will be deleted with files.',
+            'category' => 'update',
+            'is_published' => '1',
+            'new_images' => [$photo0, $photo1],
+            'photo_manifest' => json_encode(['new:0', 'new:1']),
+        ], ['Accept' => 'application/json']);
+
+        $createRes->assertStatus(201);
+        $id = $createRes->json('data.id');
+        $images = $createRes->json('data.images');
+        $this->assertCount(2, $images);
+
+        foreach ($images as $url) {
+            Storage::disk('public')->assertExists(ltrim(substr($url, strlen('/storage/')), '/'));
+        }
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/announcements/{$id}")
+            ->assertOk();
+
+        foreach ($images as $url) {
+            Storage::disk('public')->assertMissing(ltrim(substr($url, strlen('/storage/')), '/'));
+        }
+    }
 }

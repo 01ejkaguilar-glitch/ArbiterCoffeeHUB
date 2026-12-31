@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Megaphone, Search, Share2, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Check, ChevronLeft, ChevronRight, Megaphone, Pin, Search, Share2, Sparkles, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
@@ -7,7 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAnnouncements } from '@/lib/queries';
-import { assetUrl } from '@/lib/api';
+import { ANNOUNCEMENT_CATEGORY_META, announcementPermalink } from '@/lib/announcements';
+import { assetUrl, getData } from '@/lib/api';
 import { cn, excerpt, formatDate } from '@/lib/utils';
 import type { Announcement } from '@/types/api';
 
@@ -19,13 +21,68 @@ const CATEGORIES: Array<{ value: 'all' | Announcement['category']; label: string
   { value: 'update', label: 'Updates' },
 ];
 
+function resolveImages(item: Announcement): string[] {
+  return getAnnouncementImages(item)
+    .map((u) => assetUrl(u))
+    .filter((u): u is string => Boolean(u));
+}
+
+function CategoryPill({ category }: { category: Announcement['category'] }) {
+  const meta = ANNOUNCEMENT_CATEGORY_META[category] ?? ANNOUNCEMENT_CATEGORY_META.update;
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset sm:text-[11px]',
+        meta.badgeClass,
+      )}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
 export default function NewsPage() {
   const { data: items = [], isLoading } = useAnnouncements(24);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [category, setCategory] = useState<'all' | Announcement['category']>('all');
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<Announcement | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [shared, setShared] = useState(false);
+
+  const postParam = searchParams.get('post');
+
+  useEffect(() => {
+    if (!postParam) return;
+    const id = Number(postParam);
+    if (!Number.isInteger(id) || id <= 0) return;
+    if (active?.id === id) return;
+
+    const match = items.find((a) => a.id === id);
+    if (match) {
+      setLightboxIndex(null);
+      setActive(match);
+      return;
+    }
+
+    if (isLoading) return;
+
+    let cancelled = false;
+    void getData<Announcement>(`/announcements/${id}`)
+      .then((fetched) => {
+        if (!cancelled && fetched && fetched.id) {
+          setLightboxIndex(null);
+          setActive(fetched);
+        }
+      })
+      .catch(() => {
+        /* ignore 404 or expired deep link */
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [postParam, items, isLoading, active?.id]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: items.length };
@@ -44,13 +101,12 @@ export default function NewsPage() {
     });
   }, [items, category, search]);
 
+  const showLead = category === 'all' && !search.trim() && filtered.length > 0;
+  const lead = showLead ? filtered[0] : null;
+  const gridItems = showLead ? filtered.slice(1) : filtered;
+
   const activeImages = useMemo(
-    () =>
-      active
-        ? getAnnouncementImages(active)
-            .map((u) => assetUrl(u))
-            .filter((u): u is string => Boolean(u))
-        : [],
+    () => (active ? resolveImages(active) : []),
     [active],
   );
 
@@ -61,7 +117,11 @@ export default function NewsPage() {
         if (lightboxIndex !== null) {
           setLightboxIndex(null);
         } else {
+          setLightboxIndex(null);
           setActive(null);
+          const next = new URLSearchParams(searchParams);
+          next.delete('post');
+          setSearchParams(next, { replace: true });
         }
       } else if (lightboxIndex !== null && activeImages.length > 1) {
         if (e.key === 'ArrowRight') {
@@ -79,20 +139,28 @@ export default function NewsPage() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [active, lightboxIndex, activeImages.length]);
+  }, [active, lightboxIndex, activeImages.length, searchParams, setSearchParams]);
 
   const openArticle = (item: Announcement) => {
     setLightboxIndex(null);
     setActive(item);
+    const next = new URLSearchParams(searchParams);
+    next.set('post', String(item.id));
+    setSearchParams(next, { replace: true });
   };
 
   const closeArticle = () => {
     setLightboxIndex(null);
     setActive(null);
+    if (searchParams.has('post')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('post');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleShare = async (item: Announcement) => {
-    const url = window.location.href;
+    const url = `${window.location.origin}${announcementPermalink(item.id)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: item.title, text: excerpt(item.content, 120), url });
@@ -151,7 +219,7 @@ export default function NewsPage() {
             fadeFrom="white"
             role="tablist"
             aria-label="Filter updates"
-            className="mb-3 sm:mb-7"
+            className="mb-4 sm:mb-7"
             contentClassName="gap-1.5 pb-1 sm:gap-2 sm:pb-2"
           >
             {CATEGORIES.map((c) => {
@@ -186,136 +254,160 @@ export default function NewsPage() {
           </ScrollStrip>
 
           {isLoading ? (
-            <div className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-32 rounded-2xl sm:h-72 sm:rounded-3xl" />
-              ))}
+            <div className="space-y-6">
+              <Skeleton className="h-64 rounded-3xl" />
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-72 rounded-3xl" />
+                ))}
+              </div>
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-              {filtered.map((item) => {
-                const imgs = getAnnouncementImages(item)
-                  .map((u) => assetUrl(u))
-                  .filter((u): u is string => Boolean(u));
-
-                // Case 1: No uploaded photos — compact editorial card (no empty placeholder box)
-                if (imgs.length === 0) {
-                  return (
-                    <article
-                      key={item.id}
-                      onClick={() => openArticle(item)}
-                      className="group flex cursor-pointer flex-col rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl sm:p-5"
-                    >
-                      <div className="flex items-center gap-2 text-[11px] sm:text-xs">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-leaf-50 text-brand-green-dark">
-                          <Megaphone className="size-3" aria-hidden />
-                        </span>
-                        <Badge className="px-2 py-0.5 text-[10px] capitalize sm:px-2.5 sm:text-[11px]">
-                          {item.category}
-                        </Badge>
-                        <span className="text-ink-500">
-                          {formatDate(item.published_at ?? item.created_at)}
-                        </span>
-                      </div>
-                      <h2 className="mt-2 line-clamp-2 font-display text-base font-bold leading-snug text-brand-black group-hover:text-brand-green-dark sm:text-lg">
-                        {item.title}
-                      </h2>
-                      <p className="mt-1.5 line-clamp-2 flex-1 text-xs text-ink-500 sm:text-sm">
-                        {excerpt(item.content, 140)}
-                      </p>
-                      <span className="mt-2.5 inline-flex items-center text-xs font-semibold text-brand-green-dark sm:mt-3 sm:text-sm">
-                        Read full story →
-                      </span>
-                    </article>
-                  );
-                }
-
-                // Case 2: Single photo — horizontal compact row on mobile, stacked card on sm+
-                if (imgs.length === 1) {
-                  return (
-                    <article
-                      key={item.id}
-                      onClick={() => openArticle(item)}
-                      className="group flex cursor-pointer flex-row items-start gap-3 overflow-hidden rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:flex-col sm:gap-0 sm:rounded-3xl sm:p-0"
-                    >
-                      <div className="hidden w-full overflow-hidden sm:block">
-                        <img
-                          src={imgs[0]}
-                          alt={item.title}
-                          loading="lazy"
-                          decoding="async"
-                          className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      </div>
-
-                      <div className="flex min-w-0 flex-1 flex-col sm:w-full sm:p-5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
-                          <Badge className="px-2 py-0.5 text-[10px] capitalize sm:px-2.5 sm:text-[11px]">
-                            {item.category}
-                          </Badge>
-                          <span className="text-ink-500">
-                            {formatDate(item.published_at ?? item.created_at)}
-                          </span>
-                        </div>
-                        <h2 className="mt-1.5 line-clamp-2 font-display text-sm font-bold leading-snug text-brand-black group-hover:text-brand-green-dark sm:mt-2 sm:text-lg">
-                          {item.title}
-                        </h2>
-                        <p className="mt-1 line-clamp-2 flex-1 text-xs text-ink-500 sm:mt-1.5 sm:text-sm">
-                          {excerpt(item.content, 140)}
-                        </p>
-                        <span className="mt-2 inline-flex items-center text-xs font-semibold text-brand-green-dark sm:mt-3 sm:text-sm">
-                          <span className="sm:hidden">Read →</span>
-                          <span className="hidden sm:inline">Read full story →</span>
-                        </span>
-                      </div>
-
-                      <img
-                        src={imgs[0]}
-                        alt={item.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="size-22 shrink-0 rounded-xl object-cover sm:hidden"
-                      />
-                    </article>
-                  );
-                }
-
-                // Case 3: Multiple photos — Facebook-style collage layout
+            <>
+              {/* Featured / Pinned Lead Story */}
+              {lead && (() => {
+                const leadImgs = resolveImages(lead);
+                const leadMeta = ANNOUNCEMENT_CATEGORY_META[lead.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
                 return (
                   <article
-                    key={item.id}
-                    onClick={() => openArticle(item)}
-                    className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
+                    onClick={() => openArticle(lead)}
+                    className={cn(
+                      'group mb-6 cursor-pointer overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:mb-8 sm:rounded-3xl',
+                      leadImgs.length > 0 && 'lg:grid lg:grid-cols-12',
+                    )}
                   >
-                    <AnnouncementMedia
-                      images={imgs}
-                      layout={item.layout ?? 'classic'}
-                      alt={item.title}
-                      compact
-                    />
-                    <div className="flex flex-1 flex-col p-3 sm:p-5">
-                      <div className="flex items-center gap-2 text-[11px] sm:text-xs">
-                        <Badge className="px-2 py-0.5 text-[10px] capitalize sm:px-2.5 sm:text-[11px]">
-                          {item.category}
-                        </Badge>
+                    {leadImgs.length > 0 ? (
+                      <div className="lg:col-span-7">
+                        <AnnouncementMedia
+                          images={leadImgs}
+                          layout={lead.layout ?? 'classic'}
+                          alt={lead.title}
+                          compact
+                          compactAspectClass="aspect-16/10 lg:aspect-auto lg:h-full lg:min-h-72"
+                        />
+                      </div>
+                    ) : (
+                      <div className={cn('h-1.5 w-full', leadMeta.accentBarClass)} aria-hidden />
+                    )}
+
+                    <div
+                      className={cn(
+                        'flex flex-col justify-center p-5 sm:p-7 lg:p-8',
+                        leadImgs.length > 0 && 'lg:col-span-5',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
+                        {lead.is_pinned ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 sm:text-[11px]">
+                            <Pin className="size-3 fill-amber-600 text-amber-700" aria-hidden />
+                            Pinned
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-brand-black px-2.5 py-0.5 text-[10px] font-semibold text-white sm:text-[11px]">
+                            Latest
+                          </span>
+                        )}
+                        <CategoryPill category={lead.category} />
+                        {lead.audience === 'vip_only' && (
+                          <Badge tone="dark" className="gap-1 border-[#d9b15e]/40 text-[#f3d88e]">
+                            <Sparkles className="size-3" aria-hidden />
+                            VIP Exclusive
+                          </Badge>
+                        )}
                         <span className="text-ink-500">
-                          {formatDate(item.published_at ?? item.created_at)}
+                          {formatDate(lead.published_at ?? lead.created_at)}
                         </span>
                       </div>
-                      <h2 className="mt-2 line-clamp-2 font-display text-base font-bold leading-snug text-brand-black group-hover:text-brand-green-dark sm:text-lg">
-                        {item.title}
+
+                      <h2 className="mt-3 font-display text-xl font-bold leading-snug text-brand-black group-hover:text-brand-green-dark sm:text-2xl lg:text-3xl">
+                        {lead.title}
                       </h2>
-                      <p className="mt-1.5 line-clamp-2 flex-1 text-xs text-ink-500 sm:text-sm">
-                        {excerpt(item.content, 140)}
+                      <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-ink-600 sm:line-clamp-4 sm:text-base">
+                        {excerpt(lead.content, 240)}
                       </p>
-                      <span className="mt-2.5 inline-flex items-center text-xs font-semibold text-brand-green-dark sm:mt-3 sm:text-sm">
+                      <span className="mt-4 inline-flex items-center text-sm font-semibold text-brand-green-dark">
                         Read full story →
                       </span>
                     </div>
                   </article>
                 );
-              })}
-            </div>
+              })()}
+
+              {/* Uniform Card Grid */}
+              {gridItems.length > 0 && (
+                <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+                  {gridItems.map((item) => {
+                    const imgs = resolveImages(item);
+                    const meta = ANNOUNCEMENT_CATEGORY_META[item.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
+
+                    return (
+                      <article
+                        key={item.id}
+                        onClick={() => openArticle(item)}
+                        className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
+                      >
+                        {imgs.length > 0 ? (
+                          <AnnouncementMedia
+                            images={imgs}
+                            layout={item.layout ?? 'classic'}
+                            alt={item.title}
+                            compact
+                          />
+                        ) : (
+                          <div className={cn('h-1.5 w-full shrink-0', meta.accentBarClass)} aria-hidden />
+                        )}
+
+                        <div className="flex flex-1 flex-col p-4 sm:p-5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
+                            {imgs.length === 0 && (
+                              <span
+                                className={cn(
+                                  'flex size-6 shrink-0 items-center justify-center rounded-full',
+                                  meta.iconBgClass,
+                                )}
+                              >
+                                <Megaphone className="size-3" aria-hidden />
+                              </span>
+                            )}
+                            {item.is_pinned && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                <Pin className="size-2.5 fill-amber-600 text-amber-700" aria-hidden />
+                                Pinned
+                              </span>
+                            )}
+                            <CategoryPill category={item.category} />
+                            {item.audience === 'vip_only' && (
+                              <Badge tone="dark" className="gap-1 border-[#d9b15e]/40 text-[#f3d88e]">
+                                <Sparkles className="size-2.5" aria-hidden />
+                                VIP
+                              </Badge>
+                            )}
+                            <span className="text-ink-500">
+                              {formatDate(item.published_at ?? item.created_at)}
+                            </span>
+                          </div>
+
+                          <h2 className="mt-2.5 line-clamp-2 font-display text-base font-bold leading-snug text-brand-black group-hover:text-brand-green-dark sm:text-lg">
+                            {item.title}
+                          </h2>
+                          <p
+                            className={cn(
+                              'mt-1.5 flex-1 text-xs leading-relaxed text-ink-500 sm:text-sm',
+                              imgs.length > 0 ? 'line-clamp-2' : 'line-clamp-4',
+                            )}
+                          >
+                            {excerpt(item.content, imgs.length > 0 ? 140 : 220)}
+                          </p>
+                          <span className="mt-3 inline-flex items-center text-xs font-semibold text-brand-green-dark sm:text-sm">
+                            Read full story →
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState
               icon={<Megaphone className="size-6" />}
@@ -373,8 +465,20 @@ export default function NewsPage() {
 
             <div className={cn('p-4 pb-safe sm:p-8', activeImages.length === 0 && 'pt-5 sm:pt-7')}>
               <div className={cn('flex flex-wrap items-center justify-between gap-2.5', activeImages.length === 0 && 'pr-10')}>
-                <div className="flex items-center gap-2 text-xs">
-                  <Badge className="capitalize">{active.category}</Badge>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {active.is_pinned && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                      <Pin className="size-3 fill-amber-600 text-amber-700" aria-hidden />
+                      Pinned
+                    </span>
+                  )}
+                  <CategoryPill category={active.category} />
+                  {active.audience === 'vip_only' && (
+                    <Badge tone="dark" className="gap-1 border-[#d9b15e]/40 text-[#f3d88e]">
+                      <Sparkles className="size-3" aria-hidden />
+                      VIP Exclusive
+                    </Badge>
+                  )}
                   <span className="text-ink-500">
                     {formatDate(active.published_at ?? active.created_at)}
                   </span>
@@ -408,7 +512,7 @@ export default function NewsPage() {
           role="dialog"
           aria-modal="true"
           aria-label={`Photo ${lightboxIndex + 1} of ${activeImages.length}`}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-black/95 p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-brand-black/95 p-4"
           onClick={() => setLightboxIndex(null)}
         >
           <button

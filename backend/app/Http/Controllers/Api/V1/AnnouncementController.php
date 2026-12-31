@@ -23,9 +23,9 @@ class AnnouncementController extends BaseController
      */
     public function index(Request $request)
     {
-        $query = Announcement::published()
+        $query = Announcement::active()
             ->where('audience', 'public')
-            ->orderBy('published_at', 'desc');
+            ->orderedForFeed();
 
         // Filter by category
         $category = $request->input('category');
@@ -43,7 +43,7 @@ class AnnouncementController extends BaseController
         }
 
         // Pagination
-        $perPage = $request->input('per_page', 10);
+        $perPage = max(1, min((int) $request->input('per_page', 10), 100));
         $announcements = $query->paginate($perPage);
 
         return $this->sendResponse($announcements, 'Announcements retrieved successfully');
@@ -54,10 +54,36 @@ class AnnouncementController extends BaseController
      */
     public function adminIndex(Request $request)
     {
-        $query = Announcement::orderBy('created_at', 'desc');
+        $query = Announcement::orderByDesc('is_pinned')
+            ->orderByDesc('created_at');
 
         if ($request->filled('category')) {
             $query->where('category', $request->input('category'));
+        }
+
+        if ($request->filled('audience')) {
+            $audience = $request->input('audience');
+            if (in_array($audience, ['public', 'vip_only'], true)) {
+                $query->where('audience', $audience);
+            }
+        }
+
+        if ($request->filled('status')) {
+            $status = $request->input('status');
+            if ($status === 'published') {
+                $query->where('is_published', true)
+                    ->where(function ($q): void {
+                        $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                    });
+            } elseif ($status === 'draft') {
+                $query->where('is_published', false);
+            } elseif ($status === 'expired') {
+                $query->where('is_published', true)
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '<=', now());
+            } elseif ($status === 'pinned') {
+                $query->where('is_pinned', true);
+            }
         }
 
         if ($request->filled('search')) {
@@ -79,7 +105,7 @@ class AnnouncementController extends BaseController
      */
     public function show(int|string $id)
     {
-        $announcement = Announcement::published()
+        $announcement = Announcement::active()
             ->where('audience', 'public')
             ->find($id);
 
@@ -103,7 +129,9 @@ class AnnouncementController extends BaseController
             'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
+            'is_pinned' => 'boolean',
             'published_at' => 'nullable|date',
+            'expires_at' => 'nullable|date',
             'new_images' => 'nullable|array|max:' . self::MAX_PHOTOS,
             'new_images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:4096',
             'photo_manifest' => 'nullable',
@@ -114,14 +142,22 @@ class AnnouncementController extends BaseController
         }
 
         $validated = $validator->validated();
+        $isPublished = array_key_exists('is_published', $validated) ? (bool) $validated['is_published'] : false;
+        $publishedAt = $validated['published_at'] ?? null;
+        if ($isPublished && $publishedAt === null) {
+            $publishedAt = now();
+        }
+
         $data = [
             'title' => $validated['title'],
             'content' => $validated['content'],
             'category' => $validated['category'],
             'audience' => !empty($validated['audience']) ? $validated['audience'] : 'public',
             'layout' => !empty($validated['layout']) ? $validated['layout'] : 'classic',
-            'is_published' => array_key_exists('is_published', $validated) ? (bool) $validated['is_published'] : false,
-            'published_at' => $validated['published_at'] ?? null,
+            'is_published' => $isPublished,
+            'is_pinned' => array_key_exists('is_pinned', $validated) ? (bool) $validated['is_pinned'] : false,
+            'published_at' => $publishedAt,
+            'expires_at' => $validated['expires_at'] ?? null,
             'created_by' => $request->user()->id ?? null,
         ];
 
@@ -138,9 +174,10 @@ class AnnouncementController extends BaseController
         $announcement = Announcement::create($data);
         CacheResponse::invalidate();
 
-        if ($announcement->is_published && $announcement->audience === 'vip_only') {
+        $isNotExpired = !$announcement->expires_at || $announcement->expires_at->isFuture();
+        if ($announcement->is_published && $isNotExpired && $announcement->audience === 'vip_only') {
             $this->notifyActiveVipMembers($announcement);
-        } elseif ($announcement->is_published && $announcement->audience === 'public') {
+        } elseif ($announcement->is_published && $isNotExpired && $announcement->audience === 'public') {
             $this->notifyPublicAnnouncement($announcement);
         }
 
@@ -166,7 +203,9 @@ class AnnouncementController extends BaseController
             'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
+            'is_pinned' => 'boolean',
             'published_at' => 'nullable|date',
+            'expires_at' => 'nullable|date',
             'new_images' => 'nullable|array|max:' . self::MAX_PHOTOS,
             'new_images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:4096',
             'photo_manifest' => 'nullable',
@@ -178,7 +217,7 @@ class AnnouncementController extends BaseController
 
         $validated = $validator->validated();
         $data = [];
-        foreach (['title', 'content', 'category', 'audience', 'featured_image', 'published_at'] as $field) {
+        foreach (['title', 'content', 'category', 'audience', 'featured_image', 'published_at', 'expires_at'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $data[$field] = $validated[$field];
             }
@@ -188,6 +227,12 @@ class AnnouncementController extends BaseController
         }
         if (array_key_exists('is_published', $validated)) {
             $data['is_published'] = (bool) $validated['is_published'];
+        }
+        if (array_key_exists('is_pinned', $validated)) {
+            $data['is_pinned'] = (bool) $validated['is_pinned'];
+        }
+        if (($data['is_published'] ?? false) === true && empty($data['published_at']) && !$announcement->published_at) {
+            $data['published_at'] = now();
         }
 
         $media = $this->resolveAnnouncementMedia($request, $announcement);
@@ -201,9 +246,10 @@ class AnnouncementController extends BaseController
         $announcement->update($data);
         CacheResponse::invalidate();
 
-        if (!$wasVipPublished && $announcement->is_published && $announcement->audience === 'vip_only') {
+        $isNotExpired = !$announcement->expires_at || $announcement->expires_at->isFuture();
+        if (!$wasVipPublished && $announcement->is_published && $isNotExpired && $announcement->audience === 'vip_only') {
             $this->notifyActiveVipMembers($announcement);
-        } elseif (!$wasPublicPublished && $announcement->is_published && $announcement->audience === 'public') {
+        } elseif (!$wasPublicPublished && $announcement->is_published && $isNotExpired && $announcement->audience === 'public') {
             $this->notifyPublicAnnouncement($announcement);
         }
 
@@ -255,7 +301,7 @@ class AnnouncementController extends BaseController
                 title: "New {$categoryLabel} · {$announcement->title}",
                 message: 'Check out the latest update from Arbiter Coffee Shop.',
                 type: 'announcement',
-                actionUrl: '/news',
+                actionUrl: '/news?post=' . $announcement->id,
                 actionLabel: 'Read Update',
                 tag: 'announcement-' . $announcement->id,
                 data: ['announcement_id' => $announcement->id, 'category' => $announcement->category],
@@ -397,6 +443,29 @@ class AnnouncementController extends BaseController
             return $this->sendNotFound('Announcement not found');
         }
 
+        $mediaUrls = [];
+        if (is_array($announcement->images)) {
+            foreach ($announcement->images as $url) {
+                if (is_string($url) && $url !== '') {
+                    $mediaUrls[] = $url;
+                }
+            }
+        }
+        if (is_string($announcement->featured_image) && $announcement->featured_image !== '') {
+            $mediaUrls[] = $announcement->featured_image;
+        }
+        foreach (array_unique($mediaUrls) as $url) {
+            if (str_starts_with($url, '/storage/announcements/')) {
+                $diskPath = ltrim(substr($url, strlen('/storage/')), '/');
+                if ($diskPath !== '') {
+                    Storage::disk('public')->delete($diskPath);
+                }
+            }
+        }
+
+        $announcement->images = null;
+        $announcement->featured_image = null;
+        $announcement->save();
         $announcement->delete();
         CacheResponse::invalidate();
 

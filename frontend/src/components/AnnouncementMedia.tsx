@@ -83,6 +83,7 @@ export function AnnouncementMedia({
   layout = 'classic',
   alt,
   compact = false,
+  compactAspectClass = 'aspect-16/10',
   onImageClick,
   className,
 }: {
@@ -90,6 +91,7 @@ export function AnnouncementMedia({
   layout?: AnnouncementLayout | null;
   alt: string;
   compact?: boolean;
+  compactAspectClass?: string;
   onImageClick?: (index: number) => void;
   className?: string;
 }) {
@@ -97,8 +99,183 @@ export function AnnouncementMedia({
   if (valid.length === 0) return null;
 
   const activeLayout: AnnouncementLayout = layout ?? 'classic';
+  const count = valid.length;
 
-  if (valid.length === 1) {
+  // Compact mode: lock EVERY layout inside a uniform outer aspect frame for clean grids.
+  if (compact) {
+    if (count === 1) {
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-ink-100', compactAspectClass, className)}>
+          <div className="absolute inset-0">
+            <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    }
+
+    if (activeLayout === 'columns') {
+      const visible = valid.slice(0, 3);
+      const overflow = count - visible.length;
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+          <div className={cn('absolute inset-0 grid gap-0.5', visible.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+            {visible.map((src, i) => (
+              <div key={`${src}-${i}`} className="h-full min-h-0">
+                <MediaTile
+                  src={src}
+                  alt={alt}
+                  index={i}
+                  overflowCount={i === visible.length - 1 ? overflow : 0}
+                  onImageClick={onImageClick}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (activeLayout === 'banner') {
+      if (count === 2) {
+        return (
+          <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+            <div className="absolute inset-0 grid grid-rows-2 gap-0.5">
+              {valid.map((src, i) => (
+                <div key={`${src}-${i}`} className="h-full min-h-0">
+                  <MediaTile src={src} alt={alt} index={i} onImageClick={onImageClick} />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      const bottom = valid.slice(1, 4);
+      const overflow = count - (1 + bottom.length);
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+          <div className="absolute inset-0 grid grid-rows-[55%_1fr] gap-0.5">
+            <div className="h-full min-h-0">
+              <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
+            </div>
+            <div className={cn('grid h-full min-h-0 gap-0.5', bottom.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+              {bottom.map((src, idx) => (
+                <div key={`${src}-${idx + 1}`} className="h-full min-h-0">
+                  <MediaTile
+                    src={src}
+                    alt={alt}
+                    index={idx + 1}
+                    overflowCount={idx === bottom.length - 1 ? overflow : 0}
+                    onImageClick={onImageClick}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (activeLayout === 'frame') {
+      const side = valid.slice(1, 4);
+      const overflow = count - (1 + side.length);
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+          <div className="absolute inset-0 grid grid-cols-3 gap-0.5">
+            <div className="col-span-2 h-full min-h-0">
+              <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
+            </div>
+            <div
+              className={cn(
+                'grid h-full min-h-0 gap-0.5',
+                side.length === 1 && 'grid-rows-1',
+                side.length === 2 && 'grid-rows-2',
+                side.length >= 3 && 'grid-rows-3',
+              )}
+            >
+              {side.map((src, idx) => (
+                <div key={`${src}-${idx + 1}`} className="h-full min-h-0">
+                  <MediaTile
+                    src={src}
+                    alt={alt}
+                    index={idx + 1}
+                    overflowCount={idx === side.length - 1 ? overflow : 0}
+                    onImageClick={onImageClick}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (activeLayout === 'grid') {
+      const visible = valid.slice(0, 4);
+      const overflow = count - visible.length;
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+          <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5">
+            {visible.map((src, i) => (
+              <div
+                key={`${src}-${i}`}
+                className={cn('h-full min-h-0', visible.length === 3 && i === 0 && 'col-span-2')}
+              >
+                <MediaTile
+                  src={src}
+                  alt={alt}
+                  index={i}
+                  overflowCount={i === visible.length - 1 ? overflow : 0}
+                  onImageClick={onImageClick}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // classic (default compact)
+    if (count === 2) {
+      return (
+        <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+          <div className="absolute inset-0 grid grid-cols-2 gap-0.5">
+            {valid.map((src, i) => (
+              <div key={`${src}-${i}`} className="h-full min-h-0">
+                <MediaTile src={src} alt={alt} index={i} onImageClick={onImageClick} />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const bottom = valid.slice(1, 4);
+    const overflow = count - (1 + bottom.length);
+    return (
+      <div className={cn('relative w-full overflow-hidden bg-white', compactAspectClass, className)}>
+        <div className="absolute inset-0 grid grid-rows-[58%_1fr] gap-0.5">
+          <div className="h-full min-h-0">
+            <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
+          </div>
+          <div className={cn('grid h-full min-h-0 gap-0.5', bottom.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+            {bottom.map((src, idx) => (
+              <div key={`${src}-${idx + 1}`} className="h-full min-h-0">
+                <MediaTile
+                  src={src}
+                  alt={alt}
+                  index={idx + 1}
+                  overflowCount={idx === bottom.length - 1 ? overflow : 0}
+                  onImageClick={onImageClick}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (count === 1) {
     return (
       <div className={cn('overflow-hidden bg-ink-100', className)}>
         <MediaTile
@@ -106,13 +283,11 @@ export function AnnouncementMedia({
           alt={alt}
           index={0}
           onImageClick={onImageClick}
-          className={compact ? 'aspect-16/10' : 'aspect-16/10 max-h-105 sm:aspect-video'}
+          className="aspect-16/10 max-h-105 sm:aspect-video"
         />
       </div>
     );
   }
-
-  const count = valid.length;
 
   // Columns: tall side-by-side panels (2 or 3 visible)
   if (activeLayout === 'columns') {

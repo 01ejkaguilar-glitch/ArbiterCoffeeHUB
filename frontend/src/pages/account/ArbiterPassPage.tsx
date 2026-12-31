@@ -6,17 +6,20 @@ import {
   Crown,
   Lock,
   Percent,
+  Pin,
   Sparkles,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ArbiterPassCard } from '@/components/arbiter-pass/ArbiterPassCard';
+import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useApplyArbiterPass, useMyArbiterPass } from '@/lib/customerQueries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
-import { errorMessage } from '@/lib/api';
-import { formatDate, formatPrice } from '@/lib/utils';
+import { ANNOUNCEMENT_CATEGORY_META } from '@/lib/announcements';
+import { assetUrl, errorMessage } from '@/lib/api';
+import { cn, formatDate, formatPrice } from '@/lib/utils';
 
 export default function ArbiterPassPage() {
   const { data, isLoading } = useMyArbiterPass();
@@ -251,19 +254,57 @@ export default function ArbiterPassPage() {
               Priority coffee releases, tasting session invites, and members-only promos will appear here.
             </p>
           ) : (
-            <div className="mt-4 space-y-3">
-              {vipNews.map((item) => (
-                <article key={item.id} className="rounded-2xl border border-[#d9b15e]/30 bg-[#fdf9ef] p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="dark" className="capitalize">VIP · {item.category}</Badge>
-                    {item.published_at && (
-                      <span className="text-[11px] text-ink-500">{formatDate(item.published_at)}</span>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {vipNews.map((item) => {
+                const imgs = getAnnouncementImages(item)
+                  .map((u) => assetUrl(u))
+                  .filter((u): u is string => Boolean(u));
+                const meta = ANNOUNCEMENT_CATEGORY_META[item.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
+                return (
+                  <article
+                    key={item.id}
+                    className="overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-[#fdf9ef]"
+                  >
+                    {imgs.length > 0 && (
+                      <AnnouncementMedia
+                        images={imgs}
+                        layout={item.layout ?? 'classic'}
+                        alt={item.title}
+                        compact
+                      />
                     )}
-                  </div>
-                  <h4 className="mt-2 font-display text-base font-bold text-brand-black">{item.title}</h4>
-                  <p className="mt-1 whitespace-pre-line text-xs text-ink-700 sm:text-sm">{item.content}</p>
-                </article>
-              ))}
+                    <div className="p-4">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.is_pinned && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            <Pin className="size-2.5 fill-amber-600 text-amber-700" aria-hidden />
+                            Pinned
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset',
+                            meta.badgeClass,
+                          )}
+                        >
+                          {meta.label}
+                        </span>
+                        <Badge tone="dark" className="gap-1 border-[#d9b15e]/40 text-[#f3d88e]">
+                          <Sparkles className="size-2.5" aria-hidden />
+                          VIP Exclusive
+                        </Badge>
+                        {item.published_at && (
+                          <span className="text-[11px] text-ink-500">{formatDate(item.published_at)}</span>
+                        )}
+                      </div>
+                      <h4 className="mt-2 font-display text-base font-bold text-brand-black">{item.title}</h4>
+                      <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-ink-700 sm:text-sm">
+                        {item.content}
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

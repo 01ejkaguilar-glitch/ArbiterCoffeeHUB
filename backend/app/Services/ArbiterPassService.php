@@ -460,12 +460,11 @@ class ArbiterPassService
 
         $vipAnnouncements = [];
         if ($isActive) {
-            $vipAnnouncements = Announcement::published()
+            $vipAnnouncements = Announcement::active()
                 ->where('audience', 'vip_only')
-                ->orderByDesc('published_at')
-                ->orderByDesc('created_at')
+                ->orderedForFeed()
                 ->limit(12)
-                ->get(['id', 'title', 'content', 'category', 'audience', 'featured_image', 'images', 'layout', 'published_at', 'created_at'])
+                ->get(['id', 'title', 'content', 'category', 'audience', 'featured_image', 'images', 'layout', 'is_pinned', 'expires_at', 'published_at', 'created_at'])
                 ->toArray();
         }
 

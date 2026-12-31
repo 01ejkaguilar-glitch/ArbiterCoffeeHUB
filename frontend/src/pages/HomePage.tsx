@@ -12,6 +12,7 @@ import {
   GraduationCap,
   MapPin,
   Percent,
+  Pin,
   QrCode,
   ShoppingBag,
   Sparkles,
@@ -25,6 +26,7 @@ import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/compo
 import { BeanCard, ProductCard } from '@/components/Cards';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
+import { ANNOUNCEMENT_CATEGORY_META, announcementPermalink } from '@/lib/announcements';
 import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { SocialLinks } from '@/components/SocialLinks';
 import { useAuth } from '@/context/AuthContext';
@@ -840,30 +842,51 @@ function LatestNews() {
             const imgs = getAnnouncementImages(a)
               .map((u) => assetUrl(u))
               .filter((u): u is string => Boolean(u));
+            const meta = ANNOUNCEMENT_CATEGORY_META[a.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
             return (
               <article
                 key={a.id}
-                className="group overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
+                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-brand-green/30 hover:shadow-lift sm:rounded-3xl"
               >
-                <Link to="/news" className="block">
-                  {imgs.length > 0 && (
+                <Link to={announcementPermalink(a.id)} className="flex h-full flex-col">
+                  {imgs.length > 0 ? (
                     <AnnouncementMedia
                       images={imgs}
                       layout={a.layout ?? 'classic'}
                       alt={a.title}
                       compact
                     />
+                  ) : (
+                    <div className={cn('h-1.5 w-full shrink-0', meta.accentBarClass)} aria-hidden />
                   )}
-                  <div className="p-3.5 sm:p-5">
-                    <div className="flex items-center gap-2 text-[11px] sm:gap-3 sm:text-xs">
-                      <Badge className="capitalize">{a.category}</Badge>
+                  <div className="flex flex-1 flex-col p-3.5 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
+                      {a.is_pinned && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          <Pin className="size-2.5 fill-amber-600 text-amber-700" aria-hidden />
+                          Pinned
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset sm:text-[11px]',
+                          meta.badgeClass,
+                        )}
+                      >
+                        {meta.label}
+                      </span>
                       <span className="text-ink-500">{formatDate(a.published_at ?? a.created_at)}</span>
                     </div>
                     <h3 className="mt-2 line-clamp-2 font-display text-base font-bold text-brand-black group-hover:text-brand-green-dark sm:mt-3 sm:text-xl">
                       {a.title}
                     </h3>
-                    <p className="mt-1.5 line-clamp-2 text-xs text-ink-500 sm:mt-2 sm:text-sm">
-                      {excerpt(a.content, 120)}
+                    <p
+                      className={cn(
+                        'mt-1.5 flex-1 text-xs text-ink-500 sm:mt-2 sm:text-sm',
+                        imgs.length > 0 ? 'line-clamp-2' : 'line-clamp-4',
+                      )}
+                    >
+                      {excerpt(a.content, imgs.length > 0 ? 120 : 200)}
                     </p>
                   </div>
                 </Link>

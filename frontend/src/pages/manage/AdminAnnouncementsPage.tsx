@@ -4,17 +4,21 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  Clock,
   Coffee,
   Eye,
   EyeOff,
   Globe,
   ImagePlus,
   LayoutGrid,
+  List,
   Lock,
   Megaphone,
   Pencil,
+  Pin,
   Plus,
   Search,
+  Sparkles,
   Star,
   Tag,
   Trash2,
@@ -31,12 +35,21 @@ import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAdminAnnouncements } from '@/lib/manageQueries';
+import {
+  ANNOUNCEMENT_CATEGORY_META,
+  getAnnouncementStatus,
+  toDateTimeLocalInput,
+  type AnnouncementCategory,
+  type AnnouncementLifecycleStatus,
+} from '@/lib/announcements';
 import { assetUrl, deleteData, errorMessage, postData, putData, validationErrors } from '@/lib/api';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, excerpt, formatDate } from '@/lib/utils';
 import type { Announcement, AnnouncementLayout } from '@/types/api';
 
-type AnnouncementCategory = Announcement['category'];
 type AdminAnnouncement = Announcement & { is_published?: boolean };
+type StatusFilter = 'all' | AnnouncementLifecycleStatus | 'pinned';
+type AudienceFilter = 'all' | 'public' | 'vip_only';
+type ViewMode = 'compact' | 'feed';
 
 type ComposerPhoto =
   | { id: string; kind: 'existing'; url: string; previewUrl: string }
@@ -54,6 +67,13 @@ const CATEGORIES: Array<{ id: 'all' | AnnouncementCategory; label: string }> = [
   { id: 'update', label: 'Update' },
 ];
 
+const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'published', label: 'Published' },
+  { id: 'draft', label: 'Drafts' },
+  { id: 'expired', label: 'Expired' },
+];
+
 const EMPTY_FORM = {
   title: '',
   content: '',
@@ -61,7 +81,54 @@ const EMPTY_FORM = {
   audience: 'public' as 'public' | 'vip_only',
   layout: 'classic' as AnnouncementLayout,
   is_published: true,
+  is_pinned: false,
+  expires_at: '',
 };
+
+function CategoryIcon({ category, className }: { category: AnnouncementCategory; className?: string }) {
+  if (category === 'promo') return <Tag className={className} aria-hidden />;
+  if (category === 'event') return <Calendar className={className} aria-hidden />;
+  return <Megaphone className={className} aria-hidden />;
+}
+
+function CategoryChip({ category }: { category: AnnouncementCategory }) {
+  const meta = ANNOUNCEMENT_CATEGORY_META[category] ?? ANNOUNCEMENT_CATEGORY_META.update;
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset',
+        meta.badgeClass,
+      )}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
+function StatusIndicator({ status }: { status: AnnouncementLifecycleStatus }) {
+  if (status === 'published') {
+    return (
+      <span className="inline-flex items-center gap-1 font-semibold text-brand-green-dark">
+        <span className="size-1.5 rounded-full bg-brand-green" aria-hidden />
+        Published
+      </span>
+    );
+  }
+  if (status === 'expired') {
+    return (
+      <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+        <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
+        Expired
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 font-semibold text-ink-500">
+      <span className="size-1.5 rounded-full bg-ink-300" aria-hidden />
+      Draft
+    </span>
+  );
+}
 
 function LayoutGlyph({ layout }: { layout: AnnouncementLayout }) {
   if (layout === 'columns') {
@@ -106,7 +173,6 @@ function LayoutGlyph({ layout }: { layout: AnnouncementLayout }) {
       </span>
     );
   }
-  // classic
   return (
     <span className="grid h-4 w-5 grid-rows-2 gap-0.5" aria-hidden>
       <span className="rounded-[1px] bg-current opacity-90" />
@@ -132,33 +198,23 @@ export default function AdminAnnouncementsPage() {
 
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'all' | AnnouncementCategory>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('compact');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingPublishedAt, setEditingPublishedAt] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const [mode, setMode] = useState<'compose' | 'preview'>('compose');
   const [showLayoutPicker, setShowLayoutPicker] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toggleExpanded = (id: number) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photosRef = useRef<ComposerPhoto[]>([]);
-  const pendingFileOpenRef = useRef(false);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -170,45 +226,75 @@ export default function AdminAnnouncementsPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (showModal && pendingFileOpenRef.current) {
-      pendingFileOpenRef.current = false;
-      const timer = window.setTimeout(() => {
-        fileInputRef.current?.click();
-      }, 120);
-      return () => window.clearTimeout(timer);
-    }
-  }, [showModal]);
+  const { categoryCounts, statusCounts, pinnedCount } = useMemo(() => {
+    const catMap: Record<string, number> = { all: announcements.length };
+    const stMap: Record<StatusFilter, number> = {
+      all: announcements.length,
+      published: 0,
+      draft: 0,
+      expired: 0,
+      pinned: 0,
+    };
+    let pinned = 0;
 
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { all: announcements.length };
     for (const a of announcements) {
-      map[a.category] = (map[a.category] ?? 0) + 1;
+      catMap[a.category] = (catMap[a.category] ?? 0) + 1;
+      const st = getAnnouncementStatus(a);
+      stMap[st] += 1;
+      if (a.is_pinned) {
+        pinned += 1;
+        stMap.pinned += 1;
+      }
     }
-    return map;
+
+    return { categoryCounts: catMap, statusCounts: stMap, pinnedCount: pinned };
   }, [announcements]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return announcements.filter((a) => {
-      if (catFilter !== 'all' && a.category !== catFilter) return false;
-      if (q && !a.title.toLowerCase().includes(q) && !a.content.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [announcements, search, catFilter]);
+    return [...announcements]
+      .filter((a) => {
+        if (catFilter !== 'all' && a.category !== catFilter) return false;
+        if (audienceFilter !== 'all' && (a.audience ?? 'public') !== audienceFilter) return false;
+        if (statusFilter === 'pinned') {
+          if (!a.is_pinned) return false;
+        } else if (statusFilter !== 'all' && getAnnouncementStatus(a) !== statusFilter) {
+          return false;
+        }
+        if (q && !a.title.toLowerCase().includes(q) && !a.content.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+        if (pinDiff !== 0) return pinDiff;
+        const aTime = Date.parse(a.published_at ?? a.created_at ?? '') || 0;
+        const bTime = Date.parse(b.published_at ?? b.created_at ?? '') || 0;
+        return bTime - aTime;
+      });
+  }, [announcements, search, catFilter, audienceFilter, statusFilter]);
 
-  const openCreate = (opts?: { category?: AnnouncementCategory; triggerPhoto?: boolean }) => {
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    catFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    audienceFilter !== 'all';
+
+  const resetFilters = () => {
+    setSearch('');
+    setCatFilter('all');
+    setStatusFilter('all');
+    setAudienceFilter('all');
+  };
+
+  const openCreate = () => {
     revokePhotoBlobs(photosRef.current);
     setEditingId(null);
-    setForm({
-      ...EMPTY_FORM,
-      category: opts?.category ?? 'promo',
-    });
+    setEditingPublishedAt(null);
+    setForm(EMPTY_FORM);
     setPhotos([]);
     setMode('compose');
     setShowLayoutPicker(true);
     setError(null);
-    pendingFileOpenRef.current = Boolean(opts?.triggerPhoto);
     setShowModal(true);
   };
 
@@ -216,6 +302,7 @@ export default function AdminAnnouncementsPage() {
     revokePhotoBlobs(photosRef.current);
     const existingUrls = getAnnouncementImages(ann);
     setEditingId(ann.id);
+    setEditingPublishedAt(ann.published_at ?? null);
     setForm({
       title: ann.title,
       content: ann.content,
@@ -223,6 +310,8 @@ export default function AdminAnnouncementsPage() {
       audience: ann.audience === 'vip_only' ? 'vip_only' : 'public',
       layout: ann.layout ?? 'classic',
       is_published: ann.is_published !== false,
+      is_pinned: Boolean(ann.is_pinned),
+      expires_at: toDateTimeLocalInput(ann.expires_at),
     });
     setPhotos(
       existingUrls.map((url, idx) => ({
@@ -235,7 +324,6 @@ export default function AdminAnnouncementsPage() {
     setMode('compose');
     setShowLayoutPicker(true);
     setError(null);
-    pendingFileOpenRef.current = false;
     setShowModal(true);
   };
 
@@ -243,6 +331,7 @@ export default function AdminAnnouncementsPage() {
     revokePhotoBlobs(photosRef.current);
     setShowModal(false);
     setEditingId(null);
+    setEditingPublishedAt(null);
     setForm(EMPTY_FORM);
     setPhotos([]);
     setMode('compose');
@@ -369,8 +458,10 @@ export default function AdminAnnouncementsPage() {
     formData.append('audience', form.audience);
     formData.append('layout', form.layout);
     formData.append('is_published', shouldPublish ? '1' : '0');
+    formData.append('is_pinned', form.is_pinned ? '1' : '0');
+    formData.append('expires_at', form.expires_at ? new Date(form.expires_at).toISOString() : '');
     if (shouldPublish) {
-      formData.append('published_at', new Date().toISOString());
+      formData.append('published_at', editingPublishedAt ?? new Date().toISOString());
     }
 
     const manifest: string[] = [];
@@ -421,6 +512,18 @@ export default function AdminAnnouncementsPage() {
     }
   };
 
+  const handleTogglePin = async (ann: AdminAnnouncement) => {
+    setError(null);
+    try {
+      await putData(`/announcements/${ann.id}`, {
+        is_pinned: !ann.is_pinned,
+      });
+      await invalidate();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
   const handleDelete = async (id: number) => {
     setError(null);
     try {
@@ -434,65 +537,99 @@ export default function AdminAnnouncementsPage() {
 
   const previewUrls = useMemo(() => photos.map((p) => p.previewUrl), [photos]);
 
+  const renderActions = (a: AdminAnnouncement) => {
+    const isPublished = a.is_published !== false;
+    const confirming = confirmDeleteId === a.id;
+
+    if (confirming) {
+      return (
+        <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-red-50 px-2.5 py-1.5 text-xs">
+          <span className="font-semibold text-red-800">Delete?</span>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteId(null)}
+            className="rounded-md bg-white px-2 py-1 font-semibold text-ink-700"
+          >
+            No
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDelete(a.id)}
+            className="rounded-md bg-red-600 px-2 py-1 font-semibold text-white"
+          >
+            Yes
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => void handleTogglePin(a)}
+          title={a.is_pinned ? 'Unpin announcement' : 'Pin to top'}
+          aria-label={a.is_pinned ? 'Unpin announcement' : 'Pin to top'}
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors',
+            a.is_pinned
+              ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+              : 'border-ink-200 bg-white text-ink-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700',
+          )}
+        >
+          <Pin className={cn('size-3.5', a.is_pinned && 'fill-amber-500')} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleTogglePublished(a)}
+          title={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
+          aria-label={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-green-dark hover:text-brand-green-dark"
+        >
+          {isPublished ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+          <span className="hidden sm:inline">{isPublished ? 'Unpublish' : 'Publish'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => openEdit(a)}
+          title="Edit announcement"
+          aria-label="Edit announcement"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-white text-ink-500 transition-colors hover:border-brand-green-dark hover:text-brand-green-dark"
+        >
+          <Pencil className="size-3.5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirmDeleteId(a.id)}
+          title="Delete announcement"
+          aria-label="Delete announcement"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-white text-ink-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+        >
+          <Trash2 className="size-3.5" aria-hidden />
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-4">
       <Seo title="Announcements" path="/manage/admin/announcements" />
 
-      {/* Facebook-style Quick Post Composer Bar */}
-      <div className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-green-dark text-white sm:size-10">
-            <Coffee className="size-4 sm:size-5" aria-hidden />
-          </div>
-          <button
-            type="button"
-            onClick={() => openCreate()}
-            className="h-9 flex-1 truncate rounded-full border border-ink-200 bg-ink-50 px-3.5 text-left text-xs text-ink-500 transition-colors hover:bg-ink-100 sm:h-10 sm:px-4 sm:text-sm"
-          >
-            What&apos;s brewing? Share a promo, event, or update...
-          </button>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-3 gap-1 border-t border-ink-100 pt-2 sm:mt-3 sm:gap-2 sm:pt-2.5">
-          <button
-            type="button"
-            onClick={() => openCreate({ triggerPhoto: true })}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ink-700 transition-colors hover:bg-leaf-50 hover:text-brand-green-dark sm:h-9 sm:text-sm"
-          >
-            <ImagePlus className="size-4 text-emerald-600" aria-hidden />
-            <span>Photo / Gallery</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openCreate({ category: 'promo' })}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ink-700 transition-colors hover:bg-amber-50 hover:text-amber-700 sm:h-9 sm:text-sm"
-          >
-            <Tag className="size-4 text-amber-600" aria-hidden />
-            <span>Promo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openCreate({ category: 'event' })}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ink-700 transition-colors hover:bg-sky-50 hover:text-sky-700 sm:h-9 sm:text-sm"
-          >
-            <Calendar className="size-4 text-sky-600" aria-hidden />
-            <span>Event</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Search & Category Filters */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
+      {/* Streamlined Filter & Action Bar */}
+      <div className="space-y-3 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-45 flex-1 sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400"
+              aria-hidden
+            />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search announcements..."
               aria-label="Search announcements"
-              className="h-9 w-full rounded-full border border-ink-200 bg-white pr-8 pl-9 text-sm focus:border-brand-green-dark focus:outline-none sm:h-10"
+              className="h-9 w-full rounded-full border border-ink-200 bg-ink-50 pr-8 pl-9 text-sm focus:border-brand-green-dark focus:bg-white focus:outline-none sm:h-10"
             />
             {search && (
               <button
@@ -506,14 +643,107 @@ export default function AdminAnnouncementsPage() {
             )}
           </div>
 
-          <Button size="sm" onClick={() => openCreate()} className="h-9 shrink-0 px-3 sm:h-auto sm:px-4">
+          <select
+            aria-label="Filter by audience"
+            value={audienceFilter}
+            onChange={(e) => setAudienceFilter(e.target.value as AudienceFilter)}
+            className="h-9 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-green-dark focus:outline-none sm:h-10"
+          >
+            <option value="all">All Audiences</option>
+            <option value="public">Public</option>
+            <option value="vip_only">VIP Only</option>
+          </select>
+
+          <div
+            className="inline-flex h-9 items-center rounded-full border border-ink-200 bg-ink-50 p-0.5 sm:h-10"
+            role="group"
+            aria-label="View mode"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('compact')}
+              aria-pressed={viewMode === 'compact'}
+              title="Compact list view"
+              className={cn(
+                'inline-flex h-full items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors',
+                viewMode === 'compact' ? 'bg-white text-brand-black shadow-xs' : 'text-ink-500 hover:text-brand-black',
+              )}
+            >
+              <List className="size-3.5" aria-hidden />
+              <span className="hidden sm:inline">Compact</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('feed')}
+              aria-pressed={viewMode === 'feed'}
+              title="Feed preview grid"
+              className={cn(
+                'inline-flex h-full items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors',
+                viewMode === 'feed' ? 'bg-white text-brand-black shadow-xs' : 'text-ink-500 hover:text-brand-black',
+              )}
+            >
+              <LayoutGrid className="size-3.5" aria-hidden />
+              <span className="hidden sm:inline">Feed</span>
+            </button>
+          </div>
+
+          <Button size="sm" onClick={openCreate} className="ml-auto h-9 shrink-0 px-3.5 sm:h-10 sm:px-4">
             <Plus className="size-4" aria-hidden />
-            <span className="sm:hidden">Post</span>
-            <span className="hidden sm:inline">Create Post</span>
+            <span className="sm:hidden">New</span>
+            <span className="hidden sm:inline">New Announcement</span>
           </Button>
         </div>
 
-        <ScrollStrip fadeFrom="ink-50" contentClassName="pb-1">
+        {/* Status & Pinned Filters */}
+        <ScrollStrip fadeFrom="white" contentClassName="gap-1.5 pb-0.5">
+          {STATUS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setStatusFilter(t.id)}
+              className={cn(
+                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+                statusFilter === t.id
+                  ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                  : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
+              )}
+            >
+              <span>{t.label}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                  statusFilter === t.id ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
+                )}
+              >
+                {statusCounts[t.id] ?? 0}
+              </span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((prev) => (prev === 'pinned' ? 'all' : 'pinned'))}
+            className={cn(
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+              statusFilter === 'pinned'
+                ? 'border-amber-500 bg-amber-500 text-white'
+                : 'border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100',
+            )}
+          >
+            <Pin className={cn('size-3', statusFilter === 'pinned' && 'fill-white')} aria-hidden />
+            <span>Pinned</span>
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                statusFilter === 'pinned' ? 'bg-white/25 text-white' : 'bg-amber-200/70 text-amber-900',
+              )}
+            >
+              {pinnedCount}
+            </span>
+          </button>
+
+          <span className="mx-1 h-5 w-px shrink-0 self-center bg-ink-200" aria-hidden />
+
           {CATEGORIES.map((c) => (
             <button
               key={c.id}
@@ -533,7 +763,7 @@ export default function AdminAnnouncementsPage() {
                   catFilter === c.id ? 'bg-white/20 text-white' : 'bg-ink-100 text-ink-600',
                 )}
               >
-                {counts[c.id] ?? 0}
+                {categoryCounts[c.id] ?? 0}
               </span>
             </button>
           ))}
@@ -547,37 +777,135 @@ export default function AdminAnnouncementsPage() {
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
+        <div className="space-y-2.5">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Megaphone className="size-6" />}
-          title="No announcements yet"
+          title="No announcements found"
           description={
-            search.trim() || catFilter !== 'all'
-              ? 'Try clearing your search or category filter.'
+            hasActiveFilters
+              ? 'Try clearing your search or filters.'
               : 'Share promos, events, and photo updates with your customers.'
           }
           action={
-            search.trim() || catFilter !== 'all' ? (
-              <Button variant="outline" size="sm" onClick={() => { setSearch(''); setCatFilter('all'); }}>
+            hasActiveFilters ? (
+              <Button variant="outline" size="sm" onClick={resetFilters}>
                 Reset Filters
               </Button>
             ) : (
-              <Button size="sm" onClick={() => openCreate()}>
-                <Plus className="size-4" aria-hidden /> Create Post
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="size-4" aria-hidden /> New Announcement
               </Button>
             )
           }
         />
+      ) : viewMode === 'compact' ? (
+        /* Default Compact Scannable List */
+        <div className="space-y-2.5">
+          {filtered.map((a) => {
+            const status = getAnnouncementStatus(a);
+            const meta = ANNOUNCEMENT_CATEGORY_META[a.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
+            const imgs = getAnnouncementImages(a)
+              .map((u) => assetUrl(u))
+              .filter((u): u is string => Boolean(u));
+
+            return (
+              <article
+                key={a.id}
+                className={cn(
+                  'flex flex-col gap-3 rounded-2xl border bg-white p-3 shadow-soft transition-colors sm:flex-row sm:items-center sm:gap-4 sm:p-3.5',
+                  status === 'published' && 'border-ink-100',
+                  status === 'draft' && 'border-dashed border-ink-200 bg-ink-50/40',
+                  status === 'expired' && 'border-amber-200/80 bg-amber-50/25',
+                )}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                  {/* Cover Thumbnail or Category Icon */}
+                  <div className="relative size-16 shrink-0 overflow-hidden rounded-xl sm:size-20">
+                    {imgs.length > 0 ? (
+                      <>
+                        <img
+                          src={imgs[0]}
+                          alt={a.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                        {imgs.length > 1 && (
+                          <span className="absolute right-1 bottom-1 rounded-md bg-brand-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                            +{imgs.length - 1}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <div className={cn('flex h-full w-full items-center justify-center rounded-xl', meta.iconBgClass)}>
+                        <CategoryIcon category={a.category} className="size-6 sm:size-7" />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Content & Clean Metadata Line */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {a.is_pinned && (
+                        <Pin className="size-3.5 shrink-0 fill-amber-500 text-amber-600" aria-label="Pinned" />
+                      )}
+                      <h2 className="truncate font-display text-sm font-bold text-brand-black sm:text-base">
+                        {a.title}
+                      </h2>
+                    </div>
+
+                    <p className="mt-0.5 line-clamp-1 text-xs text-ink-600 sm:line-clamp-2">
+                      {excerpt(a.content, 160)}
+                    </p>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-500">
+                      <CategoryChip category={a.category} />
+                      <span aria-hidden className="text-ink-300">·</span>
+                      <StatusIndicator status={status} />
+                      {a.audience === 'vip_only' && (
+                        <>
+                          <span aria-hidden className="text-ink-300">·</span>
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#fdf9ef] px-2 py-0.5 text-[10px] font-semibold text-[#7b5c14] ring-1 ring-[#d9b15e]/40">
+                            <Sparkles className="size-2.5" aria-hidden />
+                            VIP Only
+                          </span>
+                        </>
+                      )}
+                      {(a.published_at || a.created_at) && (
+                        <>
+                          <span aria-hidden className="text-ink-300">·</span>
+                          <span>{formatDate(a.published_at ?? a.created_at ?? '')}</span>
+                        </>
+                      )}
+                      {a.expires_at && (
+                        <>
+                          <span aria-hidden className="text-ink-300">·</span>
+                          <span className={cn('inline-flex items-center gap-1', status === 'expired' && 'font-semibold text-amber-700')}>
+                            <Clock className="size-3" aria-hidden />
+                            {status === 'expired' ? 'Expired' : 'Expires'} {formatDate(a.expires_at)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end border-t border-ink-100 pt-2 sm:border-t-0 sm:pt-0">
+                  {renderActions(a)}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       ) : (
+        /* Optional Feed Preview Grid */
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {filtered.map((a) => {
-            const isPublished = a.is_published !== false;
-            const confirming = confirmDeleteId === a.id;
-            const isLong = a.content.length > 160 || a.content.split('\n').length > 3;
-            const isExpanded = expandedIds.has(a.id);
+            const status = getAnnouncementStatus(a);
+            const meta = ANNOUNCEMENT_CATEGORY_META[a.category] ?? ANNOUNCEMENT_CATEGORY_META.update;
             const imgs = getAnnouncementImages(a)
               .map((u) => assetUrl(u))
               .filter((u): u is string => Boolean(u));
@@ -587,125 +915,79 @@ export default function AdminAnnouncementsPage() {
                 key={a.id}
                 className={cn(
                   'min-w-0 overflow-hidden rounded-2xl border bg-white shadow-soft',
-                  isPublished ? 'border-ink-100' : 'border-dashed border-ink-200 bg-ink-50/40',
+                  status === 'published' && 'border-ink-100',
+                  status === 'draft' && 'border-dashed border-ink-200 bg-ink-50/40',
+                  status === 'expired' && 'border-amber-200/80 bg-amber-50/25',
                 )}
               >
-                <div className="p-3 sm:p-4">
-                  <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone="green" className="capitalize">{a.category}</Badge>
-                        {a.audience === 'vip_only' && (
-                          <Badge tone="dark" className="border-[#d9b15e]/40 text-[#f3d88e]">VIP Only</Badge>
-                        )}
-                        <Badge tone={isPublished ? 'dark' : 'muted'}>
-                          {isPublished ? 'Published' : 'Draft'}
-                        </Badge>
-                        {imgs.length >= 2 && a.layout && (
-                          <Badge tone="muted" className="capitalize">
-                            {a.layout} · {imgs.length} photos
-                          </Badge>
-                        )}
-                        {(a.published_at || a.created_at) && (
-                          <span className="text-[11px] text-ink-500">
-                            {formatDate(a.published_at ?? a.created_at ?? '')}
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="mt-2 wrap-break-word font-display text-base font-bold text-brand-black sm:text-lg">
-                        {a.title}
-                      </h2>
-                      <p
-                        className={cn(
-                          'mt-1 whitespace-pre-line wrap-break-word text-xs leading-relaxed text-ink-600 sm:text-sm',
-                          !isExpanded && isLong && 'line-clamp-3',
-                        )}
-                      >
-                        {a.content}
-                      </p>
-                      {isLong && (
-                        <button
-                          type="button"
-                          onClick={() => toggleExpanded(a.id)}
-                          className="mt-1 text-xs font-semibold text-brand-green-dark hover:underline"
-                        >
-                          {isExpanded ? 'Show less' : 'See more'}
-                        </button>
-                      )}
-                    </div>
-
-                    {confirming ? (
-                      <div className="flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-red-50 px-2.5 py-1.5 text-xs">
-                        <span className="font-semibold text-red-800">Delete?</span>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-md bg-white px-2 py-1 font-semibold text-ink-700"
-                        >
-                          No
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(a.id)}
-                          className="rounded-md bg-red-600 px-2 py-1 font-semibold text-white"
-                        >
-                          Yes
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex shrink-0 items-center gap-1.5 self-start">
-                        <button
-                          type="button"
-                          onClick={() => void handleTogglePublished(a)}
-                          title={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
-                          aria-label={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
-                          className="inline-flex h-7 items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 text-[11px] font-semibold text-ink-700 transition-colors hover:border-brand-green-dark hover:text-brand-green-dark sm:h-8 sm:text-xs"
-                        >
-                          {isPublished ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
-                          <span>{isPublished ? 'Unpublish' : 'Publish'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(a)}
-                          aria-label="Edit announcement"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ink-200 text-ink-500 transition-colors hover:border-brand-green-dark hover:text-brand-green-dark sm:size-8"
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(a.id)}
-                          aria-label="Delete announcement"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ink-200 text-ink-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 sm:size-8"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {imgs.length > 0 && (
+                {imgs.length > 0 ? (
                   <AnnouncementMedia
                     images={imgs}
                     layout={a.layout ?? 'classic'}
                     alt={a.title}
                     compact
-                    className="border-t border-ink-100"
                   />
+                ) : (
+                  <div className={cn('h-1.5 w-full', meta.accentBarClass)} aria-hidden />
                 )}
+
+                <div className="p-3.5 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
+                      {a.is_pinned && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          <Pin className="size-2.5 fill-amber-600 text-amber-700" aria-hidden />
+                          Pinned
+                        </span>
+                      )}
+                      <CategoryChip category={a.category} />
+                      <StatusIndicator status={status} />
+                      {a.audience === 'vip_only' && (
+                        <Badge tone="dark" className="border-[#d9b15e]/40 text-[#f3d88e]">VIP Only</Badge>
+                      )}
+                    </div>
+                    {renderActions(a)}
+                  </div>
+
+                  <h2 className="mt-2.5 wrap-break-word font-display text-base font-bold text-brand-black sm:text-lg">
+                    {a.title}
+                  </h2>
+                  <p className="mt-1 line-clamp-3 whitespace-pre-line wrap-break-word text-xs leading-relaxed text-ink-600 sm:text-sm">
+                    {a.content}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-500">
+                    {(a.published_at || a.created_at) && (
+                      <span>{formatDate(a.published_at ?? a.created_at ?? '')}</span>
+                    )}
+                    {imgs.length >= 2 && a.layout && (
+                      <>
+                        <span aria-hidden className="text-ink-300">·</span>
+                        <span className="capitalize">{a.layout} · {imgs.length} photos</span>
+                      </>
+                    )}
+                    {a.expires_at && (
+                      <>
+                        <span aria-hidden className="text-ink-300">·</span>
+                        <span className={cn('inline-flex items-center gap-1', status === 'expired' && 'font-semibold text-amber-700')}>
+                          <Clock className="size-3" aria-hidden />
+                          {status === 'expired' ? 'Expired' : 'Expires'} {formatDate(a.expires_at)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
               </article>
             );
           })}
         </div>
       )}
 
-      {/* Facebook-Style Create / Edit Post Modal */}
+      {/* Create / Edit Post Modal */}
       <Modal
         open={showModal}
         onClose={closeModal}
-        title={editingId === null ? 'Create Post' : 'Edit Post'}
-        subtitle="Preview, reorder photos, and pick a layout before posting"
+        title={editingId === null ? 'New Announcement' : 'Edit Announcement'}
+        subtitle="Organize copy, photos, pinning, and optional auto-expiry before posting"
         busy={busy}
         asForm
         onSubmit={handleSubmit}
@@ -796,7 +1078,20 @@ export default function AdminAnnouncementsPage() {
                   )}
                 >
                   {form.is_published ? <Globe className="size-3" aria-hidden /> : <Lock className="size-3" aria-hidden />}
-                  {form.is_published ? 'Public · Publish now' : 'Draft · Save for later'}
+                  {form.is_published ? 'Publish now' : 'Save as draft'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, is_pinned: !f.is_pinned }))}
+                  className={cn(
+                    'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition-colors',
+                    form.is_pinned
+                      ? 'border-amber-300 bg-amber-100 text-amber-900'
+                      : 'border-ink-200 bg-white text-ink-600 hover:bg-amber-50 hover:text-amber-800',
+                  )}
+                >
+                  <Pin className={cn('size-3', form.is_pinned && 'fill-amber-600')} aria-hidden />
+                  {form.is_pinned ? 'Pinned to top' : 'Pin to top'}
                 </button>
               </div>
             </div>
@@ -856,6 +1151,37 @@ export default function AdminAnnouncementsPage() {
               />
             </div>
 
+            {/* Optional Auto-Expire Schedule */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-ink-50/50 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-black">
+                  <Clock className="size-3.5 text-ink-500" aria-hidden />
+                  Auto-Expire (Optional)
+                </p>
+                <p className="text-[11px] text-ink-500">
+                  Optional — auto-hides from public feed after this time.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="datetime-local"
+                  aria-label="Auto-expire date and time"
+                  value={form.expires_at}
+                  onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))}
+                  className="h-8 rounded-lg border border-ink-200 bg-white px-2.5 text-xs text-ink-800 focus:border-brand-green-dark focus:outline-none"
+                />
+                {form.expires_at && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, expires_at: '' }))}
+                    className="h-8 rounded-lg border border-ink-200 bg-white px-2.5 text-xs font-semibold text-ink-600 hover:bg-ink-100 hover:text-brand-black"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Photo Collage & Editor Zone */}
             <div
               onDragOver={(e) => {
@@ -887,7 +1213,6 @@ export default function AdminAnnouncementsPage() {
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  {/* Layout Picker (when 2+ photos) */}
                   {photos.length >= 2 && showLayoutPicker && (
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-semibold tracking-wide text-ink-500 uppercase">
@@ -918,7 +1243,6 @@ export default function AdminAnnouncementsPage() {
                     </div>
                   )}
 
-                  {/* Live Collage Preview */}
                   <div className="mx-auto w-full max-w-md overflow-hidden rounded-xl border border-ink-200 bg-white">
                     <AnnouncementMedia
                       images={previewUrls}
@@ -928,7 +1252,6 @@ export default function AdminAnnouncementsPage() {
                     />
                   </div>
 
-                  {/* Pre-Post Photo Reorder / Remove Strip */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-ink-500">
                       <span className="font-semibold">
@@ -1029,7 +1352,7 @@ export default function AdminAnnouncementsPage() {
               )}
             </div>
 
-            {/* Facebook-style "Add to your post" Action Bar */}
+            {/* Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-white px-3.5 py-2 shadow-2xs">
               <span className="text-xs font-semibold text-ink-700">Add to your post</span>
               <div className="flex items-center gap-1.5">
@@ -1087,35 +1410,53 @@ export default function AdminAnnouncementsPage() {
             </div>
 
             <article className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-soft">
+              {previewUrls.length > 0 ? (
+                <AnnouncementMedia
+                  images={previewUrls}
+                  layout={form.layout}
+                  alt={form.title || 'Post preview'}
+                  compact
+                />
+              ) : (
+                <div
+                  className={cn(
+                    'h-1.5 w-full',
+                    (ANNOUNCEMENT_CATEGORY_META[form.category] ?? ANNOUNCEMENT_CATEGORY_META.update).accentBarClass,
+                  )}
+                  aria-hidden
+                />
+              )}
               <div className="p-4 sm:p-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-green-dark text-white">
-                    <Coffee className="size-4" aria-hidden />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-brand-black">Arbiter Coffee Shop</p>
-                    <div className="flex items-center gap-2 text-[11px] text-ink-500">
-                      <Badge className="px-2 py-0 text-[10px] capitalize">{form.category}</Badge>
-                      <span>{form.is_published ? 'Just now · Public' : 'Draft preview'}</span>
-                    </div>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
+                  {form.is_pinned && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                      <Pin className="size-2.5 fill-amber-600 text-amber-700" aria-hidden />
+                      Pinned
+                    </span>
+                  )}
+                  <CategoryChip category={form.category} />
+                  {form.audience === 'vip_only' && (
+                    <Badge tone="dark" className="gap-1 border-[#d9b15e]/40 text-[#f3d88e]">
+                      <Sparkles className="size-2.5" aria-hidden />
+                      VIP Exclusive
+                    </Badge>
+                  )}
+                  <span>{form.is_published ? 'Just now · Public' : 'Draft preview'}</span>
+                  {form.expires_at && (
+                    <span className="inline-flex items-center gap-1 text-amber-700">
+                      <Clock className="size-3" aria-hidden />
+                      Expires {formatDate(new Date(form.expires_at).toISOString())}
+                    </span>
+                  )}
                 </div>
 
-                <h3 className="mt-3 font-display text-lg font-bold text-brand-black sm:text-xl">
+                <h3 className="mt-2.5 font-display text-lg font-bold text-brand-black sm:text-xl">
                   {form.title.trim() || 'Your headline will appear here'}
                 </h3>
                 <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-700">
                   {form.content.trim() || 'Your announcement content will appear here.'}
                 </p>
               </div>
-
-              {previewUrls.length > 0 && (
-                <AnnouncementMedia
-                  images={previewUrls}
-                  layout={form.layout}
-                  alt={form.title || 'Post preview'}
-                />
-              )}
             </article>
           </div>
         )}

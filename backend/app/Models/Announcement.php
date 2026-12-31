@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $category
  * @property string|null $featured_image
  * @property bool $is_published
+ * @property bool $is_pinned
  * @property \Illuminate\Support\Carbon|null $published_at
+ * @property \Illuminate\Support\Carbon|null $expires_at
  * @property int|null $created_by
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -23,6 +25,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Announcement newQuery()
  * @method static Builder<static>|Announcement onlyTrashed()
  * @method static Builder<static>|Announcement published()
+ * @method static Builder<static>|Announcement active()
+ * @method static Builder<static>|Announcement orderedForFeed()
  * @method static Builder<static>|Announcement query()
  * @method static Builder<static>|Announcement whereCategory($value)
  * @method static Builder<static>|Announcement whereContent($value)
@@ -51,19 +55,24 @@ class Announcement extends Model
         'images',
         'layout',
         'is_published',
+        'is_pinned',
         'published_at',
+        'expires_at',
         'created_by',
     ];
 
     protected $attributes = [
         'layout' => 'classic',
         'audience' => 'public',
+        'is_pinned' => false,
     ];
 
     protected $casts = [
         'images' => 'array',
         'is_published' => 'boolean',
+        'is_pinned' => 'boolean',
         'published_at' => 'datetime',
+        'expires_at' => 'datetime',
     ];
 
     /**
@@ -80,5 +89,27 @@ class Announcement extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('is_published', true);
+    }
+
+    /**
+     * Scope to get published announcements that have not expired.
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->published()
+            ->where(function (Builder $q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            });
+    }
+
+    /**
+     * Scope to order announcements for public/VIP feeds (pinned first, then newest).
+     */
+    public function scopeOrderedForFeed(Builder $query): Builder
+    {
+        return $query
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('published_at')
+            ->orderByDesc('created_at');
     }
 }
