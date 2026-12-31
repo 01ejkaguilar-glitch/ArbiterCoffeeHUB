@@ -56,7 +56,7 @@ class AnnouncementPostTest extends TestCase
 
         foreach ($createdImages as $url) {
             $this->assertStringStartsWith('/storage/announcements/', $url);
-            Storage::disk('public')->assertExists(ltrim(substr($url, strlen('/storage/')), '/'));
+            $this->assertTrue(Storage::disk('public')->exists(ltrim(substr($url, strlen('/storage/')), '/')));
         }
 
         // Update via POST + _method=PUT: keep createdImages[2], remove [0] & [1], add 1 new photo first, switch layout to columns
@@ -82,10 +82,10 @@ class AnnouncementPostTest extends TestCase
         $this->assertNotSame($createdImages[0], $updatedImages[0]);
 
         // Kept and new exist; removed files are deleted from disk
-        Storage::disk('public')->assertExists(ltrim(substr($updatedImages[0], strlen('/storage/')), '/'));
-        Storage::disk('public')->assertExists(ltrim(substr($createdImages[2], strlen('/storage/')), '/'));
-        Storage::disk('public')->assertMissing(ltrim(substr($createdImages[0], strlen('/storage/')), '/'));
-        Storage::disk('public')->assertMissing(ltrim(substr($createdImages[1], strlen('/storage/')), '/'));
+        $this->assertTrue(Storage::disk('public')->exists(ltrim(substr($updatedImages[0], strlen('/storage/')), '/')));
+        $this->assertTrue(Storage::disk('public')->exists(ltrim(substr($createdImages[2], strlen('/storage/')), '/')));
+        $this->assertFalse(Storage::disk('public')->exists(ltrim(substr($createdImages[0], strlen('/storage/')), '/')));
+        $this->assertFalse(Storage::disk('public')->exists(ltrim(substr($createdImages[1], strlen('/storage/')), '/')));
 
         // Public feed returns images and layout
         $publicRes = $this->getJson('/api/v1/announcements');
@@ -202,7 +202,7 @@ class AnnouncementPostTest extends TestCase
         $this->assertCount(2, $images);
 
         foreach ($images as $url) {
-            Storage::disk('public')->assertExists(ltrim(substr($url, strlen('/storage/')), '/'));
+            $this->assertTrue(Storage::disk('public')->exists(ltrim(substr($url, strlen('/storage/')), '/')));
         }
 
         $this->actingAs($admin, 'sanctum')
@@ -210,7 +210,7 @@ class AnnouncementPostTest extends TestCase
             ->assertOk();
 
         foreach ($images as $url) {
-            Storage::disk('public')->assertMissing(ltrim(substr($url, strlen('/storage/')), '/'));
+            $this->assertFalse(Storage::disk('public')->exists(ltrim(substr($url, strlen('/storage/')), '/')));
         }
     }
 }

@@ -311,6 +311,9 @@ class AnnouncementController extends BaseController
                 $q->where('name', 'customer');
             })->with('customerProfile')->chunkById(200, function ($users) use ($orderAlerts, $alert): void {
                 foreach ($users as $user) {
+                    if (!$user instanceof User) {
+                        continue;
+                    }
                     if (!$orderAlerts->getPreferencesForUser($user)['announcements_and_promos']) {
                         continue;
                     }
