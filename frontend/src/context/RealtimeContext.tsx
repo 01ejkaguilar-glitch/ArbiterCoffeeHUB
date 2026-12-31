@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { MANAGER_ROLES, canAccessFeature } from '@/lib/auth';
+import { NATIVE_PUSH_RECEIVED_EVENT, type NativePushReceivedDetail } from '@/lib/nativePush';
 import { createEchoClient, isRealtimeConfigured } from '@/lib/realtime';
 import { router } from '@/app/router';
 import type { AppNotification } from '@/types/api';
@@ -44,6 +45,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<LiveToast | null>(null);
   const lastChimeAtRef = useRef(0);
   const seenNotifIdsRef = useRef<Set<string> | null>(null);
+  const recentAlertKeysRef = useRef<Map<string, number>>(new Map());
 
   const { data: polledNotifications, isFetched: notificationsFetched } = useNotifications();
 
@@ -72,21 +74,35 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     playChime();
   }, []);
 
+  const shouldShowAlert = useCallback((key?: string): boolean => {
+    const now = Date.now();
+    for (const [existingKey, ts] of recentAlertKeysRef.current.entries()) {
+      if (now - ts > 5000) recentAlertKeysRef.current.delete(existingKey);
+    }
+    if (!key) return true;
+    if (recentAlertKeysRef.current.has(key)) return false;
+    recentAlertKeysRef.current.set(key, now);
+    return true;
+  }, []);
+
   // Listen for Service Worker push broadcasts while the app is open
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type !== 'ARBITER_PUSH_RECEIVED') return;
-      const payload = (event.data.payload ?? {}) as { title?: string; body?: string; url?: string };
-      ringBell();
-      pushToast(
-        payload.title ?? 'Arbiter Coffee Shop',
-        payload.body ?? 'You have a new update.',
-        'info',
-        typeof payload.url === 'string' ? payload.url : undefined,
-        'Open',
-        7000,
-      );
+      const payload = (event.data.payload ?? {}) as { title?: string; body?: string; url?: string; tag?: string };
+      const dedupeKey = payload.tag || `${payload.title ?? ''}:${payload.body ?? ''}`;
+      if (shouldShowAlert(dedupeKey)) {
+        ringBell();
+        pushToast(
+          payload.title ?? 'Arbiter Coffee Shop',
+          payload.body ?? 'You have a new update.',
+          'info',
+          typeof payload.url === 'string' ? payload.url : undefined,
+          'Open',
+          7000,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       void queryClient.invalidateQueries({ queryKey: ['staff'] });
@@ -94,7 +110,33 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, [pushToast, queryClient, ringBell]);
+  }, [pushToast, queryClient, ringBell, shouldShowAlert]);
+
+  // Listen for native FCM foreground pushes (deduplicated against Pusher/polling)
+  useEffect(() => {
+    const onNativePush = (event: Event) => {
+      const payload = (event as CustomEvent<NativePushReceivedDetail>).detail;
+      if (!payload) return;
+      const dedupeKey = payload.tag || `${payload.title}:${payload.body}`;
+      if (shouldShowAlert(dedupeKey)) {
+        ringBell();
+        pushToast(
+          payload.title,
+          payload.body,
+          'info',
+          payload.url,
+          'Open',
+          7000,
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff'] });
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
+    };
+    window.addEventListener(NATIVE_PUSH_RECEIVED_EVENT, onNativePush);
+    return () => window.removeEventListener(NATIVE_PUSH_RECEIVED_EVENT, onNativePush);
+  }, [pushToast, queryClient, ringBell, shouldShowAlert]);
 
   // Ring bell & show toast when foreground polling detects newly arrived unread notifications
   useEffect(() => {
@@ -115,7 +157,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
 
     if (unseenUnread.length > 0) {
-      ringBell();
       const newest = unseenUnread[0];
       const action = extractAction(newest.action);
       const hasNewOrder = unseenUnread.some((n) => n.type === 'new_order');
@@ -124,16 +165,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
         void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] });
       }
-      pushToast(
-        newest.title,
-        newest.message,
-        'info',
-        action.url,
-        action.label ?? (hasNewOrder ? 'Open Orders' : 'View'),
-        hasNewOrder ? 7000 : 5000,
-      );
+      const dedupeKey = `${newest.title}:${newest.message}`;
+      if (shouldShowAlert(dedupeKey)) {
+        ringBell();
+        pushToast(
+          newest.title,
+          newest.message,
+          'info',
+          action.url,
+          action.label ?? (hasNewOrder ? 'Open Orders' : 'View'),
+          hasNewOrder ? 7000 : 5000,
+        );
+      }
     }
-  }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, ringBell]);
+  }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, queryClient, ringBell, shouldShowAlert]);
 
   const userId = user?.id ?? null;
   const canBaristaQueue = Boolean(

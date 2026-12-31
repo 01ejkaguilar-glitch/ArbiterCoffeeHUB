@@ -4,6 +4,9 @@ export interface PushStatusData {
   subscribed: boolean;
   count: number;
   vapid_configured: boolean;
+  native_subscribed?: boolean;
+  native_count?: number;
+  fcm_configured?: boolean;
 }
 
 export const PUSH_OPT_OUT_KEY = 'arbiter.push-opted-out';
@@ -159,8 +162,8 @@ export function isIosNonStandalone(): boolean {
   return isIos && !standalone;
 }
 
-export async function sendTestPush(): Promise<TestPushResult> {
-  const res = await postData<TestPushResult>('/notifications/test-push', {});
+export async function sendTestPush(channel?: 'all' | 'web' | 'native'): Promise<TestPushResult> {
+  const res = await postData<TestPushResult>('/notifications/test-push', channel ? { channel } : {});
   return res.data;
 }
 

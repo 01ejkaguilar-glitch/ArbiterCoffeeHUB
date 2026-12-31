@@ -2,8 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Channels\FcmChannel;
 use App\Channels\WebPushChannel;
 use App\Models\Contact;
+use App\Services\FcmService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -43,6 +45,14 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
             && $notifiable->pushSubscriptions()->exists()
         ) {
             $channels[] = WebPushChannel::class;
+        }
+
+        if (
+            app(FcmService::class)->isConfigured()
+            && method_exists($notifiable, 'deviceTokens')
+            && $notifiable->deviceTokens()->exists()
+        ) {
+            $channels[] = FcmChannel::class;
         }
 
         return $channels;
@@ -103,6 +113,16 @@ class NewContactFormSubmission extends Notification implements ShouldQueue
             'url' => '/manage/admin/operations',
             'tag' => 'contact-' . $this->contact->id,
         ];
+    }
+
+    /**
+     * Get the FCM payload representation of the notification.
+     */
+    public function toFcm($notifiable): array
+    {
+        return array_merge($this->toWebPush($notifiable), [
+            'type' => 'contact_submission',
+        ]);
     }
 
     /**

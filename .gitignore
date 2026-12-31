@@ -46,6 +46,7 @@ frontend/ios/App/App/public/
 frontend/ios/DerivedData/
 *.keystore
 *.jks
+frontend/android/app/google-services.json
 
 # Backend (Laravel)
 backend/vendor/

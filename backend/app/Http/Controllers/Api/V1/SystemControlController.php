@@ -6,10 +6,12 @@ use App\Http\Controllers\Api\BaseController;
 use App\Models\Announcement;
 use App\Models\CoffeeBean;
 use App\Models\CustomerProfile;
+use App\Models\DeviceToken;
 use App\Models\Product;
 use App\Models\PushSubscription;
 use App\Models\SystemConfig;
 use App\Services\AuditLogService;
+use App\Services\FcmService;
 use App\Services\PlatformStatusService;
 use App\Services\WebPushService;
 use Illuminate\Database\Eloquent\Collection;
@@ -291,7 +293,7 @@ class SystemControlController extends BaseController
      | Integrations Status & Test Bench (never exposes secret values)
      | -------------------------------------------------------------------- */
 
-    public function integrations(Request $request, PlatformStatusService $platformStatus, WebPushService $webPush): JsonResponse
+    public function integrations(Request $request, PlatformStatusService $platformStatus, WebPushService $webPush, FcmService $fcm): JsonResponse
     {
         $googleClientIdSet = trim((string) config('services.google.client_id')) !== '';
         $googleClientSecretSet = trim((string) config('services.google.client_secret')) !== '';
@@ -353,6 +355,12 @@ class SystemControlController extends BaseController
                 'subject' => (string) config('services.vapid.subject', ''),
                 'active_subscriptions_count' => $this->safePushSubscriptionCount(),
                 'my_subscriptions_count' => $request->user()?->pushSubscriptions()->count() ?? 0,
+            ],
+            'fcm_push' => [
+                'configured' => $fcm->isConfigured(),
+                'project_id' => $fcm->getProjectId(),
+                'active_devices_count' => $this->safeDeviceTokenCount(),
+                'my_devices_count' => $this->safeMyDeviceTokenCount($request),
             ],
             'mail' => [
                 'configured' => $mailConfigured,
@@ -996,6 +1004,24 @@ class SystemControlController extends BaseController
     {
         try {
             return PushSubscription::count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function safeDeviceTokenCount(): int
+    {
+        try {
+            return DeviceToken::count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function safeMyDeviceTokenCount(Request $request): int
+    {
+        try {
+            return $request->user()?->deviceTokens()->count() ?? 0;
         } catch (\Throwable $e) {
             return 0;
         }

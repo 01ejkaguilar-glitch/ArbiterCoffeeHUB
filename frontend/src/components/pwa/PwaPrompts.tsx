@@ -5,7 +5,20 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
+import {
+  APK_UPDATE_AVAILABLE_EVENT,
+  formatApkSizeMb,
+  getAvailableAndroidRelease,
+  startNativeApkInstall,
+  type AndroidReleaseManifest,
+  type ApkDownloadProgress,
+} from '@/lib/apkUpdater';
 import { isNativeApp } from '@/lib/nativeApp';
+import {
+  enableNativePush,
+  getNativePushPermissionState,
+  syncNativePushRegistration,
+} from '@/lib/nativePush';
 import { OTA_READY_EVENT, applyPendingOtaNow, type OtaUpdateReadyDetail } from '@/lib/otaUpdater';
 import { usePwaInstall } from '@/lib/pwaInstall';
 import {
@@ -58,6 +71,13 @@ export function PwaPrompts() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
   const [otaUpdate, setOtaUpdate] = useState<OtaUpdateReadyDetail | null>(null);
+  const [apkUpdate, setApkUpdate] = useState<AndroidReleaseManifest | null>(() =>
+    getAvailableAndroidRelease(),
+  );
+  const [apkProgress, setApkProgress] = useState<ApkDownloadProgress | null>(null);
+  const [apkBusy, setApkBusy] = useState(false);
+  const [apkStatusNote, setApkStatusNote] = useState<string | null>(null);
+  const [apkError, setApkError] = useState<string | null>(null);
 
   const isStaffOrAdmin =
     hasAnyRole(user, STAFF_ROLES) ||
@@ -75,25 +95,76 @@ export function PwaPrompts() {
     },
   });
 
-  // Listen for downloaded self-hosted OTA updates inside Capacitor native apps.
+  // Listen for downloaded self-hosted OTA updates and newer native APK releases.
   useEffect(() => {
     if (!native) return;
     const onOtaReady = (event: Event) => {
       const detail = (event as CustomEvent<OtaUpdateReadyDetail>).detail;
       if (detail?.version) setOtaUpdate(detail);
     };
+    const onApkAvailable = (event: Event) => {
+      const detail = (event as CustomEvent<AndroidReleaseManifest>).detail;
+      if (detail?.version && detail?.apkUrl) {
+        setApkUpdate(detail);
+        setApkError(null);
+      }
+    };
     window.addEventListener(OTA_READY_EVENT, onOtaReady);
-    return () => window.removeEventListener(OTA_READY_EVENT, onOtaReady);
+    window.addEventListener(APK_UPDATE_AVAILABLE_EVENT, onApkAvailable);
+    return () => {
+      window.removeEventListener(OTA_READY_EVENT, onOtaReady);
+      window.removeEventListener(APK_UPDATE_AVAILABLE_EVENT, onApkAvailable);
+    };
   }, [native]);
 
   // Automatically sync granted push subscriptions on login, or offer a 1-tap opt-in card.
   useEffect(() => {
-    if (native || !isAuthenticated || !user?.id || !isPushSupported()) {
+    if (!isAuthenticated || !user?.id) {
       setShowPushCard(false);
       return;
     }
 
     let active = true;
+
+    if (native) {
+      void (async () => {
+        try {
+          const [status, perm] = await Promise.all([
+            fetchPushStatus(),
+            getNativePushPermissionState(),
+          ]);
+          if (!active || !status.fcm_configured) {
+            if (active) setShowPushCard(false);
+            return;
+          }
+
+          if (perm === 'granted') {
+            setShowPushCard(false);
+            if (!isPushOptedOut()) {
+              void syncNativePushRegistration();
+            }
+            return;
+          }
+
+          if (perm === 'prompt' && !isPushOptedOut() && !wasPushPromptDismissedRecently()) {
+            setPushError(null);
+            setShowPushCard(true);
+          } else {
+            setShowPushCard(false);
+          }
+        } catch {
+          // Ignore offline/initial check failures
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }
+
+    if (!isPushSupported()) {
+      setShowPushCard(false);
+      return;
+    }
 
     if (Notification.permission === 'granted') {
       setShowPushCard(false);
@@ -123,23 +194,57 @@ export function PwaPrompts() {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, native]);
 
   const handleEnablePush = async () => {
     setPushError(null);
     setPushBusy(true);
     try {
-      await subscribeToWebPush();
+      if (native) {
+        await enableNativePush();
+      } else {
+        await subscribeToWebPush();
+      }
       playChime(true);
       setShowPushCard(false);
       void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
     } catch (err) {
       setPushError(err instanceof Error ? err.message : 'Could not enable alerts.');
-      if (isPushSupported() && Notification.permission === 'denied') {
+      if (native) {
+        const perm = await getNativePushPermissionState();
+        if (perm === 'denied') setShowPushCard(false);
+      } else if (isPushSupported() && Notification.permission === 'denied') {
         setShowPushCard(false);
       }
     } finally {
       setPushBusy(false);
+    }
+  };
+
+  const handleInstallApkUpdate = async () => {
+    if (!apkUpdate) return;
+    setApkError(null);
+    setApkStatusNote(null);
+    setApkBusy(true);
+    setApkProgress({ receivedBytes: 0, totalBytes: apkUpdate.sizeBytes ?? 0, percent: 0 });
+    try {
+      const result = await startNativeApkInstall(apkUpdate, (progress) => {
+        setApkProgress(progress);
+      });
+      if (result.status === 'needs_install_permission') {
+        setApkStatusNote(
+          "Enable 'Allow from this source' for Arbiter Coffee Shop, then tap Update again.",
+        );
+      } else if (result.status === 'installing') {
+        setApkStatusNote('Opening Android installer… tap Update to finish.');
+      } else {
+        setApkStatusNote('Opened download in browser — tap the downloaded APK to install.');
+      }
+    } catch (err) {
+      setApkError(err instanceof Error ? err.message : 'Could not download update.');
+    } finally {
+      setApkBusy(false);
+      setApkProgress(null);
     }
   };
 
@@ -163,7 +268,67 @@ export function PwaPrompts() {
         </div>
       )}
 
-      {native && otaUpdate ? (
+      {native && apkUpdate ? (
+        <div role="alert" className={`${toast} animate-fade-up border border-brand-green/40 bg-brand-black text-white`}>
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-green/20 text-brand-green">
+              <Download className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                New app update v{apkUpdate.version}
+                {formatApkSizeMb(apkUpdate.sizeBytes) ? ` · ${formatApkSizeMb(apkUpdate.sizeBytes)}` : ''}
+              </p>
+              <p className="mt-0.5 text-xs text-white/75">
+                {apkBusy
+                  ? apkProgress && apkProgress.percent > 0
+                    ? `Downloading… ${apkProgress.percent}%`
+                    : 'Downloading & verifying APK…'
+                  : 'Includes the latest native features and fixes.'}
+              </p>
+              {apkBusy && (
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div
+                    className="h-full rounded-full bg-brand-green transition-all duration-150"
+                    style={{ width: `${Math.max(4, apkProgress?.percent ?? 0)}%` }}
+                  />
+                </div>
+              )}
+              {apkStatusNote && (
+                <p className="mt-2 text-xs font-medium text-brand-green">{apkStatusNote}</p>
+              )}
+              {apkError && (
+                <p className="mt-2 text-xs font-medium text-red-300">{apkError}</p>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button size="sm" loading={apkBusy} onClick={() => void handleInstallApkUpdate()}>
+                  {apkBusy ? 'Updating…' : 'Update now'}
+                </Button>
+                {!apkBusy && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-white/75 hover:bg-white/10 hover:text-white"
+                    onClick={() => setApkUpdate(null)}
+                  >
+                    Later
+                  </Button>
+                )}
+              </div>
+            </div>
+            {!apkBusy && (
+              <button
+                type="button"
+                onClick={() => setApkUpdate(null)}
+                aria-label="Dismiss"
+                className="rounded-full p-1 text-white/60 hover:text-white"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : native && otaUpdate ? (
         <div role="alert" className={`${toast} animate-fade-up border border-brand-green/40 bg-brand-black text-white`}>
           <div className="flex items-center gap-3">
             <RefreshCw className="size-5 shrink-0 text-brand-green" aria-hidden />
@@ -233,7 +398,7 @@ export function PwaPrompts() {
             </button>
           </div>
         </div>
-      ) : !native && showPushCard ? (
+      ) : showPushCard ? (
         <div role="dialog" aria-label="Enable notifications" className={`${toast} animate-fade-up border border-brand-green/25 bg-white`}>
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeviceToken;
 use App\Models\PushSubscription;
+use App\Services\FcmService;
 use App\Services\OrderAlertService;
 use App\Services\WebPushService;
 use Illuminate\Http\Request;
@@ -132,11 +134,13 @@ class NotificationController extends Controller
     }
 
     /**
-     * Return current user's Web Push subscription status.
+     * Return current user's Web Push and native FCM subscription status.
      */
-    public function subscriptionStatus(Request $request): JsonResponse
+    public function subscriptionStatus(Request $request, FcmService $fcm): JsonResponse
     {
-        $count = $request->user()->pushSubscriptions()->count();
+        $user = $request->user();
+        $count = $user->pushSubscriptions()->count();
+        $nativeCount = $user->deviceTokens()->count();
 
         return response()->json([
             'success' => true,
@@ -144,6 +148,73 @@ class NotificationController extends Controller
                 'subscribed' => $count > 0,
                 'count' => $count,
                 'vapid_configured' => (bool) config('services.vapid.public_key'),
+                'native_subscribed' => $nativeCount > 0,
+                'native_count' => $nativeCount,
+                'fcm_configured' => $fcm->isConfigured(),
+            ],
+        ]);
+    }
+
+    /**
+     * Register or update a native mobile push token (FCM) for the authenticated user.
+     */
+    public function registerDeviceToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string|min:20|max:512',
+            'platform' => 'nullable|in:android,ios',
+            'device_name' => 'nullable|string|max:120',
+            'app_version' => 'nullable|string|max:32',
+        ]);
+
+        $token = trim($validated['token']);
+        $platform = $validated['platform'] ?? 'android';
+        $tokenHash = hash('sha256', $token);
+
+        $device = DeviceToken::updateOrCreate(
+            ['token_hash' => $tokenHash],
+            [
+                'user_id' => $request->user()->id,
+                'platform' => $platform,
+                'token' => $token,
+                'device_name' => $validated['device_name'] ?? (substr((string) $request->userAgent(), 0, 120) ?: null),
+                'app_version' => $validated['app_version'] ?? null,
+                'last_used_at' => now(),
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Device push token registered.',
+            'data' => [
+                'id' => $device->id,
+                'subscribed' => true,
+                'platform' => $device->platform,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Remove a native mobile push token (FCM) for the authenticated user.
+     */
+    public function unregisterDeviceToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string|max:512',
+        ]);
+
+        $tokenHash = hash('sha256', trim($validated['token']));
+
+        $deleted = $request->user()
+            ->deviceTokens()
+            ->where('token_hash', $tokenHash)
+            ->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Device push token removed.',
+            'data' => [
+                'deleted' => $deleted > 0,
             ],
         ]);
     }
@@ -211,30 +282,93 @@ class NotificationController extends Controller
     }
 
     /**
-     * Send a test Web Push alert to the authenticated user's subscribed devices.
+     * Send a test push alert to the authenticated user's subscribed browser and/or native devices.
      */
-    public function sendTestPush(Request $request, WebPushService $webPush): JsonResponse
+    public function sendTestPush(Request $request, WebPushService $webPush, FcmService $fcm): JsonResponse
     {
-        if (!$webPush->isConfigured()) {
+        $validated = $request->validate([
+            'channel' => 'nullable|in:all,web,native',
+        ]);
+        $channel = $validated['channel'] ?? 'all';
+        $user = $request->user();
+
+        $wantsWeb = in_array($channel, ['all', 'web'], true);
+        $wantsNative = in_array($channel, ['all', 'native'], true);
+
+        $webConfigured = $wantsWeb && $webPush->isConfigured();
+        $nativeConfigured = $wantsNative && $fcm->isConfigured();
+
+        if ($channel === 'native' && !$nativeConfigured) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Android push notifications (FCM) are not configured on the server yet.',
+            ], 503);
+        }
+
+        if ($channel === 'web' && !$webConfigured) {
             return response()->json([
                 'success' => false,
                 'message' => 'Web Push VAPID keys are not configured on the server.',
             ], 503);
         }
 
-        if (!$request->user()->pushSubscriptions()->exists()) {
+        if (!$webConfigured && !$nativeConfigured) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Push notifications are not configured on the server.',
+            ], 503);
+        }
+
+        $hasWebSub = $wantsWeb && $user->pushSubscriptions()->exists();
+        $hasNativeSub = $wantsNative && $user->deviceTokens()->exists();
+
+        if ($channel === 'native' && !$hasNativeSub) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active Android push registration found for your account.',
+            ], 422);
+        }
+
+        if ($channel === 'web' && !$hasWebSub) {
             return response()->json([
                 'success' => false,
                 'message' => 'No active push subscription found for your account.',
             ], 422);
         }
 
-        $stats = $webPush->sendToUser($request->user(), [
-            'title' => 'Arbiter Coffee Shop',
-            'body' => 'Device notifications are active on this browser!',
-            'url' => '/account/notifications',
-            'tag' => 'test-push',
-        ]);
+        if (!$hasWebSub && !$hasNativeSub) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active push subscription found for your account.',
+            ], 422);
+        }
+
+        $stats = ['sent' => 0, 'failed' => 0, 'expired' => 0];
+
+        if ($webConfigured && $hasWebSub) {
+            $webStats = $webPush->sendToUser($user, [
+                'title' => 'Arbiter Coffee Shop',
+                'body' => 'Device notifications are active on this browser!',
+                'url' => '/account/notifications',
+                'tag' => 'test-push',
+            ]);
+            $stats['sent'] += $webStats['sent'];
+            $stats['failed'] += $webStats['failed'];
+            $stats['expired'] += $webStats['expired'];
+        }
+
+        if ($nativeConfigured && $hasNativeSub) {
+            $nativeStats = $fcm->sendToUser($user, [
+                'title' => 'Arbiter Coffee Shop',
+                'body' => 'Device notifications are active on this Android device!',
+                'url' => '/account/notifications',
+                'tag' => 'test-push',
+                'type' => 'order_status',
+            ]);
+            $stats['sent'] += $nativeStats['sent'];
+            $stats['failed'] += $nativeStats['failed'];
+            $stats['expired'] += $nativeStats['expired'];
+        }
 
         return response()->json([
             'success' => true,

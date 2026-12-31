@@ -2,7 +2,9 @@ import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { checkForNativeApkUpdate } from '@/lib/apkUpdater';
 import { NATIVE_OAUTH_SCHEME } from '@/lib/googleOAuth';
+import { initNativePushListeners } from '@/lib/nativePush';
 import { checkForOtaUpdate, notifyNativeAppReady } from '@/lib/otaUpdater';
 
 let nativeShellInitialized = false;
@@ -29,6 +31,9 @@ export function initNativeShell(): void {
   // Acknowledge bundle boot immediately so @capgo/capacitor-updater keeps it active
   void notifyNativeAppReady();
 
+  // Register native push notification channels and tap deep-link listeners
+  initNativePushListeners();
+
   // Match Arbiter Coffee emerald brand chrome on native status bars
   void (async () => {
     try {
@@ -50,14 +55,16 @@ export function initNativeShell(): void {
     }
   });
 
-  // Check for OTA updates slightly after initial paint and whenever the app resumes
+  // Check for OTA and native APK updates slightly after initial paint and on app resume
   window.setTimeout(() => {
     void checkForOtaUpdate();
+    void checkForNativeApkUpdate();
   }, 2500);
 
   void App.addListener('appStateChange', ({ isActive }) => {
     if (isActive) {
       void checkForOtaUpdate();
+      void checkForNativeApkUpdate();
     }
   });
 

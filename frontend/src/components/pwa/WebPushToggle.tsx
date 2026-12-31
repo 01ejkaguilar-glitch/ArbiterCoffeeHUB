@@ -11,14 +11,24 @@ import {
   unsubscribeFromWebPush,
 } from '@/lib/webPush';
 import { errorMessage } from '@/lib/api';
+import { isNativeApp } from '@/lib/nativeApp';
+import {
+  NATIVE_PUSH_CHANGED_EVENT,
+  disableNativePush,
+  enableNativePush,
+  getNativePushPermissionState,
+  getStoredNativePushToken,
+} from '@/lib/nativePush';
 import { cn, isNotificationSoundEnabled, playChime, setNotificationSoundEnabled } from '@/lib/utils';
 
 export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
-  const supported = isPushSupported();
-  const iosNeedsInstall = !supported && isIosNonStandalone();
+  const native = isNativeApp();
+  const supported = native || isPushSupported();
+  const iosNeedsInstall = !native && !supported && isIosNonStandalone();
   const [subscribed, setSubscribed] = useState(false);
   const [otherDeviceSubscribed, setOtherDeviceSubscribed] = useState(false);
-  const [vapidConfigured, setVapidConfigured] = useState(true);
+  const [providerConfigured, setProviderConfigured] = useState(true);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -28,33 +38,69 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
 
   useEffect(() => {
     let active = true;
-    (async () => {
+    const load = async () => {
       try {
-        const [status, browserSub] = await Promise.all([
-          fetchPushStatus(),
-          getBrowserPushSubscription(),
-        ]);
-        if (!active) return;
-        setVapidConfigured(status.vapid_configured);
-        setSubscribed(Boolean(browserSub) && status.subscribed);
-        setOtherDeviceSubscribed(!browserSub && status.subscribed);
+        if (native) {
+          const [status, perm] = await Promise.all([
+            fetchPushStatus(),
+            getNativePushPermissionState(),
+          ]);
+          if (!active) return;
+          const storedToken = getStoredNativePushToken();
+          setProviderConfigured(Boolean(status.fcm_configured));
+          setPermissionDenied(perm === 'denied');
+          setSubscribed(Boolean(storedToken) && Boolean(status.native_subscribed) && perm === 'granted');
+          setOtherDeviceSubscribed(!storedToken && Boolean(status.native_subscribed));
+        } else {
+          const [status, browserSub] = await Promise.all([
+            fetchPushStatus(),
+            getBrowserPushSubscription(),
+          ]);
+          if (!active) return;
+          setProviderConfigured(status.vapid_configured);
+          setSubscribed(Boolean(browserSub) && status.subscribed);
+          setOtherDeviceSubscribed(!browserSub && status.subscribed);
+        }
       } catch {
         // Ignore initial status failure when offline
       } finally {
         if (active) setLoading(false);
       }
-    })();
+    };
+
+    void load();
+
+    if (native) {
+      const onChange = () => void load();
+      window.addEventListener(NATIVE_PUSH_CHANGED_EVENT, onChange);
+      return () => {
+        active = false;
+        window.removeEventListener(NATIVE_PUSH_CHANGED_EVENT, onChange);
+      };
+    }
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [native]);
 
   const handleToggle = async () => {
     setError(null);
     setMessage(null);
     setBusy(true);
     try {
-      if (subscribed) {
+      if (native) {
+        if (subscribed) {
+          await disableNativePush();
+          setSubscribed(false);
+          setMessage('Device push alerts turned off.');
+        } else {
+          await enableNativePush();
+          setSubscribed(true);
+          setPermissionDenied(false);
+          setMessage('Device push alerts enabled!');
+        }
+      } else if (subscribed) {
         await unsubscribeFromWebPush();
         setSubscribed(false);
         setMessage('Browser push alerts turned off.');
@@ -75,20 +121,28 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
     setMessage(null);
     setTesting(true);
     try {
-      const stats = await sendTestPush();
+      const stats = await sendTestPush(native ? 'native' : 'web');
       if (stats.sent > 0) {
         setMessage(`Test alert sent to ${stats.sent} device${stats.sent === 1 ? '' : 's'}!`);
       } else if (stats.expired > 0) {
         setSubscribed(false);
-        setError('Your previous browser subscription expired. Please click Enable Push again.');
+        setError('Your previous push registration expired. Please click Enable Push again.');
       } else {
-        setError('Test alert could not be delivered. Check browser notification permissions.');
+        setError(
+          native
+            ? 'Test alert could not be delivered. Check Android notification settings.'
+            : 'Test alert could not be delivered. Check browser notification permissions.',
+        );
       }
     } catch (err) {
       const statusCode = (err as { response?: { status?: number } })?.response?.status;
       if (statusCode === 422) {
         setSubscribed(false);
-        setError('This browser is not registered to your account yet. Click Enable Push to activate it.');
+        setError(
+          native
+            ? 'This device is not registered to your account yet. Click Enable Push to activate it.'
+            : 'This browser is not registered to your account yet. Click Enable Push to activate it.',
+        );
       } else {
         setError(errorMessage(err));
       }
@@ -130,19 +184,29 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
             {subscribed ? <Bell className="size-5" aria-hidden /> : <BellOff className="size-5" aria-hidden />}
           </span>
           <div>
-            <h3 className="font-display text-lg font-bold">Browser Push Alerts</h3>
+            <h3 className="font-display text-lg font-bold">
+              {native ? 'Device Push Alerts' : 'Browser Push Alerts'}
+            </h3>
             <p className={cn('text-sm', isDark ? 'text-white/65' : 'text-ink-500')}>
               {iosNeedsInstall
                 ? 'On iPhone/iPad, tap Share → Add to Home Screen first to enable device push alerts.'
                 : !supported
                   ? 'Push notifications are not supported by this browser.'
-                  : !vapidConfigured
-                    ? 'Push keys are not configured on the server yet.'
-                    : subscribed
-                      ? 'Active on this device for order updates and shift alerts.'
-                      : otherDeviceSubscribed
-                        ? 'Enabled on another device. Click Enable Push to activate this browser.'
-                        : 'Get notified even when the tab is in the background.'}
+                  : !providerConfigured
+                    ? native
+                      ? 'Android push notifications (FCM) are not configured on the server yet.'
+                      : 'Push keys are not configured on the server yet.'
+                    : permissionDenied && native
+                      ? 'Notification permission is blocked in Android Settings. Allow it to receive alerts.'
+                      : subscribed
+                        ? 'Active on this device for order updates and shift alerts.'
+                        : otherDeviceSubscribed
+                          ? native
+                            ? 'Enabled on another device. Click Enable Push to activate this phone.'
+                            : 'Enabled on another device. Click Enable Push to activate this browser.'
+                          : native
+                            ? 'Get lock-screen alerts even when the app is closed.'
+                            : 'Get notified even when the tab is in the background.'}
             </p>
           </div>
         </div>
@@ -158,7 +222,7 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
             {soundEnabled ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
             {soundEnabled ? 'Sound On' : 'Muted'}
           </Button>
-          {subscribed && vapidConfigured && (
+          {subscribed && providerConfigured && (
             <Button
               size="sm"
               variant={isDark ? 'outline' : 'secondary'}
@@ -172,7 +236,7 @@ export function WebPushToggle({ variant = 'light' }: { variant?: 'light' | 'dark
           <Button
             size="sm"
             variant={subscribed ? (isDark ? 'secondary' : 'outline') : 'primary'}
-            disabled={!supported || !vapidConfigured || loading || testing}
+            disabled={!supported || !providerConfigured || loading || testing}
             loading={busy}
             onClick={() => void handleToggle()}
           >

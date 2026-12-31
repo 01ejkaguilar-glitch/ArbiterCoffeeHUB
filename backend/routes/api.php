@@ -180,6 +180,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/notifications/subscription-status', [NotificationController::class, 'subscriptionStatus']);
         Route::post('/notifications/subscribe', [NotificationController::class, 'subscribe']);
         Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe']);
+        Route::post('/notifications/device-token', [NotificationController::class, 'registerDeviceToken']);
+        Route::post('/notifications/device-token/remove', [NotificationController::class, 'unregisterDeviceToken']);
+        Route::delete('/notifications/device-token', [NotificationController::class, 'unregisterDeviceToken']);
         Route::post('/notifications/test-push', [NotificationController::class, 'sendTestPush'])
             ->middleware('throttle.user:3,1');
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);

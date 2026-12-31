@@ -84,6 +84,13 @@ return [
         'subject' => env('VAPID_SUBJECT', 'mailto:admin@arbitercoffeeshop.com'),
     ],
 
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'service_account_json' => env('FCM_SERVICE_ACCOUNT_JSON'),
+        'service_account_base64' => env('FCM_SERVICE_ACCOUNT_BASE64'),
+        'service_account_path' => env('FCM_SERVICE_ACCOUNT_PATH'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | OAuth / Google Sign-In Services

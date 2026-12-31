@@ -2,7 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Channels\FcmChannel;
 use App\Channels\WebPushChannel;
+use App\Services\FcmService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -41,6 +43,14 @@ class AppAlertNotification extends Notification implements ShouldQueue
             $channels[] = WebPushChannel::class;
         }
 
+        if (
+            app(FcmService::class)->isConfigured()
+            && method_exists($notifiable, 'deviceTokens')
+            && $notifiable->deviceTokens()->exists()
+        ) {
+            $channels[] = FcmChannel::class;
+        }
+
         return $channels;
     }
 
@@ -72,6 +82,16 @@ class AppAlertNotification extends Notification implements ShouldQueue
             'url' => $this->actionUrl,
             'tag' => $this->tag ?? $this->type,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toFcm(object $notifiable): array
+    {
+        return array_merge($this->toWebPush($notifiable), [
+            'type' => $this->type,
+        ]);
     }
 
     /**

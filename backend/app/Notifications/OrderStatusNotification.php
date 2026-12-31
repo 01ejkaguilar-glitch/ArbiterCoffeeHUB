@@ -2,8 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Channels\FcmChannel;
 use App\Channels\WebPushChannel;
 use App\Models\Order;
+use App\Services\FcmService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -57,6 +59,14 @@ class OrderStatusNotification extends Notification implements ShouldQueue
             && $notifiable->pushSubscriptions()->exists()
         ) {
             $channels[] = WebPushChannel::class;
+        }
+
+        if (
+            app(FcmService::class)->isConfigured()
+            && method_exists($notifiable, 'deviceTokens')
+            && $notifiable->deviceTokens()->exists()
+        ) {
+            $channels[] = FcmChannel::class;
         }
 
         return $channels;

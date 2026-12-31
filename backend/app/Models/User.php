@@ -261,6 +261,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the native mobile device push tokens (FCM) for the user.
+     */
+    public function deviceTokens()
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
+    /**
      * Get the employee profile for the user.
      */
     public function employee()
