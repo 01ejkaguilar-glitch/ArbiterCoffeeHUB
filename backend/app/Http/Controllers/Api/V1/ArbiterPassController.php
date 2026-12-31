@@ -83,6 +83,7 @@ class ArbiterPassController extends BaseController
             $search = trim((string) $request->input('search'));
             $query->where(function ($q) use ($search) {
                 $q->where('pass_number', 'like', "%{$search}%")
+                    ->orWhere('card_number', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($uq) use ($search) {
                         $uq->where('name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
@@ -127,7 +128,7 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $pass->id,
-            ['pass_number' => $pass->pass_number, 'target_user_id' => $target->id],
+            ['pass_number' => $pass->pass_number, 'card_number' => $pass->card_number, 'target_user_id' => $target->id],
             'info'
         );
 
@@ -155,7 +156,7 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $updated->id,
-            ['pass_number' => $updated->pass_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
+            ['pass_number' => $updated->pass_number, 'card_number' => $updated->card_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
             'info'
         );
 
@@ -204,7 +205,7 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $updated->id,
-            ['pass_number' => $updated->pass_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
+            ['pass_number' => $updated->pass_number, 'card_number' => $updated->card_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
             'info'
         );
 

@@ -8,6 +8,10 @@
 @font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: 'Playfair Display'; src: url('/fonts/v2/playfair-display/PlayfairDisplay-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/v2/montserrat/Montserrat-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/v2/montserrat/Montserrat-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/v2/montserrat/Montserrat-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/v2/montserrat/Montserrat-ExtraBold.woff2') format('woff2'); font-weight: 800; font-display: swap; }
 @font-face { font-family: 'Inter Fallback'; src: local('Arial'); ascent-override: 90.20%; descent-override: 22.48%; line-gap-override: 0.00%; size-adjust: 107.40%; }
 @font-face { font-family: 'Playfair Display Fallback'; src: local('Georgia'); ascent-override: 96.42%; descent-override: 22.40%; line-gap-override: 0.00%; size-adjust: 112.22%; }
 

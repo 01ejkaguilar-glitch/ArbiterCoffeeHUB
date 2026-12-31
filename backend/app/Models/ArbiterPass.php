@@ -26,6 +26,7 @@ class ArbiterPass extends Model
     protected $fillable = [
         'user_id',
         'pass_number',
+        'card_number',
         'status',
         'qualification_basis',
         'qualifying_spend',

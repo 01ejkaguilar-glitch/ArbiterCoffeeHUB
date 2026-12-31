@@ -323,8 +323,13 @@ export default function AccountDashboardPage() {
                     </span>
                   </div>
                   <p className="mt-1 truncate font-mono text-sm font-bold text-white sm:text-base">
-                    {arbiterPass.pass.pass_number}
+                    {arbiterPass.pass.card_number || arbiterPass.pass.pass_number}
                   </p>
+                  {arbiterPass.pass.card_number && (
+                    <p className="truncate font-mono text-[11px] text-white/65">
+                      Pass: {arbiterPass.pass.pass_number}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-xs text-white/75">
                     {arbiterPass.config.discount_percent}% off all orders (POS &amp; Online)
                     {arbiterPass.pass.expires_at

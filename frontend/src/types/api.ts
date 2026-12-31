@@ -129,6 +129,7 @@ export interface AuthUserImpersonation {
 export interface VipSummary {
   is_active: boolean;
   pass_number: string;
+  card_number?: string | null;
   expires_at?: string | null;
   discount_percent?: number;
   birth_month_eligible?: boolean;
@@ -483,6 +484,7 @@ export interface ArbiterPassRecord {
   id: number;
   user_id: number;
   pass_number: string;
+  card_number?: string | null;
   status: 'pending' | 'active' | 'expired' | 'revoked' | 'declined';
   is_active: boolean;
   qualification_basis: 'spend' | 'manual' | string;

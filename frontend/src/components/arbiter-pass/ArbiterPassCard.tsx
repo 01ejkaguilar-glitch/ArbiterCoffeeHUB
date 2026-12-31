@@ -1,17 +1,34 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Crown } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+
+export function formatPassExpiryMmYyyy(iso?: string | null): string {
+  const date = iso ? new Date(iso) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  if (Number.isNaN(date.getTime())) {
+    const fallback = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    const fm = String(fallback.getMonth() + 1).padStart(2, '0');
+    return `${fm}/${fallback.getFullYear()}`;
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Manila',
+  }).formatToParts(date);
+  const month = parts.find((p) => p.type === 'month')?.value ?? '12';
+  const year = parts.find((p) => p.type === 'year')?.value ?? String(date.getFullYear());
+  return `${month}/${year}`;
+}
 
 export function ArbiterPassCard({
   passNumber,
+  cardNumber,
   memberName,
   expiresAt,
   side = 'front',
-  discountPercent = 5,
   className,
 }: {
   passNumber: string;
+  cardNumber?: string | null;
   memberName: string;
   expiresAt?: string | null;
   side?: 'front' | 'back';
@@ -24,10 +41,10 @@ export function ArbiterPassCard({
     if (side !== 'back' || !passNumber) return;
     let active = true;
     QRCode.toDataURL(passNumber, {
-      width: 280,
+      width: 480,
       margin: 1,
       errorCorrectionLevel: 'M',
-      color: { dark: '#0c1f14', light: '#ffffff' },
+      color: { dark: '#07150d', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrUrl(url);
@@ -38,111 +55,117 @@ export function ArbiterPassCard({
     };
   }, [passNumber, side]);
 
+  const cardNumberText = (cardNumber || 'ARB 2026 1231 0001').toUpperCase();
+  const expiryText = formatPassExpiryMmYyyy(expiresAt);
+
   return (
     <div
       className={cn(
-        'relative aspect-[85.6/53.98] w-full overflow-hidden rounded-2xl bg-linear-to-br from-[#101411] via-[#141916] to-[#091810] p-4 text-white shadow-lift sm:p-5',
+        '@container relative aspect-[713/1091] w-full overflow-hidden rounded-2xl bg-[#040e07] text-white shadow-lift select-none',
         className,
       )}
+      style={{ fontFamily: "'Montserrat', 'Inter', system-ui, sans-serif" }}
     >
-      {/* Subtle gold inner border */}
-      <div
+      <img
+        src={
+          side === 'front'
+            ? '/images/arbiter-pass/front-blank.png'
+            : '/images/arbiter-pass/back-blank.png'
+        }
+        alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-2 rounded-xl border border-[#d9b15e]/55"
-      />
-      {/* Emerald radial accent */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-12 -right-12 size-44 rounded-full bg-brand-green/30 blur-2xl"
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
       />
 
       {side === 'front' ? (
-        <div className="relative flex h-full flex-col justify-between p-1">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/icons/mark-color.png"
-              alt=""
-              className="size-8 rounded-full bg-white object-contain p-1 sm:size-9"
-            />
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold leading-tight text-white sm:text-base">
-                Arbiter Coffee
-              </p>
-              <p className="text-[9px] tracking-[0.14em] text-emerald-100/75 uppercase">
-                Est. 2023 · Oriental Mindoro
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <p className="font-display text-2xl font-bold tracking-wide text-[#d9b15e] sm:text-3xl">
-              ARBITER PASS
-            </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.22em] text-[#e6c884] uppercase">
-              <Crown className="size-3" aria-hidden /> VIP Member
-            </p>
-            <p className="mt-1 font-display text-[11px] italic text-white/75">
-              Your Coffee. Your Community.
-            </p>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[9px] font-semibold tracking-[0.14em] text-[#d9b15e]/80 uppercase">
-                Member
-              </p>
-              <p className="truncate text-xs font-bold text-white sm:text-sm">
-                {memberName}
-              </p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-[9px] font-semibold tracking-[0.14em] text-[#d9b15e]/80 uppercase">
-                Valid Until
-              </p>
-              <p className="font-mono text-[11px] font-semibold text-white">
-                {expiresAt ? formatDate(expiresAt) : '1 Year'}
-              </p>
-            </div>
-          </div>
+        <div
+          className="absolute"
+          style={{
+            left: '11.1%',
+            top: '87.6%',
+            right: '11%',
+          }}
+        >
+          <p
+            className="line-clamp-2 font-semibold uppercase text-white"
+            style={{
+              fontSize: '3.35cqw',
+              lineHeight: 1.2,
+              letterSpacing: '0.03em',
+            }}
+          >
+            {memberName}
+          </p>
         </div>
       ) : (
-        <div className="relative flex h-full items-center gap-3 p-1 sm:gap-4">
-          <div className="flex h-full min-w-0 flex-1 flex-col justify-between">
-            <div>
-              <p className="font-display text-xs font-bold tracking-wide text-[#d9b15e] sm:text-sm">
-                ARBITER PASS · VIP
-              </p>
-              <ul className="mt-2 space-y-1 text-[10px] leading-snug text-white/90 sm:text-[11px]">
-                <li>• {discountPercent}% off entire order (POS &amp; Online)</li>
-                <li>• 1 Free Drink in your birth month</li>
-                <li>• Early coffee releases &amp; event invites</li>
-              </ul>
-            </div>
-            <div className="rounded-lg border border-[#d9b15e]/45 bg-[#d9b15e]/12 px-2.5 py-1.5">
-              <p className="text-[8px] font-bold tracking-[0.14em] text-[#e6c884] uppercase">
-                Pass Number
-              </p>
-              <p className="truncate font-mono text-[11px] font-bold text-white sm:text-xs">
-                {passNumber}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-col items-center rounded-xl bg-white p-1.5 text-center shadow-sm sm:p-2">
+        <>
+          {/* Opaque white QR container covering the 3 placeholder squares on back-blank.png */}
+          <div
+            className="absolute flex items-center justify-center rounded-[2.2cqw] bg-white p-[1.8cqw]"
+            style={{
+              left: '40.0%',
+              top: '9.2%',
+              width: '40.8%',
+              height: '26.6%',
+            }}
+          >
             {qrUrl ? (
               <img
                 src={qrUrl}
                 alt={`QR code for ${passNumber}`}
-                className="size-24 object-contain sm:size-28"
+                className="h-full w-full object-contain"
               />
             ) : (
-              <div className="size-24 animate-pulse rounded bg-ink-100 sm:size-28" />
+              <div className="h-full w-full animate-pulse rounded bg-ink-100" />
             )}
-            <span className="mt-1 text-[8px] font-bold tracking-[0.14em] text-[#0c1f14]">
-              SCAN AT POS
-            </span>
           </div>
-        </div>
+
+          {/* Card Number */}
+          <p
+            className="absolute whitespace-nowrap font-extrabold text-white"
+            style={{
+              left: '29.1%',
+              top: '51.0%',
+              right: '6%',
+              fontSize: '4.3cqw',
+              lineHeight: 1,
+              letterSpacing: '0.02em',
+            }}
+          >
+            {cardNumberText}
+          </p>
+
+          {/* Expiry Date (MM/YYYY) */}
+          <p
+            className="absolute whitespace-nowrap font-extrabold text-white tabular-nums"
+            style={{
+              left: '41.3%',
+              top: '56.8%',
+              right: '6%',
+              fontSize: '4.3cqw',
+              lineHeight: 1,
+              letterSpacing: '0.02em',
+            }}
+          >
+            {expiryText}
+          </p>
+
+          {/* Arbiter Pass Number (QR verification token) */}
+          <p
+            className="absolute whitespace-nowrap font-extrabold uppercase text-white"
+            style={{
+              left: '29.2%',
+              top: '64.8%',
+              right: '6%',
+              fontSize: '4.05cqw',
+              lineHeight: 1,
+              letterSpacing: '0.015em',
+            }}
+          >
+            {passNumber}
+          </p>
+        </>
       )}
     </div>
   );

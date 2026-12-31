@@ -393,7 +393,7 @@ function ArbiterPassShowcase() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-sm">
+              <div className="relative mx-auto max-w-65 sm:max-w-70">
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-2 rounded-2xl border border-[#d9b15e]/25 bg-[#0a140e]/80"
@@ -401,7 +401,7 @@ function ArbiterPassShowcase() {
                 <div className="relative">
                   <Suspense
                     fallback={
-                      <Skeleton className="aspect-[85.6/53.98] w-full rounded-2xl bg-white/10" />
+                      <Skeleton className="aspect-[713/1091] w-full rounded-2xl bg-white/10" />
                     }
                   >
                     <LazyArbiterPassCard
@@ -410,6 +410,11 @@ function ArbiterPassShowcase() {
                         isActiveVip && user?.vip?.pass_number
                           ? user.vip.pass_number
                           : 'ARB-PASS-VIP2026'
+                      }
+                      cardNumber={
+                        isActiveVip && user?.vip?.card_number
+                          ? user.vip.card_number
+                          : 'ARB 2026 1231 0001'
                       }
                       memberName={isActiveVip && user?.name ? user.name : 'Arbiter VIP Member'}
                       expiresAt={isActiveVip ? user?.vip?.expires_at : null}

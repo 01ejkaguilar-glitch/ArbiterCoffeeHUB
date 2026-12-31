@@ -211,13 +211,16 @@ class ArbiterPassService
     {
         $cfg = $this->getConfig();
         $spend = $this->lifetimeSettledSpend($pass->user);
+        $approvedAt = now();
+        $cardNumber = $pass->card_number ?: $this->generateUniqueCardNumber($approvedAt);
 
         $pass->update([
             'status' => ArbiterPass::STATUS_ACTIVE,
+            'card_number' => $cardNumber,
             'qualifying_spend' => max((float) $pass->qualifying_spend, $spend),
             'approved_by' => $admin->id,
-            'approved_at' => now(),
-            'expires_at' => now()->addMonths($cfg['validity_months']),
+            'approved_at' => $approvedAt,
+            'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
             'revoked_at' => null,
             'notes' => $notes !== null ? $notes : $pass->notes,
         ]);
@@ -238,15 +241,18 @@ class ArbiterPassService
         $cfg = $this->getConfig();
         $spend = $this->lifetimeSettledSpend($targetUser);
         $existing = ArbiterPass::where('user_id', $targetUser->id)->first();
+        $approvedAt = now();
 
         if ($existing) {
+            $cardNumber = $existing->card_number ?: $this->generateUniqueCardNumber($approvedAt);
             $existing->update([
                 'status' => ArbiterPass::STATUS_ACTIVE,
+                'card_number' => $cardNumber,
                 'qualification_basis' => 'manual',
                 'qualifying_spend' => $spend,
                 'approved_by' => $admin->id,
-                'approved_at' => now(),
-                'expires_at' => now()->addMonths($cfg['validity_months']),
+                'approved_at' => $approvedAt,
+                'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
                 'revoked_at' => null,
                 'notes' => $notes !== null ? $notes : $existing->notes,
             ]);
@@ -255,13 +261,14 @@ class ArbiterPassService
             $pass = ArbiterPass::create([
                 'user_id' => $targetUser->id,
                 'pass_number' => $this->generateUniquePassNumber(),
+                'card_number' => $this->generateUniqueCardNumber($approvedAt),
                 'status' => ArbiterPass::STATUS_ACTIVE,
                 'qualification_basis' => 'manual',
                 'qualifying_spend' => $spend,
-                'applied_at' => now(),
+                'applied_at' => $approvedAt,
                 'approved_by' => $admin->id,
-                'approved_at' => now(),
-                'expires_at' => now()->addMonths($cfg['validity_months']),
+                'approved_at' => $approvedAt,
+                'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
                 'notes' => $notes,
             ]);
         }
@@ -386,6 +393,45 @@ class ArbiterPassService
         });
     }
 
+    public function generateUniqueCardNumber(?\DateTimeInterface $approvedAt = null): string
+    {
+        $datePart = Carbon::instance($approvedAt ?? now())
+            ->timezone(self::SHOP_TIMEZONE)
+            ->format('Y md');
+
+        $existingNumbers = ArbiterPass::whereNotNull('card_number')->pluck('card_number');
+        $maxSeq = 0;
+        foreach ($existingNumbers as $cn) {
+            if (is_string($cn) && preg_match('/(\d{4})$/', trim($cn), $matches)) {
+                $val = (int) $matches[1];
+                if ($val > $maxSeq) {
+                    $maxSeq = $val;
+                }
+            }
+        }
+
+        $seq = $maxSeq + 1;
+        for ($i = 0; $i < 20; $i++) {
+            $candidate = 'ARB ' . $datePart . ' ' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            if (!ArbiterPass::where('card_number', $candidate)->exists()) {
+                return $candidate;
+            }
+            $seq++;
+        }
+
+        return 'ARB ' . $datePart . ' ' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+    }
+
+    private function ensureCardNumber(ArbiterPass $pass): ArbiterPass
+    {
+        if (empty($pass->card_number) && ($pass->status === ArbiterPass::STATUS_ACTIVE || $pass->approved_at !== null)) {
+            $pass->card_number = $this->generateUniqueCardNumber($pass->approved_at);
+            $pass->save();
+        }
+
+        return $pass;
+    }
+
     public function lookupByPassNumber(string $passNumber): ?ArbiterPass
     {
         $normalized = strtoupper(trim($passNumber));
@@ -393,9 +439,14 @@ class ArbiterPassService
             return null;
         }
 
+        $compact = preg_replace('/[\s-]+/', '', $normalized) ?? $normalized;
+
         /** @var ArbiterPass|null $pass */
         $pass = ArbiterPass::with(['user.customerProfile', 'approvedBy'])
-            ->whereRaw('UPPER(pass_number) = ?', [$normalized])
+            ->where(function ($q) use ($normalized, $compact): void {
+                $q->whereRaw('UPPER(pass_number) = ?', [$normalized])
+                    ->orWhereRaw("REPLACE(REPLACE(UPPER(card_number), ' ', ''), '-', '') = ?", [$compact]);
+            })
             ->first();
 
         return $pass ? $this->syncExpiration($pass) : null;
@@ -408,12 +459,14 @@ class ArbiterPassService
     {
         $pass->loadMissing(['user.customerProfile', 'approvedBy']);
         $pass = $this->syncExpiration($pass);
+        $pass = $this->ensureCardNumber($pass);
         $user = $pass->user;
 
         return [
             'id' => $pass->id,
             'user_id' => $pass->user_id,
             'pass_number' => $pass->pass_number,
+            'card_number' => $pass->card_number,
             'status' => $pass->status,
             'is_active' => $pass->isActive(),
             'qualification_basis' => $pass->qualification_basis,
@@ -489,6 +542,7 @@ class ArbiterPassService
      * @return array{
      *   is_active: bool,
      *   pass_number: string,
+     *   card_number: string|null,
      *   expires_at: string|null,
      *   discount_percent: float,
      *   birth_month_eligible: bool,
@@ -510,12 +564,14 @@ class ArbiterPassService
             return null;
         }
 
+        $pass = $this->ensureCardNumber($pass);
         $cfg = $this->getConfig();
         $bday = $this->birthdayDrinkStatus($user, $pass);
 
         return [
             'is_active' => true,
             'pass_number' => $pass->pass_number,
+            'card_number' => $pass->card_number,
             'expires_at' => $pass->expires_at?->toIso8601String(),
             'discount_percent' => (float) $cfg['discount_percent'],
             'birth_month_eligible' => $bday['eligible_now'],

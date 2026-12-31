@@ -448,4 +448,69 @@ class ArbiterPassTest extends TestCase
             ->assertJsonPath('data.vip_analytics.vip_revenue_share', 38)
             ->assertJsonPath('data.vip_analytics.vip_discounts_granted', 20);
     }
+
+    public function test_card_number_is_assigned_on_approval_preserved_on_reissue_and_searchable_in_pos(): void
+    {
+        Event::fake();
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 31, 6, 0, 0, 'UTC')); // 2026-12-31 14:00 Asia/Manila
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin] = $this->seedActors();
+        $secondCustomer = User::factory()->create();
+        $secondCustomer->assignRole('customer');
+
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 5000,
+            'total_amount' => 5000,
+        ]);
+
+        // Pending application has no card_number yet
+        Sanctum::actingAs($customer);
+        $apply = $this->postJson('/api/v1/customer/arbiter-pass/apply')
+            ->assertStatus(201)
+            ->assertJsonPath('data.pass.card_number', null);
+        $passId = (int) $apply->json('data.pass.id');
+        $originalPassNumber = (string) $apply->json('data.pass.pass_number');
+
+        // Approving assigns ARB 2026 1231 0001
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.card_number', 'ARB 2026 1231 0001');
+
+        // Second VIP gets sequential 0002
+        $secondGrant = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $secondCustomer->id,
+        ])->assertStatus(201)
+            ->assertJsonPath('data.card_number', 'ARB 2026 1231 0002');
+        $this->assertNotSame($originalPassNumber, $secondGrant->json('data.pass_number'));
+
+        // Reissuing rotates pass_number (QR) while keeping card_number permanent
+        $reissued = $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/reissue")
+            ->assertOk()
+            ->assertJsonPath('data.card_number', 'ARB 2026 1231 0001');
+        $newPassNumber = (string) $reissued->json('data.pass_number');
+        $this->assertNotSame($originalPassNumber, $newPassNumber);
+
+        // POS lookup works by new pass_number and by card_number (with & without spaces)
+        Sanctum::actingAs($barista);
+        $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$newPassNumber}")
+            ->assertOk()
+            ->assertJsonPath('data.pass.card_number', 'ARB 2026 1231 0001');
+
+        $this->getJson('/api/v1/barista/pos/arbiter-pass/lookup?code=' . urlencode('ARB 2026 1231 0001'))
+            ->assertOk()
+            ->assertJsonPath('data.pass.pass_number', $newPassNumber);
+
+        $this->getJson('/api/v1/barista/pos/arbiter-pass/lookup?code=ARB202612310001')
+            ->assertOk()
+            ->assertJsonPath('data.pass.pass_number', $newPassNumber);
+
+        // Old pass_number is invalidated
+        $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$originalPassNumber}")
+            ->assertStatus(404);
+    }
 }

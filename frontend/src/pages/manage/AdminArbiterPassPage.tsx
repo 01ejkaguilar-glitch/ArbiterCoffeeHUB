@@ -142,7 +142,7 @@ export default function AdminArbiterPassPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or pass #"
+              placeholder="Search by name, email, card no. or pass no..."
               className="h-9 w-full rounded-full border border-ink-200 bg-white pr-3 pl-8 text-xs focus:border-brand-green focus:outline-none"
             />
           </div>
@@ -211,7 +211,13 @@ export default function AdminArbiterPassPage() {
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-ink-500">
-                      {p.member_email} · <span className="font-mono font-semibold text-brand-black">{p.pass_number}</span>
+                      {p.member_email}
+                      {p.card_number && (
+                        <>
+                          {' '}· <span className="font-mono font-semibold text-brand-green-dark">{p.card_number}</span>
+                        </>
+                      )}
+                      {' '}· <span className="font-mono font-semibold text-brand-black">{p.pass_number}</span>
                     </p>
                     <p className="mt-1 text-[11px] text-ink-500 tabular-nums">
                       Spend: {formatPrice(p.qualifying_spend)} · Basis: {p.qualification_basis}
@@ -315,22 +321,26 @@ export default function AdminArbiterPassPage() {
       >
         {previewPass && (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="mx-auto grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">
               <ArbiterPassCard
                 passNumber={previewPass.pass_number}
+                cardNumber={previewPass.card_number}
                 memberName={previewPass.member_name}
                 expiresAt={previewPass.expires_at}
                 side="front"
+                className="mx-auto max-w-64"
               />
               <ArbiterPassCard
                 passNumber={previewPass.pass_number}
+                cardNumber={previewPass.card_number}
                 memberName={previewPass.member_name}
                 expiresAt={previewPass.expires_at}
                 side="back"
+                className="mx-auto max-w-64"
               />
             </div>
-            <p className="text-xs text-ink-500">
-              Standard CR80 credit card size (<strong>85.6mm × 53.98mm</strong>). Use <strong>Print CR80 Card</strong> for cut-mark sheets or download high-res 300-DPI PNGs for PVC card printers.
+            <p className="text-center text-xs text-ink-500">
+              Vertical CR80 card size (<strong>53.98mm × 85.6mm</strong> · <strong>713×1091 px @ 300 DPI</strong> with print bleed). Use <strong>Print CR80 Card</strong> for cut-mark sheets or download high-res PNGs for PVC card printers.
             </p>
           </div>
         )}

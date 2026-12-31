@@ -800,7 +800,7 @@ export default function PosPage() {
                         void handleLoyaltyLookup();
                       }
                     }}
-                    placeholder="Card No. or email"
+                    placeholder="Card no., pass no. or email"
                     className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-white/40 focus:border-brand-green focus:outline-none"
                   />
                   <button
@@ -847,7 +847,9 @@ export default function PosPage() {
                           {attachedPass.pass.member_name}
                         </p>
                         <p className="truncate font-mono text-[11px] text-white/65">
-                          {attachedPass.pass.pass_number}
+                          {attachedPass.pass.card_number
+                            ? `${attachedPass.pass.card_number} · ${attachedPass.pass.pass_number}`
+                            : attachedPass.pass.pass_number}
                         </p>
                       </div>
                       <Badge tone={attachedPass.pass.is_active ? 'green' : 'dark'} className="capitalize">

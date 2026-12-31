@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638" viewBox="0 0 1011 638" fill="none">
+  <title>Arbiter Pass CR80 Back Template Guide (1011x638 @ 300 DPI)</title>
+  <desc>Transparent tracing guide for Canva, Figma, Photoshop, or Illustrator. Hide this layer before exporting your final artwork.</desc>
+
+  <!-- Center alignment crosshairs -->
+  <g stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 6" opacity="0.45">
+    <line x1="505.5" y1="0" x2="505.5" y2="638" />
+    <line x1="0" y1="319" x2="1011" y2="319" />
+  </g>
+
+  <!-- CR80 Trim Boundary (85.6mm x 53.98mm, corner radius 3.18mm = 38px) -->
+  <rect x="1" y="1" width="1009" height="636" rx="38" stroke="#06b6d4" stroke-width="2" />
+
+  <!-- Inner Safe Margin (48px / ~4mm on all sides) -->
+  <rect x="48" y="48" width="915" height="542" rx="18" stroke="#10b981" stroke-width="1.5" stroke-dasharray="8 6" />
+
+  <!-- Legend Pill (top right) -->
+  <g>
+    <rect x="476" y="14" width="499" height="24" rx="12" fill="#0f172a" fill-opacity="0.88" />
+    <text x="725.5" y="30" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.4">
+      CR80 85.6×53.98mm · 1011×638px @ 300 DPI · BACK GUIDE — HIDE LAYER BEFORE EXPORT
+    </text>
+  </g>
+
+  <!-- Perks & Terms Zone -->
+  <g>
+    <rect x="64" y="72" width="496" height="384" rx="14" fill="#64748b" fill-opacity="0.06" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 6" />
+    <text x="88" y="108" fill="#334155" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" letter-spacing="1">
+      PERKS &amp; TERMS ZONE
+    </text>
+    <text x="88" y="132" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5">
+      x: 64–560 · y: 72–456 (496×384 px)
+    </text>
+
+    <g fill="#475569" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600">
+      <text x="88" y="182">•  {{discount_percent}}% off entire order (POS &amp; Online)</text>
+      <text x="88" y="218">•  1 Free Drink during your birth month</text>
+      <text x="88" y="254">•  Early access to coffee releases &amp; events</text>
+    </g>
+
+    <g fill="#64748b" font-family="system-ui, -apple-system, sans-serif" font-size="12">
+      <text x="88" y="328">Optional static T&amp;Cs:</text>
+      <text x="88" y="352">• Non-transferable. Cannot be combined with</text>
+      <text x="88" y="372">  Senior/PWD or other promotional discounts.</text>
+      <text x="88" y="392">• Optional slot for {{member_since}} if desired.</text>
+      <text x="88" y="412">• If lost, contact Arbiter Coffee Shop to reissue.</text>
+    </g>
+  </g>
+
+  <!-- Dynamic Placeholder: {{pass_number}} -->
+  <g>
+    <rect x="64" y="488" width="420" height="74" rx="16" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" />
+    <text x="84" y="511" fill="#b45309" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2">
+      PASS NUMBER
+    </text>
+    <text x="84" y="537" fill="#92400e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="20" font-weight="700">
+      {{pass_number}}  ·  ARB-PASS-XXXXXXX
+    </text>
+    <text x="84" y="553" fill="#b45309" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10">
+      64,488 · 420×74 px · monospace
+    </text>
+  </g>
+
+  <!-- Dynamic Placeholder: {{qr_code}} Quiet-Zone Card -->
+  <g>
+    <rect x="598" y="120" width="344" height="392" rx="26" fill="#ffffff" fill-opacity="0.92" stroke="#06b6d4" stroke-width="2" stroke-dasharray="6 4" />
+
+    <!-- Inner Square QR Box (296x296 px) -->
+    <rect x="622" y="144" width="296" height="296" rx="8" fill="#f8fafc" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" />
+
+    <!-- Corner QR finder-square guides -->
+    <g stroke="#0c1f14" stroke-width="3" opacity="0.35">
+      <rect x="638" y="160" width="48" height="48" rx="4" />
+      <rect x="650" y="172" width="24" height="24" rx="2" fill="#0c1f14" fill-opacity="0.35" stroke="none" />
+
+      <rect x="854" y="160" width="48" height="48" rx="4" />
+      <rect x="866" y="172" width="24" height="24" rx="2" fill="#0c1f14" fill-opacity="0.35" stroke="none" />
+
+      <rect x="638" y="376" width="48" height="48" rx="4" />
+      <rect x="650" y="388" width="24" height="24" rx="2" fill="#0c1f14" fill-opacity="0.35" stroke="none" />
+    </g>
+
+    <text x="770" y="280" fill="#92400e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="22" font-weight="700" text-anchor="middle">
+      {{qr_code}}
+    </text>
+    <text x="770" y="308" fill="#b45309" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+      296×296 px (25×25 mm)
+    </text>
+    <text x="770" y="328" fill="#64748b" font-family="system-ui, -apple-system, sans-serif" font-size="11" text-anchor="middle">
+      min 236×236 px · keep solid light bg
+    </text>
+
+    <!-- Bottom label guide inside QR card -->
+    <text x="770" y="480" fill="#0c1f14" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="1.4">
+      SCAN AT COUNTER
+    </text>
+    <text x="770" y="500" fill="#0891b2" font-family="ui-monospace, SFMono-Regular, monospace" font-size="9.5" text-anchor="middle">
+      598,120 · 344×392 px quiet-zone card
+    </text>
+  </g>
+
+  <!-- Safe margin label (bottom center) -->
+  <text x="505.5" y="616" fill="#059669" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="600" text-anchor="middle">
+    CYAN: Trim / Quiet Zone (rx=38px)  ·  GREEN: Safe Margin (48px / 4mm)  ·  AMBER: Live System Inputs (leave blank in artwork)
+  </text>
+</svg>
