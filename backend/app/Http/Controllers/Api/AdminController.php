@@ -411,7 +411,7 @@ class AdminController extends BaseController
     public function getAllOrders(GetAllOrdersRequest $request)
     {
         try {
-            $query = Order::with(['user', 'orderItems.product']);
+            $query = Order::with(['user', 'orderItems.product', 'deliveryAddress']);
 
             // Filter by status
             if ($request->has('status')) {

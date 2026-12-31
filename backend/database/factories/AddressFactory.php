@@ -23,6 +23,9 @@ class AddressFactory extends Factory
             'city' => $this->faker->city,
             'province' => $this->faker->state,
             'postal_code' => $this->faker->postcode,
+            'latitude' => 12.7515873,
+            'longitude' => 121.4825682,
+            'landmark' => null,
             'is_default' => $this->faker->boolean(20), // 20% chance of being default
         ];
     }

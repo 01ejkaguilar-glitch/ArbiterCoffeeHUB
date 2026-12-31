@@ -23,10 +23,15 @@ class Address extends Model
         'city',
         'province',
         'postal_code',
+        'latitude',
+        'longitude',
+        'landmark',
         'is_default',
     ];
 
     protected $casts = [
+        'latitude' => 'float',
+        'longitude' => 'float',
         'is_default' => 'boolean',
     ];
 

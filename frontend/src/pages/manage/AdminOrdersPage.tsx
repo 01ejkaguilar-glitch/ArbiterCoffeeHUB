@@ -5,6 +5,9 @@ import {
   ChevronUp,
   Clock,
   CreditCard,
+  ExternalLink,
+  MapPin,
+  Navigation,
   RefreshCw,
   Search,
   ShoppingBag,
@@ -17,6 +20,8 @@ import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useAdminOrders } from '@/lib/manageQueries';
 import { errorMessage, patchData } from '@/lib/api';
+import { formatDistance } from '@/lib/geofence';
+import { addressDistanceFromShop, googleMapsDirectionsUrl } from '@/lib/googleMaps';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 import type { OrderStatus } from '@/types/api';
 
@@ -306,6 +311,47 @@ export default function AdminOrdersPage() {
                       </ul>
                     ) : (
                       <p className="text-ink-500">No line items loaded for this order.</p>
+                    )}
+                    {o.order_type === 'delivery' && o.delivery_address && (
+                      <div className="mt-2.5 flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-brand-green/20 bg-white px-3 py-2.5">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-brand-black">
+                              {o.delivery_address.street}, {o.delivery_address.city}, {o.delivery_address.province}{' '}
+                              {o.delivery_address.postal_code}
+                            </p>
+                            {o.delivery_address.landmark && (
+                              <p className="mt-0.5 text-ink-600">
+                                <strong>Landmark:</strong> {o.delivery_address.landmark}
+                              </p>
+                            )}
+                            {(() => {
+                              const dist = addressDistanceFromShop(o.delivery_address);
+                              return dist !== null ? (
+                                <p className="mt-0.5 font-medium text-brand-green-dark tabular-nums">
+                                  {formatDistance(dist)} from Arbiter Coffee Shop
+                                </p>
+                              ) : null;
+                            })()}
+                          </div>
+                        </div>
+                        {o.delivery_address.latitude != null && o.delivery_address.longitude != null && (
+                          <a
+                            href={googleMapsDirectionsUrl(
+                              o.delivery_address.latitude,
+                              o.delivery_address.longitude,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-brand-green-dark px-3 text-[11px] font-semibold text-white transition-colors hover:bg-brand-green"
+                          >
+                            <Navigation className="size-3.5" aria-hidden />
+                            Navigate in Google Maps
+                            <ExternalLink className="size-3" aria-hidden />
+                          </a>
+                        )}
+                      </div>
                     )}
                     {o.notes && (
                       <p className="mt-2 rounded-xl bg-white px-3 py-2 text-ink-600">

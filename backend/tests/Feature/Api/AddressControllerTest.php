@@ -54,6 +54,9 @@ class AddressControllerTest extends TestCase
             'city' => 'Test City',
             'province' => 'Test Province',
             'postal_code' => '12345',
+            'latitude' => 12.7521,
+            'longitude' => 121.4831,
+            'landmark' => 'Green gate beside chapel',
             'is_default' => true
         ];
 
@@ -70,6 +73,9 @@ class AddressControllerTest extends TestCase
                     'city',
                     'province',
                     'postal_code',
+                    'latitude',
+                    'longitude',
+                    'landmark',
                     'is_default'
                 ]
             ]);
@@ -144,7 +150,47 @@ class AddressControllerTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['type', 'street', 'city', 'province', 'postal_code']);
+            ->assertJsonValidationErrors(['type', 'street', 'city', 'province', 'postal_code', 'latitude', 'longitude']);
+    }
+
+    public function test_creating_address_requires_map_pin_coordinates()
+    {
+        $response = $this->postJson('/api/v1/customer/addresses', [
+            'type' => 'home',
+            'street' => '146 Bagong Bayan 2',
+            'city' => 'Bongabong',
+            'province' => 'Oriental Mindoro',
+            'postal_code' => '5211',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['latitude', 'longitude']);
+    }
+
+    public function test_updating_legacy_unpinned_address_requires_pin_but_default_toggle_works()
+    {
+        $legacy = Address::factory()->create([
+            'user_id' => $this->user->id,
+            'latitude' => null,
+            'longitude' => null,
+            'is_default' => false,
+        ]);
+
+        $this->putJson("/api/v1/customer/addresses/{$legacy->id}", ['is_default' => true])
+            ->assertOk()
+            ->assertJsonPath('data.is_default', true);
+
+        $this->putJson("/api/v1/customer/addresses/{$legacy->id}", ['street' => 'Updated Street'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['latitude', 'longitude']);
+
+        $this->putJson("/api/v1/customer/addresses/{$legacy->id}", [
+            'street' => 'Updated Street',
+            'latitude' => 12.7525,
+            'longitude' => 121.4835,
+        ])->assertOk()
+            ->assertJsonPath('data.latitude', 12.7525)
+            ->assertJsonPath('data.longitude', 121.4835);
     }
 
     public function test_only_one_default_address_per_user()
@@ -162,6 +208,8 @@ class AddressControllerTest extends TestCase
             'city' => 'Work City',
             'province' => 'Work Province',
             'postal_code' => '67890',
+            'latitude' => 12.7521,
+            'longitude' => 121.4831,
             'is_default' => true
         ]);
 

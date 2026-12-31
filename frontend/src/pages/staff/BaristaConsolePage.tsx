@@ -10,8 +10,11 @@ import {
   CheckCircle2,
   Clock,
   Coffee,
+  ExternalLink,
   Leaf,
+  MapPin,
   Minus,
+  Navigation,
   Pencil,
   Plus,
   RefreshCw,
@@ -35,6 +38,8 @@ import {
   useUpdateBeanStock,
 } from '@/lib/staffQueries';
 import { formatTime } from '@/lib/hours';
+import { formatDistance } from '@/lib/geofence';
+import { addressDistanceFromShop, googleMapsDirectionsUrl } from '@/lib/googleMaps';
 import { cn, elapsedMinutes, formatPrice, playChime } from '@/lib/utils';
 import { deleteData, errorMessage } from '@/lib/api';
 import type { DailyFeaturedOrigin, Order, OrderStatus } from '@/types/api';
@@ -172,6 +177,47 @@ function TicketCard({
             );
           })}
         </ul>
+
+        {order.order_type === 'delivery' && order.delivery_address && (
+          <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs">
+            <div className="flex min-w-0 items-start gap-1.5">
+              <MapPin className="mt-0.5 size-3.5 shrink-0 text-emerald-300" aria-hidden />
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-white">
+                  {order.delivery_address.street}, {order.delivery_address.city}
+                </p>
+                {order.delivery_address.landmark && (
+                  <p className="truncate text-[11px] text-emerald-100/85">
+                    Landmark: {order.delivery_address.landmark}
+                  </p>
+                )}
+                {(() => {
+                  const dist = addressDistanceFromShop(order.delivery_address);
+                  return dist !== null ? (
+                    <p className="text-[11px] font-medium text-emerald-300 tabular-nums">
+                      {formatDistance(dist)} from shop
+                    </p>
+                  ) : null;
+                })()}
+              </div>
+            </div>
+            {order.delivery_address.latitude != null && order.delivery_address.longitude != null && (
+              <a
+                href={googleMapsDirectionsUrl(
+                  order.delivery_address.latitude,
+                  order.delivery_address.longitude,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-brand-green px-2.5 text-[11px] font-semibold text-white hover:bg-brand-green-dark"
+              >
+                <Navigation className="size-3" aria-hidden />
+                Navigate
+                <ExternalLink className="size-2.5" aria-hidden />
+              </a>
+            )}
+          </div>
+        )}
 
         {order.notes && (
           <p className="mt-2.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">

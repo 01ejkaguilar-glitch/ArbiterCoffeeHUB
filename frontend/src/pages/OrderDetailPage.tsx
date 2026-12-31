@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  ExternalLink,
   MapPin,
   Receipt,
   RotateCcw,
@@ -20,6 +21,8 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { isActiveOrderStatus, useOrder } from '@/lib/customerQueries';
 import { errorMessage, postData } from '@/lib/api';
+import { formatDistance } from '@/lib/geofence';
+import { addressDistanceFromShop, googleMapsPinUrl } from '@/lib/googleMaps';
 import { formatDate, formatDateTime, formatPrice } from '@/lib/utils';
 import type { Order } from '@/types/api';
 
@@ -274,12 +277,37 @@ export default function OrderDetailPage() {
               {order.delivery_address && (
                 <div className="flex items-start gap-3 rounded-2xl bg-ink-50 p-3.5">
                   <MapPin className="mt-0.5 size-4 shrink-0 text-brand-green-dark" aria-hidden />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Delivery Address</p>
                     <p className="mt-0.5 text-ink-700">
                       {order.delivery_address.street}, {order.delivery_address.city},{' '}
                       {order.delivery_address.postal_code} {order.delivery_address.province}
                     </p>
+                    {order.delivery_address.landmark && (
+                      <p className="mt-1 text-xs text-ink-600">
+                        <span className="font-semibold text-ink-700">Landmark:</span> {order.delivery_address.landmark}
+                      </p>
+                    )}
+                    {order.delivery_address.latitude != null && order.delivery_address.longitude != null && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        {(() => {
+                          const dist = addressDistanceFromShop(order.delivery_address);
+                          return dist !== null ? (
+                            <span className="rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-semibold text-brand-green-dark tabular-nums">
+                              {formatDistance(dist)} from shop
+                            </span>
+                          ) : null;
+                        })()}
+                        <a
+                          href={googleMapsPinUrl(order.delivery_address.latitude, order.delivery_address.longitude)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-brand-green-dark hover:underline"
+                        >
+                          Open Pin in Google Maps <ExternalLink className="size-3" aria-hidden />
+                        </a>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

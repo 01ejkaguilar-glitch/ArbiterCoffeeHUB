@@ -37,14 +37,25 @@ class AddressController extends BaseController
     public function store(Request $request)
     {
         try {
-            $request->validate([
-                'type' => 'required|in:home,work,other',
-                'street' => 'required|string|max:255',
-                'city' => 'required|string|max:100',
-                'province' => 'required|string|max:100',
-                'postal_code' => 'required|string|max:10',
-                'is_default' => 'sometimes|boolean',
-            ]);
+            $request->validate(
+                [
+                    'type' => 'required|in:home,work,other',
+                    'street' => 'required|string|max:255',
+                    'city' => 'required|string|max:100',
+                    'province' => 'required|string|max:100',
+                    'postal_code' => 'required|string|max:10',
+                    'latitude' => 'required|numeric|between:-90,90',
+                    'longitude' => 'required|numeric|between:-180,180',
+                    'landmark' => 'nullable|string|max:255',
+                    'is_default' => 'sometimes|boolean',
+                ],
+                [
+                    'latitude.required' => 'Please pin your delivery location on the map.',
+                    'longitude.required' => 'Please pin your delivery location on the map.',
+                    'latitude.numeric' => 'Invalid map pin latitude.',
+                    'longitude.numeric' => 'Invalid map pin longitude.',
+                ]
+            );
 
             $user = Auth::user();
 
@@ -58,6 +69,9 @@ class AddressController extends BaseController
             $addressCount = Address::where('user_id', $user->id)->count();
             $isDefault = $addressCount === 0 ? true : $request->boolean('is_default');
 
+            $landmark = $request->input('landmark');
+            $landmark = is_string($landmark) && trim($landmark) !== '' ? trim($landmark) : null;
+
             $address = Address::create([
                 'user_id' => $user->id,
                 'type' => $request->input('type'),
@@ -65,6 +79,9 @@ class AddressController extends BaseController
                 'city' => $request->input('city'),
                 'province' => $request->input('province'),
                 'postal_code' => $request->input('postal_code'),
+                'latitude' => (float) $request->input('latitude'),
+                'longitude' => (float) $request->input('longitude'),
+                'landmark' => $landmark,
                 'is_default' => $isDefault,
             ]);
 
@@ -87,14 +104,23 @@ class AddressController extends BaseController
     public function update(Request $request, $id)
     {
         try {
-            $request->validate([
-                'type' => 'sometimes|in:home,work,other',
-                'street' => 'sometimes|string|max:255',
-                'city' => 'sometimes|string|max:100',
-                'province' => 'sometimes|string|max:100',
-                'postal_code' => 'sometimes|string|max:10',
-                'is_default' => 'sometimes|boolean',
-            ]);
+            $request->validate(
+                [
+                    'type' => 'sometimes|in:home,work,other',
+                    'street' => 'sometimes|string|max:255',
+                    'city' => 'sometimes|string|max:100',
+                    'province' => 'sometimes|string|max:100',
+                    'postal_code' => 'sometimes|string|max:10',
+                    'latitude' => 'sometimes|required|numeric|between:-90,90',
+                    'longitude' => 'sometimes|required|numeric|between:-180,180',
+                    'landmark' => 'sometimes|nullable|string|max:255',
+                    'is_default' => 'sometimes|boolean',
+                ],
+                [
+                    'latitude.required' => 'Please pin your delivery location on the map.',
+                    'longitude.required' => 'Please pin your delivery location on the map.',
+                ]
+            );
 
             $user = Auth::user();
 
@@ -106,6 +132,15 @@ class AddressController extends BaseController
                 return $this->sendError('Address not found', 404);
             }
 
+            $updatingDetails = $request->hasAny(['street', 'city', 'province', 'postal_code']);
+            $hasCoordsInRequest = $request->filled('latitude') && $request->filled('longitude');
+            if ($updatingDetails && !$hasCoordsInRequest && ($address->latitude === null || $address->longitude === null)) {
+                return $this->sendValidationError([
+                    'latitude' => ['Please pin your delivery location on the map.'],
+                    'longitude' => ['Please pin your delivery location on the map.'],
+                ], 'Please pin your delivery location on the map.');
+            }
+
             // If setting as default, unset other defaults
             if ($request->boolean('is_default')) {
                 Address::where('user_id', $user->id)
@@ -113,9 +148,22 @@ class AddressController extends BaseController
                     ->update(['is_default' => false]);
             }
 
-            $address->update($request->only([
-                'type', 'street', 'city', 'province', 'postal_code', 'is_default'
-            ]));
+            $payload = $request->only([
+                'type', 'street', 'city', 'province', 'postal_code', 'latitude', 'longitude', 'landmark', 'is_default'
+            ]);
+            if (array_key_exists('landmark', $payload)) {
+                $payload['landmark'] = is_string($payload['landmark']) && trim($payload['landmark']) !== ''
+                    ? trim($payload['landmark'])
+                    : null;
+            }
+            if (array_key_exists('latitude', $payload) && $payload['latitude'] !== null) {
+                $payload['latitude'] = (float) $payload['latitude'];
+            }
+            if (array_key_exists('longitude', $payload) && $payload['longitude'] !== null) {
+                $payload['longitude'] = (float) $payload['longitude'];
+            }
+
+            $address->update($payload);
 
             return $this->sendResponse($address, 'Address updated successfully');
 

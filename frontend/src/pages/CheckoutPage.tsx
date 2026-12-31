@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
+import { AddressMapPickerField } from '@/components/maps/AddressMapPickerField';
 import { useOpenStatus } from '@/components/OpenStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
@@ -30,6 +31,8 @@ import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { DEFAULT_CONTACT } from '@/config/brand';
 import { assetUrl, errorMessage, postData, validationErrors } from '@/lib/api';
+import { formatDistance } from '@/lib/geofence';
+import { addressDistanceFromShop } from '@/lib/googleMaps';
 import { cn, formatPrice } from '@/lib/utils';
 import type { Order, OrderType, PaymentMethod } from '@/types/api';
 
@@ -70,6 +73,9 @@ export default function CheckoutPage() {
     city: 'Bongabong',
     province: 'Oriental Mindoro',
     postal_code: '5211',
+    latitude: null as number | null,
+    longitude: null as number | null,
+    landmark: '',
   });
   const [addressError, setAddressError] = useState<string | null>(null);
 
@@ -118,11 +124,28 @@ export default function CheckoutPage() {
       setAddressError('Street / Barangay is required.');
       return;
     }
+    if (newAddress.latitude === null || newAddress.longitude === null) {
+      setAddressError('Please pin your exact delivery location on the map before saving.');
+      return;
+    }
     try {
-      const res = await addressMutations.create.mutateAsync({ ...newAddress, is_default: addresses.length === 0 });
+      const res = await addressMutations.create.mutateAsync({
+        ...newAddress,
+        street: newAddress.street.trim(),
+        landmark: newAddress.landmark.trim() || null,
+        latitude: newAddress.latitude,
+        longitude: newAddress.longitude,
+        is_default: addresses.length === 0,
+      });
       setSelectedAddressId(res.data.id);
       setShowNewAddress(false);
-      setNewAddress((prev) => ({ ...prev, street: '' }));
+      setNewAddress((prev) => ({
+        ...prev,
+        street: '',
+        landmark: '',
+        latitude: null,
+        longitude: null,
+      }));
     } catch (err) {
       const fields = validationErrors(err);
       setAddressError(Object.values(fields)[0] ?? errorMessage(err));
@@ -359,13 +382,30 @@ export default function CheckoutPage() {
                             )}
                           >
                             <MapPin className="mt-0.5 size-5 shrink-0 text-brand-green-dark" aria-hidden />
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold uppercase tracking-wider text-brand-green">
-                                {addr.type} {addr.is_default && '· Default'}
-                              </p>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-brand-green">
+                                  {addr.type} {addr.is_default && '· Default'}
+                                </p>
+                                {addr.latitude != null && addr.longitude != null ? (
+                                  <span className="rounded-full bg-leaf-50 px-2 py-0.5 text-[10px] font-semibold text-brand-green-dark ring-1 ring-inset ring-brand-green/20 tabular-nums">
+                                    {(() => {
+                                      const d = addressDistanceFromShop(addr);
+                                      return d !== null ? `Pinned · ${formatDistance(d)}` : 'Pinned';
+                                    })()}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                                    Unpinned
+                                  </span>
+                                )}
+                              </div>
                               <p className="mt-0.5 text-sm font-medium text-brand-black">
                                 {addr.street}, {addr.city}, {addr.postal_code} {addr.province}
                               </p>
+                              {addr.landmark && (
+                                <p className="mt-0.5 text-xs text-ink-500">Landmark: {addr.landmark}</p>
+                              )}
                             </div>
                           </button>
                         );
@@ -434,6 +474,23 @@ export default function CheckoutPage() {
                           )}
                         </Field>
                       </div>
+                      <Field label="Landmark / Delivery Notes" hint="Optional — helps our rider find your gate faster.">
+                        {(p) => (
+                          <Input
+                            {...p}
+                            value={newAddress.landmark}
+                            onChange={(e) => setNewAddress((a) => ({ ...a, landmark: e.target.value }))}
+                            placeholder="e.g., Green gate beside elementary school"
+                          />
+                        )}
+                      </Field>
+                      <AddressMapPickerField
+                        latitude={newAddress.latitude}
+                        longitude={newAddress.longitude}
+                        onChange={({ latitude, longitude }) =>
+                          setNewAddress((a) => ({ ...a, latitude, longitude }))
+                        }
+                      />
                       <Button type="button" size="sm" loading={addressMutations.create.isPending} onClick={handleSaveAddress}>
                         Save Address
                       </Button>

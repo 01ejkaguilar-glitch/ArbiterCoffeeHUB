@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Briefcase, Home, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { Briefcase, ExternalLink, Home, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { AddressMapPickerField } from '@/components/maps/AddressMapPickerField';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
 import { errorMessage, validationErrors } from '@/lib/api';
+import { formatDistance } from '@/lib/geofence';
+import { addressDistanceFromShop, googleMapsPinUrl } from '@/lib/googleMaps';
 import { cn } from '@/lib/utils';
 import type { Address } from '@/types/api';
 
@@ -22,6 +25,9 @@ const EMPTY_FORM = {
   city: 'Bongabong',
   province: 'Oriental Mindoro',
   postal_code: '5211',
+  latitude: null as number | null,
+  longitude: null as number | null,
+  landmark: '',
   is_default: false,
 };
 
@@ -50,6 +56,9 @@ export default function AddressesPage() {
       city: addr.city,
       province: addr.province,
       postal_code: addr.postal_code,
+      latitude: addr.latitude ?? null,
+      longitude: addr.longitude ?? null,
+      landmark: addr.landmark ?? '',
       is_default: Boolean(addr.is_default),
     });
     setError(null);
@@ -70,11 +79,22 @@ export default function AddressesPage() {
       setError('Street / Barangay is required.');
       return;
     }
+    if (form.latitude === null || form.longitude === null) {
+      setError('Please pin your exact delivery location on the map before saving.');
+      return;
+    }
+    const payload = {
+      ...form,
+      street: form.street.trim(),
+      landmark: form.landmark.trim() || null,
+      latitude: form.latitude,
+      longitude: form.longitude,
+    };
     try {
       if (editingId !== null) {
-        await update.mutateAsync({ id: editingId, ...form, street: form.street.trim() });
+        await update.mutateAsync({ id: editingId, ...payload });
       } else {
-        await create.mutateAsync({ ...form, street: form.street.trim() });
+        await create.mutateAsync(payload);
       }
       closeForm();
     } catch (err) {
@@ -167,6 +187,36 @@ export default function AddressesPage() {
                         <p className="mt-0.5 text-xs text-ink-500">
                           {addr.city}, {addr.province} {addr.postal_code}
                         </p>
+                        {addr.landmark && (
+                          <p className="mt-1 text-xs text-ink-600">
+                            <span className="font-semibold text-ink-700">Landmark:</span> {addr.landmark}
+                          </p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                          {addr.latitude != null && addr.longitude != null ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2 py-0.5 font-semibold text-brand-green-dark ring-1 ring-inset ring-brand-green/20 tabular-nums">
+                                <MapPin className="size-3" aria-hidden />
+                                {(() => {
+                                  const d = addressDistanceFromShop(addr);
+                                  return d !== null ? `${formatDistance(d)} from shop` : 'Pinned';
+                                })()}
+                              </span>
+                              <a
+                                href={googleMapsPinUrl(addr.latitude, addr.longitude)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-semibold text-brand-green-dark hover:underline"
+                              >
+                                Google Maps <ExternalLink className="size-3" aria-hidden />
+                              </a>
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                              Pin required — edit to add
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -244,7 +294,7 @@ export default function AddressesPage() {
         busy={isSaving}
         asForm
         onSubmit={handleSubmit}
-        maxWidthClass="sm:max-w-lg"
+        maxWidthClass="sm:max-w-xl"
         footer={
           <>
             <Button type="button" variant="ghost" size="sm" onClick={closeForm} disabled={isSaving}>
@@ -307,6 +357,25 @@ export default function AddressesPage() {
             {(p) => <Input {...p} required value={form.postal_code} onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))} />}
           </Field>
         </div>
+
+        <Field label="Landmark / Delivery Notes" hint="Optional — helps our rider find your gate faster.">
+          {(p) => (
+            <Input
+              {...p}
+              value={form.landmark}
+              onChange={(e) => setForm((f) => ({ ...f, landmark: e.target.value }))}
+              placeholder="e.g., Green gate beside elementary school"
+            />
+          )}
+        </Field>
+
+        <AddressMapPickerField
+          latitude={form.latitude}
+          longitude={form.longitude}
+          onChange={({ latitude, longitude }) =>
+            setForm((f) => ({ ...f, latitude, longitude }))
+          }
+        />
 
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700 sm:text-sm">
           <input

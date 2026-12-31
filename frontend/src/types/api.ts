@@ -168,6 +168,9 @@ export interface Address {
   city: string;
   province: string;
   postal_code: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  landmark?: string | null;
   is_default: boolean;
 }
 
