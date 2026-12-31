@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
 use App\Models\Announcement;
+use App\Models\ArbiterPass;
+use App\Notifications\AppAlertNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -18,7 +21,9 @@ class AnnouncementController extends BaseController
      */
     public function index(Request $request)
     {
-        $query = Announcement::published()->orderBy('published_at', 'desc');
+        $query = Announcement::published()
+            ->where('audience', 'public')
+            ->orderBy('published_at', 'desc');
 
         // Filter by category
         $category = $request->input('category');
@@ -72,7 +77,9 @@ class AnnouncementController extends BaseController
      */
     public function show(int|string $id)
     {
-        $announcement = Announcement::published()->find($id);
+        $announcement = Announcement::published()
+            ->where('audience', 'public')
+            ->find($id);
 
         if (!$announcement) {
             return $this->sendNotFound('Announcement not found');
@@ -90,6 +97,7 @@ class AnnouncementController extends BaseController
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'category' => 'required|in:promo,event,news,update',
+            'audience' => 'nullable|in:public,vip_only',
             'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
@@ -108,6 +116,7 @@ class AnnouncementController extends BaseController
             'title' => $validated['title'],
             'content' => $validated['content'],
             'category' => $validated['category'],
+            'audience' => !empty($validated['audience']) ? $validated['audience'] : 'public',
             'layout' => !empty($validated['layout']) ? $validated['layout'] : 'classic',
             'is_published' => array_key_exists('is_published', $validated) ? (bool) $validated['is_published'] : false,
             'published_at' => $validated['published_at'] ?? null,
@@ -127,6 +136,10 @@ class AnnouncementController extends BaseController
         $announcement = Announcement::create($data);
         CacheResponse::invalidate();
 
+        if ($announcement->is_published && $announcement->audience === 'vip_only') {
+            $this->notifyActiveVipMembers($announcement);
+        }
+
         return $this->sendCreated($announcement, 'Announcement created successfully');
     }
 
@@ -145,6 +158,7 @@ class AnnouncementController extends BaseController
             'title' => 'sometimes|string|max:255',
             'content' => 'sometimes|string',
             'category' => 'sometimes|in:promo,event,news,update',
+            'audience' => 'sometimes|in:public,vip_only',
             'layout' => 'nullable|in:' . implode(',', self::LAYOUTS),
             'featured_image' => 'nullable|string',
             'is_published' => 'boolean',
@@ -160,7 +174,7 @@ class AnnouncementController extends BaseController
 
         $validated = $validator->validated();
         $data = [];
-        foreach (['title', 'content', 'category', 'featured_image', 'published_at'] as $field) {
+        foreach (['title', 'content', 'category', 'audience', 'featured_image', 'published_at'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $data[$field] = $validated[$field];
             }
@@ -178,10 +192,43 @@ class AnnouncementController extends BaseController
             $data['featured_image'] = $media['featured_image'];
         }
 
+        $wasVipPublished = $announcement->is_published && $announcement->audience === 'vip_only';
         $announcement->update($data);
         CacheResponse::invalidate();
 
+        if (!$wasVipPublished && $announcement->is_published && $announcement->audience === 'vip_only') {
+            $this->notifyActiveVipMembers($announcement);
+        }
+
         return $this->sendResponse($announcement, 'Announcement updated successfully');
+    }
+
+    private function notifyActiveVipMembers(Announcement $announcement): void
+    {
+        try {
+            $passes = ArbiterPass::with('user')
+                ->where('status', ArbiterPass::STATUS_ACTIVE)
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->get();
+
+            $alert = new AppAlertNotification(
+                title: 'VIP Exclusive · ' . $announcement->title,
+                message: 'A new Arbiter Pass member perk or release has just been posted.',
+                type: 'vip_perk',
+                actionUrl: '/account/arbiter-pass',
+                actionLabel: 'View VIP Perk',
+                tag: 'vip-announcement-' . $announcement->id,
+                data: ['announcement_id' => $announcement->id],
+            );
+
+            foreach ($passes as $pass) {
+                $pass->user?->notifyNow($alert);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify VIP members of announcement', ['error' => $e->getMessage()]);
+        }
     }
 
     /**

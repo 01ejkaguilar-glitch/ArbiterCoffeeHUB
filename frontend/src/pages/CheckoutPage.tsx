@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  Crown,
   Home,
   MapPin,
   Plus,
@@ -26,7 +27,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { EmptyState, SmartImage } from '@/components/ui/primitives';
 import { useCart } from '@/context/CartContext';
-import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
+import { useAddressMutations, useAddresses, useMyArbiterPass } from '@/lib/customerQueries';
 import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { DEFAULT_CONTACT } from '@/config/brand';
@@ -57,6 +58,7 @@ export default function CheckoutPage() {
   const { data: addresses = [], isLoading: loadingAddresses } = useAddresses();
   const addressMutations = useAddressMutations();
   const { data: platformStatus } = usePublicPlatformStatus();
+  const { data: arbiterPassData } = useMyArbiterPass();
   const onlineOrderingEnabled = platformStatus?.switches.online_ordering_enabled ?? true;
   const deliveryEnabled = platformStatus?.switches.delivery_enabled ?? true;
   const gcashNumber = contactInfo?.phone || DEFAULT_CONTACT.phone;
@@ -103,8 +105,13 @@ export default function CheckoutPage() {
     }
   }, [deliveryEnabled, orderType]);
 
+  const isVipActive = Boolean(arbiterPassData?.pass?.is_active);
+  const vipDiscountPercent = isVipActive ? Number(arbiterPassData?.config?.discount_percent ?? 5) : 0;
+  const vipDiscountAmount = isVipActive && vipDiscountPercent > 0
+    ? Math.round(cart.subtotal * (vipDiscountPercent / 100) * 100) / 100
+    : 0;
   const deliveryFee = orderType === 'delivery' ? configuredDeliveryFee : 0;
-  const total = cart.subtotal + deliveryFee;
+  const total = Math.max(0, cart.subtotal - vipDiscountAmount + deliveryFee);
   const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
 
   const handleCopyGcash = async () => {
@@ -662,6 +669,15 @@ export default function CheckoutPage() {
                     <dt>Subtotal</dt>
                     <dd className="tabular-nums">{formatPrice(cart.subtotal)}</dd>
                   </div>
+                  {vipDiscountAmount > 0 && (
+                    <div className="flex items-center justify-between text-brand-green-dark">
+                      <dt className="inline-flex items-center gap-1 font-semibold">
+                        <Crown className="size-3.5 text-[#b88b2e]" aria-hidden />
+                        Arbiter Pass ({vipDiscountPercent}%)
+                      </dt>
+                      <dd className="font-semibold tabular-nums">-{formatPrice(vipDiscountAmount)}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between text-ink-500">
                     <dt>Delivery Fee</dt>
                     <dd className="tabular-nums">{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</dd>

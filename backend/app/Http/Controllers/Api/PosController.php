@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class PosController extends BaseController
@@ -100,7 +101,8 @@ class PosController extends BaseController
             'reference_number' => 'nullable|string|max:100',
             'customer_name' => 'nullable|string|max:100',
             'loyalty_card_number' => 'nullable|string|max:32',
-            'discount_type' => 'nullable|in:senior,pwd',
+            'arbiter_pass_number' => 'nullable|string|max:32',
+            'discount_type' => 'nullable|in:senior,pwd,arbiter_pass',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:500',
         ]);
@@ -118,6 +120,19 @@ class PosController extends BaseController
             if (!$loyaltyCard || !$loyaltyCard->user) {
                 return $this->sendError('Loyalty card number not found.', 422);
             }
+        }
+
+        $arbiterPass = null;
+        $arbiterPassNumber = trim((string) $request->input('arbiter_pass_number', ''));
+        $passService = app(\App\Services\ArbiterPassService::class);
+        if ($arbiterPassNumber !== '') {
+            $arbiterPass = $passService->lookupByPassNumber($arbiterPassNumber);
+            if (!$arbiterPass || !$arbiterPass->isActive()) {
+                return $this->sendError('Arbiter Pass is invalid, expired, or revoked.', 422);
+            }
+        }
+        if ($request->input('discount_type') === 'arbiter_pass' && !$arbiterPass) {
+            return $this->sendError('Please scan or enter an active Arbiter Pass to apply the VIP discount.', 422);
         }
 
         try {
@@ -173,32 +188,38 @@ class PosController extends BaseController
                 }
             }
 
-            // Apply discount
+            // Apply discount (mutually exclusive — non-stacking)
             $discountType = $request->input('discount_type');
-            $discountPercent = $request->input('discount_percent', 0);
+            $discountPercent = (float) $request->input('discount_percent', 0);
+            if ($discountType === 'arbiter_pass' && $arbiterPass) {
+                $discountPercent = (float) $passService->getConfig()['discount_percent'];
+            }
             $discountAmount = 0;
             if ($discountType && $discountPercent > 0) {
                 $discountAmount = round($subtotal * ($discountPercent / 100), 2);
             }
 
-            $totalAmount = $subtotal - $discountAmount;
+            $totalAmount = max(0, round($subtotal - $discountAmount, 2));
 
             // Generate POS-prefixed order number in shop timezone
             $orderNumber = 'POS-' . Carbon::now(self::SHOP_TIMEZONE)->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
 
             $order = Order::create([
-                'user_id' => $loyaltyCard?->user_id,
+                'user_id' => $loyaltyCard?->user_id ?? $arbiterPass?->user_id,
                 'barista_id' => $barista->id,
                 'order_number' => $orderNumber,
                 'status' => 'preparing',
                 'order_type' => $request->input('order_type'),
                 'subtotal' => $subtotal,
+                'discount_type' => $discountType ?: null,
+                'discount_amount' => $discountAmount,
                 'delivery_fee' => 0,
                 'total_amount' => $totalAmount,
                 'payment_method' => $request->input('payment_method'),
                 'payment_status' => 'pending',
                 'notes' => trim(implode(' | ', array_filter([
                     $customerName ? 'Customer: ' . $customerName : null,
+                    $arbiterPass ? "Arbiter Pass: {$arbiterPass->pass_number}" : null,
                     $discountType ? "Discount: {$discountType} ({$discountPercent}%)" : null,
                     $request->input('notes'),
                 ]))),

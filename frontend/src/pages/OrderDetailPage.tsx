@@ -246,6 +246,14 @@ export default function OrderDetailPage() {
                 <dt>Subtotal</dt>
                 <dd className="tabular-nums">{formatPrice(order.subtotal)}</dd>
               </div>
+              {Number(order.discount_amount ?? 0) > 0 && (
+                <div className="flex justify-between font-medium text-brand-green-dark">
+                  <dt className="capitalize">
+                    Discount{order.discount_type ? ` (${order.discount_type.replace('_', ' ')})` : ''}
+                  </dt>
+                  <dd className="tabular-nums">-{formatPrice(Number(order.discount_amount))}</dd>
+                </div>
+              )}
               <div className="flex justify-between text-ink-500">
                 <dt>Delivery Fee</dt>
                 <dd className="tabular-nums">

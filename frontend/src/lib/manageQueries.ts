@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { getData, toList } from '@/lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getData, postData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROLES, canAccessFeature } from '@/lib/auth';
 import type {
@@ -7,6 +7,8 @@ import type {
   AdminDashboardStats,
   AdminUser,
   Announcement,
+  ArbiterPassAdminList,
+  ArbiterPassRecord,
   Category,
   CoffeeBean,
   ContactRecord,
@@ -263,4 +265,60 @@ export function useSystemConfigs() {
     queryFn: async () => toList<SystemConfigEntry>(await getData('/admin/system/config')),
     enabled: isAuthenticated && canAccessFeature(user, ['manage settings'], ADMIN_ROLES),
   });
+}
+
+export function useAdminArbiterPasses(params: { status?: string; search?: string } = {}) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'arbiter-passes', params],
+    queryFn: () =>
+      getData<ArbiterPassAdminList>('/admin/arbiter-passes', {
+        ...(params.status && params.status !== 'all' ? { status: params.status } : {}),
+        ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+      }),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage customers'], ADMIN_ROLES),
+  });
+}
+
+export function useArbiterPassAdminMutations() {
+  const queryClient = useQueryClient();
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes'] });
+  };
+
+  const approve = useMutation({
+    mutationFn: ({ id, notes }: { id: number; notes?: string }) =>
+      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/approve`, notes ? { notes } : {}),
+    onSuccess: invalidate,
+  });
+
+  const decline = useMutation({
+    mutationFn: ({ id, notes }: { id: number; notes?: string }) =>
+      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/decline`, notes ? { notes } : {}),
+    onSuccess: invalidate,
+  });
+
+  const renew = useMutation({
+    mutationFn: (id: number) => postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/renew`, {}),
+    onSuccess: invalidate,
+  });
+
+  const revoke = useMutation({
+    mutationFn: ({ id, notes }: { id: number; notes?: string }) =>
+      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/revoke`, notes ? { notes } : {}),
+    onSuccess: invalidate,
+  });
+
+  const reissue = useMutation({
+    mutationFn: (id: number) => postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/reissue`, {}),
+    onSuccess: invalidate,
+  });
+
+  const grant = useMutation({
+    mutationFn: (payload: { user_id: number; notes?: string }) =>
+      postData<ArbiterPassRecord>('/admin/arbiter-passes/grant', payload),
+    onSuccess: invalidate,
+  });
+
+  return { approve, decline, renew, revoke, reissue, grant };
 }

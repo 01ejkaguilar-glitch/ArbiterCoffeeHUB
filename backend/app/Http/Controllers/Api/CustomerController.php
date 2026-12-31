@@ -115,7 +115,7 @@ class CustomerController extends BaseController
     /**
      * Update customer profile
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function updateProfile(UpdateProfileRequest $request)
@@ -136,7 +136,20 @@ class CustomerController extends BaseController
             // Prepare profile data (use array_key_exists so nullable fields can be cleared)
             $profileData = [];
             if (array_key_exists('phone', $validated)) $profileData['phone'] = $validated['phone'];
-            if (array_key_exists('birthday', $validated)) $profileData['birthday'] = $validated['birthday'];
+            if (array_key_exists('birthday', $validated)) {
+                $existingProfile = $user->customerProfile;
+                $existingBday = $existingProfile?->birthday?->format('Y-m-d');
+                $nextBday = $validated['birthday'] ? \Carbon\Carbon::parse($validated['birthday'])->format('Y-m-d') : null;
+                if ($existingBday && $nextBday !== $existingBday) {
+                    $activePass = app(\App\Services\ArbiterPassService::class)->getActivePassForUser($user);
+                    if ($activePass) {
+                        return $this->sendValidationError([
+                            'birthday' => ['Birthday cannot be changed while your Arbiter Pass is active. Please contact Arbiter Coffee Shop staff for assistance.'],
+                        ], 'Birthday cannot be changed while your Arbiter Pass is active.');
+                    }
+                }
+                $profileData['birthday'] = $validated['birthday'];
+            }
             if (array_key_exists('address', $validated)) $profileData['address'] = $validated['address'];
 
             // Merge taste_preferences with existing data to preserve nested keys
@@ -217,7 +230,7 @@ public function getTastePreferences()
     /**
      * Update customer taste preferences
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function updateTastePreferences(UpdateTastePreferencesRequest $request)
@@ -333,7 +346,7 @@ public function getTastePreferences()
     /**
      * Upload profile picture
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function uploadProfilePicture(UploadProfilePictureRequest $request)
@@ -376,7 +389,7 @@ public function getTastePreferences()
     /**
      * Update notification preferences
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function updateNotificationPreferences(UpdateNotificationPreferencesRequest $request)
@@ -472,7 +485,7 @@ public function getTastePreferences()
     /**
      * Add product to favorites
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function addFavorite(AddFavoriteRequest $request)
@@ -555,7 +568,7 @@ public function getTastePreferences()
     /**
      * Change customer password
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function changePassword(ChangePasswordRequest $request)
@@ -595,7 +608,7 @@ public function getTastePreferences()
     /**
      * Deactivate customer account
      *
-     * @param \Illuminate\Http\Request $request
+     * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function deactivateAccount(DeactivateAccountRequest $request)
@@ -652,7 +665,7 @@ public function getTastePreferences()
      * Claim a milestone reward ('starter' on 5th stamp or 'coffee' on 10th stamp).
      * Accepts legacy numeric IDs (1 => starter, 2 => coffee) as well as string keys.
      */
-    public function redeemReward(Request $request, $id)
+    public function redeemReward(Request $request, int|string $id)
     {
         try {
             /** @var User $user */

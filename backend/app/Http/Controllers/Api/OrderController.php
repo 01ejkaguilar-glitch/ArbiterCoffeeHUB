@@ -100,7 +100,22 @@ class OrderController extends BaseController
                 $deliveryFee = is_numeric($configuredFee) ? max(0.0, (float) $configuredFee) : 50.00;
             }
 
-            $totalAmount = $subtotal + $deliveryFee;
+            $activePass = app(\App\Services\ArbiterPassService::class)->getActivePassForUser($user);
+            $discountType = null;
+            $discountAmount = 0.0;
+            $orderNotes = $request->input('notes');
+            if ($activePass) {
+                $passCfg = app(\App\Services\ArbiterPassService::class)->getConfig();
+                $passPct = (float) $passCfg['discount_percent'];
+                if ($passPct > 0) {
+                    $discountType = 'arbiter_pass';
+                    $discountAmount = round($subtotal * ($passPct / 100), 2);
+                    $passLabel = "Arbiter Pass ({$passPct}%): {$activePass->pass_number}";
+                    $orderNotes = trim(implode(' | ', array_filter([$passLabel, $orderNotes])));
+                }
+            }
+
+            $totalAmount = max(0, round($subtotal - $discountAmount + $deliveryFee, 2));
 
             // Generate order number
             $orderNumber = 'ORD-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
@@ -112,13 +127,15 @@ class OrderController extends BaseController
                 'status' => 'pending',
                 'order_type' => $orderType,
                 'subtotal' => $subtotal,
+                'discount_type' => $discountType,
+                'discount_amount' => $discountAmount,
                 'delivery_fee' => $deliveryFee,
                 'total_amount' => $totalAmount,
                 'payment_method' => $request->input('payment_method'),
                 'payment_status' => 'pending',
                 'delivery_address_id' => $request->input('delivery_address_id'),
                 'scheduled_time' => $this->parseScheduledTime($request->input('pickup_time')),
-                'notes' => $request->input('notes'),
+                'notes' => $orderNotes,
                 // 'coupon_code' => $request->input('coupon_code'),
             ]);
 

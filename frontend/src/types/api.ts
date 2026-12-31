@@ -85,6 +85,7 @@ export interface Announcement {
   title: string;
   content: string;
   category: 'promo' | 'event' | 'news' | 'update';
+  audience?: 'public' | 'vip_only';
   featured_image?: string | null;
   images?: string[] | null;
   layout?: AnnouncementLayout | null;
@@ -201,6 +202,8 @@ export interface Order {
   status: OrderStatus;
   order_type: OrderType;
   subtotal: number | string;
+  discount_type?: string | null;
+  discount_amount?: number | string | null;
   delivery_fee: number | string;
   total_amount: number | string;
   payment_method: PaymentMethod;
@@ -414,7 +417,79 @@ export interface PosCategory {
   products: PosProduct[];
 }
 
-export type PosDiscountType = 'senior' | 'pwd';
+export type PosDiscountType = 'senior' | 'pwd' | 'arbiter_pass';
+
+export interface ArbiterPassBirthdayDrink {
+  birthday_set: boolean;
+  birth_month: string | null;
+  eligible_now: boolean;
+  claimed_this_year: boolean;
+  claimed_at: string | null;
+  claim_code: string | null;
+}
+
+export interface ArbiterPassRecord {
+  id: number;
+  user_id: number;
+  pass_number: string;
+  status: 'pending' | 'active' | 'expired' | 'revoked' | 'declined';
+  is_active: boolean;
+  qualification_basis: 'spend' | 'manual' | string;
+  qualifying_spend: number;
+  applied_at?: string | null;
+  approved_at?: string | null;
+  approved_by_name?: string | null;
+  expires_at?: string | null;
+  revoked_at?: string | null;
+  birthday_drink_claimed_year?: number | null;
+  birthday_drink_claimed_at?: string | null;
+  birthday_drink_claim_code?: string | null;
+  notes?: string | null;
+  member_name: string;
+  member_email: string;
+  birthday?: string | null;
+  birthday_drink?: ArbiterPassBirthdayDrink | null;
+  created_at?: string | null;
+}
+
+export interface ArbiterPassConfig {
+  spend_threshold: number;
+  discount_percent: number;
+  validity_months: number;
+  birthday_window: string;
+}
+
+export interface ArbiterPassOverview {
+  pass: ArbiterPassRecord | null;
+  spend: {
+    total_settled_spend: number;
+    threshold: number;
+    remaining: number;
+    progress_percent: number;
+    qualified: boolean;
+  };
+  config: ArbiterPassConfig;
+  birthday_drink: ArbiterPassBirthdayDrink;
+  vip_announcements: Announcement[];
+}
+
+export interface ArbiterPassAdminList {
+  items: ArbiterPassRecord[];
+  summary: {
+    active: number;
+    pending: number;
+    expired: number;
+    revoked: number;
+    total: number;
+  };
+  config: ArbiterPassConfig;
+}
+
+export interface PosArbiterPassLookup {
+  pass: ArbiterPassRecord;
+  discount_percent: number;
+  birthday_drink: ArbiterPassBirthdayDrink | null;
+}
 
 export interface PosOrderPayload {
   items: Array<{
@@ -428,6 +503,7 @@ export interface PosOrderPayload {
   reference_number?: string;
   customer_name?: string;
   loyalty_card_number?: string;
+  arbiter_pass_number?: string;
   discount_type?: PosDiscountType;
   discount_percent?: number;
   notes?: string;

@@ -11,6 +11,8 @@ use App\Models\InventoryItem;
 use App\Models\PerformanceReview;
 use App\Models\Shift;
 use App\Services\EmployeeRoleSyncService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -249,7 +251,8 @@ class AnalyticsController extends BaseController
                 ->count();
 
             // Top customers by spending
-            $topCustomersQuery = User::whereHas('roles', fn($q) => $q->where('name', 'customer'))
+            /** @var Builder<User> $topCustomersQuery */
+            $topCustomersQuery = User::query()->whereHas('roles', fn($q) => $q->where('name', 'customer'))
                 ->select(['users.id', 'users.name', 'users.email'])
                 ->selectRaw('COUNT(orders.id) as order_count')
                 ->selectRaw('SUM(orders.total_amount) as total_spent')
@@ -314,6 +317,7 @@ class AnalyticsController extends BaseController
 
             // Employee performance — batch aggregate queries instead of N+1
             app(EmployeeRoleSyncService::class)->syncAll();
+            /** @var Collection<int, Employee> $employees */
             $employees = EmployeeRoleSyncService::rosterQuery()->with('user.roles')->get();
 
             // Batch: orders processed per employee (by barista_id)

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -18,25 +19,24 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\User|null $creator
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement newModelQuery()
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement newQuery()
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement onlyTrashed()
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement published()
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement query()
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereCategory($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereContent($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereCreatedAt($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereCreatedBy($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereDeletedAt($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereFeaturedImage($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereId($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereIsPublished($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement wherePublishedAt($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereTitle($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement whereUpdatedAt($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement withTrashed(bool $withTrashed = true)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|Announcement withoutTrashed()
- * @mixin \Eloquent
+ * @method static Builder<static>|Announcement newModelQuery()
+ * @method static Builder<static>|Announcement newQuery()
+ * @method static Builder<static>|Announcement onlyTrashed()
+ * @method static Builder<static>|Announcement published()
+ * @method static Builder<static>|Announcement query()
+ * @method static Builder<static>|Announcement whereCategory($value)
+ * @method static Builder<static>|Announcement whereContent($value)
+ * @method static Builder<static>|Announcement whereCreatedAt($value)
+ * @method static Builder<static>|Announcement whereCreatedBy($value)
+ * @method static Builder<static>|Announcement whereDeletedAt($value)
+ * @method static Builder<static>|Announcement whereFeaturedImage($value)
+ * @method static Builder<static>|Announcement whereId($value)
+ * @method static Builder<static>|Announcement whereIsPublished($value)
+ * @method static Builder<static>|Announcement wherePublishedAt($value)
+ * @method static Builder<static>|Announcement whereTitle($value)
+ * @method static Builder<static>|Announcement whereUpdatedAt($value)
+ * @method static Builder<static>|Announcement withTrashed(bool $withTrashed = true)
+ * @method static Builder<static>|Announcement withoutTrashed()
  */
 class Announcement extends Model
 {
@@ -46,6 +46,7 @@ class Announcement extends Model
         'title',
         'content',
         'category',
+        'audience',
         'featured_image',
         'images',
         'layout',
@@ -56,6 +57,7 @@ class Announcement extends Model
 
     protected $attributes = [
         'layout' => 'classic',
+        'audience' => 'public',
     ];
 
     protected $casts = [
@@ -75,7 +77,7 @@ class Announcement extends Model
     /**
      * Scope to get published announcements.
      */
-    public function scopePublished($query)
+    public function scopePublished(Builder $query): Builder
     {
         return $query->where('is_published', true);
     }

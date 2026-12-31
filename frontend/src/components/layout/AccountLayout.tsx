@@ -1,4 +1,4 @@
-import { Award, Bell, Briefcase, Heart, LayoutDashboard, LogOut, MapPin, Receipt, UserCog } from 'lucide-react';
+import { Award, Bell, Briefcase, Crown, Heart, LayoutDashboard, LogOut, MapPin, Receipt, UserCog } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
@@ -11,6 +11,7 @@ const ACCOUNT_LINKS = [
   { to: '/account', label: 'Overview', Icon: LayoutDashboard, end: true },
   { to: '/orders', label: 'Orders', Icon: Receipt },
   { to: '/account/rewards', label: 'Rewards', Icon: Award },
+  { to: '/account/arbiter-pass', label: 'Arbiter Pass', Icon: Crown },
   { to: '/account/favorites', label: 'Favorites', Icon: Heart },
   { to: '/account/addresses', label: 'Addresses', Icon: MapPin },
   { to: '/account/profile', label: 'Profile', Icon: UserCog },

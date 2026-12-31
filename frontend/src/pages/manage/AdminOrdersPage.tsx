@@ -127,7 +127,7 @@ export default function AdminOrdersPage() {
             {metrics.counts.completed ?? 0}
           </p>
         </article>
-        <article className="rounded-2xl border border-ink-100 bg-gradient-to-br from-brand-green-dark to-brand-black p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-4">
+        <article className="rounded-2xl border border-ink-100 bg-linear-to-br from-brand-green-dark to-brand-black p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-white/75">Volume</span>
             <TrendingUp className="size-4 text-leaf-100" aria-hidden />

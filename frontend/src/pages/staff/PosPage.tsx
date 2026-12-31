@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Banknote,
+  Cake,
   Camera,
   CheckCircle2,
   ChevronDown,
   CreditCard,
+  Crown,
   Gift,
   History,
   Minus,
@@ -35,6 +37,7 @@ import { errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
 import type {
   LoyaltyLookupResult,
+  PosArbiterPassLookup,
   PosDiscountType,
   PosOrderPayload,
   PosOrderReceipt,
@@ -53,6 +56,7 @@ interface TicketItem {
 const DISCOUNTS: Record<PosDiscountType, { label: string; percent: number }> = {
   senior: { label: 'Senior Citizen (20%)', percent: 20 },
   pwd: { label: 'PWD (20%)', percent: 20 },
+  arbiter_pass: { label: 'Arbiter Pass VIP (5%)', percent: 5 },
 };
 
 export default function PosPage() {
@@ -74,6 +78,7 @@ export default function PosPage() {
   const [notes, setNotes] = useState('');
   const [loyaltyQuery, setLoyaltyQuery] = useState('');
   const [attachedLoyalty, setAttachedLoyalty] = useState<LoyaltyLookupResult | null>(null);
+  const [attachedPass, setAttachedPass] = useState<PosArbiterPassLookup | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyMsg, setLoyaltyMsg] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
@@ -154,6 +159,7 @@ export default function PosPage() {
     setNotes('');
     setLoyaltyQuery('');
     setAttachedLoyalty(null);
+    setAttachedPass(null);
     setLoyaltyMsg(null);
     setShowLoyaltyBox(false);
     setMobilePane('menu');
@@ -166,6 +172,22 @@ export default function PosPage() {
     setLoyaltyMsg(null);
     setLoyaltyLoading(true);
     try {
+      if (q.toUpperCase().startsWith('ARB-PASS-')) {
+        const result = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', { code: q });
+        setAttachedPass(result);
+        if (!customerName.trim()) {
+          setCustomerName(result.pass.member_name);
+        }
+        setLoyaltyQuery(result.pass.pass_number);
+        if (result.pass.is_active && discountType === 'none') {
+          setDiscountType('arbiter_pass');
+          setLoyaltyMsg(`VIP Pass verified · ${result.discount_percent}% discount applied.`);
+        } else if (!result.pass.is_active) {
+          setLoyaltyMsg(`Pass is ${result.pass.status} — discount unavailable.`);
+        }
+        return;
+      }
+
       const result = await getData<LoyaltyLookupResult>('/barista/pos/loyalty/lookup', { q });
       setAttachedLoyalty(result);
       if (!customerName.trim()) {
@@ -173,8 +195,35 @@ export default function PosPage() {
       }
       setLoyaltyQuery(result.card.card_number);
     } catch (err) {
-      setAttachedLoyalty(null);
-      setError(errorMessage(err, 'Loyalty card not found.'));
+      if (q.toUpperCase().startsWith('ARB-PASS-')) {
+        setAttachedPass(null);
+        setError(errorMessage(err, 'Arbiter Pass not found.'));
+      } else {
+        setAttachedLoyalty(null);
+        setError(errorMessage(err, 'Loyalty card not found.'));
+      }
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  };
+
+  const handleRedeemBirthdayDrink = async (passId: number) => {
+    setError(null);
+    setLoyaltyMsg(null);
+    setLoyaltyLoading(true);
+    try {
+      const res = await postData<{ claim_code: string }>('/barista/pos/arbiter-pass/redeem-birthday', {
+        pass_id: passId,
+      });
+      setLoyaltyMsg(`Birthday drink redeemed! Code: ${res.data.claim_code}`);
+      if (attachedPass) {
+        const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
+          code: attachedPass.pass.pass_number,
+        });
+        setAttachedPass(refreshed);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoyaltyLoading(false);
     }
@@ -225,6 +274,7 @@ export default function PosPage() {
     ...(paymentMethod !== 'cash' && referenceNumber.trim() ? { reference_number: referenceNumber.trim() } : {}),
     ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
     ...(attachedLoyalty ? { loyalty_card_number: attachedLoyalty.card.card_number } : {}),
+    ...(attachedPass?.pass.is_active ? { arbiter_pass_number: attachedPass.pass.pass_number } : {}),
     ...(discountType !== 'none'
       ? { discount_type: discountType, discount_percent: DISCOUNTS[discountType].percent }
       : {}),
@@ -621,11 +671,13 @@ export default function PosPage() {
                   >
                     <Camera className="size-4" aria-hidden />
                   </button>
-                  {attachedLoyalty ? (
+                  {attachedLoyalty || attachedPass ? (
                     <button
                       type="button"
                       onClick={() => {
                         setAttachedLoyalty(null);
+                        setAttachedPass(null);
+                        if (discountType === 'arbiter_pass') setDiscountType('none');
                         setLoyaltyQuery('');
                         setLoyaltyMsg(null);
                       }}
@@ -644,6 +696,37 @@ export default function PosPage() {
                     </button>
                   )}
                 </div>
+
+                {attachedPass && (
+                  <div className="mt-2 space-y-2 rounded-xl border border-[#d9b15e]/40 bg-[#1a1812] p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1 truncate font-semibold text-[#f3d88e]">
+                          <Crown className="size-3.5 shrink-0" aria-hidden />
+                          {attachedPass.pass.member_name}
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-white/65">
+                          {attachedPass.pass.pass_number}
+                        </p>
+                      </div>
+                      <Badge tone={attachedPass.pass.is_active ? 'green' : 'dark'} className="capitalize">
+                        {attachedPass.pass.is_active ? `VIP ${attachedPass.discount_percent}%` : attachedPass.pass.status}
+                      </Badge>
+                    </div>
+                    {attachedPass.birthday_drink?.eligible_now && (
+                      <button
+                        type="button"
+                        disabled={loyaltyLoading}
+                        onClick={() => void handleRedeemBirthdayDrink(attachedPass.pass.id)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#d9b15e] px-3 py-1.5 text-[11px] font-bold text-brand-black hover:bg-[#e6c884]"
+                      >
+                        <Cake className="size-3.5" aria-hidden />
+                        Redeem Birth-Month Free Drink
+                      </button>
+                    )}
+                    {loyaltyMsg && <p className="font-medium text-emerald-300">{loyaltyMsg}</p>}
+                  </div>
+                )}
 
                 {attachedLoyalty && (
                   <div className="mt-2 space-y-2 rounded-xl bg-brand-green-dark/25 p-2.5 text-xs">
@@ -745,12 +828,14 @@ export default function PosPage() {
               className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-brand-black px-3 text-xs text-white focus:border-brand-green focus:outline-none sm:text-sm"
             >
               <option value="none">No Discount</option>
-              {Object.entries(DISCOUNTS).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
+              {Object.entries(DISCOUNTS)
+                .filter(([k]) => k !== 'arbiter_pass' || Boolean(attachedPass?.pass.is_active))
+                .map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
             </select>
             <p className="mt-1 px-1 text-[10px] text-white/45">
-              Senior &amp; PWD discounts only per company policy.
+              Senior, PWD, or active Arbiter Pass VIP (non-stackable).
             </p>
           </div>
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
+use App\Http\Controllers\Api\V1\ArbiterPassController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\InquiryController;
 use App\Http\Controllers\Api\V1\CoffeeBeanController;
@@ -382,6 +383,17 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
             });
 
+            // Arbiter Pass (VIP Membership) Management
+            Route::middleware('perm.enforce:manage customers,admin|super-admin')->prefix('admin/arbiter-passes')->group(function () {
+                Route::get('/', [ArbiterPassController::class, 'adminIndex']);
+                Route::post('/grant', [ArbiterPassController::class, 'grant']);
+                Route::post('/{id}/approve', [ArbiterPassController::class, 'approve']);
+                Route::post('/{id}/decline', [ArbiterPassController::class, 'decline']);
+                Route::post('/{id}/renew', [ArbiterPassController::class, 'renew']);
+                Route::post('/{id}/revoke', [ArbiterPassController::class, 'revoke']);
+                Route::post('/{id}/reissue', [ArbiterPassController::class, 'reissue']);
+            });
+
             // Contact Management (Inbox)
             Route::middleware('perm.enforce:manage inbox,admin|super-admin')->group(function () {
                 Route::get('/contacts', [ContactController::class, 'index']);
@@ -459,6 +471,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/customer/addresses', [AddressController::class, 'store']);
             Route::put('/customer/addresses/{id}', [AddressController::class, 'update']);
             Route::delete('/customer/addresses/{id}', [AddressController::class, 'destroy']);
+
+            // Arbiter Pass (VIP Membership)
+            Route::get('/customer/arbiter-pass', [ArbiterPassController::class, 'myPass']);
+            Route::post('/customer/arbiter-pass/apply', [ArbiterPassController::class, 'apply']);
 
             // Order Management (customer-specific routes)
             Route::get('/orders', [OrderController::class, 'index']);
@@ -588,6 +604,8 @@ Route::prefix('v1')->group(function () {
                     Route::get('/transactions', [PosController::class, 'getRecentTransactions']);
                     Route::get('/loyalty/lookup', [PosController::class, 'lookupLoyaltyCard']);
                     Route::post('/loyalty/claim', [PosController::class, 'claimLoyaltyReward']);
+                    Route::get('/arbiter-pass/lookup', [ArbiterPassController::class, 'posLookup']);
+                    Route::post('/arbiter-pass/redeem-birthday', [ArbiterPassController::class, 'posRedeemBirthday']);
                 });
             });
 

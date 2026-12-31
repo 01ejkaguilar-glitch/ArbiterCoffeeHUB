@@ -5,6 +5,7 @@ import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib
 import type {
   Address,
   AppNotification,
+  ArbiterPassOverview,
   CustomerDashboardData,
   CustomerProfile,
   FavoriteEntry,
@@ -234,4 +235,26 @@ export function useAddressMutations() {
   });
 
   return { create, update, remove };
+}
+
+export function useMyArbiterPass() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['customer', 'arbiter-pass'],
+    queryFn: () => getData<ArbiterPassOverview>('/customer/arbiter-pass'),
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+}
+
+export function useApplyArbiterPass() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { birthday?: string } = {}) =>
+      postData<ArbiterPassOverview>('/customer/arbiter-pass/apply', payload),
+    onSuccess: (res) => {
+      queryClient.setQueryData(['customer', 'arbiter-pass'], res.data);
+      void queryClient.invalidateQueries({ queryKey: ['customer', 'profile'] });
+    },
+  });
 }

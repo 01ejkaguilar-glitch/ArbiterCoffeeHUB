@@ -59,6 +59,7 @@ const OrderDetailPage = lazy(() => import('@/pages/OrderDetailPage'));
 // Customer Account
 const AccountDashboardPage = lazy(() => import('@/pages/account/AccountDashboardPage'));
 const RewardsPage = lazy(() => import('@/pages/account/RewardsPage'));
+const ArbiterPassPage = lazy(() => import('@/pages/account/ArbiterPassPage'));
 const FavoritesPage = lazy(() => import('@/pages/account/FavoritesPage'));
 const AddressesPage = lazy(() => import('@/pages/account/AddressesPage'));
 const ProfilePage = lazy(() => import('@/pages/account/ProfilePage'));
@@ -82,6 +83,7 @@ const AdminCatalogPage = lazy(() => import('@/pages/manage/AdminCatalogPage'));
 const AdminAnnouncementsPage = lazy(() => import('@/pages/manage/AdminAnnouncementsPage'));
 const AdminOrdersPage = lazy(() => import('@/pages/manage/AdminOrdersPage'));
 const AdminUsersPage = lazy(() => import('@/pages/manage/AdminUsersPage'));
+const AdminArbiterPassPage = lazy(() => import('@/pages/manage/AdminArbiterPassPage'));
 const AdminInboxPage = lazy(() => import('@/pages/manage/AdminInboxPage'));
 const AdminReportsPage = lazy(() => import('@/pages/manage/AdminReportsPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/manage/AdminSettingsPage'));
@@ -157,6 +159,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <AccountDashboardPage /> },
           { path: 'rewards', element: <RewardsPage /> },
+          { path: 'arbiter-pass', element: <ArbiterPassPage /> },
           { path: 'favorites', element: <FavoritesPage /> },
           { path: 'addresses', element: <AddressesPage /> },
           { path: 'profile', element: <ProfilePage /> },
@@ -286,6 +289,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireRole roles={ADMIN_ROLES} permissions={['view customers', 'manage customers']}>
             <AdminUsersPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin/arbiter-pass',
+        element: (
+          <RequireRole roles={ADMIN_ROLES} permissions={['manage customers']}>
+            <AdminArbiterPassPage />
           </RequireRole>
         ),
       },

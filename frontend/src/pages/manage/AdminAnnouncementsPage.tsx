@@ -58,6 +58,7 @@ const EMPTY_FORM = {
   title: '',
   content: '',
   category: 'promo' as AnnouncementCategory,
+  audience: 'public' as 'public' | 'vip_only',
   layout: 'classic' as AnnouncementLayout,
   is_published: true,
 };
@@ -219,6 +220,7 @@ export default function AdminAnnouncementsPage() {
       title: ann.title,
       content: ann.content,
       category: ann.category,
+      audience: ann.audience === 'vip_only' ? 'vip_only' : 'public',
       layout: ann.layout ?? 'classic',
       is_published: ann.is_published !== false,
     });
@@ -364,6 +366,7 @@ export default function AdminAnnouncementsPage() {
     formData.append('title', title);
     formData.append('content', content);
     formData.append('category', form.category);
+    formData.append('audience', form.audience);
     formData.append('layout', form.layout);
     formData.append('is_published', shouldPublish ? '1' : '0');
     if (shouldPublish) {
@@ -592,6 +595,9 @@ export default function AdminAnnouncementsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone="green" className="capitalize">{a.category}</Badge>
+                        {a.audience === 'vip_only' && (
+                          <Badge tone="dark" className="border-[#d9b15e]/40 text-[#f3d88e]">VIP Only</Badge>
+                        )}
                         <Badge tone={isPublished ? 'dark' : 'muted'}>
                           {isPublished ? 'Published' : 'Draft'}
                         </Badge>
@@ -769,6 +775,15 @@ export default function AdminAnnouncementsPage() {
                   <option value="event">Event</option>
                   <option value="news">News</option>
                   <option value="update">Update</option>
+                </select>
+                <select
+                  aria-label="Post audience"
+                  value={form.audience}
+                  onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as 'public' | 'vip_only' }))}
+                  className="h-6 rounded-full border border-[#d9b15e]/40 bg-[#fdf9ef] px-2 text-[11px] font-semibold text-[#7b5c14] focus:border-[#b88b2e] focus:outline-none"
+                >
+                  <option value="public">Everyone (Public)</option>
+                  <option value="vip_only">Arbiter Pass VIPs Only</option>
                 </select>
                 <button
                   type="button"

@@ -1608,7 +1608,7 @@ export default function AdminCatalogPage() {
               placeholder="Optional description shown under category..."
               value={catForm.description}
               onChange={(e) => setCatForm((f) => ({ ...f, description: e.target.value }))}
-              className="min-h-[60px] px-3 py-2 text-sm"
+              className="min-h-15 px-3 py-2 text-sm"
             />
           )}
         </Field>
