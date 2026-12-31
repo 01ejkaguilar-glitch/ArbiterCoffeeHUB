@@ -135,8 +135,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, ringBell]);
 
+  const userId = user?.id ?? null;
+  const canBaristaQueue = Boolean(
+    user && canAccessFeature(user, ['use barista queue'], ['barista', 'admin', 'super-admin']),
+  );
+  const canKitchenKds = Boolean(
+    user && canAccessFeature(user, ['use kitchen kds'], ['kitchen-staff', 'admin', 'super-admin']),
+  );
+  const canInventoryAlerts = Boolean(
+    user && canAccessFeature(user, ['manage inventory', 'view employees', 'manage employees'], MANAGER_ROLES),
+  );
+
   useEffect(() => {
-    if (!isAuthenticated || !user || !token) {
+    if (!isAuthenticated || !userId || !token) {
       setConnected(false);
       return;
     }
@@ -160,7 +171,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
       // Customer private order & notification channels
       echo
-        .private(`user-orders-${user.id}`)
+        .private(`user-orders-${userId}`)
         .listen('.order.status.updated', (e: { order_number?: string; new_status?: string }) => {
           void queryClient.invalidateQueries({ queryKey: ['orders'] });
           void queryClient.invalidateQueries({ queryKey: ['customer', 'dashboard'] });
@@ -173,12 +184,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           }
         });
 
-      echo.private(`user-notifications-${user.id}`).listen('.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated', () => {
+      echo.private(`user-notifications-${userId}`).listen('.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated', () => {
         void queryClient.invalidateQueries({ queryKey: ['customer', 'notifications'] });
       });
 
       // Barista queue channel
-      if (canAccessFeature(user, ['use barista queue'], ['barista', 'admin', 'super-admin'])) {
+      if (canBaristaQueue) {
         echo
           .private('barista-orders')
           .listen('.order.created', (e: { order_number?: string }) => {
@@ -194,7 +205,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
 
       // Kitchen queue channel
-      if (canAccessFeature(user, ['use kitchen kds'], ['kitchen-staff', 'admin', 'super-admin'])) {
+      if (canKitchenKds) {
         echo
           .private('kitchen-orders')
           .listen('.order.created', () => {
@@ -207,7 +218,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
 
       // Manager / Admin inventory alerts
-      if (canAccessFeature(user, ['manage inventory', 'view employees', 'manage employees'], MANAGER_ROLES)) {
+      if (canInventoryAlerts) {
         echo.private('inventory-alerts').listen('.inventory.low-stock', (e: { item_name?: string; current_stock?: number }) => {
           void queryClient.invalidateQueries({ queryKey: ['manage', 'inventory'] });
           pushToast(
@@ -224,7 +235,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       activeEcho?.disconnect();
       setConnected(false);
     };
-  }, [isAuthenticated, user, token, queryClient]);
+  }, [isAuthenticated, userId, token, canBaristaQueue, canKitchenKds, canInventoryAlerts, queryClient, pushToast]);
 
   return (
     <RealtimeContext.Provider value={{ connected, configured: isRealtimeConfigured() }}>
