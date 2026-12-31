@@ -121,7 +121,7 @@ export function AccountLayout() {
 
         <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
           <aside className="hidden lg:col-span-3 lg:block">
-            <nav aria-label="Account sidebar" className="sticky top-28 space-y-1 rounded-3xl border border-ink-100 bg-white p-3 shadow-soft">
+            <nav aria-label="Account sidebar" className="sticky top-[calc(7rem+var(--maintenance-banner-height,0px))] space-y-1 rounded-3xl border border-ink-100 bg-white p-3 shadow-soft">
               {ACCOUNT_LINKS.map(({ to, label, Icon, end }) => {
                 const showBadge = to === '/account/notifications' && unreadCount > 0;
                 return (

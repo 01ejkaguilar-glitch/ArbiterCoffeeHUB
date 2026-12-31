@@ -465,7 +465,7 @@ export const FLAVOR_FAMILIES: FlavorFamily[] = [
     textColor: '#a93a1c',
     tier: 'specialty',
     description:
-      'Natural caramelized sugars developed during roasting — zero artificial syrups required.',
+      'Natural caramelized sugars developed during roasting — no artificial syrups required.',
     subfamilies: [
       {
         id: 'brown-sugar',
@@ -861,7 +861,7 @@ export const HOW_TO_TASTE_STEPS = [
     step: 3,
     title: 'Taste as It Cools',
     description:
-      'Hot liquid hides sweetness and delicate fruit. Because Arbiter uses zero artificial syrups, notice how natural notes open up as the cup turns warm.',
+      'Hot liquid hides sweetness and delicate fruit. Because Arbiter uses no artificial syrups, notice how natural notes open up as the cup turns warm.',
   },
 ] as const;
 

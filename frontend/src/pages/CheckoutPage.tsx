@@ -572,7 +572,7 @@ export default function CheckoutPage() {
 
             {/* Desktop Order Summary */}
             <div className="hidden lg:col-span-5 lg:block">
-              <div className="sticky top-28 rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
+              <div className="sticky top-[calc(7rem+var(--maintenance-banner-height,0px))] rounded-3xl border border-ink-100 bg-white p-6 shadow-soft">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-2xl font-bold">Order Summary</h2>
                   <span className="rounded-full bg-leaf-50 px-2.5 py-0.5 text-xs font-bold text-brand-green-dark tabular-nums">

@@ -133,7 +133,7 @@ export default function MenuPage() {
         </div>
       </PageHero>
 
-      <div className="sticky top-14 z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-20">
+      <div className="sticky top-[calc(3.5rem+var(--header-top-offset,env(safe-area-inset-top)))] z-20 border-b border-ink-100 bg-white/95 backdrop-blur-md lg:top-[calc(5rem+var(--header-top-offset,env(safe-area-inset-top)))]">
         <div className="container-page py-2 sm:py-3">
           <ScrollStrip fadeFrom="white" role="tablist" aria-label="Menu categories" contentClassName="gap-1.5 py-0.5 sm:gap-2">
             <button

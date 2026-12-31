@@ -58,7 +58,7 @@ return new class extends Migration
             'id' => 7,
             'year' => 2023,
             'title' => 'April 2023 — Grand Opening in BB2, Bongabong',
-            'description' => 'Officially opened in Bagong Bayan 2, Bongabong, Oriental Mindoro — serving single-origin brews with zero artificial syrups, homemade pastries, and Japanese-inspired fare.',
+            'description' => 'Officially opened in Bagong Bayan 2, Bongabong, Oriental Mindoro — serving single-origin brews with no artificial syrups, homemade pastries, and Japanese-inspired fare.',
             'image_url' => '',
             'order' => 7,
         ],

@@ -31,7 +31,7 @@ class ProductSeeder extends Seeder
 
         $catId = fn (string $name): int => (int) ($categoriesByName->get($name) ?? $defaultCategoryId);
 
-        // Authentic Arbiter Coffee Shop menu (PHP pricing, zero artificial syrups)
+        // Authentic Arbiter Coffee Shop menu (PHP pricing, no artificial syrups)
         $sampleProducts = [
             // Specialty Coffee
             [
@@ -50,7 +50,7 @@ class ProductSeeder extends Seeder
             [
                 'category_id' => $catId('Worldwide Specialty Coffee'),
                 'name' => 'Manual Pour Over',
-                'description' => 'Hand-brewed single-origin specialty coffee (Hot or Iced). Zero artificial flavorings or syrups.',
+                'description' => 'Hand-brewed single-origin specialty coffee (Hot or Iced). No artificial flavorings or syrups.',
                 'price' => 130.00,
                 'stock_quantity' => 50,
                 'is_available' => true,

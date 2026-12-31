@@ -31,21 +31,21 @@ export default function AboutPage() {
     <>
       <Seo
         title="About Us"
-        description="The Birth of Arbiter Coffee Shop — from Café Molecules (2022) to Oriental Mindoro's specialty coffee destination (est. 2023). Zero artificial syrups, SCA 80+ origins, and Japanese-inspired fare."
+        description="The Birth of Arbiter Coffee Shop — from Café Molecules (2022) to Oriental Mindoro's specialty coffee destination (est. 2023). No artificial syrups, SCA 80+ origins, and Japanese-inspired fare."
         path="/about"
       />
 
       <PageHero
         eyebrow="Our Story · Est. 2023"
         title="The Birth of Arbiter Coffee Shop"
-        description="From a post-pandemic home cold-drip venture called Café Molecules in 2022 to Bongabong's specialty coffee destination — built on honest extraction, zero artificial syrups, and warm hospitality."
+        description="From a post-pandemic home cold-drip venture called Café Molecules in 2022 to Bongabong's specialty coffee destination — built on honest extraction, no artificial syrups, and warm hospitality."
       >
         <div className="mt-6 flex flex-wrap gap-2">
           <Badge tone="light">
             <MapPin className="size-3.5" aria-hidden /> BB2, Bongabong, Oriental Mindoro
           </Badge>
           <Badge tone="light">Est. April 2023</Badge>
-          <Badge tone="light">Zero Artificial Syrups</Badge>
+          <Badge tone="light">No Artificial Syrups</Badge>
           <Badge tone="light">SCA 80+ Specialty Coffee</Badge>
         </div>
       </PageHero>

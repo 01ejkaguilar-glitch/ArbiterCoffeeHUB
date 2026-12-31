@@ -207,11 +207,11 @@ export default function BeansPage() {
                   {WHAT_IS_SPECIALTY_COFFEE.title} · <span className="text-brand-green-dark">{WHAT_IS_SPECIALTY_COFFEE.scale}</span>
                 </p>
                 <p className="text-[11px] leading-snug text-ink-600 sm:text-xs">
-                  Third-wave Arabica scored 80+ by the Specialty Coffee Association — brewed with zero artificial syrups so natural origin notes shine.
+                  Third-wave Arabica scored 80+ by the Specialty Coffee Association — brewed with no artificial syrups so natural origin notes shine.
                 </p>
               </div>
             </div>
-            <Badge tone="green" className="w-fit shrink-0">Zero Artificial Syrups</Badge>
+            <Badge tone="green" className="w-fit shrink-0">No Artificial Syrups</Badge>
           </div>
 
           {!isLoading && beans.length > 0 && (

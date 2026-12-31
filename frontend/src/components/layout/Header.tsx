@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
@@ -54,7 +54,7 @@ const NAV_ICONS: Record<string, typeof Home> = {
   '/contact': Mail,
 };
 
-export function Header() {
+export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -122,14 +122,18 @@ export function Header() {
 
   return (
     <>
-      <header
-        className={cn(
-          'pt-safe fixed inset-x-0 top-0 transition-all duration-300',
-          open ? 'z-50' : 'z-40',
-          transparent ? 'bg-transparent' : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
-        )}
-      >
-      <div className="container-page flex h-14 items-center justify-between gap-2 lg:h-20 lg:gap-3 xl:gap-4">
+      <header className={cn('fixed inset-x-0 top-0', open ? 'z-50' : 'z-40')}>
+        {topBanner}
+        <div
+          className={cn(
+            'transition-all duration-300',
+            !topBanner && 'pt-safe',
+            transparent
+              ? 'bg-transparent'
+              : 'border-b border-ink-100 bg-white/90 shadow-[0_1px_0_rgb(26_26_26/0.02)] backdrop-blur-xl',
+          )}
+        >
+        <div className="container-page flex h-14 items-center justify-between gap-2 lg:h-20 lg:gap-3 xl:gap-4">
         <div className="shrink-0">
           <Logo variant={transparent ? 'white' : 'color'} />
         </div>
@@ -325,19 +329,20 @@ export function Header() {
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
-      </div>
+        </div>
+        </div>
       </header>
 
       {open && (
         <>
           <div
             onClick={() => setOpen(false)}
-            className="fixed inset-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-40 bg-brand-black/35 backdrop-blur-[2px] transition-opacity lg:hidden"
+            className="fixed inset-0 top-[calc(3.5rem+var(--header-top-offset,env(safe-area-inset-top)))] z-40 bg-brand-black/35 backdrop-blur-[2px] transition-opacity lg:hidden"
             aria-hidden
           />
           <div
             id="mobile-menu"
-            className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] animate-fade-up overflow-y-auto rounded-2xl border border-ink-100 bg-white p-3.5 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] sm:rounded-3xl sm:p-4 lg:hidden"
+            className="fixed inset-x-3 top-[calc(4rem+var(--header-top-offset,env(safe-area-inset-top)))] z-40 max-h-[calc(100dvh-5rem-var(--header-top-offset,env(safe-area-inset-top)))] animate-fade-up overflow-y-auto rounded-2xl border border-ink-100 bg-white p-3.5 shadow-lift sm:left-auto sm:right-6 sm:w-[22rem] sm:rounded-3xl sm:p-4 lg:hidden"
           >
               <nav aria-label="Mobile" className="space-y-3">
                 {/* Top row: status + compact Call pill */}

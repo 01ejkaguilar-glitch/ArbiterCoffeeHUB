@@ -159,7 +159,7 @@ export default function LegalPage({ tab = 'privacy' }: { tab?: LegalTabId }) {
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Desktop Sticky Table of Contents Sidebar */}
           <aside className="hidden lg:col-span-4 lg:block xl:col-span-3">
-            <div className="sticky top-28 space-y-4">
+            <div className="sticky top-[calc(7rem+var(--maintenance-banner-height,0px))] space-y-4">
               <nav
                 aria-label="On this page"
                 className="rounded-3xl border border-ink-100 bg-white p-5 shadow-soft"

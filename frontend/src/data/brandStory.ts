@@ -5,7 +5,7 @@ export const ORIGIN_STORY_PARAGRAPHS: string[] = [
   'In August 2022, while returning to Dubai, the hexagon became the symbol of their vision — representing the intricate molecular complexity of coffee beans. By September 2022, the business plan was finalized, and the owner made the bold decision to leave his Dubai-based career after five years to build the dream at home.',
   'October 2022 launched home-based Flask Drip Coffee bottles brewed for at least seven hours in a Japanese Cold Drip tower using single-origin beans from around the world. Growing curiosity sparked Barista Workshops and Seminars for enthusiasts and local business owners.',
   'After a December 2022 trademark hurdle retired the name “Café Molecules,” the shop opened a trial run in January 2023 as Arbiter Coffee Shop — officially opening its doors in April 2023 at Bagong Bayan 2, Bongabong, Oriental Mindoro.',
-  'Today, Arbiter proudly serves single-origin espresso, pour-over, and infused beverages with zero artificial flavorings or syrups, paired with homemade pastries, Japanese Snacks (Starters), and Japanese-inspired rice bowls and noodles.',
+  'Today, Arbiter proudly serves single-origin espresso, pour-over, and infused beverages with no artificial flavorings or syrups, paired with homemade pastries, Japanese Snacks (Starters), and Japanese-inspired rice bowls and noodles.',
 ];
 
 export interface OfficialTimelineItem extends TimelineEntry {

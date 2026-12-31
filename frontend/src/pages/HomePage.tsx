@@ -68,7 +68,7 @@ function Hero() {
           </h1>
 
           <p className="mt-3 max-w-xl text-sm text-white/85 sm:mt-6 sm:text-xl">
-            Third-wave single-origin specialty coffee with zero artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.
+            Third-wave single-origin specialty coffee with no artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.
           </p>
 
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:gap-3">
@@ -502,7 +502,7 @@ function Story() {
             A local café with specialty standards.
           </h2>
           <p className="mt-5 text-base text-ink-500 sm:mt-6 sm:text-lg">
-            Born from Café Molecules in 2022 and officially opened in Bongabong in April 2023, Arbiter brings SCA 80+ third-wave coffee with zero artificial syrups — paired with homemade pastries and Japanese-inspired fare.
+            Born from Café Molecules in 2022 and officially opened in Bongabong in April 2023, Arbiter brings SCA 80+ third-wave coffee with no artificial syrups — paired with homemade pastries and Japanese-inspired fare.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
@@ -514,7 +514,7 @@ function Story() {
           </div>
           <ul className="mt-6 space-y-3.5 sm:mt-7 sm:space-y-4">
             {[
-              'Zero artificial flavorings or syrups — pure origin notes',
+              'No artificial flavorings or syrups — pure origin notes',
               'Japanese Snacks, rice bowls, noodles & homemade pastries',
               'Barista training & Arbiter Express event catering',
             ].map((t) => (

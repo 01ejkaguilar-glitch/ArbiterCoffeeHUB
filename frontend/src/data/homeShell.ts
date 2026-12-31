@@ -66,7 +66,7 @@ export function renderHomeStaticHtml(): string {
     '<span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-semibold text-white/85 backdrop-blur-xs">Bongabong, Oriental Mindoro</span>',
     '</div>',
     '<h1 class="mt-3.5 text-3xl leading-[1.08] font-bold sm:mt-6 sm:text-6xl lg:text-7xl">Be an <span class="italic text-emerald-400">Arbiter</span> of Coffee.</h1>',
-    '<p class="mt-3 max-w-xl text-sm text-white/85 sm:mt-6 sm:text-xl">Third-wave single-origin specialty coffee with zero artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.</p>',
+    '<p class="mt-3 max-w-xl text-sm text-white/85 sm:mt-6 sm:text-xl">Third-wave single-origin specialty coffee with no artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.</p>',
     '<div class="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:gap-3">',
     '<a href="/menu" class="inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-200 select-none whitespace-nowrap bg-brand-green-dark text-white shadow-soft hover:bg-brand-green h-11 px-4 text-sm sm:h-13 sm:px-8 sm:text-base">Explore the Menu</a>',
     '<a href="/visit" class="inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-200 select-none whitespace-nowrap border border-white/30 text-white hover:border-white hover:bg-white hover:text-brand-black h-11 px-4 text-sm sm:h-13 sm:px-8 sm:text-base">Visit Us</a>',

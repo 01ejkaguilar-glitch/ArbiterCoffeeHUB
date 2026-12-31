@@ -8,9 +8,9 @@ import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 const TONE_PREVIEW: Record<'amber' | 'red' | 'green', string> = {
-  amber: 'border-amber-200 bg-amber-50 text-amber-900',
-  red: 'border-red-200 bg-red-50 text-red-900',
-  green: 'border-brand-green/30 bg-leaf-50 text-brand-green-dark',
+  amber: 'border-amber-200/90 bg-amber-50 text-amber-950',
+  red: 'border-red-200/90 bg-red-50 text-red-950',
+  green: 'border-brand-green/25 bg-leaf-50 text-brand-green-dark',
 };
 
 export default function SystemControlsPage() {
@@ -161,8 +161,11 @@ export default function SystemControlsPage() {
           {/* Live Preview */}
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Live Preview</p>
-            <div className={cn('rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold sm:text-sm', TONE_PREVIEW[bannerTone])}>
-              {bannerMessage.trim() || 'Scheduled maintenance is in progress.'}
+            <div className={cn('flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-1.5 text-center text-xs font-semibold sm:gap-2 sm:px-4 sm:py-2 sm:text-sm', TONE_PREVIEW[bannerTone])}>
+              {bannerTone === 'green'
+                ? <Megaphone className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+                : <AlertTriangle className="size-3.5 shrink-0 sm:size-4" aria-hidden />}
+              <span className="leading-snug">{bannerMessage.trim() || 'Scheduled maintenance is in progress.'}</span>
             </div>
           </div>
 

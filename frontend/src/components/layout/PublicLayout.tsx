@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Megaphone } from 'lucide-react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { MobileTabBar } from './MobileTabBar';
@@ -17,36 +17,10 @@ const CartDrawer = lazy(() => import('@/components/cart/CartDrawer').then((m) =>
 const AuthModal = lazy(() => import('@/components/auth/AuthModal').then((m) => ({ default: m.AuthModal })));
 
 const BANNER_STYLES = {
-  amber: 'border-amber-200 bg-amber-50 text-amber-900',
-  red: 'border-red-200 bg-red-50 text-red-900',
-  green: 'border-brand-green/30 bg-leaf-50 text-brand-green-dark',
+  amber: 'border-amber-200/90 bg-amber-50 text-amber-950',
+  red: 'border-red-200/90 bg-red-50 text-red-950',
+  green: 'border-brand-green/25 bg-leaf-50 text-brand-green-dark',
 } as const;
-
-function MaintenanceBanner() {
-  const { data } = usePublicPlatformStatus();
-  const { pathname } = useLocation();
-  if (!data?.maintenance_banner.enabled || !data.maintenance_banner.message) {
-    return null;
-  }
-  const tone = data.maintenance_banner.tone ?? 'amber';
-  const isHome = pathname === '/';
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn(
-        'border-b px-3 py-1.5 text-center text-xs font-semibold sm:px-4 sm:py-2 sm:text-sm',
-        isHome ? 'relative z-30 mt-14 lg:mt-20' : 'mt-14 lg:mt-20',
-        BANNER_STYLES[tone],
-      )}
-    >
-      <div className="container-page flex items-center justify-center gap-2">
-        <AlertTriangle className="size-4 shrink-0" aria-hidden />
-        <span>{data.maintenance_banner.message}</span>
-      </div>
-    </div>
-  );
-}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -97,16 +71,73 @@ function PageFallback() {
 }
 
 export function PublicLayout() {
+  const { data } = usePublicPlatformStatus();
+  const banner = data?.maintenance_banner;
+  const showBanner = Boolean(banner?.enabled && banner.message?.trim());
+  const tone = banner?.tone ?? 'amber';
+  const BannerIcon = tone === 'green' ? Megaphone : AlertTriangle;
+
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const [bannerHeight, setBannerHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!showBanner) {
+      setBannerHeight(0);
+      return;
+    }
+    const el = bannerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      setBannerHeight(Math.ceil(el.getBoundingClientRect().height));
+    };
+    update();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(update);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [showBanner, banner?.message, tone]);
+
+  const topBanner = showBanner ? (
+    <div
+      ref={bannerRef}
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'pt-safe border-b text-center text-xs font-semibold sm:text-sm',
+        BANNER_STYLES[tone],
+      )}
+    >
+      <div className="container-page flex items-center justify-center gap-1.5 py-1.5 sm:gap-2 sm:py-2">
+        <BannerIcon className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+        <span className="leading-snug">{banner?.message}</span>
+      </div>
+    </div>
+  ) : undefined;
+
+  const layoutStyle = {
+    '--maintenance-banner-height': showBanner ? `${bannerHeight}px` : '0px',
+    '--header-top-offset': showBanner ? `${bannerHeight}px` : 'env(safe-area-inset-top)',
+  } as CSSProperties;
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white">
+    <div className="flex min-h-dvh flex-col" style={layoutStyle}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-60 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white">
         Skip to content
       </a>
       <ScrollToTop />
       <LocalBusinessJsonLd />
-      <Header />
-      <MaintenanceBanner />
-      <main id="main" className="flex-1">
+      <Header topBanner={topBanner} />
+      <main
+        id="main"
+        className="flex-1"
+        style={showBanner && bannerHeight > 0 ? { marginTop: `${bannerHeight}px` } : undefined}
+      >
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>

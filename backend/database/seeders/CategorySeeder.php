@@ -16,7 +16,7 @@ class CategorySeeder extends Seeder
         $categories = [
             [
                 'name' => 'Worldwide Specialty Coffee',
-                'description' => 'Single-origin espresso, pour-over, and 7-hour cold drip coffees with zero artificial syrups',
+                'description' => 'Single-origin espresso, pour-over, and 7-hour cold drip coffees with no artificial syrups',
                 'image_url' => '/assets/categories/specialty-coffee.jpg',
                 'sort_order' => 1,
                 'is_active' => true,
