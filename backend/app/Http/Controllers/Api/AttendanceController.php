@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\AttendanceGeofenceService;
+use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 
 class AttendanceController extends BaseController
@@ -83,17 +86,101 @@ class AttendanceController extends BaseController
                 return $this->sendError('Already clocked in today', 400);
             }
 
+            $geofence = app(AttendanceGeofenceService::class);
+            $geoCfg = $geofence->getConfig();
+            $clockInMeta = [
+                'clock_in_latitude' => null,
+                'clock_in_longitude' => null,
+                'clock_in_distance_meters' => null,
+                'clock_in_accuracy_meters' => null,
+            ];
+
+            if ($geoCfg['enabled']) {
+                $missingMsg = 'Location access is required to clock in. Please enable GPS/location services and try again.';
+                try {
+                    $validated = $request->validate(
+                        [
+                            'latitude' => 'required|numeric|between:-90,90',
+                            'longitude' => 'required|numeric|between:-180,180',
+                            'accuracy' => 'nullable|numeric|min:0|max:100000',
+                        ],
+                        [
+                            'latitude.required' => $missingMsg,
+                            'longitude.required' => $missingMsg,
+                            'latitude.numeric' => $missingMsg,
+                            'longitude.numeric' => $missingMsg,
+                        ]
+                    );
+                } catch (ValidationException $e) {
+                    return $this->sendValidationError($e->errors(), $missingMsg);
+                }
+
+                $eval = $geofence->evaluate(
+                    (float) $validated['latitude'],
+                    (float) $validated['longitude'],
+                    isset($validated['accuracy']) ? (float) $validated['accuracy'] : null
+                );
+
+                if (!$eval['allowed']) {
+                    $radiusLabel = $geofence->formatDistance($eval['radius_meters']);
+                    $distLabel = $geofence->formatDistance($eval['distance_meters']);
+
+                    try {
+                        app(AuditLogService::class)->record(
+                            'security',
+                            'clock_in_geofence_blocked',
+                            "Blocked clock-in for {$user->email}: {$distLabel} from {$eval['shop_name']} (limit {$radiusLabel})",
+                            $request,
+                            $user,
+                            Employee::class,
+                            $employee->id,
+                            [
+                                'employee_id' => $employee->id,
+                                'distance_meters' => $eval['distance_meters'],
+                                'radius_meters' => $eval['radius_meters'],
+                                'latitude' => (float) $validated['latitude'],
+                                'longitude' => (float) $validated['longitude'],
+                                'accuracy_meters' => $eval['accuracy_meters'],
+                            ],
+                            'warning'
+                        );
+                    } catch (\Throwable) {
+                        // Never mask the geofence denial if audit logging fails
+                    }
+
+                    return $this->sendError(
+                        "You must be within {$radiusLabel} of {$eval['shop_name']} to clock in. You are currently {$distLabel} away.",
+                        403,
+                        [
+                            'code' => 'OUTSIDE_GEOFENCE',
+                            'distance_meters' => $eval['distance_meters'],
+                            'radius_meters' => $eval['radius_meters'],
+                            'shop_latitude' => $eval['shop_latitude'],
+                            'shop_longitude' => $eval['shop_longitude'],
+                        ]
+                    );
+                }
+
+                $clockInMeta = [
+                    'clock_in_latitude' => (float) $validated['latitude'],
+                    'clock_in_longitude' => (float) $validated['longitude'],
+                    'clock_in_distance_meters' => $eval['distance_meters'],
+                    'clock_in_accuracy_meters' => $eval['accuracy_meters'],
+                ];
+            }
+
             // Create or update attendance
             if (!$attendance) {
-                $attendance = Attendance::create([
+                $attendance = Attendance::create(array_merge([
                     'employee_id' => $employee->id,
                     'date' => $todayStr,
                     'clock_in' => now(),
                     'status' => 'present',
-                ]);
+                ], $clockInMeta));
             } else {
                 $attendance->clock_in = now();
                 $attendance->status = 'present';
+                $attendance->fill($clockInMeta);
                 $attendance->save();
             }
 
@@ -271,6 +358,8 @@ class AttendanceController extends BaseController
             $user = $request->user();
             $employee = app(EmployeeRoleSyncService::class)->resolveForUser($user);
 
+            $geofenceConfig = app(AttendanceGeofenceService::class)->publicConfig();
+
             if (!$employee) {
                 if ($user && $user->hasAnyRole(['admin', 'super-admin'])) {
                     return $this->sendResponse([
@@ -282,6 +371,7 @@ class AttendanceController extends BaseController
                             'absent' => 0,
                             'total_hours' => 0,
                         ],
+                        'geofence' => $geofenceConfig,
                     ], 'My attendance retrieved successfully');
                 }
                 return $this->sendError('Employee record not found', 404);
@@ -320,9 +410,10 @@ class AttendanceController extends BaseController
             ];
 
             return $this->sendResponse([
-                'today'   => $todayRecord,
-                'history' => $history,
-                'stats'   => $stats,
+                'today'    => $todayRecord,
+                'history'  => $history,
+                'stats'    => $stats,
+                'geofence' => $geofenceConfig,
             ], 'My attendance retrieved successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve attendance', 500, ['error' => $e->getMessage()]);

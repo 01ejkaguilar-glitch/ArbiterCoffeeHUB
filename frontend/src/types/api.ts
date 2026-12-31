@@ -517,9 +517,21 @@ export interface AttendanceRecord {
   employee_id: number;
   date: string;
   clock_in?: string | null;
+  clock_in_latitude?: number | null;
+  clock_in_longitude?: number | null;
+  clock_in_distance_meters?: number | null;
+  clock_in_accuracy_meters?: number | null;
   clock_out?: string | null;
   status: string;
   hours_worked?: number | null;
+}
+
+export interface AttendanceGeofenceConfig {
+  enabled: boolean;
+  shop_name: string;
+  shop_latitude: number;
+  shop_longitude: number;
+  radius_meters: number;
 }
 
 export interface MyAttendanceData {
@@ -531,6 +543,7 @@ export interface MyAttendanceData {
     absent: number;
     total_hours: number;
   };
+  geofence?: AttendanceGeofenceConfig;
 }
 
 export interface ShiftItem {

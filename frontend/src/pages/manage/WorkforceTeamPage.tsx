@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, CheckSquare, Clock, Info, Plus, Users, X } from 'lucide-react';
+import { CalendarClock, Check, CheckSquare, Clock, Info, MapPin, Plus, Users, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
@@ -18,6 +18,7 @@ import {
   useWorkforceTasks,
 } from '@/lib/manageQueries';
 import { errorMessage, postData, putData, validationErrors } from '@/lib/api';
+import { formatDistance } from '@/lib/geofence';
 import { cn, formatDate } from '@/lib/utils';
 
 type Tab = 'employees' | 'attendance' | 'leaves' | 'tasks';
@@ -275,6 +276,16 @@ export default function WorkforceTeamPage() {
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-brand-black">{a.employee?.user?.name ?? `Emp #${a.employee_id}`}</p>
                       <p className="text-ink-500">{formatDate(a.date)} · {a.hours_worked ?? '—'} hrs</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-500">
+                        {a.clock_in_distance_meters != null ? (
+                          <span className="inline-flex items-center gap-1 font-medium text-brand-green-dark">
+                            <MapPin className="size-3" aria-hidden />
+                            {formatDistance(a.clock_in_distance_meters)} from shop
+                          </span>
+                        ) : (
+                          <span>Manual entry</span>
+                        )}
+                      </p>
                     </div>
                     <Badge tone={a.status === 'present' ? 'green' : a.status === 'absent' ? 'dark' : 'muted'} className="capitalize shrink-0">
                       {a.status.replace('_', ' ')}
@@ -292,6 +303,7 @@ export default function WorkforceTeamPage() {
                       <th className="p-4">Date</th>
                       <th className="p-4">Status</th>
                       <th className="p-4">Hours</th>
+                      <th className="p-4">Location</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink-100">
@@ -301,6 +313,16 @@ export default function WorkforceTeamPage() {
                         <td className="p-4">{formatDate(a.date)}</td>
                         <td className="p-4"><Badge tone={a.status === 'present' ? 'green' : a.status === 'absent' ? 'dark' : 'muted'} className="capitalize">{a.status.replace('_', ' ')}</Badge></td>
                         <td className="p-4 tabular-nums">{a.hours_worked ?? '—'}</td>
+                        <td className="p-4 text-xs">
+                          {a.clock_in_distance_meters != null ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2.5 py-0.5 font-semibold text-brand-green-dark ring-1 ring-inset ring-brand-green/20 tabular-nums">
+                              <MapPin className="size-3" aria-hidden />
+                              {formatDistance(a.clock_in_distance_meters)}
+                            </span>
+                          ) : (
+                            <span className="text-ink-400">Manual</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

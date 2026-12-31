@@ -161,7 +161,8 @@ export function useMyAttendance() {
 export function useClockIn() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => postData<AttendanceRecord>('/employee/attendance/clock-in', {}),
+    mutationFn: (payload: { latitude: number; longitude: number; accuracy?: number }) =>
+      postData<AttendanceRecord>('/employee/attendance/clock-in', payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'attendance'] });
     },

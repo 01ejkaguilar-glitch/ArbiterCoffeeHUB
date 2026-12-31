@@ -9,11 +9,14 @@ import {
   ClipboardList,
   Clock,
   Coffee,
+  LocateFixed,
   LogIn,
   LogOut,
+  MapPin,
   PlayCircle,
   Plus,
   Send,
+  ShieldCheck,
   Timer,
   TrendingUp,
   UserCheck,
@@ -38,6 +41,13 @@ import {
   useUpdateMyTask,
 } from '@/lib/staffQueries';
 import { errorMessage, validationErrors } from '@/lib/api';
+import {
+  ARBITER_SHOP_COORDS,
+  DEFAULT_CLOCK_IN_RADIUS_METERS,
+  formatDistance,
+  haversineDistanceMeters,
+  requestCurrentPosition,
+} from '@/lib/geofence';
 import { cn, formatDate } from '@/lib/utils';
 import type { LeaveRequestItem, StaffTask } from '@/types/api';
 
@@ -104,6 +114,12 @@ export default function EmployeeSelfServicePage() {
 
   const [now, setNow] = useState(() => new Date());
   const [attError, setAttError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationCheck, setLocationCheck] = useState<{
+    distanceMeters: number;
+    withinRange: boolean;
+    accuracy: number;
+  } | null>(null);
   const [view, setView] = useState<SectionView>('all');
   const [taskFilter, setTaskFilter] = useState<TaskFilter>('all');
   const [showRoleRef, setShowRoleRef] = useState(false);
@@ -127,6 +143,14 @@ export default function EmployeeSelfServicePage() {
   const todayRecord = attendance?.today;
   const isClockedIn = Boolean(todayRecord?.clock_in);
   const isClockedOut = Boolean(todayRecord?.clock_out);
+  const geofence = attendance?.geofence ?? {
+    enabled: true,
+    shop_name: 'Arbiter Coffee Shop',
+    shop_latitude: ARBITER_SHOP_COORDS.latitude,
+    shop_longitude: ARBITER_SHOP_COORDS.longitude,
+    radius_meters: DEFAULT_CLOCK_IN_RADIUS_METERS,
+  };
+  const radiusLabel = formatDistance(geofence.radius_meters);
 
   const taskCounts = useMemo(() => {
     const pending = tasks.filter((t) => t.status === 'pending').length;
@@ -147,13 +171,63 @@ export default function EmployeeSelfServicePage() {
     return { pending, approved };
   }, [leaves]);
 
+  const checkMyLocation = async () => {
+    setAttError(null);
+    setLocating(true);
+    try {
+      const coords = await requestCurrentPosition();
+      const distanceMeters = Math.round(
+        haversineDistanceMeters(
+          coords.latitude,
+          coords.longitude,
+          geofence.shop_latitude,
+          geofence.shop_longitude,
+        ),
+      );
+      setLocationCheck({
+        distanceMeters,
+        withinRange: !geofence.enabled || distanceMeters <= geofence.radius_meters,
+        accuracy: coords.accuracy,
+      });
+    } catch (err) {
+      setLocationCheck(null);
+      setAttError(err instanceof Error ? err.message : 'Unable to verify your location.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const handleClockAction = async () => {
     setAttError(null);
     try {
-      if (!isClockedIn) await clockIn.mutateAsync();
-      else if (!isClockedOut) await clockOut.mutateAsync();
+      if (!isClockedIn) {
+        setLocating(true);
+        const coords = await requestCurrentPosition();
+        setLocating(false);
+        const distanceMeters = Math.round(
+          haversineDistanceMeters(
+            coords.latitude,
+            coords.longitude,
+            geofence.shop_latitude,
+            geofence.shop_longitude,
+          ),
+        );
+        setLocationCheck({
+          distanceMeters,
+          withinRange: !geofence.enabled || distanceMeters <= geofence.radius_meters,
+          accuracy: coords.accuracy,
+        });
+        await clockIn.mutateAsync(coords);
+      } else if (!isClockedOut) {
+        await clockOut.mutateAsync();
+      }
     } catch (err) {
-      setAttError(errorMessage(err));
+      setLocating(false);
+      setAttError(
+        err instanceof Error && !('response' in err)
+          ? err.message
+          : errorMessage(err),
+      );
     }
   };
 
@@ -242,15 +316,54 @@ export default function EmployeeSelfServicePage() {
                   ? `In ${formatIsoTime(todayRecord?.clock_in)} · Out ${formatIsoTime(todayRecord?.clock_out)}`
                   : isClockedIn
                     ? `Clocked in at ${formatIsoTime(todayRecord?.clock_in)}`
-                    : 'Tap Clock In when you arrive for your shift.'}
+                    : `Tap Clock In when you arrive within ${radiusLabel} of ${geofence.shop_name}.`}
             </p>
+
+            {/* Geofence status pill */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {isClockedIn && todayRecord?.clock_in_distance_meters != null ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-inset ring-emerald-300/30">
+                  <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+                  GPS verified · {formatDistance(todayRecord.clock_in_distance_meters)} from shop
+                </span>
+              ) : !isClockedIn && geofence.enabled ? (
+                <>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset',
+                      locationCheck
+                        ? locationCheck.withinRange
+                          ? 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30'
+                          : 'bg-amber-400/20 text-amber-100 ring-amber-300/35'
+                        : 'bg-white/10 text-white/80 ring-white/15',
+                    )}
+                  >
+                    <MapPin className="size-3.5 shrink-0" aria-hidden />
+                    {locationCheck
+                      ? locationCheck.withinRange
+                        ? `Within range · ${formatDistance(locationCheck.distanceMeters)} from shop`
+                        : `Outside ${radiusLabel} · ${formatDistance(locationCheck.distanceMeters)} away`
+                      : `${radiusLabel} vicinity required · ${geofence.shop_name}`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={locating || clockIn.isPending}
+                    onClick={() => void checkMyLocation()}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/90 transition-colors hover:bg-white/15 disabled:opacity-50"
+                  >
+                    <LocateFixed className={cn('size-3', locating && 'animate-pulse')} aria-hidden />
+                    {locating ? 'Locating...' : 'Check GPS'}
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
 
           <Button
             size="lg"
             variant={isClockedIn && !isClockedOut ? 'light' : 'primary'}
             disabled={isClockedOut || loadingAtt}
-            loading={clockIn.isPending || clockOut.isPending}
+            loading={locating || clockIn.isPending || clockOut.isPending}
             onClick={() => void handleClockAction()}
             className="w-full shrink-0 sm:w-auto"
           >
@@ -262,6 +375,8 @@ export default function EmployeeSelfServicePage() {
               <>
                 <LogOut className="size-4" /> Clock Out
               </>
+            ) : locating ? (
+              'Verifying Location...'
             ) : (
               <>
                 <LogIn className="size-4" /> Clock In

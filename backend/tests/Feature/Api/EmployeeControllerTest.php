@@ -255,7 +255,10 @@ class EmployeeControllerTest extends TestCase
         Sanctum::actingAs($staff);
 
         // Clock in auto-creates the Employee record
-        $this->postJson('/api/v1/employee/attendance/clock-in')
+        $this->postJson('/api/v1/employee/attendance/clock-in', [
+            'latitude' => 12.7515873,
+            'longitude' => 121.4825682,
+        ])
             ->assertOk();
 
         $this->assertDatabaseHas('employees', [

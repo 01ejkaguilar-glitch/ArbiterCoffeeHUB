@@ -343,7 +343,10 @@ class AuditFixesTest extends TestCase
         Employee::factory()->create(['user_id' => $staff->id]);
 
         $this->actingAs($staff, 'sanctum')
-            ->postJson('/api/v1/employee/attendance/clock-in')
+            ->postJson('/api/v1/employee/attendance/clock-in', [
+                'latitude' => 12.7515873,
+                'longitude' => 121.4825682,
+            ])
             ->assertOk()
             ->assertJsonPath('data.status', 'present');
 
@@ -354,7 +357,10 @@ class AuditFixesTest extends TestCase
 
         // Second clock-in on the same day must return clean 400 (never SQL unique 500)
         $this->actingAs($staff, 'sanctum')
-            ->postJson('/api/v1/employee/attendance/clock-in')
+            ->postJson('/api/v1/employee/attendance/clock-in', [
+                'latitude' => 12.7515873,
+                'longitude' => 121.4825682,
+            ])
             ->assertStatus(400);
 
         $this->actingAs($staff, 'sanctum')

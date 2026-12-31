@@ -39,6 +39,10 @@ class Attendance extends Model
         'employee_id',
         'date',
         'clock_in',
+        'clock_in_latitude',
+        'clock_in_longitude',
+        'clock_in_distance_meters',
+        'clock_in_accuracy_meters',
         'clock_out',
         'status',
         'notes',
@@ -49,6 +53,10 @@ class Attendance extends Model
     protected $casts = [
         'date' => 'date',
         'clock_in' => 'datetime',
+        'clock_in_latitude' => 'float',
+        'clock_in_longitude' => 'float',
+        'clock_in_distance_meters' => 'integer',
+        'clock_in_accuracy_meters' => 'integer',
         'clock_out' => 'datetime',
     ];
 
