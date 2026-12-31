@@ -141,25 +141,35 @@ function Hero() {
 
 function ServiceModes() {
   const modes = [
-    { Icon: Store, title: 'Dine in', text: 'Settle into a cozy corner with great conversation and a dialed-in shot.' },
-    { Icon: ShoppingBag, title: 'Take out', text: 'Order ahead and skip the line — ready when you arrive.' },
-    { Icon: Bike, title: 'Delivery', text: 'Craving coffee at home? Delivered around Bongabong, hot or iced.' },
+    { Icon: Store, title: 'Dine in', text: 'Settle into a cozy corner with great conversation and a dialed-in shot.', to: '/visit' },
+    { Icon: ShoppingBag, title: 'Take out', text: 'Order ahead and skip the line — ready when you arrive.', to: '/menu' },
+    { Icon: Bike, title: 'Delivery', text: 'Craving coffee at home? Delivered around Bongabong, hot or iced.', to: '/menu' },
   ];
   return (
     <section className="relative z-10 -mt-8 sm:-mt-12">
       <div className="container-page">
         <h2 className="sr-only">How to order</h2>
         <div className="grid gap-1.5 rounded-2xl bg-white p-2.5 shadow-lift ring-1 ring-ink-100 sm:gap-4 sm:rounded-3xl sm:p-6 md:grid-cols-3">
-          {modes.map(({ Icon, title, text }) => (
-            <div key={title} className="flex gap-2.5 rounded-xl p-2.5 transition-colors hover:bg-leaf-50 sm:gap-4 sm:rounded-2xl sm:p-4">
+          {modes.map(({ Icon, title, text, to }) => (
+            <Link
+              key={title}
+              to={to}
+              className="group flex gap-2.5 rounded-xl p-2.5 transition-colors hover:bg-leaf-50 sm:gap-4 sm:rounded-2xl sm:p-4"
+            >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white sm:size-12 sm:rounded-2xl">
                 <Icon className="size-4.5 sm:size-5" aria-hidden />
               </span>
               <div>
-                <h3 className="font-sans text-sm font-bold sm:text-base">{title}</h3>
+                <h3 className="flex items-center gap-1.5 font-sans text-sm font-bold text-brand-black group-hover:text-brand-green-dark sm:text-base">
+                  {title}
+                  <ArrowRight
+                    className="size-3.5 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-green-dark"
+                    aria-hidden
+                  />
+                </h3>
                 <p className="mt-0.5 text-xs leading-snug text-ink-500 sm:mt-1 sm:text-sm sm:leading-relaxed">{text}</p>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>
@@ -177,52 +187,48 @@ function LoyaltyBanner() {
   };
 
   return (
-    <section className="pt-6 sm:pt-14">
-      <div className="container-page">
-        <div className="relative overflow-hidden rounded-2xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
-          <div className="flex flex-col justify-between gap-3 sm:gap-5 md:flex-row md:items-center">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white shadow-soft sm:size-14 sm:rounded-2xl">
-                <Gift className="size-5 sm:size-6" aria-hidden />
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="green">
-                    <Award className="size-3" aria-hidden /> Digital Loyalty Card
-                  </Badge>
-                  <span className="text-xs font-semibold text-ink-500">₱600+ = 1 Stamp</span>
-                  {vipEnabled && (
-                    <a
-                      href="#arbiter-pass"
-                      onClick={scrollToArbiterPass}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#d9b15e]/45 bg-[#101813] px-2.5 py-1 text-[11px] font-semibold text-[#f3dca4] transition-colors hover:bg-[#192820]"
-                    >
-                      <Crown className="size-3 text-[#e6c884]" aria-hidden />
-                      Looking for VIP? Explore Arbiter Pass
-                      <ArrowRight className="size-3" aria-hidden />
-                    </a>
-                  )}
-                </div>
-                <h2 className="mt-2 font-display text-xl font-bold text-brand-black sm:text-2xl">
-                  Sip, collect 10 stamps, unlock free treats.
-                </h2>
-                <p className="mt-1 text-xs text-ink-600 sm:text-sm">
-                  Earn a free <strong>Japanese Snack (Starter)</strong> on your 5th stamp and a free <strong>Coffee</strong> on your 10th — tracked automatically in your account.
-                </p>
-              </div>
+    <div className="relative overflow-hidden rounded-2xl border border-brand-green/25 bg-linear-to-r from-leaf-50 via-white to-leaf-50 p-3.5 shadow-soft sm:rounded-3xl sm:p-8">
+      <div className="flex flex-col justify-between gap-3 sm:gap-5 md:flex-row md:items-center">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white shadow-soft sm:size-14 sm:rounded-2xl">
+            <Gift className="size-5 sm:size-6" aria-hidden />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="green">
+                <Award className="size-3" aria-hidden /> Digital Loyalty Card
+              </Badge>
+              <span className="text-xs font-semibold text-ink-500">₱600+ = 1 Stamp</span>
+              {vipEnabled && (
+                <a
+                  href="#arbiter-pass"
+                  onClick={scrollToArbiterPass}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#d9b15e]/45 bg-[#101813] px-2.5 py-1 text-[11px] font-semibold text-[#f3dca4] transition-colors hover:bg-[#192820]"
+                >
+                  <Crown className="size-3 text-[#e6c884]" aria-hidden />
+                  Looking for VIP? Explore Arbiter Pass
+                  <ArrowRight className="size-3" aria-hidden />
+                </a>
+              )}
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2.5">
-              <ButtonLink to="/account/rewards" size="md">
-                View Loyalty Card <ArrowRight className="size-4" aria-hidden />
-              </ButtonLink>
-              <ButtonLink to="/loyalty-terms" variant="outline" size="md">
-                Card Terms
-              </ButtonLink>
-            </div>
+            <h2 className="mt-2 font-display text-xl font-bold text-brand-black sm:text-2xl">
+              Sip, collect 10 stamps, unlock free treats.
+            </h2>
+            <p className="mt-1 text-xs text-ink-600 sm:text-sm">
+              Earn a free <strong>Japanese Snack (Starter)</strong> on your 5th stamp and a free <strong>Coffee</strong> on your 10th — tracked automatically in your account.
+            </p>
           </div>
         </div>
+        <div className="flex shrink-0 flex-wrap gap-2.5">
+          <ButtonLink to="/account/rewards" size="md">
+            View Loyalty Card <ArrowRight className="size-4" aria-hidden />
+          </ButtonLink>
+          <ButtonLink to="/loyalty-terms" variant="outline" size="md">
+            Card Terms
+          </ButtonLink>
+        </div>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -266,9 +272,10 @@ function ArbiterPassShowcase() {
   ];
 
   return (
-    <section id="arbiter-pass" className="section scroll-mt-24 pt-0">
-      <div className="container-page">
-        <div className="relative overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-5 text-white shadow-lift sm:rounded-4xl sm:p-10 lg:p-12">
+    <div
+      id="arbiter-pass"
+      className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-5 text-white shadow-lift sm:rounded-4xl sm:p-10 lg:p-12"
+    >
           <div
             aria-hidden
             className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-brand-green/25 blur-3xl"
@@ -448,6 +455,15 @@ function ArbiterPassShowcase() {
             </div>
           </div>
         </div>
+  );
+}
+
+function RewardsAndMembership() {
+  return (
+    <section className="section">
+      <div className="container-page space-y-4 sm:space-y-6">
+        <LoyaltyBanner />
+        <ArbiterPassShowcase />
       </div>
     </section>
   );
@@ -556,7 +572,7 @@ function FeaturedBeans() {
         : `Freshly dialed in for today's operating hours — explore the ${count} coffee bean origins available at the bar today.`;
 
     return (
-      <section className="section bg-ink-50">
+      <section className="section bg-ink-50 pb-8 sm:pb-12">
         <div className="container-page">
           <SectionHeading
             eyebrow={eyebrow}
@@ -709,7 +725,7 @@ function FeaturedBeans() {
   }
 
   return (
-    <section className="section bg-ink-50">
+    <section className="section bg-ink-50 pb-8 sm:pb-12">
       <div className="container-page">
         <SectionHeading
           eyebrow="Origins"
@@ -864,7 +880,7 @@ function VisitCta() {
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const { data: hours = DEFAULT_HOURS } = useOperatingHours();
   return (
-    <section className="section">
+    <section className="section pt-0">
       <div className="container-page">
         <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-[#0a4a27] to-brand-black text-white sm:rounded-4xl">
           <div aria-hidden className="absolute -top-20 -right-20 size-80 rounded-full bg-brand-green opacity-40 blur-3xl" />
@@ -937,7 +953,7 @@ function CoffeeBeltTeaser() {
   }
 
   return (
-    <section className="section pt-0">
+    <section className="bg-ink-50 pb-12 sm:pb-20">
       <div className="container-page">
         <CoffeeBeltExplorer
           mode="teaser"
@@ -958,13 +974,12 @@ export default function HomePage() {
       />
       <Hero />
       <ServiceModes />
-      <LoyaltyBanner />
       <SignatureMenu />
-      <ArbiterPassShowcase />
       <FeaturedBeans />
       <CoffeeBeltTeaser />
-      <Story />
+      <RewardsAndMembership />
       <LatestNews />
+      <Story />
       <VisitCta />
     </>
   );

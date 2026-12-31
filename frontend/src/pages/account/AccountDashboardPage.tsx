@@ -5,10 +5,13 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
+  Cake,
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Coffee,
+  Crown,
   Gift,
   Heart,
   MapPin,
@@ -30,8 +33,10 @@ import {
   useCustomerDashboard,
   useCustomerProfile,
   useFavorites,
+  useMyArbiterPass,
   useRewards,
 } from '@/lib/customerQueries';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { errorMessage, putData, validationErrors } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 
@@ -44,6 +49,9 @@ export default function AccountDashboardPage() {
   const { data: profile, isLoading: loadingProfile } = useCustomerProfile();
   const { data: rewards } = useRewards();
   const { data: favorites = [] } = useFavorites();
+  const { data: arbiterPass } = useMyArbiterPass();
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
 
   const [dismissedPrompt, setDismissedPrompt] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -289,6 +297,129 @@ export default function AccountDashboardPage() {
               <CheckCircle2 className="size-3.5" aria-hidden />
               {unclaimedRewards.length} unclaimed reward{unclaimedRewards.length === 1 ? '' : 's'} ready!
             </Link>
+          )}
+        </motion.section>
+      )}
+
+      {/* Arbiter Pass VIP Overview Card */}
+      {vipEnabled && arbiterPass && (
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.04 }}
+          className="min-w-0 overflow-hidden rounded-2xl border border-[#d9b15e]/35 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-4 text-white shadow-soft sm:rounded-3xl sm:p-5"
+        >
+          {arbiterPass.pass?.is_active ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#e6c884] sm:text-xs">
+                      <Crown className="size-3.5" aria-hidden />
+                      Arbiter Pass · VIP Member
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 ring-1 ring-emerald-400/35">
+                      Active VIP
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate font-mono text-sm font-bold text-white sm:text-base">
+                    {arbiterPass.pass.pass_number}
+                  </p>
+                  <p className="mt-0.5 text-xs text-white/75">
+                    {arbiterPass.config.discount_percent}% off all orders (POS &amp; Online)
+                    {arbiterPass.pass.expires_at
+                      ? ` · Valid until ${formatDate(arbiterPass.pass.expires_at)}`
+                      : ''}
+                  </p>
+                </div>
+
+                <Link
+                  to="/account/arbiter-pass"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#d9b15e] px-3.5 text-xs font-bold text-[#0e1410] transition-colors hover:bg-[#e6c884]"
+                >
+                  Open Pass &amp; QR <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+
+              {arbiterPass.birthday_drink.eligible_now &&
+                !arbiterPass.birthday_drink.claimed_this_year && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#d9b15e]/45 bg-[#d9b15e]/15 px-3 py-1 text-xs font-semibold text-[#f6e3b3]">
+                    <Cake className="size-3.5" aria-hidden />
+                    Free birth-month drink ready to claim!
+                  </div>
+                )}
+            </div>
+          ) : arbiterPass.pass?.status === 'pending' ? (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#e6c884] sm:text-xs">
+                    <Crown className="size-3.5" aria-hidden />
+                    Arbiter Pass · VIP
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-[#d9b15e]/20 px-2 py-0.5 text-[10px] font-semibold text-[#f6e3b3] ring-1 ring-[#d9b15e]/40">
+                    Pending Approval
+                  </span>
+                </div>
+
+                <Link
+                  to="/account/arbiter-pass"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                >
+                  View Status <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+              <p className="flex items-start gap-2 text-xs text-white/80">
+                <Clock className="mt-0.5 size-3.5 shrink-0 text-[#e6c884]" aria-hidden />
+                <span>
+                  Your VIP application is under review. We&apos;ll notify you once your pass is
+                  active.
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#e6c884] sm:text-xs">
+                      <Crown className="size-3.5" aria-hidden />
+                      Arbiter Pass · VIP Membership
+                    </span>
+                    <span className="text-xs font-bold text-emerald-300 tabular-nums">
+                      {arbiterPass.spend.progress_percent}%
+                    </span>
+                  </div>
+                  <p className="mt-1 text-lg font-bold text-white tabular-nums sm:text-xl">
+                    {formatPrice(arbiterPass.spend.total_settled_spend)}{' '}
+                    <span className="text-xs font-medium text-white/60">
+                      / {formatPrice(arbiterPass.spend.threshold)}
+                    </span>
+                  </p>
+                </div>
+
+                <Link
+                  to="/account/arbiter-pass"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#d9b15e] px-3.5 text-xs font-bold text-[#0e1410] transition-colors hover:bg-[#e6c884]"
+                >
+                  {arbiterPass.spend.qualified ? 'Apply for VIP Pass' : 'View VIP Perks'}
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+
+              <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-linear-to-r from-[#d9b15e] to-emerald-400 transition-all"
+                  style={{ width: `${arbiterPass.spend.progress_percent}%` }}
+                />
+              </div>
+
+              <p className="text-xs text-white/75">
+                {arbiterPass.spend.qualified
+                  ? `You've qualified! Submit your application to unlock ${arbiterPass.config.discount_percent}% off every order.`
+                  : `${formatPrice(arbiterPass.spend.remaining)} more in completed orders to unlock ${arbiterPass.config.discount_percent}% off every order.`}
+              </p>
+            </div>
           )}
         </motion.section>
       )}
