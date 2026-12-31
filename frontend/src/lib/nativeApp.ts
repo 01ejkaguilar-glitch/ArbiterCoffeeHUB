@@ -1,6 +1,8 @@
 import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { NATIVE_OAUTH_SCHEME } from '@/lib/googleOAuth';
 import { checkForOtaUpdate, notifyNativeAppReady } from '@/lib/otaUpdater';
 
 let nativeShellInitialized = false;
@@ -57,5 +59,15 @@ export function initNativeShell(): void {
     if (isActive) {
       void checkForOtaUpdate();
     }
+  });
+
+  // Handle Google OAuth return deep link from Chrome Custom Tabs / Safari
+  void App.addListener('appUrlOpen', ({ url }) => {
+    const prefix = `${NATIVE_OAUTH_SCHEME}://auth/google/callback`;
+    if (!url || !url.startsWith(prefix)) return;
+    void Browser.close().catch(() => {});
+    const queryIdx = url.indexOf('?');
+    const query = queryIdx >= 0 ? url.slice(queryIdx) : '';
+    window.location.assign(`/auth/google/callback${query}`);
   });
 }

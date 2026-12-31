@@ -7,7 +7,12 @@ import { Field, Input } from '@/components/ui/Field';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/api';
 import { safeRedirectPath } from '@/lib/auth';
-import { consumeGoogleOAuthSession } from '@/lib/googleOAuth';
+import {
+  buildNativeCallbackDeepLink,
+  consumeGoogleOAuthSession,
+  isNativeOAuthState,
+} from '@/lib/googleOAuth';
+import { isNativeApp } from '@/lib/nativeApp';
 import HomePage from '@/pages/HomePage';
 
 function sanitizeDestination(nextPath: string | null): string {
@@ -24,6 +29,7 @@ export default function GoogleCallbackPage() {
   const handledRef = useRef(false);
 
   const [error, setError] = useState<string | null>(null);
+  const [nativeHandoffUrl, setNativeHandoffUrl] = useState<string | null>(null);
   const [nextPath, setNextPath] = useState<string>('/');
   const [tempToken, setTempToken] = useState<string | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
@@ -39,6 +45,16 @@ export default function GoogleCallbackPage() {
     const state = params.get('state');
     const oauthError = params.get('error');
     const oauthErrorDescription = params.get('error_description');
+
+    // If this callback landed in Chrome Custom Tabs / Safari after a native app sign-in,
+    // bounce the single-use code + state back into the installed Capacitor app.
+    if (!isNativeApp() && isNativeOAuthState(state)) {
+      const deepLink = buildNativeCallbackDeepLink(window.location.search);
+      window.history.replaceState({}, '', '/auth/google/callback');
+      setNativeHandoffUrl(deepLink);
+      window.location.href = deepLink;
+      return;
+    }
 
     // Immediately strip single-use code/state from the browser address bar and history.
     window.history.replaceState({}, '', '/auth/google/callback');
@@ -164,7 +180,27 @@ export default function GoogleCallbackPage() {
             />
           </div>
 
-          {tempToken ? (
+          {nativeHandoffUrl ? (
+            <div className="space-y-5 py-3 text-center">
+              <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-leaf-50 ring-1 ring-brand-green/20">
+                <CheckCircle2 className="size-8 text-brand-green-dark" aria-hidden />
+              </div>
+              <div>
+                <h2 id={modalTitleId} className="font-display text-2xl font-bold text-brand-black">
+                  Returning to Arbiter Coffee Shop
+                </h2>
+                <p className="mt-1.5 text-sm text-ink-600">
+                  Google Sign-In is ready. If the app does not reopen automatically, tap below:
+                </p>
+              </div>
+              <a
+                href={nativeHandoffUrl}
+                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand-green-dark px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-green"
+              >
+                Open Arbiter Coffee Shop
+              </a>
+            </div>
+          ) : tempToken ? (
             <form onSubmit={handleTwoFaSubmit} className="space-y-5">
               <div className="text-center">
                 <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-leaf-50 text-brand-green-dark ring-1 ring-brand-green/20">

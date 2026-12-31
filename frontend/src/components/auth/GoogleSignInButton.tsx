@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { Browser } from '@capacitor/browser';
 import { getData } from '@/lib/api';
 import { GOOGLE_OAUTH_SCOPES, buildGoogleRedirectUrl } from '@/lib/googleOAuth';
+import { isNativeApp } from '@/lib/nativeApp';
 
 interface AuthProvidersResponse {
   google?: {
@@ -142,10 +144,12 @@ export function GoogleSignInButton({
     retry: false,
   });
 
+  const native = isNativeApp();
   const envClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '';
   const apiClientId = providers?.google?.enabled ? (providers.google.client_id?.trim() || '') : '';
   const clientId = apiClientId || envClientId;
-  const authMode: 'redirect' | 'popup' = providers?.google?.mode === 'redirect' ? 'redirect' : 'popup';
+  const authMode: 'redirect' | 'popup' =
+    native || providers?.google?.mode === 'redirect' ? 'redirect' : 'popup';
 
   // Only load Google Identity Services popup script when falling back to popup mode.
   // In redirect mode we navigate straight to Google's OAuth endpoint (zero COOP warnings).
@@ -237,6 +241,18 @@ export function GoogleSignInButton({
     if (authMode === 'redirect') {
       setRedirecting(true);
       try {
+        if (native) {
+          const redirectUri =
+            providers?.google?.redirect_uri?.trim() ||
+            'https://arbitercoffeeshop.com/auth/google/callback';
+          const url = await buildGoogleRedirectUrl({ clientId, redirectUri, nextPath, native: true });
+          const handle = await Browser.addListener('browserFinished', () => {
+            setRedirecting(false);
+            void handle.remove();
+          });
+          await Browser.open({ url, presentationStyle: 'popover' });
+          return;
+        }
         const redirectUri = `${window.location.origin}/auth/google/callback`;
         const url = await buildGoogleRedirectUrl({ clientId, redirectUri, nextPath });
         window.location.assign(url);

@@ -70,5 +70,16 @@
 	<string>Arbiter Coffee Shop uses your camera to scan Arbiter Pass and Loyalty Card QR codes at the counter.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Arbiter Coffee Shop uses your location to pin your delivery address and verify staff clock-in at the shop.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.arbitercoffeeshop.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.arbitercoffeeshop.app</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
