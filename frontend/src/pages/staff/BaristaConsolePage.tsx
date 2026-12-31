@@ -29,6 +29,7 @@ import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/Featur
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
 import { useDailyFeaturedOrigins } from '@/lib/manageQueries';
 import {
   useBaristaBeans,
@@ -80,25 +81,44 @@ function TicketCard({
   );
   const pct = items.length > 0 ? Math.round((checkedCount / items.length) * 100) : 0;
 
+  const isVip = Boolean(
+    order.is_vip_order || order.discount_type === 'arbiter_pass' || order.user?.vip?.is_active,
+  );
+  const isBirthMonth = Boolean(order.user?.vip?.birth_month_eligible);
+  const vipSavings =
+    order.discount_type === 'arbiter_pass' ? Number(order.discount_amount ?? 0) : 0;
+
   return (
     <motion.article
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.06] shadow-soft"
+      className={cn(
+        'flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white/[0.06] shadow-soft',
+        isVip ? 'border-[#d9b15e]/45' : 'border-white/10',
+      )}
     >
-      <div className={cn('h-1 w-full', stripColor)} aria-hidden />
+      <div className={cn('h-1 w-full', isVip ? 'bg-[#d9b15e]' : stripColor)} aria-hidden />
 
       <div className="p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate font-display text-base font-bold text-white sm:text-lg">
-              {order.order_number}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate font-display text-base font-bold text-white sm:text-lg">
+                {order.order_number}
+              </p>
+              {isVip && <VipBadge size="xs" />}
+              {isBirthMonth && <BirthMonthBadge compact />}
+            </div>
             <p className="truncate text-[11px] capitalize text-white/60">
               {order.user?.name ? `${order.user.name} · ` : ''}
               {order.order_type} · {order.payment_method}
+              {vipSavings > 0 && (
+                <span className="ml-1.5 font-semibold text-[#f3d88e] normal-case">
+                  · VIP -{formatPrice(vipSavings)}
+                </span>
+              )}
             </p>
           </div>
           <span
@@ -730,9 +750,15 @@ export default function BaristaConsolePage() {
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-red-400/25 bg-brand-black/60 p-3 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-display text-sm font-bold text-white sm:text-base">
-                    {order.order_number}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-display text-sm font-bold text-white sm:text-base">
+                      {order.order_number}
+                    </p>
+                    {(order.is_vip_order || order.discount_type === 'arbiter_pass' || order.user?.vip?.is_active) && (
+                      <VipBadge size="xs" />
+                    )}
+                    {order.user?.vip?.birth_month_eligible && <BirthMonthBadge compact />}
+                  </div>
                   <p className="truncate text-xs text-white/65 capitalize">
                     {order.user?.name ? `${order.user.name} · ` : ''}
                     {order.order_type} · {formatPrice(order.total_amount)}

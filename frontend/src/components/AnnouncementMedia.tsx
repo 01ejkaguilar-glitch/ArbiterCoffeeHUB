@@ -200,40 +200,36 @@ export function AnnouncementMedia({
     );
   }
 
-  // Frame: large left feature + vertical stack on the right
+  // Frame: large left feature + vertical stack on the right (strict 1:1 square)
   if (activeLayout === 'frame') {
     const side = valid.slice(1, 4);
     const overflow = count - (1 + side.length);
     return (
-      <div
-        className={cn(
-          'grid grid-cols-3 gap-0.5 overflow-hidden bg-white',
-          compact ? 'h-48 sm:h-56' : 'h-64 sm:h-80',
-          className,
-        )}
-      >
-        <div className="col-span-2 h-full min-h-0">
-          <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
-        </div>
-        <div
-          className={cn(
-            'grid h-full min-h-0 gap-0.5',
-            side.length === 1 && 'grid-rows-1',
-            side.length === 2 && 'grid-rows-2',
-            side.length >= 3 && 'grid-rows-3',
-          )}
-        >
-          {side.map((src, idx) => (
-            <div key={`${src}-${idx + 1}`} className="min-h-0">
-              <MediaTile
-                src={src}
-                alt={alt}
-                index={idx + 1}
-                overflowCount={idx === side.length - 1 ? overflow : 0}
-                onImageClick={onImageClick}
-              />
-            </div>
-          ))}
+      <div className={cn('relative aspect-square w-full overflow-hidden bg-white', className)}>
+        <div className="absolute inset-0 grid grid-cols-3 gap-0.5">
+          <div className="col-span-2 h-full min-h-0">
+            <MediaTile src={valid[0]} alt={alt} index={0} onImageClick={onImageClick} />
+          </div>
+          <div
+            className={cn(
+              'grid h-full min-h-0 gap-0.5',
+              side.length === 1 && 'grid-rows-1',
+              side.length === 2 && 'grid-rows-2',
+              side.length >= 3 && 'grid-rows-3',
+            )}
+          >
+            {side.map((src, idx) => (
+              <div key={`${src}-${idx + 1}`} className="h-full min-h-0">
+                <MediaTile
+                  src={src}
+                  alt={alt}
+                  index={idx + 1}
+                  overflowCount={idx === side.length - 1 ? overflow : 0}
+                  onImageClick={onImageClick}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );

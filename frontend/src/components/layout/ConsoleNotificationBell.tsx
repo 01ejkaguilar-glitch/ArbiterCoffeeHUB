@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -91,6 +92,9 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
   const [view, setView] = useState<'list' | 'settings'>('list');
   const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -119,13 +123,46 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
     setOpen(false);
   }, [pathname]);
 
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const margin = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const maxW = Math.max(240, vw - margin * 2);
+    const width = vw < 640 ? maxW : Math.min(384, maxW);
+    const left = Math.max(margin, Math.min(rect.right - width, vw - width - margin));
+    const top = Math.min(rect.bottom + 8, vh - 160);
+    const maxHeight = Math.max(240, vh - top - margin);
+    setPanelPos({ top, left, width, maxHeight });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPanelPos(null);
+      return;
+    }
+    updatePosition();
+    window.addEventListener('resize', updatePosition, { passive: true });
+    window.addEventListener('scroll', updatePosition, { passive: true });
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition);
+    };
+  }, [open, updatePosition]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     const onPointerDown = (e: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
         setOpen(false);
       }
     };
@@ -225,6 +262,7 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
   return (
     <div ref={containerRef} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -249,14 +287,24 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
         )}
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label={view === 'settings' ? 'Order alert settings' : 'Order alerts'}
-          className="absolute right-0 z-50 mt-2 w-88 max-w-[calc(100vw-1.5rem)] animate-fade-up overflow-hidden rounded-2xl border border-ink-100 bg-white text-brand-black shadow-lift sm:w-96"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-ink-100 px-3.5 py-2.5">
+      {open &&
+        panelPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label={view === 'settings' ? 'Order alert settings' : 'Order alerts'}
+            style={{
+              top: panelPos.top,
+              left: panelPos.left,
+              width: panelPos.width,
+              maxHeight: panelPos.maxHeight,
+            }}
+            className="fixed z-50 flex animate-fade-up flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white text-brand-black shadow-lift"
+          >
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-100 px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <p className="truncate font-display text-sm font-bold text-brand-black">
                 {view === 'settings' ? 'Alert Settings' : 'Order Alerts'}
@@ -311,7 +359,7 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
 
           {view === 'list' ? (
             <>
-              <div className="max-h-80 overflow-y-auto divide-y divide-ink-100">
+              <div className="min-h-0 flex-1 max-h-80 overflow-y-auto divide-y divide-ink-100">
                 {recent.length === 0 ? (
                   <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                     <span className="flex size-10 items-center justify-center rounded-full bg-ink-50 text-ink-400">
@@ -381,7 +429,7 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
                 )}
               </div>
 
-              <div className="flex items-center justify-between border-t border-ink-100 bg-ink-50/60 px-3.5 py-2">
+              <div className="flex shrink-0 items-center justify-between border-t border-ink-100 bg-ink-50/60 px-3.5 py-2">
                 <button
                   type="button"
                   onClick={() => setView('settings')}
@@ -399,7 +447,7 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
               </div>
             </>
           ) : (
-            <div className="space-y-3 p-3.5">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-3.5">
               {/* Server-backed order alert preferences */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-3">
@@ -557,7 +605,8 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
               </button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

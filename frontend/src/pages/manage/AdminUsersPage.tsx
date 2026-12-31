@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, RefreshCw, Search, UserCheck, UserX, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Crown, RefreshCw, Search, UserCheck, UserX, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { useAuth } from '@/context/AuthContext';
 import { hasAnyRole } from '@/lib/auth';
 import { useAdminUsers } from '@/lib/manageQueries';
@@ -49,11 +51,12 @@ export default function AdminUsersPage() {
   const { data: users = [], isLoading, isFetching, refetch } = useAdminUsers(userStatus);
 
   const roleCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: users.length };
+    const counts: Record<string, number> = { all: users.length, vip: 0 };
     for (const r of ROLE_OPTIONS) counts[r.value] = 0;
     for (const u of users) {
       const rName = u.roles?.[0]?.name ?? 'customer';
       counts[rName] = (counts[rName] ?? 0) + 1;
+      if (u.vip?.is_active) counts.vip += 1;
     }
     return counts;
   }, [users]);
@@ -62,13 +65,19 @@ export default function AdminUsersPage() {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
       const roleName = u.roles?.[0]?.name ?? 'customer';
-      if (roleFilter !== 'all' && roleName !== roleFilter) return false;
+      if (roleFilter === 'vip') {
+        if (!u.vip?.is_active) return false;
+      } else if (roleFilter !== 'all' && roleName !== roleFilter) {
+        return false;
+      }
       if (!q) return true;
       const roleLabel = (ROLE_LABELS[roleName] ?? roleName.replace(/-/g, ' ')).toLowerCase();
+      const passNum = (u.vip?.pass_number ?? '').toLowerCase();
       return (
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
-        roleLabel.includes(q)
+        roleLabel.includes(q) ||
+        passNum.includes(q)
       );
     });
   }, [users, search, roleFilter]);
@@ -172,6 +181,20 @@ export default function AdminUsersPage() {
           >
             All <span className="tabular-nums opacity-80">{roleCounts.all ?? 0}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setRoleFilter('vip')}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors sm:h-8 sm:px-3 sm:text-xs',
+              roleFilter === 'vip'
+                ? 'border-[#d9b15e] bg-[#141914] text-[#f3d88e]'
+                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100',
+            )}
+          >
+            <Crown className="size-3 shrink-0" aria-hidden />
+            <span>VIP</span>
+            <span className="tabular-nums opacity-85">{roleCounts.vip ?? 0}</span>
+          </button>
           {ROLE_OPTIONS.map((r) => (
             <button
               key={r.value}
@@ -246,6 +269,11 @@ export default function AdminUsersPage() {
                         <Badge tone={roleName === 'super-admin' ? 'dark' : 'green'} className="px-2 py-0.5 text-[10px] capitalize">
                           {roleLabel}
                         </Badge>
+                        {u.vip?.is_active && (
+                          <Link to="/manage/admin/arbiter-pass" className="inline-flex">
+                            <VipBadge size="xs" passNumber={u.vip.pass_number} />
+                          </Link>
+                        )}
                         {isSelf && <Badge tone="muted" className="px-2 py-0.5 text-[10px]">You</Badge>}
                         {inactive && <Badge tone="dark" className="px-2 py-0.5 text-[10px]">Deactivated</Badge>}
                       </div>

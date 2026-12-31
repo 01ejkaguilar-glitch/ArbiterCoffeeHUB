@@ -484,6 +484,67 @@ class ArbiterPassService
         ];
     }
 
+    /**
+     * Lightweight VIP summary safe for attaching to auth/user API responses.
+     *
+     * @return array{
+     *   is_active: bool,
+     *   pass_number: string,
+     *   expires_at: string|null,
+     *   discount_percent: float,
+     *   birth_month_eligible: bool,
+     *   birth_month_claimed: bool
+     * }|null
+     */
+    public function vipSummaryForUser(?User $user): ?array
+    {
+        if (!$user) {
+            return null;
+        }
+
+        /** @var ArbiterPass|null $pass */
+        $pass = $user->relationLoaded('arbiterPass')
+            ? $user->arbiterPass
+            : ArbiterPass::where('user_id', $user->id)->first();
+
+        if (!$pass || !$pass->isActive()) {
+            return null;
+        }
+
+        $cfg = $this->getConfig();
+        $bday = $this->birthdayDrinkStatus($user, $pass);
+
+        return [
+            'is_active' => true,
+            'pass_number' => $pass->pass_number,
+            'expires_at' => $pass->expires_at?->toIso8601String(),
+            'discount_percent' => (float) $cfg['discount_percent'],
+            'birth_month_eligible' => $bday['eligible_now'],
+            'birth_month_claimed' => $bday['claimed_this_year'],
+        ];
+    }
+
+    /**
+     * Consistent POS lookup payload shared between ArbiterPassController and LoyaltyCardService.
+     *
+     * @return array{
+     *   pass: array<string, mixed>,
+     *   discount_percent: float,
+     *   birthday_drink: array<string, mixed>|null
+     * }
+     */
+    public function formatPosLookupPayload(ArbiterPass $pass): array
+    {
+        $cfg = $this->getConfig();
+        $pass = $this->syncExpiration($pass);
+
+        return [
+            'pass' => $this->formatPass($pass),
+            'discount_percent' => $pass->isActive() ? (float) $cfg['discount_percent'] : 0.0,
+            'birthday_drink' => $pass->user ? $this->birthdayDrinkStatus($pass->user, $pass) : null,
+        ];
+    }
+
     private function notifyMember(?User $user, string $title, string $message, string $actionUrl, string $actionLabel): void
     {
         if (!$user) {

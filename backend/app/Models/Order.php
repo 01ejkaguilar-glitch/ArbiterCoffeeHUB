@@ -8,13 +8,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
- * @property int $user_id
+ * @property int|null $user_id
+ * @property int|null $arbiter_pass_id
+ * @property string|null $arbiter_pass_number
  * @property string $order_number
  * @property string $status
  * @property string $order_type
  * @property float|null $subtotal
+ * @property string|null $discount_type
+ * @property float|null $discount_amount
  * @property float|null $delivery_fee
  * @property float|null $total_amount
+ * @property-read bool $is_vip_order
  * @property string $payment_method
  * @property string $payment_status
  * @property string|null $delivery_address
@@ -60,6 +65,8 @@ class Order extends Model
 
     protected $fillable = [
         'user_id',
+        'arbiter_pass_id',
+        'arbiter_pass_number',
         'barista_id',
         'order_number',
         'status',
@@ -89,6 +96,13 @@ class Order extends Model
         'scheduled_time' => 'datetime',
         'prepared_at' => 'datetime',
         'completed_at' => 'datetime',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $appends = [
+        'is_vip_order',
     ];
 
     /**
@@ -130,6 +144,24 @@ class Order extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the Arbiter Pass VIP snapshot linked to this order (if any).
+     */
+    public function arbiterPass()
+    {
+        return $this->belongsTo(ArbiterPass::class);
+    }
+
+    /**
+     * True when the order was placed by/linked to an active Arbiter Pass VIP.
+     */
+    public function getIsVipOrderAttribute(): bool
+    {
+        return $this->arbiter_pass_id !== null
+            || !empty($this->arbiter_pass_number)
+            || $this->discount_type === 'arbiter_pass';
     }
 
     /**

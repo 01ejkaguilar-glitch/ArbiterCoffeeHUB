@@ -130,6 +130,9 @@ class PosController extends BaseController
             if (!$arbiterPass || !$arbiterPass->isActive()) {
                 return $this->sendError('Arbiter Pass is invalid, expired, or revoked.', 422);
             }
+        } elseif ($loyaltyCard?->user) {
+            // Auto-link active Arbiter Pass when cashier only scanned the Loyalty Card
+            $arbiterPass = $passService->getActivePassForUser($loyaltyCard->user);
         }
         if ($request->input('discount_type') === 'arbiter_pass' && !$arbiterPass) {
             return $this->sendError('Please scan or enter an active Arbiter Pass to apply the VIP discount.', 422);
@@ -139,7 +142,7 @@ class PosController extends BaseController
             DB::beginTransaction();
 
             $barista = Auth::user();
-            $customerName = $request->input('customer_name') ?: $loyaltyCard?->user?->name;
+            $customerName = $request->input('customer_name') ?: $loyaltyCard?->user?->name ?: $arbiterPass?->user?->name;
             $items = $request->input('items');
             $subtotal = 0;
             $orderItems = [];
@@ -206,6 +209,8 @@ class PosController extends BaseController
 
             $order = Order::create([
                 'user_id' => $loyaltyCard?->user_id ?? $arbiterPass?->user_id,
+                'arbiter_pass_id' => $arbiterPass?->id,
+                'arbiter_pass_number' => $arbiterPass?->pass_number,
                 'barista_id' => $barista->id,
                 'order_number' => $orderNumber,
                 'status' => 'preparing',
@@ -296,7 +301,7 @@ class PosController extends BaseController
             DB::commit();
 
             // Build response
-            $order->load('orderItems.product.category', 'user');
+            $order->load('orderItems.product.category', 'user.arbiterPass', 'user.customerProfile');
             event(new OrderCreated($order));
 
             try {
@@ -338,6 +343,23 @@ class PosController extends BaseController
                 $discountAmount > 0 ? 'warning' : 'info'
             );
 
+            $arbiterPassReceipt = null;
+            if ($arbiterPass) {
+                $arbiterPass->loadMissing('user.customerProfile');
+                $bdayStatus = $arbiterPass->user
+                    ? $passService->birthdayDrinkStatus($arbiterPass->user, $arbiterPass)
+                    : null;
+                $arbiterPassReceipt = [
+                    'pass_number' => $arbiterPass->pass_number,
+                    'member_name' => $arbiterPass->user?->name ?? $customerName ?? 'VIP Member',
+                    'discount_applied' => $discountType === 'arbiter_pass' && $discountAmount > 0,
+                    'discount_percent' => $discountType === 'arbiter_pass' ? $discountPercent : 0,
+                    'discount_amount' => $discountType === 'arbiter_pass' ? $discountAmount : 0,
+                    'expires_at' => $arbiterPass->expires_at?->toIso8601String(),
+                    'birth_month_eligible' => (bool) ($bdayStatus['eligible_now'] ?? false),
+                ];
+            }
+
             return $this->sendResponse([
                 'order' => [
                     'id' => $order->id,
@@ -345,7 +367,10 @@ class PosController extends BaseController
                     'status' => $order->status,
                     'order_type' => $order->order_type,
                     'subtotal' => (float) $order->subtotal,
+                    'discount_type' => $order->discount_type,
                     'discount_amount' => $discountAmount,
+                    'is_vip_order' => (bool) $order->is_vip_order,
+                    'arbiter_pass_number' => $order->arbiter_pass_number,
                     'total_amount' => (float) $order->total_amount,
                     'payment_method' => $order->payment_method,
                     'payment_status' => $order->payment_status,
@@ -369,6 +394,7 @@ class PosController extends BaseController
                     'reference' => $payment->transaction_id,
                 ],
                 'loyalty' => $loyaltyReceipt,
+                'arbiter_pass' => $arbiterPassReceipt,
             ], 'Order created successfully', 201);
         } catch (\Throwable $e) {
             if (DB::transactionLevel() > 0) {
@@ -731,6 +757,10 @@ class PosController extends BaseController
                         'status' => $order->status,
                         'order_type' => $order->order_type,
                         'total_amount' => (float) $order->total_amount,
+                        'discount_type' => $order->discount_type,
+                        'discount_amount' => (float) $order->discount_amount,
+                        'is_vip_order' => (bool) $order->is_vip_order,
+                        'arbiter_pass_number' => $order->arbiter_pass_number,
                         'payment_method' => $order->payment_method,
                         'payment_status' => $order->payment_status,
                         'item_count' => (int) $order->orderItems->sum('quantity'),

@@ -37,7 +37,7 @@ class AdminController extends BaseController
     public function getUsers(GetUsersRequest $request)
     {
         try {
-            $query = User::with('roles');
+            $query = User::with(['roles', 'arbiterPass', 'customerProfile']);
 
             // Include trashed users if filtering by inactive, otherwise only active
             if ($request->has('status') && $request->input('status') === 'inactive') {
@@ -411,7 +411,7 @@ class AdminController extends BaseController
     public function getAllOrders(GetAllOrdersRequest $request)
     {
         try {
-            $query = Order::with(['user', 'orderItems.product', 'deliveryAddress']);
+            $query = Order::with(['user.arbiterPass', 'user.customerProfile', 'orderItems.product', 'deliveryAddress']);
 
             // Filter by status
             if ($request->has('status')) {
@@ -428,11 +428,21 @@ class AdminController extends BaseController
                 $query->where('order_type', $request->input('order_type'));
             }
 
-            // Search by order number or customer name
+            // Filter VIP (Arbiter Pass) transactions
+            if ($request->boolean('vip')) {
+                $query->where(function ($q) {
+                    $q->whereNotNull('arbiter_pass_id')
+                        ->orWhereNotNull('arbiter_pass_number')
+                        ->orWhere('discount_type', 'arbiter_pass');
+                });
+            }
+
+            // Search by order number, pass number, or customer name
             if ($request->has('search')) {
                 $search = $request->input('search');
                 $query->where(function($q) use ($search) {
                     $q->where('order_number', 'like', "%{$search}%")
+                      ->orWhere('arbiter_pass_number', 'like', "%{$search}%")
                       ->orWhereHas('user', function($userQuery) use ($search) {
                           $userQuery->where('name', 'like', "%{$search}%")
                                     ->orWhere('email', 'like', "%{$search}%");
@@ -470,7 +480,7 @@ class AdminController extends BaseController
     public function getOrderDetails($id)
     {
         try {
-            $order = Order::with(['user', 'orderItems.product', 'deliveryAddress'])
+            $order = Order::with(['user.arbiterPass', 'user.customerProfile', 'orderItems.product', 'deliveryAddress'])
                 ->findOrFail($id);
 
             return $this->sendResponse($order, 'Order details retrieved successfully');

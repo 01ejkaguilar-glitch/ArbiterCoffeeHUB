@@ -269,13 +269,10 @@ class ArbiterPassController extends BaseController
             return $this->sendNotFound('Arbiter Pass not found.');
         }
 
-        $cfg = $passes->getConfig();
-
-        return $this->sendResponse([
-            'pass' => $passes->formatPass($pass),
-            'discount_percent' => $pass->isActive() ? $cfg['discount_percent'] : 0,
-            'birthday_drink' => $pass->user ? $passes->birthdayDrinkStatus($pass->user, $pass) : null,
-        ], $pass->isActive() ? 'Active Arbiter Pass verified.' : 'Arbiter Pass is ' . $pass->status . '.');
+        return $this->sendResponse(
+            $passes->formatPosLookupPayload($pass),
+            $pass->isActive() ? 'Active Arbiter Pass verified.' : 'Arbiter Pass is ' . $pass->status . '.'
+        );
     }
 
     public function posRedeemBirthday(Request $request, ArbiterPassService $passes): JsonResponse

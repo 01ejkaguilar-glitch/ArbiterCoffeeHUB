@@ -6,6 +6,8 @@ use App\Models\LoyaltyCard;
 use App\Models\LoyaltyStamp;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -248,7 +250,7 @@ class LoyaltyCardService
                 throw new InvalidArgumentException("The {$meta['title']} has already been claimed on this card.");
             }
 
-            $now = now();
+            $now = Carbon::now();
             $claimCode = $meta['prefix'] . '-' . $this->randomCode(4);
 
             $locked->{$claimedAtField} = $now;
@@ -306,6 +308,8 @@ class LoyaltyCardService
         }
 
         $summary = $this->formatCustomerSummary($user);
+        $passService = app(ArbiterPassService::class);
+        $activePass = $passService->getActivePassForUser($user);
 
         return [
             'customer' => [
@@ -316,6 +320,7 @@ class LoyaltyCardService
             'card' => $summary['card'],
             'unclaimed_rewards' => $summary['unclaimed_rewards'],
             'rules' => $summary['rules'],
+            'arbiter_pass' => $activePass ? $passService->formatPosLookupPayload($activePass) : null,
         ];
     }
 
@@ -337,6 +342,7 @@ class LoyaltyCardService
             ->where('expires_at', '<', now())
             ->update(['status' => 'expired']);
 
+        /** @var Collection<int, LoyaltyCard> $otherCards */
         $otherCards = LoyaltyCard::where('user_id', $user->id)
             ->where('id', '!=', $activeCard->id)
             ->with('stamps.order')

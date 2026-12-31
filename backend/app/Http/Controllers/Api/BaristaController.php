@@ -36,7 +36,7 @@ class BaristaController extends BaseController
         try {
             $orders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready', 'cancellation_requested'])
                 ->where('order_number', 'NOT LIKE', 'HOLD-%')
-                ->with(['orderItems.product', 'user', 'deliveryAddress'])
+                ->with(['orderItems.product', 'user.arbiterPass', 'user.customerProfile', 'deliveryAddress'])
                 ->orderBy('created_at', 'asc')
                 ->get();
 
@@ -199,7 +199,7 @@ class BaristaController extends BaseController
     {
         try {
             $query = Order::where('status', 'completed')
-                ->with(['orderItems.product', 'user', 'deliveryAddress']);
+                ->with(['orderItems.product', 'user.arbiterPass', 'user.customerProfile', 'deliveryAddress']);
 
             // Filter by completed_at date if provided
             if ($request->has('date') && $request->input('date')) {

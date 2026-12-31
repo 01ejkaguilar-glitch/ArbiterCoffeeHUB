@@ -4,8 +4,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { assetUrl } from '@/lib/api';
 import { STAFF_ROLES, canAccessManagement, defaultManagePath, defaultStaffPath, hasAnyRole } from '@/lib/auth';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
+import { VipBadge } from '@/components/ui/VipBadge';
 
 const ACCOUNT_LINKS = [
   { to: '/account', label: 'Overview', Icon: LayoutDashboard, end: true },
@@ -24,6 +25,7 @@ export function AccountLayout() {
   const { data: notifications = [] } = useNotifications();
   const unreadCount = notifications.filter((n) => !n.read).length;
   const avatar = assetUrl(user?.profile_picture);
+  const isVip = Boolean(user?.vip?.is_active);
 
   const handleLogout = async () => {
     await logout();
@@ -34,23 +36,66 @@ export function AccountLayout() {
     <div className="overflow-x-clip bg-ink-50 pt-16 pb-18 lg:pt-28 lg:pb-24">
       <div className="container-page min-w-0">
         {/* Compact Account Hero Header */}
-        <div className="mb-3 flex flex-col gap-2.5 rounded-2xl bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green p-3 text-white shadow-soft sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-3xl sm:p-6">
+        <div
+          className={cn(
+            'mb-3 flex flex-col gap-2.5 rounded-2xl p-3 text-white shadow-soft sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-3xl sm:p-6',
+            isVip
+              ? 'border border-[#d9b15e]/35 bg-linear-to-br from-[#0f1c14] via-brand-green-dark to-[#141914]'
+              : 'bg-linear-to-br from-brand-green-dark via-brand-green-dark to-brand-green',
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
-            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 font-display text-base font-bold text-white ring-2 ring-white/25 sm:size-14 sm:text-xl">
-              {avatar ? (
-                <img src={avatar} alt={user?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-              ) : (
-                (user?.name?.[0] ?? 'A').toUpperCase()
+            <div className="relative shrink-0">
+              <div
+                className={cn(
+                  'flex size-10 items-center justify-center overflow-hidden rounded-full bg-white/15 font-display text-base font-bold text-white sm:size-14 sm:text-xl',
+                  isVip ? 'ring-2 ring-[#d9b15e]' : 'ring-2 ring-white/25',
+                )}
+              >
+                {avatar ? (
+                  <img src={avatar} alt={user?.name ?? 'Profile'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                ) : (
+                  (user?.name?.[0] ?? 'A').toUpperCase()
+                )}
+              </div>
+              {isVip && (
+                <span
+                  aria-label="Arbiter Pass VIP"
+                  className="absolute -right-0.5 -bottom-0.5 flex size-4.5 items-center justify-center rounded-full border border-[#141914] bg-[#d9b15e] text-[#141914] sm:size-5"
+                >
+                  <Crown className="size-2.5 sm:size-3" aria-hidden />
+                </span>
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70 sm:text-xs">
-                Customer Account
-              </p>
+              {isVip ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#f3d88e] sm:text-xs">
+                    <Crown className="size-3" aria-hidden /> Arbiter Pass · VIP Member
+                  </p>
+                  <VipBadge label="Active VIP" size="xs" />
+                  {user?.vip?.expires_at && (
+                    <span className="hidden text-[11px] font-medium text-white/70 sm:inline">
+                      Valid until {formatDate(user.vip.expires_at)}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70 sm:text-xs">
+                  Customer Account
+                </p>
+              )}
               <h1 className="truncate font-display text-lg font-bold leading-tight sm:text-3xl">
                 Hello, {user?.name ?? 'Coffee Lover'}
               </h1>
-              <p className="truncate text-[11px] text-white/75 sm:text-sm">{user?.email}</p>
+              <p className="truncate text-[11px] text-white/75 sm:text-sm">
+                {user?.email}
+                {isVip && user?.vip?.pass_number && (
+                  <span className="ml-2 hidden font-mono text-[11px] text-[#f3d88e]/90 sm:inline">
+                    · {user.vip.pass_number}
+                  </span>
+                )}
+              </p>
             </div>
           </div>
 
@@ -142,6 +187,9 @@ export function AccountLayout() {
                     <span className="flex items-center gap-3">
                       <Icon className="size-4 shrink-0" aria-hidden /> {label}
                     </span>
+                    {to === '/account/arbiter-pass' && isVip && (
+                      <span className="size-2 shrink-0 rounded-full bg-[#d9b15e]" aria-label="Active VIP" />
+                    )}
                     {showBadge && (
                       <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1.5 text-[10px] font-bold tabular-nums text-white">
                         {unreadCount > 99 ? '99+' : unreadCount}

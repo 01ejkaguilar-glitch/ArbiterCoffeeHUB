@@ -90,6 +90,8 @@ export const DEFAULT_CONTACT: ContactInfo = {
   delivery_fee: 50,
 };
 
+export const GCASH_ACCOUNT_NAME = 'Cyril Fregian Eson';
+
 export const DAY_ORDER: DayKey[] = [
   'monday',
   'tuesday',

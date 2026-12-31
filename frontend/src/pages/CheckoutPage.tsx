@@ -30,7 +30,7 @@ import { useCart } from '@/context/CartContext';
 import { useAddressMutations, useAddresses, useMyArbiterPass } from '@/lib/customerQueries';
 import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
-import { DEFAULT_CONTACT } from '@/config/brand';
+import { DEFAULT_CONTACT, GCASH_ACCOUNT_NAME } from '@/config/brand';
 import { assetUrl, errorMessage, postData, validationErrors } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop } from '@/lib/googleMaps';
@@ -593,6 +593,7 @@ export default function CheckoutPage() {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Send GCash to</p>
                         <p className="font-mono text-base font-bold text-brand-black">{gcashNumber}</p>
+                        <p className="text-xs font-semibold text-sky-900">Account Name: {GCASH_ACCOUNT_NAME}</p>
                       </div>
                       <button
                         type="button"

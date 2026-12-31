@@ -547,8 +547,8 @@ export default function AdminAnnouncementsPage() {
       )}
 
       {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -572,7 +572,7 @@ export default function AdminAnnouncementsPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {filtered.map((a) => {
             const isPublished = a.is_published !== false;
             const confirming = confirmDeleteId === a.id;
@@ -612,12 +612,12 @@ export default function AdminAnnouncementsPage() {
                           </span>
                         )}
                       </div>
-                      <h2 className="mt-2 break-words font-display text-base font-bold text-brand-black sm:text-lg">
+                      <h2 className="mt-2 wrap-break-word font-display text-base font-bold text-brand-black sm:text-lg">
                         {a.title}
                       </h2>
                       <p
                         className={cn(
-                          'mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-ink-600 sm:text-sm',
+                          'mt-1 whitespace-pre-line wrap-break-word text-xs leading-relaxed text-ink-600 sm:text-sm',
                           !isExpanded && isLong && 'line-clamp-3',
                         )}
                       >
@@ -919,7 +919,7 @@ export default function AdminAnnouncementsPage() {
                   )}
 
                   {/* Live Collage Preview */}
-                  <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+                  <div className="mx-auto w-full max-w-md overflow-hidden rounded-xl border border-ink-200 bg-white">
                     <AnnouncementMedia
                       images={previewUrls}
                       layout={form.layout}

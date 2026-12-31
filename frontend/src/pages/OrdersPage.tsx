@@ -17,6 +17,7 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { isActiveOrderStatus, useOrders } from '@/lib/customerQueries';
@@ -226,12 +227,15 @@ export default function OrdersPage() {
               {filtered.map((order) => {
                 const isActive = isActiveOrderStatus(order.status);
                 const itemCount = order.order_items?.length ?? 0;
+                const isVip = Boolean(order.is_vip_order || order.discount_type === 'arbiter_pass');
+                const vipSavings =
+                  order.discount_type === 'arbiter_pass' ? Number(order.discount_amount ?? 0) : 0;
                 return (
                   <article
                     key={order.id}
                     className={cn(
                       'rounded-2xl border bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lift sm:rounded-3xl sm:p-6',
-                      isActive ? 'border-brand-green/35 ring-1 ring-brand-green/10' : 'border-ink-100',
+                      isActive ? 'border-brand-green/35 ring-1 ring-brand-green/10' : isVip ? 'border-[#d9b15e]/40' : 'border-ink-100',
                     )}
                   >
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -247,6 +251,12 @@ export default function OrdersPage() {
                           <Badge tone="muted" className="capitalize">
                             {order.order_type}
                           </Badge>
+                          {isVip && <VipBadge size="xs" />}
+                          {vipSavings > 0 && (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200 tabular-nums">
+                              -{formatPrice(vipSavings)} VIP
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-xs text-ink-500 sm:text-sm">

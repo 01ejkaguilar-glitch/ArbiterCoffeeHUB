@@ -6,6 +6,7 @@ import {
   Briefcase,
   ChevronDown,
   Coffee,
+  Crown,
   Download,
   Home,
   Info,
@@ -27,6 +28,7 @@ import { Logo } from '@/components/Logo';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { SocialLinks } from '@/components/SocialLinks';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { useContactInfo } from '@/lib/queries';
 import { useNotifications } from '@/lib/customerQueries';
 import { useAuth } from '@/context/AuthContext';
@@ -216,12 +218,20 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
                   aria-haspopup="menu"
                   className={cn(
                     'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold shadow-soft transition-colors',
+                    user?.vip?.is_active && 'ring-1 ring-[#d9b15e]/80',
                     transparent
                       ? 'bg-white text-brand-green-dark hover:bg-leaf-50'
                       : 'bg-brand-green-dark text-white hover:bg-brand-green',
                   )}
                 >
-                  <User className="size-4 shrink-0" aria-hidden />
+                  {user?.vip?.is_active ? (
+                    <Crown
+                      className={cn('size-4 shrink-0', transparent ? 'text-amber-500' : 'text-[#f3d88e]')}
+                      aria-hidden
+                    />
+                  ) : (
+                    <User className="size-4 shrink-0" aria-hidden />
+                  )}
                   <span className="max-w-24 truncate">{user?.name.split(' ')[0] ?? 'Account'}</span>
                   <ChevronDown
                     className={cn('size-3.5 shrink-0 transition-transform', accountMenuOpen && 'rotate-180')}
@@ -235,8 +245,16 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
                     className="absolute right-0 mt-2 w-60 animate-fade-up rounded-2xl border border-ink-100 bg-white p-2 text-brand-black shadow-lift"
                   >
                       <div className="border-b border-ink-100 px-3 py-2">
-                        <p className="truncate text-sm font-bold text-brand-black">{user?.name}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-bold text-brand-black">{user?.name}</p>
+                          {user?.vip?.is_active && <VipBadge size="xs" />}
+                        </div>
                         <p className="truncate text-xs text-ink-500">{user?.email}</p>
+                        {user?.vip?.is_active && (
+                          <p className="mt-1 truncate font-mono text-[10px] font-semibold text-amber-700">
+                            {user.vip.pass_number}
+                          </p>
+                        )}
                       </div>
 
                       <div className="py-1">
@@ -263,6 +281,17 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
                           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-leaf-50 hover:text-brand-green-dark"
                         >
                           <Award className="size-4 text-brand-green-dark" aria-hidden /> Loyalty Card
+                        </Link>
+                        <Link
+                          to="/account/arbiter-pass"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-amber-50 hover:text-amber-800"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Crown className="size-4 text-amber-600" aria-hidden /> Arbiter Pass
+                          </span>
+                          {user?.vip?.is_active && <VipBadge size="xs" />}
                         </Link>
                       </div>
 
@@ -388,30 +417,45 @@ export function Header({ topBanner }: { topBanner?: ReactNode } = {}) {
                 {/* Compact Account & Console actions */}
                 <div className="space-y-2 border-t border-ink-100 pt-3">
                   {isAuthenticated ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <ButtonLink
-                        to="/account"
-                        size="sm"
-                        className="h-10 w-full justify-center"
-                        onClick={() => setOpen(false)}
-                      >
-                        <User className="size-4 shrink-0" aria-hidden /> Account
-                      </ButtonLink>
-                      <ButtonLink
-                        to="/account/notifications"
-                        variant="outline"
-                        size="sm"
-                        className="h-10 w-full justify-center gap-1.5"
-                        onClick={() => setOpen(false)}
-                      >
-                        <Bell className="size-4 shrink-0" aria-hidden />
-                        <span>Alerts</span>
-                        {unreadCount > 0 && (
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1 text-[10px] font-bold text-white tabular-nums">
-                            {unreadCount > 99 ? '99+' : unreadCount}
-                          </span>
-                        )}
-                      </ButtonLink>
+                    <div className="space-y-2">
+                      {user?.vip?.is_active && (
+                        <Link
+                          to="/account/arbiter-pass"
+                          onClick={() => setOpen(false)}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#d9b15e]/45 bg-[#141914] px-3 py-2 text-white"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[#f3d88e]">{user.name}</p>
+                            <p className="truncate font-mono text-[10px] text-white/70">{user.vip.pass_number}</p>
+                          </div>
+                          <VipBadge size="xs" />
+                        </Link>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <ButtonLink
+                          to="/account"
+                          size="sm"
+                          className="h-10 w-full justify-center"
+                          onClick={() => setOpen(false)}
+                        >
+                          <User className="size-4 shrink-0" aria-hidden /> Account
+                        </ButtonLink>
+                        <ButtonLink
+                          to="/account/notifications"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 w-full justify-center gap-1.5"
+                          onClick={() => setOpen(false)}
+                        >
+                          <Bell className="size-4 shrink-0" aria-hidden />
+                          <span>Alerts</span>
+                          {unreadCount > 0 && (
+                            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1 text-[10px] font-bold text-white tabular-nums">
+                              {unreadCount > 99 ? '99+' : unreadCount}
+                            </span>
+                          )}
+                        </ButtonLink>
+                      </div>
                     </div>
                   ) : (
                     <Button

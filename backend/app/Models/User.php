@@ -100,6 +100,15 @@ class User extends Authenticatable
     ];
 
     /**
+     * Computed attributes appended when backing relations are eager-loaded.
+     *
+     * @var list<string>
+     */
+    protected $appends = [
+        'vip',
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -189,6 +198,58 @@ class User extends Authenticatable
     public function loyaltyCards()
     {
         return $this->hasMany(LoyaltyCard::class);
+    }
+
+    /**
+     * Get the Arbiter Pass VIP membership for the user.
+     */
+    public function arbiterPass()
+    {
+        return $this->hasOne(ArbiterPass::class);
+    }
+
+    /**
+     * Lightweight VIP status computed strictly from already-loaded relations (zero N+1 queries).
+     *
+     * @return array{
+     *   is_active: bool,
+     *   pass_number: string,
+     *   expires_at: string|null,
+     *   birth_month_eligible: bool,
+     *   birth_month_claimed: bool
+     * }|null
+     */
+    public function getVipAttribute(): ?array
+    {
+        if (!$this->relationLoaded('arbiterPass')) {
+            return null;
+        }
+
+        /** @var ArbiterPass|null $pass */
+        $pass = $this->getRelation('arbiterPass');
+        if (!$pass || !$pass->isActive()) {
+            return null;
+        }
+
+        $manilaNow = now('Asia/Manila');
+        $currentYear = (int) $manilaNow->year;
+        $claimedThisYear = (int) $pass->birthday_drink_claimed_year === $currentYear;
+        $birthMonthEligible = false;
+
+        if ($this->relationLoaded('customerProfile')) {
+            $birthday = $this->getRelation('customerProfile')?->birthday;
+            $birthMonthEligible = $birthday !== null
+                && (int) $birthday->month === (int) $manilaNow->month
+                && !$claimedThisYear;
+        }
+
+        return [
+            'is_active' => true,
+            'pass_number' => $pass->pass_number,
+            'expires_at' => $pass->expires_at?->toIso8601String(),
+            'birth_month_eligible' => $birthMonthEligible,
+            'birth_month_claimed' => $claimedThisYear,
+        ];
     }
 
     /**

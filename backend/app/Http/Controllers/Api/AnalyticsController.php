@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\ArbiterPass;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Product;
@@ -188,6 +189,27 @@ class AnalyticsController extends BaseController
             // Total customers
             $totalCustomers = User::whereHas('roles', fn($q) => $q->where('name', 'customer'))->count();
 
+            // Arbiter Pass VIP performance metrics for the active window
+            $vipOrdersBase = (clone $paidOrdersBase)->where(function ($q) {
+                $q->whereNotNull('arbiter_pass_id')
+                    ->orWhereNotNull('arbiter_pass_number')
+                    ->orWhere('discount_type', 'arbiter_pass');
+            });
+            $vipOrdersCount = (clone $vipOrdersBase)->count();
+            $vipRevenue = round((float) (clone $vipOrdersBase)->sum('total_amount'), 2);
+            $vipDiscountsGranted = round((float) (clone $paidOrdersBase)
+                ->where('discount_type', 'arbiter_pass')
+                ->sum('discount_amount'), 2);
+            $activeVips = ArbiterPass::where('status', ArbiterPass::STATUS_ACTIVE)
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')
+                        ->orWhere('expires_at', '>', now());
+                })
+                ->count();
+            $vipRevenueShare = $totalSales > 0
+                ? round(($vipRevenue / $totalSales) * 100, 1)
+                : 0.0;
+
             $analytics = [
                 'totalRevenue' => (float) $totalSales,
                 'totalOrders' => $totalOrders,
@@ -197,6 +219,13 @@ class AnalyticsController extends BaseController
                 'topProducts' => $topProducts,
                 'revenueByCategory' => $revenueByCategory,
                 'ordersByStatus' => $ordersByStatus,
+                'vip_analytics' => [
+                    'active_vips' => $activeVips,
+                    'vip_orders' => $vipOrdersCount,
+                    'vip_revenue' => $vipRevenue,
+                    'vip_revenue_share' => $vipRevenueShare,
+                    'vip_discounts_granted' => $vipDiscountsGranted,
+                ],
                 'summary' => [
                     'total_sales' => round($totalSales, 2),
                     'total_orders' => $totalOrders,

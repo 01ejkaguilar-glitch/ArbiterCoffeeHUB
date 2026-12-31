@@ -124,6 +124,15 @@ export interface AuthUserImpersonation {
   expires_at?: string | null;
 }
 
+export interface VipSummary {
+  is_active: boolean;
+  pass_number: string;
+  expires_at?: string | null;
+  discount_percent?: number;
+  birth_month_eligible?: boolean;
+  birth_month_claimed?: boolean;
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -132,6 +141,7 @@ export interface AuthUser {
   roles: string[];
   permissions?: string[];
   profile_picture?: string | null;
+  vip?: VipSummary | null;
   impersonation?: AuthUserImpersonation | null;
 }
 
@@ -202,6 +212,9 @@ export interface Order {
   status: OrderStatus;
   order_type: OrderType;
   subtotal: number | string;
+  arbiter_pass_id?: number | null;
+  arbiter_pass_number?: string | null;
+  is_vip_order?: boolean;
   discount_type?: string | null;
   discount_amount?: number | string | null;
   delivery_fee: number | string;
@@ -213,7 +226,7 @@ export interface Order {
   scheduled_time?: string | null;
   notes?: string | null;
   order_items?: OrderItem[];
-  user?: { id: number; name: string; email?: string } | null;
+  user?: { id: number; name: string; email?: string; vip?: VipSummary | null } | null;
   created_at: string;
   updated_at?: string;
 }
@@ -344,6 +357,7 @@ export interface LoyaltyLookupResult {
   card: LoyaltyCardSummary;
   unclaimed_rewards: LoyaltyUnclaimedReward[];
   rules: LoyaltyRules;
+  arbiter_pass?: PosArbiterPassLookup | null;
 }
 
 export interface PosReceiptLoyalty {
@@ -509,6 +523,16 @@ export interface PosOrderPayload {
   notes?: string;
 }
 
+export interface PosReceiptArbiterPass {
+  pass_number: string;
+  member_name: string;
+  discount_applied: boolean;
+  discount_percent: number;
+  discount_amount: number;
+  expires_at?: string | null;
+  birth_month_eligible?: boolean;
+}
+
 export interface PosOrderReceipt {
   order: {
     id: number;
@@ -516,7 +540,10 @@ export interface PosOrderReceipt {
     status: OrderStatus;
     order_type: 'dine-in' | 'take-out';
     subtotal: number;
+    discount_type?: string | null;
     discount_amount: number;
+    is_vip_order?: boolean;
+    arbiter_pass_number?: string | null;
     total_amount: number;
     payment_method: string;
     payment_status: string;
@@ -538,6 +565,7 @@ export interface PosOrderReceipt {
     reference: string;
   };
   loyalty?: PosReceiptLoyalty | null;
+  arbiter_pass?: PosReceiptArbiterPass | null;
 }
 
 export interface HeldOrder {
@@ -585,6 +613,10 @@ export interface PosTransaction {
   status: OrderStatus;
   order_type: 'dine-in' | 'take-out';
   total_amount: number;
+  discount_type?: string | null;
+  discount_amount?: number;
+  is_vip_order?: boolean;
+  arbiter_pass_number?: string | null;
   payment_method: string;
   payment_status: string;
   item_count: number;
@@ -790,6 +822,13 @@ export interface SalesAnalytics {
   daily_sales: Array<{ date: string; sales?: number; total?: number; revenue?: number; orders?: number }>;
   order_type_breakdown: Array<{ order_type: string; count: number; total: number }>;
   payment_method_breakdown: Array<{ payment_method: string; count: number; total: number }>;
+  vip_analytics?: {
+    active_vips: number;
+    vip_orders: number;
+    vip_revenue: number;
+    vip_revenue_share: number;
+    vip_discounts_granted: number;
+  };
 }
 
 export interface AdminUser {
@@ -798,6 +837,7 @@ export interface AdminUser {
   email: string;
   deleted_at?: string | null;
   roles?: Array<{ id: number; name: string }>;
+  vip?: VipSummary | null;
   created_at?: string;
 }
 

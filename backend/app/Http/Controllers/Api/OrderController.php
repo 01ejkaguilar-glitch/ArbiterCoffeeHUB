@@ -123,6 +123,8 @@ class OrderController extends BaseController
             // Create order
             $order = Order::create([
                 'user_id' => $user->id,
+                'arbiter_pass_id' => $activePass?->id,
+                'arbiter_pass_number' => $activePass?->pass_number,
                 'order_number' => $orderNumber,
                 'status' => 'pending',
                 'order_type' => $orderType,
@@ -153,7 +155,7 @@ class OrderController extends BaseController
             DB::commit();
 
             // Load relationships
-            $order->load(['orderItems.product', 'user']);
+            $order->load(['orderItems.product', 'user.arbiterPass', 'user.customerProfile']);
 
             try {
                 // Dispatch event for real-time notification
@@ -264,7 +266,7 @@ class OrderController extends BaseController
             $order = $this->rememberTagged($cacheKey, self::CACHE_TTL, function () use ($user, $id) {
                 return Order::where('user_id', $user->id)
                     ->where('id', $id)
-                    ->with(['orderItems.product', 'user', 'deliveryAddress'])
+                    ->with(['orderItems.product', 'user.arbiterPass', 'user.customerProfile', 'deliveryAddress'])
                     ->first();
             }, ['orders']);
 

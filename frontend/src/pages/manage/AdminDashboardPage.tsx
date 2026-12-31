@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Clock,
   Coffee,
+  Crown,
   FileSpreadsheet,
   Inbox,
   Package,
@@ -398,6 +399,63 @@ export default function AdminDashboardPage() {
           </>
         )}
       </div>
+
+      {/* Arbiter Pass VIP Performance */}
+      {sales?.vip_analytics && (
+        <motion.section
+          {...cardMotion(0.16)}
+          className="overflow-hidden rounded-2xl border border-[#d9b15e]/35 bg-linear-to-br from-[#0f1c14] via-[#141f18] to-[#141914] p-3.5 text-white shadow-soft sm:rounded-3xl sm:p-5"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-[#d9b15e]/40 bg-[#d9b15e]/15 text-[#f3d88e]">
+                <Crown className="size-4" aria-hidden />
+              </span>
+              <div>
+                <h2 className="font-display text-sm font-bold text-[#f3d88e] sm:text-base">
+                  Arbiter Pass VIP Performance
+                </h2>
+                <p className="text-[11px] text-white/65">Last {days} days · Settled VIP transactions</p>
+              </div>
+            </div>
+            <Link
+              to="/manage/admin/arbiter-pass"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#d9b15e]/40 bg-white/5 px-3 text-xs font-semibold text-[#f3d88e] transition-colors hover:bg-[#d9b15e]/20"
+            >
+              Manage VIPs <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/60">Active VIPs</p>
+              <p className="mt-1 font-display text-xl font-bold tabular-nums text-[#f3d88e] sm:text-2xl">
+                {sales.vip_analytics.active_vips}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/60">VIP Orders ({days}D)</p>
+              <p className="mt-1 font-display text-xl font-bold tabular-nums text-white sm:text-2xl">
+                {sales.vip_analytics.vip_orders}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/60">VIP Revenue</p>
+              <p className="mt-1 truncate font-display text-lg font-bold tabular-nums text-white sm:text-2xl">
+                {formatPrice(sales.vip_analytics.vip_revenue)}
+              </p>
+              <p className="text-[10px] font-semibold text-[#f3d88e]/90 tabular-nums">
+                {sales.vip_analytics.vip_revenue_share}% of sales
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/60">VIP Discounts</p>
+              <p className="mt-1 truncate font-display text-lg font-bold tabular-nums text-emerald-300 sm:text-2xl">
+                {formatPrice(sales.vip_analytics.vip_discounts_granted)}
+              </p>
+            </div>
+          </div>
+        </motion.section>
+      )}
 
       {/* Main Analytics Grid */}
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">

@@ -99,7 +99,7 @@ class KitchenController extends BaseController
                       ->where('name', 'NOT LIKE', '%beverage%')
                       ->where('name', 'NOT LIKE', '%drink%');
                 })
-                ->with(['orderItems.product.category', 'user'])
+                ->with(['orderItems.product.category', 'user.arbiterPass', 'user.customerProfile'])
                 ->orderBy('created_at', 'asc')
                 ->get();
 
@@ -254,7 +254,7 @@ class KitchenController extends BaseController
                       ->where('name', 'NOT LIKE', '%beverage%')
                       ->where('name', 'NOT LIKE', '%drink%');
                 })
-                ->with(['orderItems.product.category', 'user']);
+                ->with(['orderItems.product.category', 'user.arbiterPass', 'user.customerProfile']);
 
             if ($request->has('date') && $request->input('date')) {
                 $query->whereDate('completed_at', $request->input('date'));

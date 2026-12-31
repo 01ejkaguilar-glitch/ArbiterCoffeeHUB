@@ -28,6 +28,7 @@ import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { QrScannerModal } from '@/components/staff/QrScannerModal';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
@@ -194,6 +195,17 @@ export default function PosPage() {
         setCustomerName(result.customer.name);
       }
       setLoyaltyQuery(result.card.card_number);
+
+      // One-scan convenience: auto-attach & apply active Arbiter Pass VIP if linked to this customer
+      if (result.arbiter_pass?.pass?.is_active) {
+        setAttachedPass(result.arbiter_pass);
+        if (discountType === 'none') {
+          setDiscountType('arbiter_pass');
+          setLoyaltyMsg(`Loyalty card + Active VIP (${result.arbiter_pass.discount_percent}% off) auto-applied!`);
+        } else {
+          setLoyaltyMsg(`Loyalty card + Active Arbiter Pass (${result.arbiter_pass.pass.pass_number}) linked.`);
+        }
+      }
     } catch (err) {
       if (q.toUpperCase().startsWith('ARB-PASS-')) {
         setAttachedPass(null);
@@ -548,10 +560,6 @@ export default function PosPage() {
                       <span className="text-xs font-bold tabular-nums text-brand-green sm:text-sm">
                         {formatPrice(product.price)}
                       </span>
-                      <span className="truncate text-[10px] text-white/50">
-                        <span className="sm:hidden">Qty {product.stock_quantity}</span>
-                        <span className="hidden sm:inline">Stock {product.stock_quantity}</span>
-                      </span>
                     </div>
                   </button>
                 );
@@ -714,15 +722,18 @@ export default function PosPage() {
                       </Badge>
                     </div>
                     {attachedPass.birthday_drink?.eligible_now && (
-                      <button
-                        type="button"
-                        disabled={loyaltyLoading}
-                        onClick={() => void handleRedeemBirthdayDrink(attachedPass.pass.id)}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#d9b15e] px-3 py-1.5 text-[11px] font-bold text-brand-black hover:bg-[#e6c884]"
-                      >
-                        <Cake className="size-3.5" aria-hidden />
-                        Redeem Birth-Month Free Drink
-                      </button>
+                      <div className="space-y-1.5">
+                        <BirthMonthBadge />
+                        <button
+                          type="button"
+                          disabled={loyaltyLoading}
+                          onClick={() => void handleRedeemBirthdayDrink(attachedPass.pass.id)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#d9b15e] px-3 py-1.5 text-[11px] font-bold text-brand-black hover:bg-[#e6c884]"
+                        >
+                          <Cake className="size-3.5" aria-hidden />
+                          Redeem Birth-Month Free Drink
+                        </button>
+                      </div>
                     )}
                     {loyaltyMsg && <p className="font-medium text-emerald-300">{loyaltyMsg}</p>}
                   </div>
@@ -991,7 +1002,32 @@ export default function PosPage() {
               ))}
             </ul>
             <div className="mt-4 space-y-1 border-t border-ink-100 pt-3 text-sm">
-              <div className="flex justify-between font-bold text-base">
+              {receipt.order.discount_amount > 0 && (
+                <>
+                  <div className="flex justify-between text-ink-600">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums">{formatPrice(receipt.order.subtotal)}</span>
+                  </div>
+                  <div
+                    className={cn(
+                      'flex justify-between font-semibold',
+                      receipt.order.discount_type === 'arbiter_pass' ? 'text-amber-800' : 'text-brand-green-dark',
+                    )}
+                  >
+                    <span>
+                      {receipt.order.discount_type === 'arbiter_pass'
+                        ? 'Arbiter Pass VIP Discount'
+                        : receipt.order.discount_type === 'senior'
+                          ? 'Senior Citizen Discount'
+                          : receipt.order.discount_type === 'pwd'
+                            ? 'PWD Discount'
+                            : 'Discount'}
+                    </span>
+                    <span className="tabular-nums">-{formatPrice(receipt.order.discount_amount)}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex justify-between text-base font-bold">
                 <span>Total Paid ({receipt.payment.method.toUpperCase()})</span>
                 <span className="text-brand-green-dark">{formatPrice(receipt.order.total_amount)}</span>
               </div>
@@ -1002,6 +1038,30 @@ export default function PosPage() {
                 </div>
               )}
             </div>
+            {(receipt.arbiter_pass || receipt.order.is_vip_order) && (
+              <div className="mt-3 rounded-2xl border border-[#d9b15e]/50 bg-[#141914] p-3.5 text-sm text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-bold text-[#f3d88e]">
+                    <Crown className="size-4 shrink-0" aria-hidden />
+                    Arbiter Pass VIP
+                  </p>
+                  {receipt.arbiter_pass?.discount_applied && (
+                    <span className="rounded-full bg-[#d9b15e]/20 px-2 py-0.5 text-[10px] font-bold text-[#f3d88e]">
+                      {receipt.arbiter_pass.discount_percent}% OFF
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 font-mono text-[11px] text-white/80">
+                  {receipt.arbiter_pass?.member_name ?? receipt.order.customer_name ?? 'VIP Member'} ·{' '}
+                  {receipt.arbiter_pass?.pass_number ?? receipt.order.arbiter_pass_number}
+                </p>
+                {receipt.arbiter_pass?.birth_month_eligible && (
+                  <div className="mt-2">
+                    <BirthMonthBadge />
+                  </div>
+                )}
+              </div>
+            )}
             <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
               <strong>Policy reminder:</strong> Order slips are not to be issued as official receipts. If the customer requests an Official Invoice, ask management for a copy.
             </p>
@@ -1123,12 +1183,22 @@ export default function PosPage() {
               {transactions.map((t) => (
                 <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
                   <div>
-                    <span className="font-mono font-semibold">{t.order_number}</span>
-                    <Badge tone={t.status === 'cancelled' ? 'muted' : 'light'} className="ml-2 capitalize">
-                      {t.status}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono font-semibold">{t.order_number}</span>
+                      <Badge tone={t.status === 'cancelled' ? 'muted' : 'light'} className="capitalize">
+                        {t.status}
+                      </Badge>
+                      {(t.is_vip_order || t.discount_type === 'arbiter_pass') && (
+                        <VipBadge size="xs" passNumber={t.arbiter_pass_number} />
+                      )}
+                    </div>
                     <p className="text-xs text-white/55">
                       {t.item_count} items · {t.payment_method.toUpperCase()}
+                      {t.discount_type === 'arbiter_pass' && Number(t.discount_amount ?? 0) > 0 && (
+                        <span className="ml-1.5 font-semibold text-[#f3d88e]">
+                          · VIP -{formatPrice(Number(t.discount_amount))}
+                        </span>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

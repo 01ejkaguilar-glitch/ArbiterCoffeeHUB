@@ -19,6 +19,7 @@ import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { useKitchenDashboard, useKitchenQueue, useUpdateKitchenOrderStatus } from '@/lib/staffQueries';
 import { cn, elapsedMinutes, playChime } from '@/lib/utils';
 import { errorMessage } from '@/lib/api';
@@ -446,9 +447,14 @@ export default function KitchenDisplayPage() {
               >
                 <header className={cn('flex items-center justify-between gap-2 px-3.5 py-2.5 text-white sm:px-4 sm:py-3', headerBg)}>
                   <div className="min-w-0">
-                    <p className="truncate font-display text-base font-bold sm:text-lg">
-                      {order.order_number}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate font-display text-base font-bold sm:text-lg">
+                        {order.order_number}
+                      </p>
+                      {(order.is_vip_order || order.discount_type === 'arbiter_pass' || order.user?.vip?.is_active) && (
+                        <VipBadge size="xs" />
+                      )}
+                    </div>
                     <p className="truncate text-[10px] uppercase tracking-wider text-white/85 sm:text-[11px]">
                       {order.user?.name ? `${order.user.name} · ` : ''}
                       {order.order_type} · {order.status}

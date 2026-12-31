@@ -313,7 +313,13 @@ function FeaturedBeans() {
             }
           />
 
-          <div className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5">
+          <div
+            className={cn(
+              'mb-4 flex flex-wrap items-center gap-2 sm:mb-5',
+              count === 1 && 'md:mx-auto md:max-w-4xl md:justify-center',
+              count === 2 && 'md:mx-auto md:max-w-5xl md:justify-center',
+            )}
+          >
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-black shadow-xs ring-1 ring-ink-100">
               <span
                 className={
@@ -334,7 +340,7 @@ function FeaturedBeans() {
           </div>
 
           {count === 1 ? (
-            <div className="max-w-4xl">
+            <div className="mx-auto max-w-4xl">
               {(() => {
                 const origin = dailyOrigins[0];
                 const windowLabel =
@@ -388,8 +394,10 @@ function FeaturedBeans() {
                 ref={carouselRef}
                 onScroll={handleCarouselScroll}
                 className={cn(
-                  'no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:gap-6 md:overflow-visible md:px-0',
-                  count === 2 ? 'md:max-w-5xl md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3',
+                  'no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:grid md:gap-6 md:overflow-visible md:px-0',
+                  count === 2
+                    ? 'md:mx-auto md:max-w-5xl md:grid-cols-2'
+                    : 'md:mx-0 md:grid-cols-2 lg:grid-cols-3',
                 )}
               >
                 {dailyOrigins.map((origin, idx) => {

@@ -273,4 +273,179 @@ class ArbiterPassTest extends TestCase
             ->assertJsonCount(1, 'data.vip_announcements')
             ->assertJsonPath('data.vip_announcements.0.title', 'VIP Cupping Night');
     }
+
+    public function test_vip_identity_is_exposed_across_auth_loyalty_lookup_pos_receipt_and_queues(): void
+    {
+        Event::fake();
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 10, 6, 0, 0, 'UTC')); // December in Asia/Manila
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin, 'product' => $product] = $this->seedActors();
+        $customer->customerProfile()->create(['birthday' => '1994-12-22']);
+
+        $kitchenRole = Role::firstOrCreate(['name' => 'kitchen-staff', 'guard_name' => 'web']);
+        $useKds = Permission::firstOrCreate(['name' => 'use kitchen kds', 'guard_name' => 'web']);
+        $kitchenRole->givePermissionTo($useKds);
+        $kitchenUser = User::factory()->create();
+        $kitchenUser->assignRole($kitchenRole);
+
+        // Give barista queue access
+        $useBaristaQueue = Permission::firstOrCreate(['name' => 'use barista queue', 'guard_name' => 'web']);
+        Role::findByName('barista', 'web')->givePermissionTo($useBaristaQueue);
+
+        // Grant active Arbiter Pass
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passNumber = (string) $granted->json('data.pass_number');
+
+        // 1. /api/v1/auth/user exposes vip summary with birth-month eligibility
+        Sanctum::actingAs($customer);
+        $this->getJson('/api/v1/auth/user')
+            ->assertOk()
+            ->assertJsonPath('data.user.vip.is_active', true)
+            ->assertJsonPath('data.user.vip.pass_number', $passNumber)
+            ->assertJsonPath('data.user.vip.birth_month_eligible', true);
+
+        // 2. Online order snapshots arbiter_pass_id, arbiter_pass_number & is_vip_order
+        $onlineOrder = $this->postJson('/api/v1/orders', [
+            'order_type' => 'take-out',
+            'payment_method' => 'cash',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertStatus(201)
+            ->assertJsonPath('data.is_vip_order', true)
+            ->assertJsonPath('data.arbiter_pass_number', $passNumber)
+            ->assertJsonPath('data.discount_type', 'arbiter_pass');
+
+        $this->assertNotNull($onlineOrder->json('data.arbiter_pass_id'));
+
+        // 3. Loyalty lookup auto-detects linked active Arbiter Pass
+        $card = app(\App\Services\LoyaltyCardService::class)->getOrCreateActiveCard($customer);
+        Sanctum::actingAs($barista);
+        $this->getJson("/api/v1/barista/pos/loyalty/lookup?q={$card->card_number}")
+            ->assertOk()
+            ->assertJsonPath('data.arbiter_pass.pass.pass_number', $passNumber)
+            ->assertJsonPath('data.arbiter_pass.pass.is_active', true)
+            ->assertJsonPath('data.arbiter_pass.birthday_drink.eligible_now', true);
+
+        // 4. POS order with only loyalty card + Senior discount still tags VIP snapshot on order & receipt
+        $posSeniorOrder = $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 500,
+            'loyalty_card_number' => $card->card_number,
+            'discount_type' => 'senior',
+            'discount_percent' => 20,
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertStatus(201)
+            ->assertJsonPath('data.order.is_vip_order', true)
+            ->assertJsonPath('data.order.arbiter_pass_number', $passNumber)
+            ->assertJsonPath('data.order.discount_type', 'senior')
+            ->assertJsonPath('data.arbiter_pass.pass_number', $passNumber)
+            ->assertJsonPath('data.arbiter_pass.discount_applied', false)
+            ->assertJsonPath('data.arbiter_pass.birth_month_eligible', true);
+
+        $this->assertEquals(160.0, (float) $posSeniorOrder->json('data.order.total_amount'));
+
+        // 5. Barista queue surfaces VIP + birth-month cues
+        $baristaQueue = $this->getJson('/api/v1/barista/orders/queue')->assertOk();
+        $pending = $baristaQueue->json('data.pending_orders');
+        $this->assertNotEmpty($pending);
+        $this->assertTrue((bool) $pending[0]['is_vip_order']);
+        $this->assertTrue((bool) ($pending[0]['user']['vip']['birth_month_eligible'] ?? false));
+
+        // 6. Kitchen queue surfaces VIP order (create a food order)
+        $foodCat = Category::factory()->create(['name' => 'Japanese Snacks', 'is_active' => true]);
+        $foodProduct = Product::factory()->create([
+            'category_id' => $foodCat->id,
+            'name' => 'Takoyaki',
+            'price' => 150,
+            'is_available' => true,
+            'stock_quantity' => 20,
+        ]);
+        Sanctum::actingAs($customer);
+        $this->postJson('/api/v1/orders', [
+            'order_type' => 'take-out',
+            'payment_method' => 'cash',
+            'items' => [['product_id' => $foodProduct->id, 'quantity' => 1]],
+        ])->assertStatus(201);
+
+        Sanctum::actingAs($kitchenUser);
+        $kitchenQueue = $this->getJson('/api/v1/kitchen/orders/queue')->assertOk();
+        $kitchenPending = $kitchenQueue->json('data.pending_orders');
+        $this->assertNotEmpty($kitchenPending);
+        $this->assertTrue((bool) $kitchenPending[0]['is_vip_order']);
+    }
+
+    public function test_admin_vip_filters_and_sales_analytics_vip_metrics(): void
+    {
+        Event::fake();
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 20, 6, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'admin' => $admin, 'product' => $product] = $this->seedActors();
+        $nonVip = User::factory()->create();
+        $nonVip->assignRole('customer');
+
+        $adminRole = Role::findByName('admin', 'web');
+        foreach (['view customers', 'view orders', 'manage orders', 'view analytics'] as $perm) {
+            $adminRole->givePermissionTo(Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']));
+        }
+
+        // Grant VIP to customer
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passNumber = (string) $granted->json('data.pass_number');
+
+        // 1 VIP settled order (₱400 subtotal, ₱20 VIP discount, ₱380 total)
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'arbiter_pass_id' => $passId,
+            'arbiter_pass_number' => $passNumber,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 400,
+            'discount_type' => 'arbiter_pass',
+            'discount_amount' => 20,
+            'total_amount' => 380,
+            'created_at' => now(),
+        ]);
+
+        // 1 regular settled order (₱620 total)
+        Order::factory()->create([
+            'user_id' => $nonVip->id,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 620,
+            'total_amount' => 620,
+            'created_at' => now(),
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        // Admin Orders ?vip=1 returns only VIP order
+        $vipOrdersRes = $this->getJson('/api/v1/admin/orders?vip=1')->assertOk();
+        $this->assertCount(1, $vipOrdersRes->json('data.data'));
+        $this->assertSame($passNumber, $vipOrdersRes->json('data.data.0.arbiter_pass_number'));
+
+        // Admin Users includes vip summary for active pass holder
+        $usersRes = $this->getJson('/api/v1/admin/users')->assertOk();
+        $vipUserRow = collect($usersRes->json('data.data'))->firstWhere('id', $customer->id);
+        $this->assertNotNull($vipUserRow);
+        $this->assertTrue((bool) ($vipUserRow['vip']['is_active'] ?? false));
+        $this->assertSame($passNumber, $vipUserRow['vip']['pass_number'] ?? null);
+
+        // Sales Analytics returns accurate vip_analytics (₱380 / ₱1,000 = 38.0%)
+        $this->getJson('/api/v1/admin/analytics/sales?days=30')
+            ->assertOk()
+            ->assertJsonPath('data.vip_analytics.active_vips', 1)
+            ->assertJsonPath('data.vip_analytics.vip_orders', 1)
+            ->assertJsonPath('data.vip_analytics.vip_revenue', 380)
+            ->assertJsonPath('data.vip_analytics.vip_revenue_share', 38)
+            ->assertJsonPath('data.vip_analytics.vip_discounts_granted', 20);
+    }
 }

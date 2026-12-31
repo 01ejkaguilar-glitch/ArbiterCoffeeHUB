@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Clock,
   CreditCard,
+  Crown,
   ExternalLink,
   MapPin,
   Navigation,
@@ -18,6 +19,7 @@ import { OrderStatusBadge } from '@/components/orders/OrderStatus';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { useAdminOrders } from '@/lib/manageQueries';
 import { errorMessage, patchData } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
@@ -46,6 +48,7 @@ function getOrderDisplayCustomer(order: { user?: { name?: string | null } | null
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [vipOnly, setVipOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,28 +61,34 @@ export default function AdminOrdersPage() {
     for (const s of ORDER_STATUSES) counts[s] = 0;
     let activeCount = 0;
     let completedRevenue = 0;
+    let vipCount = 0;
     for (const o of orders) {
       counts[o.status] = (counts[o.status] ?? 0) + 1;
       if (['pending', 'confirmed', 'preparing', 'ready'].includes(o.status)) {
         activeCount++;
       }
+      if (o.is_vip_order || o.discount_type === 'arbiter_pass') {
+        vipCount++;
+      }
       if (o.status !== 'cancelled' && (o.status === 'completed' || o.payment_status === 'paid')) {
         completedRevenue += Number(o.total_amount ?? 0);
       }
     }
-    return { counts, activeCount, completedRevenue };
+    return { counts, activeCount, completedRevenue, vipCount };
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+      if (vipOnly && !(o.is_vip_order || o.discount_type === 'arbiter_pass')) return false;
       if (!q) return true;
       const orderNum = o.order_number.toLowerCase();
       const customer = (o.user?.name ?? 'walk-in guest').toLowerCase();
-      return orderNum.includes(q) || customer.includes(q);
+      const passNum = (o.arbiter_pass_number ?? '').toLowerCase();
+      return orderNum.includes(q) || customer.includes(q) || passNum.includes(q);
     });
-  }, [orders, statusFilter, search]);
+  }, [orders, statusFilter, vipOnly, search]);
 
   const handleOrderStatus = async (orderId: number, status: OrderStatus) => {
     setError(null);
@@ -190,6 +199,28 @@ export default function AdminOrdersPage() {
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setVipOnly((v) => !v)}
+            aria-pressed={vipOnly}
+            className={cn(
+              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors',
+              vipOnly
+                ? 'border-[#d9b15e] bg-[#141914] text-[#f3d88e] shadow-sm'
+                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100',
+            )}
+          >
+            <Crown className="size-3.5 shrink-0" aria-hidden />
+            <span>VIP Orders</span>
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                vipOnly ? 'bg-[#d9b15e]/20 text-[#f3d88e]' : 'bg-white text-amber-800',
+              )}
+            >
+              {metrics.vipCount}
+            </span>
+          </button>
         </ScrollStrip>
       </div>
 
@@ -239,6 +270,9 @@ export default function AdminOrdersPage() {
                       <span className="truncate font-display text-base font-bold text-brand-black sm:text-lg">
                         {o.order_number}
                       </span>
+                      {(o.is_vip_order || o.discount_type === 'arbiter_pass') && (
+                        <VipBadge size="xs" passNumber={o.arbiter_pass_number} />
+                      )}
                       <span className="shrink-0 font-display text-sm font-bold tabular-nums text-brand-green-dark sm:hidden">
                         {formatPrice(o.total_amount)}
                       </span>
@@ -357,6 +391,22 @@ export default function AdminOrdersPage() {
                       <p className="mt-2 rounded-xl bg-white px-3 py-2 text-ink-600">
                         <strong>Notes:</strong> {o.notes}
                       </p>
+                    )}
+                    {(o.is_vip_order || o.discount_type === 'arbiter_pass') && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d9b15e]/45 bg-[#141914] px-3 py-2 text-white">
+                        <div className="flex items-center gap-2">
+                          <Crown className="size-3.5 text-[#f3d88e]" aria-hidden />
+                          <span className="font-semibold text-[#f3d88e]">Arbiter Pass VIP Order</span>
+                          {o.arbiter_pass_number && (
+                            <span className="font-mono text-[11px] text-white/75">{o.arbiter_pass_number}</span>
+                          )}
+                        </div>
+                        {o.discount_type === 'arbiter_pass' && Number(o.discount_amount ?? 0) > 0 && (
+                          <span className="font-bold text-[#f3d88e] tabular-nums">
+                            VIP Discount: -{formatPrice(Number(o.discount_amount))}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

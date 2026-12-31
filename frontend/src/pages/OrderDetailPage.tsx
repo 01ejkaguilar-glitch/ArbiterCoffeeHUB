@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Crown,
   ExternalLink,
   MapPin,
   Receipt,
@@ -18,12 +19,13 @@ import {
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge, OrderStepper } from '@/components/orders/OrderStatus';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { isActiveOrderStatus, useOrder } from '@/lib/customerQueries';
 import { errorMessage, postData } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop, googleMapsPinUrl } from '@/lib/googleMaps';
-import { formatDate, formatDateTime, formatPrice } from '@/lib/utils';
+import { cn, formatDate, formatDateTime, formatPrice } from '@/lib/utils';
 import type { Order } from '@/types/api';
 
 export default function OrderDetailPage() {
@@ -164,6 +166,9 @@ export default function OrderDetailPage() {
               <Badge tone="muted" className="capitalize">
                 {order.order_type}
               </Badge>
+              {(order.is_vip_order || order.discount_type === 'arbiter_pass') && (
+                <VipBadge size="sm" passNumber={order.arbiter_pass_number} />
+              )}
             </div>
           </div>
 
@@ -247,9 +252,30 @@ export default function OrderDetailPage() {
                 <dd className="tabular-nums">{formatPrice(order.subtotal)}</dd>
               </div>
               {Number(order.discount_amount ?? 0) > 0 && (
-                <div className="flex justify-between font-medium text-brand-green-dark">
-                  <dt className="capitalize">
-                    Discount{order.discount_type ? ` (${order.discount_type.replace('_', ' ')})` : ''}
+                <div
+                  className={cn(
+                    'flex items-center justify-between gap-2 font-medium',
+                    order.discount_type === 'arbiter_pass' ? 'text-amber-800' : 'text-brand-green-dark',
+                  )}
+                >
+                  <dt className="flex items-center gap-1.5">
+                    {order.discount_type === 'arbiter_pass' ? (
+                      <>
+                        <Crown className="size-3.5 text-amber-600" aria-hidden />
+                        <span>Arbiter Pass VIP Discount</span>
+                      </>
+                    ) : (
+                      <span className="capitalize">
+                        Discount
+                        {order.discount_type === 'senior'
+                          ? ' (Senior Citizen)'
+                          : order.discount_type === 'pwd'
+                            ? ' (PWD)'
+                            : order.discount_type
+                              ? ` (${order.discount_type.replace('_', ' ')})`
+                              : ''}
+                      </span>
+                    )}
                   </dt>
                   <dd className="tabular-nums">-{formatPrice(Number(order.discount_amount))}</dd>
                 </div>

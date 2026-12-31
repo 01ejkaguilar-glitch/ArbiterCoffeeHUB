@@ -6,9 +6,11 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\RegisterUserRequest;
 use App\Models\CustomerProfile;
 use App\Models\User;
+use App\Services\ArbiterPassService;
 use App\Services\AuditLogService;
 use App\Services\GoogleTokenVerifier;
 use App\Services\PlatformStatusService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -74,6 +76,7 @@ class AuthController extends BaseController
                 'role' => $roles[0],
                 'roles' => $roles,
                 'profile_picture' => $user->customerProfile?->profile_picture,
+                'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
             'token' => $token,
             'expires_in' => '7 days'
@@ -158,6 +161,7 @@ class AuthController extends BaseController
                     'role' => $primaryRole,
                     'roles' => $roles,
                     'profile_picture' => $user->customerProfile?->profile_picture,
+                    'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
                 ],
                 'token' => $token,
                 'expires_in' => '7 days'
@@ -312,6 +316,7 @@ class AuthController extends BaseController
                 'role' => $primaryRole,
                 'roles' => $roles,
                 'profile_picture' => $user->customerProfile?->profile_picture,
+                'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
             'token' => $token,
             'expires_in' => '7 days'
@@ -349,6 +354,7 @@ class AuthController extends BaseController
                 'roles' => $roles,
                 'permissions' => $user->getAllPermissions()->pluck('name'),
                 'profile_picture' => $user->customerProfile?->profile_picture,
+                'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
                 'impersonation' => $impersonation,
             ], static fn ($v) => $v !== null),
         ]);
@@ -695,6 +701,7 @@ class AuthController extends BaseController
                 'role' => $primaryRole,
                 'roles' => $roles,
                 'profile_picture' => $profile->profile_picture,
+                'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
             'token' => $token,
             'expires_in' => '7 days',
