@@ -47,16 +47,27 @@ class NotificationController extends Controller
             ->orderBy('created_at', 'desc')
             ->take(100)
             ->get()
-            ->map(fn($n) => [
-                'id'        => $n->id,
-                'title'     => $n->data['title'] ?? 'Notification',
-                'message'   => $n->data['message'] ?? '',
-                'type'      => $n->data['type'] ?? 'info',
-                'data'      => $n->data['data'] ?? [],
-                'action'    => $n->data['action'] ?? null,
-                'read'      => !is_null($n->read_at),
-                'createdAt' => $n->created_at->toIso8601String(),
-            ]);
+            ->map(function ($n) {
+                $payload = $n->data;
+                if (is_string($payload)) {
+                    $decoded = json_decode($payload, true);
+                    $payload = is_array($decoded) ? $decoded : [];
+                } elseif (!is_array($payload)) {
+                    $payload = [];
+                }
+
+                return [
+                    'id'        => $n->id,
+                    'title'     => isset($payload['title']) && is_string($payload['title']) ? $payload['title'] : 'Notification',
+                    'message'   => isset($payload['message']) && is_string($payload['message']) ? $payload['message'] : '',
+                    'type'      => isset($payload['type']) && is_string($payload['type']) ? $payload['type'] : 'info',
+                    'data'      => is_array($payload['data'] ?? null) ? $payload['data'] : [],
+                    'action'    => is_array($payload['action'] ?? null) ? $payload['action'] : null,
+                    'read'      => !is_null($n->read_at),
+                    'createdAt' => $n->created_at?->toIso8601String() ?? now()->toIso8601String(),
+                ];
+            })
+            ->values();
 
         return response()->json([
             'success' => true,

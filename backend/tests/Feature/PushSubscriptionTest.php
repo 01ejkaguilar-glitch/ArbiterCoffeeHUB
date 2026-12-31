@@ -14,7 +14,9 @@ use App\Notifications\NewContactFormSubmission;
 use App\Notifications\OrderStatusNotification;
 use App\Services\WebPushService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tests\TestHelpers;
 
@@ -268,5 +270,51 @@ class PushSubscriptionTest extends TestCase
                 && in_array(WebPushChannel::class, $n->via($admin), true)
                 && $mail->actionUrl === 'https://arbitercoffeeshop.com/manage/admin/operations';
         });
+    }
+
+    public function test_notifications_index_returns_formatted_items_and_handles_malformed_rows(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('customer');
+
+        $user->notifyNow(new AppAlertNotification(
+            title: 'Order Ready',
+            message: 'Your pour-over is ready.',
+            type: 'order_ready',
+            actionUrl: '/orders/9',
+            actionLabel: 'View Order',
+            data: ['order_id' => 9],
+        ));
+
+        $malformedId = (string) Str::uuid();
+        DB::table('notifications')->insert([
+            'id' => $malformedId,
+            'type' => AppAlertNotification::class,
+            'notifiable_type' => User::class,
+            'notifiable_id' => $user->id,
+            'data' => '"not-an-array"',
+            'read_at' => null,
+            'created_at' => null,
+            'updated_at' => null,
+        ]);
+
+        $res = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $items = $res->json('data');
+        $this->assertCount(2, $items);
+
+        $byTitle = collect($items)->keyBy('title');
+        $this->assertTrue($byTitle->has('Order Ready'));
+        $this->assertSame(['order_id' => 9], $byTitle->get('Order Ready')['data']);
+
+        $fallback = collect($items)->firstWhere('id', $malformedId);
+        $this->assertNotNull($fallback);
+        $this->assertSame('Notification', $fallback['title']);
+        $this->assertSame([], $fallback['data']);
+        $this->assertNull($fallback['action']);
+        $this->assertNotEmpty($fallback['createdAt']);
     }
 }
