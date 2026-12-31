@@ -59,6 +59,11 @@ export interface ContactInfo {
   delivery_fee?: number;
   gcash_number?: string;
   gcash_account_name?: string;
+  arbiter_pass?: {
+    spend_threshold: number;
+    discount_percent: number;
+    validity_months: number;
+  };
 }
 
 const OPEN: DayHours = { open: '09:00', close: '21:00', is_open: true };
@@ -92,6 +97,11 @@ export const DEFAULT_CONTACT: ContactInfo = {
   delivery_fee: 50,
   gcash_number: '0977 278 8903',
   gcash_account_name: 'Cyril Fregian Eson',
+  arbiter_pass: {
+    spend_threshold: 5000,
+    discount_percent: 5,
+    validity_months: 12,
+  },
 };
 
 export const GCASH_ACCOUNT_NAME = 'Cyril Fregian Eson';

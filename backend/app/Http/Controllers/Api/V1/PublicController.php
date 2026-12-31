@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\CacheResponse;
 use App\Models\SystemConfig;
+use App\Services\ArbiterPassService;
 use Illuminate\Http\JsonResponse;
 
 class PublicController extends Controller
@@ -71,6 +72,13 @@ class PublicController extends Controller
             $contactInfo['gcash_account_name'] = (isset($gcashArr['account_name']) && is_string($gcashArr['account_name']) && trim($gcashArr['account_name']) !== '')
                 ? trim($gcashArr['account_name'])
                 : 'Cyril Fregian Eson';
+
+            $arbiterPassCfg = app(ArbiterPassService::class)->getConfig();
+            $contactInfo['arbiter_pass'] = [
+                'spend_threshold' => $arbiterPassCfg['spend_threshold'],
+                'discount_percent' => $arbiterPassCfg['discount_percent'],
+                'validity_months' => $arbiterPassCfg['validity_months'],
+            ];
         }
 
         return $this->sendResponse($contactInfo, 'Contact information retrieved successfully');

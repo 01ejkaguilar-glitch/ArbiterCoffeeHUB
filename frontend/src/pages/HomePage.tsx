@@ -1,21 +1,25 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
   Bike,
+  Cake,
   Clock,
   Coffee,
+  Crown,
   Gift,
   GraduationCap,
   MapPin,
+  Percent,
+  QrCode,
   ShoppingBag,
   Sparkles,
   Store,
   Truck,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
-import { ButtonLink, buttonClasses } from '@/components/ui/Button';
+import { Button, ButtonLink, buttonClasses } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { BeanCard, ProductCard } from '@/components/Cards';
@@ -23,6 +27,8 @@ import { OpenStatusBadge } from '@/components/OpenStatus';
 import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
 import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { SocialLinks } from '@/components/SocialLinks';
+import { useAuth } from '@/context/AuthContext';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import {
   useAnnouncements,
   useCoffeeBeans,
@@ -36,7 +42,11 @@ import {
 import { DEFAULT_CONTACT, DEFAULT_HOURS, formatAddress, mapsDirectionsUrl } from '@/config/brand';
 import { formatTime, summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
-import { cn, excerpt, formatDate } from '@/lib/utils';
+import { cn, excerpt, formatDate, formatPrice } from '@/lib/utils';
+
+const LazyArbiterPassCard = lazy(() =>
+  import('@/components/arbiter-pass/ArbiterPassCard').then((m) => ({ default: m.ArbiterPassCard })),
+);
 
 function Hero() {
   return (
@@ -158,6 +168,14 @@ function ServiceModes() {
 }
 
 function LoyaltyBanner() {
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
+
+  const scrollToArbiterPass = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    document.getElementById('arbiter-pass')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <section className="pt-6 sm:pt-14">
       <div className="container-page">
@@ -173,6 +191,17 @@ function LoyaltyBanner() {
                     <Award className="size-3" aria-hidden /> Digital Loyalty Card
                   </Badge>
                   <span className="text-xs font-semibold text-ink-500">₱600+ = 1 Stamp</span>
+                  {vipEnabled && (
+                    <a
+                      href="#arbiter-pass"
+                      onClick={scrollToArbiterPass}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#d9b15e]/45 bg-[#101813] px-2.5 py-1 text-[11px] font-semibold text-[#f3dca4] transition-colors hover:bg-[#192820]"
+                    >
+                      <Crown className="size-3 text-[#e6c884]" aria-hidden />
+                      Looking for VIP? Explore Arbiter Pass
+                      <ArrowRight className="size-3" aria-hidden />
+                    </a>
+                  )}
                 </div>
                 <h2 className="mt-2 font-display text-xl font-bold text-brand-black sm:text-2xl">
                   Sip, collect 10 stamps, unlock free treats.
@@ -189,6 +218,233 @@ function LoyaltyBanner() {
               <ButtonLink to="/loyalty-terms" variant="outline" size="md">
                 Card Terms
               </ButtonLink>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ArbiterPassShowcase() {
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const { data: contact = DEFAULT_CONTACT } = useContactInfo();
+  const { isAuthenticated, user, openAuthModal } = useAuth();
+  const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
+
+  const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
+  if (!vipEnabled) return null;
+
+  const cfg = contact.arbiter_pass ?? DEFAULT_CONTACT.arbiter_pass!;
+  const spendThreshold = Number(cfg.spend_threshold ?? 5000);
+  const discountPercent = Number(cfg.discount_percent ?? 5);
+  const validityMonths = Number(cfg.validity_months ?? 12);
+
+  const thresholdLabel =
+    spendThreshold % 1 === 0
+      ? `₱${spendThreshold.toLocaleString('en-PH')}`
+      : formatPrice(spendThreshold);
+  const validityLabel = validityMonths === 12 ? '1 year' : `${validityMonths} months`;
+  const isActiveVip = Boolean(user?.vip?.is_active);
+
+  const perks = [
+    {
+      Icon: Percent,
+      title: `${discountPercent}% Off Every Order`,
+      text: 'Automatic online & via QR scan at POS.',
+    },
+    {
+      Icon: Cake,
+      title: 'Free Birth-Month Drink',
+      text: '1 complimentary drink during your birth month.',
+    },
+    {
+      Icon: QrCode,
+      title: 'Digital & Printable Card',
+      text: 'Early coffee releases, events & scannable QR.',
+    },
+  ];
+
+  return (
+    <section id="arbiter-pass" className="section scroll-mt-24 pt-0">
+      <div className="container-page">
+        <div className="relative overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131d16] to-[#0a2315] p-5 text-white shadow-lift sm:rounded-4xl sm:p-10 lg:p-12">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-brand-green/25 blur-3xl"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-[#d9b15e]/15 blur-3xl"
+          />
+
+          <div className="relative grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
+            <div className="lg:col-span-7">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] text-[#e6c884] uppercase">
+                  <Crown className="size-3.5 text-[#e6c884]" aria-hidden />
+                  VIP Membership
+                </p>
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1',
+                    isActiveVip
+                      ? 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/35'
+                      : 'bg-white/8 text-white/75 ring-white/15',
+                  )}
+                >
+                  {isActiveVip ? 'Active VIP Member' : 'Separate from Stamp Loyalty Card'}
+                </span>
+              </div>
+
+              <h2 className="mt-3 font-display text-2xl font-bold leading-tight text-white sm:text-4xl">
+                Unlock the <span className="italic text-[#e6c884]">Arbiter Pass</span>.
+              </h2>
+
+              <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-white/80 sm:text-base">
+                Our VIP membership for Arbiter regulars — qualify automatically once you reach{' '}
+                <strong className="text-white">{thresholdLabel}</strong> in completed orders, valid
+                for <strong className="text-white">{validityLabel}</strong> with both a digital
+                &amp; printable QR card.
+              </p>
+
+              <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
+                {perks.map(({ Icon, title, text }) => (
+                  <div
+                    key={title}
+                    className="rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-xs sm:p-3.5"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-[#d9b15e]/15 text-[#e6c884] ring-1 ring-[#d9b15e]/30">
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                    <h3 className="mt-2.5 font-sans text-xs font-bold text-white sm:text-sm">
+                      {title}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] leading-snug text-white/70 sm:text-xs">
+                      {text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                {isActiveVip ? (
+                  <>
+                    <ButtonLink
+                      to="/account/arbiter-pass"
+                      size="lg"
+                      className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                    >
+                      Open My Arbiter Pass <ArrowRight className="size-4" aria-hidden />
+                    </ButtonLink>
+                    {user?.vip?.pass_number && (
+                      <span className="inline-flex items-center rounded-full border border-[#d9b15e]/35 bg-[#d9b15e]/10 px-3 py-1.5 font-mono text-xs font-semibold text-[#f3dca4]">
+                        Pass: {user.vip.pass_number}
+                      </span>
+                    )}
+                  </>
+                ) : isAuthenticated ? (
+                  <>
+                    <ButtonLink
+                      to="/account/arbiter-pass"
+                      size="lg"
+                      className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                    >
+                      Check Your VIP Progress <ArrowRight className="size-4" aria-hidden />
+                    </ButtonLink>
+                    <ButtonLink
+                      to="/menu"
+                      size="lg"
+                      variant="outline"
+                      className="border-white/25 text-white hover:border-white hover:bg-white hover:text-brand-black"
+                    >
+                      Order to Earn Spend
+                    </ButtonLink>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      size="lg"
+                      className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                      onClick={() => openAuthModal('login', '/account/arbiter-pass')}
+                    >
+                      Sign In to Track Progress <ArrowRight className="size-4" aria-hidden />
+                    </Button>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="border-white/25 text-white hover:border-white hover:bg-white hover:text-brand-black"
+                      onClick={() => openAuthModal('register', '/account/arbiter-pass')}
+                    >
+                      Create Account
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="relative mx-auto max-w-sm">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-2 rounded-2xl border border-[#d9b15e]/25 bg-[#0a140e]/80"
+                />
+                <div className="relative">
+                  <Suspense
+                    fallback={
+                      <Skeleton className="aspect-[85.6/53.98] w-full rounded-2xl bg-white/10" />
+                    }
+                  >
+                    <LazyArbiterPassCard
+                      side={cardSide}
+                      passNumber={
+                        isActiveVip && user?.vip?.pass_number
+                          ? user.vip.pass_number
+                          : 'ARB-PASS-VIP2026'
+                      }
+                      memberName={isActiveVip && user?.name ? user.name : 'Arbiter VIP Member'}
+                      expiresAt={isActiveVip ? user?.vip?.expires_at : null}
+                      discountPercent={discountPercent}
+                    />
+                  </Suspense>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <div
+                  className="inline-flex rounded-full border border-white/15 bg-white/5 p-1"
+                  role="tablist"
+                  aria-label="Arbiter Pass card preview side"
+                >
+                  {(
+                    [
+                      ['front', 'Card Front'],
+                      ['back', 'QR Back'],
+                    ] as const
+                  ).map(([side, label]) => (
+                    <button
+                      key={side}
+                      type="button"
+                      role="tab"
+                      aria-selected={cardSide === side}
+                      onClick={() => setCardSide(side)}
+                      className={cn(
+                        'rounded-full px-3.5 py-1 text-xs font-semibold transition-colors',
+                        cardSide === side
+                          ? 'bg-[#d9b15e] text-[#0e1410]'
+                          : 'text-white/75 hover:text-white',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-center text-[11px] text-white/60">
+                  {isActiveVip
+                    ? 'Your active VIP pass · Scan at POS'
+                    : 'Sample card preview · Digital & printable QR'}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -704,6 +960,7 @@ export default function HomePage() {
       <ServiceModes />
       <LoyaltyBanner />
       <SignatureMenu />
+      <ArbiterPassShowcase />
       <FeaturedBeans />
       <CoffeeBeltTeaser />
       <Story />

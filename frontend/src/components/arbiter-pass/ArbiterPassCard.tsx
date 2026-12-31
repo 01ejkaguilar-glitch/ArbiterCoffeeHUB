@@ -8,12 +8,14 @@ export function ArbiterPassCard({
   memberName,
   expiresAt,
   side = 'front',
+  discountPercent = 5,
   className,
 }: {
   passNumber: string;
   memberName: string;
   expiresAt?: string | null;
   side?: 'front' | 'back';
+  discountPercent?: number;
   className?: string;
 }) {
   const [qrUrl, setQrUrl] = useState('');
@@ -111,7 +113,7 @@ export function ArbiterPassCard({
                 ARBITER PASS · VIP
               </p>
               <ul className="mt-2 space-y-1 text-[10px] leading-snug text-white/90 sm:text-[11px]">
-                <li>• 5% off entire order (POS &amp; Online)</li>
+                <li>• {discountPercent}% off entire order (POS &amp; Online)</li>
                 <li>• 1 Free Drink in your birth month</li>
                 <li>• Early coffee releases &amp; event invites</li>
               </ul>

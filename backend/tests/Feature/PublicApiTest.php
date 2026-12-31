@@ -304,4 +304,26 @@ class PublicApiTest extends TestCase
         $invalidResponse->assertStatus(422)
             ->assertJsonValidationErrors(['phone']);
     }
+
+    public function test_contact_info_exposes_default_and_custom_arbiter_pass_config()
+    {
+        $this->getJson('/api/v1/settings/contact-info')
+            ->assertOk()
+            ->assertJsonPath('data.arbiter_pass.spend_threshold', 5000)
+            ->assertJsonPath('data.arbiter_pass.discount_percent', 5)
+            ->assertJsonPath('data.arbiter_pass.validity_months', 12);
+
+        SystemConfig::setValue('arbiter_pass_config', [
+            'spend_threshold' => 7500,
+            'discount_percent' => 10,
+            'validity_months' => 6,
+        ], 'json', 'Custom Arbiter Pass config');
+        \App\Http\Middleware\CacheResponse::invalidate();
+
+        $this->getJson('/api/v1/settings/contact-info')
+            ->assertOk()
+            ->assertJsonPath('data.arbiter_pass.spend_threshold', 7500)
+            ->assertJsonPath('data.arbiter_pass.discount_percent', 10)
+            ->assertJsonPath('data.arbiter_pass.validity_months', 6);
+    }
 }
