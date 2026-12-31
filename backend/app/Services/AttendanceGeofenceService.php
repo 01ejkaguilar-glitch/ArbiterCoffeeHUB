@@ -37,7 +37,14 @@ class AttendanceGeofenceService
 
         $cfg = is_array($raw) ? $raw : [];
 
-        $enabled = array_key_exists('enabled', $cfg) ? (bool) $cfg['enabled'] : true;
+        $storedEnabled = array_key_exists('enabled', $cfg) ? (bool) $cfg['enabled'] : true;
+        $globalKillSwitch = true;
+        try {
+            $globalKillSwitch = app(PlatformStatusService::class)->isEnabled('attendance_geofence_enabled', true);
+        } catch (\Throwable) {
+            $globalKillSwitch = true;
+        }
+        $enabled = $storedEnabled && $globalKillSwitch;
         $shopName = isset($cfg['shop_name']) && is_string($cfg['shop_name']) && trim($cfg['shop_name']) !== ''
             ? trim($cfg['shop_name'])
             : self::DEFAULT_SHOP_NAME;

@@ -100,11 +100,12 @@ class OrderController extends BaseController
                 $deliveryFee = is_numeric($configuredFee) ? max(0.0, (float) $configuredFee) : 50.00;
             }
 
+            $arbiterPassEnabled = $platformStatus->isEnabled('arbiter_pass_enabled', true);
             $activePass = app(\App\Services\ArbiterPassService::class)->getActivePassForUser($user);
             $discountType = null;
             $discountAmount = 0.0;
             $orderNotes = $request->input('notes');
-            if ($activePass) {
+            if ($activePass && $arbiterPassEnabled) {
                 $passCfg = app(\App\Services\ArbiterPassService::class)->getConfig();
                 $passPct = (float) $passCfg['discount_percent'];
                 if ($passPct > 0) {

@@ -33,8 +33,8 @@ class SystemControlController extends BaseController
         // Staff Operations
         'use pos' => [
             'group' => 'Staff Operations',
-            'label' => 'POS — Register & Loyalty Scanner',
-            'description' => 'Take walk-in sales, hold/resume, void, view POS summary, and scan/claim Loyalty QR',
+            'label' => 'POS — Register & QR Scanner',
+            'description' => 'Take walk-in sales, hold/resume, void, camera QR scan Loyalty & Arbiter Pass VIP, redeem birthday drinks, and view POS summary',
             'order' => 10,
         ],
         'use barista queue' => [
@@ -60,7 +60,7 @@ class SystemControlController extends BaseController
         'manage employees' => [
             'group' => 'Workforce Manager',
             'label' => 'Overview, Shifts & Team — Manage',
-            'description' => 'Schedule shifts, mark attendance, assign tasks, approve leaves, and submit reviews',
+            'description' => 'Schedule shifts, monitor GPS-geofenced attendance, assign tasks, approve leaves, and submit reviews',
             'order' => 50,
         ],
         'manage inventory' => [
@@ -97,8 +97,8 @@ class SystemControlController extends BaseController
         ],
         'manage customers' => [
             'group' => 'Admin Console',
-            'label' => 'Users — Manage Accounts & Roles',
-            'description' => 'Create/edit accounts, assign roles, and deactivate/reactivate users',
+            'label' => 'Users & Arbiter Pass VIP — Manage',
+            'description' => 'Manage accounts & roles, deactivate/reactivate users, and approve, grant, print, reissue, or revoke Arbiter Pass VIPs',
             'order' => 110,
         ],
         'manage inbox' => [
@@ -116,19 +116,19 @@ class SystemControlController extends BaseController
         'manage products' => [
             'group' => 'Admin Console',
             'label' => 'Catalog CRUD — Edit & Upload',
-            'description' => "Add, edit, or delete products, categories, beans, and Today's Origin",
+            'description' => "Add/edit/delete products (crop/rotate upload & Best Seller pin), categories, beans, and Today's Origin",
             'order' => 140,
         ],
         'manage announcements' => [
             'group' => 'Admin Console',
             'label' => 'Announcements',
-            'description' => 'Create, edit, publish, and delete news, promos, and event posts',
+            'description' => 'Create, edit, publish, and delete multi-photo news, promos, events, and VIP-only announcements',
             'order' => 150,
         ],
         'manage settings' => [
             'group' => 'Admin Console',
             'label' => 'System Settings',
-            'description' => 'Edit business hours, site config, timeline, team members, and payment logs',
+            'description' => 'Edit contact info, hours, delivery fee, GCash account, Arbiter Pass VIP rules, clock-in geofence, timeline, and team',
             'order' => 160,
         ],
     ];

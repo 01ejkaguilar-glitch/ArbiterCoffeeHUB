@@ -9,6 +9,14 @@ use Illuminate\Http\Request;
 
 class SystemConfigController extends BaseController
 {
+    private const PROTECTED_KEYS = [
+        'operating_hours',
+        'contact_info',
+        'delivery_fee',
+        'gcash_payment',
+        'arbiter_pass_config',
+        'attendance_geofence',
+    ];
     /**
      * Get all system configurations
      *
@@ -96,6 +104,10 @@ class SystemConfigController extends BaseController
     public function destroy($key)
     {
         try {
+            if (in_array((string) $key, self::PROTECTED_KEYS, true)) {
+                return $this->sendError('This core setting cannot be deleted; edit its value instead.', 422);
+            }
+
             $config = SystemConfig::where('key', $key)->firstOrFail();
             $config->delete();
             CacheResponse::invalidate();
@@ -170,6 +182,24 @@ class SystemConfigController extends BaseController
                     'longitude' => 121.48253475276138,
                 ],
             ]);
+
+            if (is_array($contactInfo)) {
+                $deliveryFee = SystemConfig::getValue('delivery_fee', 50);
+                $contactInfo['delivery_fee'] = is_numeric($deliveryFee) ? max(0.0, (float) $deliveryFee) : 50.0;
+
+                $gcash = SystemConfig::getValue('gcash_payment', []);
+                if (is_string($gcash) && $gcash !== '') {
+                    $decoded = json_decode($gcash, true);
+                    $gcash = is_array($decoded) ? $decoded : [];
+                }
+                $gcashArr = is_array($gcash) ? $gcash : [];
+                $contactInfo['gcash_number'] = (isset($gcashArr['number']) && is_string($gcashArr['number']) && trim($gcashArr['number']) !== '')
+                    ? trim($gcashArr['number'])
+                    : (string) ($contactInfo['phone'] ?? '0977 278 8903');
+                $contactInfo['gcash_account_name'] = (isset($gcashArr['account_name']) && is_string($gcashArr['account_name']) && trim($gcashArr['account_name']) !== '')
+                    ? trim($gcashArr['account_name'])
+                    : 'Cyril Fregian Eson';
+            }
 
             return $this->sendResponse($contactInfo, 'Contact information retrieved successfully');
         } catch (\Exception $e) {

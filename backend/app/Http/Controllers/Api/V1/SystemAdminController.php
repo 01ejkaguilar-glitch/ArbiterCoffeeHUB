@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
+use App\Models\ArbiterPass;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogService;
@@ -66,6 +67,30 @@ class SystemAdminController extends BaseController
         $banner = collect($flags)->firstWhere('name', 'maintenance_banner');
 
         $since24h = now()->subHours(24);
+        $broadcastDriver = (string) config('broadcasting.default', 'null');
+        $realtimeConfigured = match ($broadcastDriver) {
+            'pusher' => trim((string) config('broadcasting.connections.pusher.key')) !== ''
+                && trim((string) config('broadcasting.connections.pusher.secret')) !== ''
+                && trim((string) config('broadcasting.connections.pusher.app_id')) !== '',
+            'reverb' => trim((string) config('broadcasting.connections.reverb.key')) !== '',
+            default => !in_array($broadcastDriver, ['', 'null', 'log'], true),
+        };
+
+        $activeVipsCount = 0;
+        $pendingVipsCount = 0;
+        try {
+            $activeVipsCount = ArbiterPass::where('status', ArbiterPass::STATUS_ACTIVE)
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->count();
+            $pendingVipsCount = ArbiterPass::where('status', ArbiterPass::STATUS_PENDING)->count();
+        } catch (\Throwable) {
+            // Table may not exist during fresh bootstrap
+        }
+
+        $geofenceBlocked24h = AuditLog::where('created_at', '>=', $since24h)
+            ->where('action', 'clock_in_geofence_blocked')
+            ->count();
+
         $governance = [
             'total_users' => User::withTrashed()->count(),
             'active_users' => User::whereNull('deleted_at')->count(),
@@ -81,6 +106,11 @@ class SystemAdminController extends BaseController
                 ->count(),
             'paused_switches_count' => $pausedSwitchesCount,
             'maintenance_banner_enabled' => (bool) ($banner['enabled'] ?? false),
+            'active_vips_count' => $activeVipsCount,
+            'pending_vips_count' => $pendingVipsCount,
+            'geofence_blocked_24h' => $geofenceBlocked24h,
+            'realtime_driver' => $broadcastDriver,
+            'realtime_configured' => $realtimeConfigured,
         ];
 
         return $this->sendResponse([

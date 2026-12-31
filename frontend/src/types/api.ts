@@ -895,6 +895,10 @@ export interface PublicPlatformStatus {
     loyalty_auto_stamp_enabled: boolean;
     public_registration_enabled: boolean;
     coffee_belt_3d_globe_enabled?: boolean;
+    arbiter_pass_enabled?: boolean;
+    attendance_geofence_enabled?: boolean;
+    delivery_map_pin_required?: boolean;
+    order_push_notifications_enabled?: boolean;
   };
 }
 
@@ -939,6 +943,11 @@ export interface SystemOverview {
     audit_warnings_24h: number;
     paused_switches_count: number;
     maintenance_banner_enabled: boolean;
+    active_vips_count?: number;
+    pending_vips_count?: number;
+    geofence_blocked_24h?: number;
+    realtime_driver?: string;
+    realtime_configured?: boolean;
   };
 }
 

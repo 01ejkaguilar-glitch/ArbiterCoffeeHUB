@@ -332,4 +332,86 @@ class SystemAdminPhase1Test extends TestCase
 
         $this->assertTrue(AuditLog::where('action', 'cache_cleared')->exists());
     }
+
+    public function test_new_feature_kill_switches_enforce_behavior(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super-admin');
+
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+
+        // 1. Arbiter Pass kill switch pauses applications & reflects publicly
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/arbiter_pass_enabled', ['enabled' => false])
+            ->assertOk();
+        $this->getJson('/api/v1/system/status')
+            ->assertOk()
+            ->assertJsonPath('data.switches.arbiter_pass_enabled', false);
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/customer/arbiter-pass/apply')
+            ->assertStatus(503);
+
+        // 2. Delivery Map Pin kill switch relaxes required coordinates on address save
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/customer/addresses', [
+                'type' => 'home',
+                'street' => '123 Test St',
+                'city' => 'Bongabong',
+                'province' => 'Oriental Mindoro',
+                'postal_code' => '5211',
+            ])->assertStatus(422);
+
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/delivery_map_pin_required', ['enabled' => false])
+            ->assertOk();
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/customer/addresses', [
+                'type' => 'home',
+                'street' => '123 Test St',
+                'city' => 'Bongabong',
+                'province' => 'Oriental Mindoro',
+                'postal_code' => '5211',
+            ])->assertStatus(201);
+
+        // 3. Attendance geofence kill switch overrides stored enabled flag
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/attendance_geofence_enabled', ['enabled' => false])
+            ->assertOk();
+        $geofenceEval = app(\App\Services\AttendanceGeofenceService::class)->evaluate(14.5995, 120.9842);
+        $this->assertFalse($geofenceEval['enforced']);
+        $this->assertTrue($geofenceEval['allowed']);
+
+        // 4. Order push alerts kill switch suppresses staff alert dispatch
+        $this->actingAs($superAdmin, 'sanctum')
+            ->putJson('/api/v1/system/feature-flags/order_push_notifications_enabled', ['enabled' => false])
+            ->assertOk();
+        $order = Order::factory()->create(['user_id' => $customer->id, 'order_number' => 'ORD-ALERT-OFF-1']);
+        $sentCount = app(\App\Services\OrderAlertService::class)->notifyStaffAndAdminsOfNewOrder($order, 'online', $customer->id);
+        $this->assertSame(0, $sentCount);
+    }
+
+    public function test_contact_info_includes_live_delivery_fee_and_gcash_and_protects_core_keys(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $admin->givePermissionTo(\Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'manage settings', 'guard_name' => 'web']));
+
+        $this->seed(\Database\Seeders\SystemConfigSeeder::class);
+
+        $this->getJson('/api/v1/settings/contact-info')
+            ->assertOk()
+            ->assertJsonPath('data.delivery_fee', 50)
+            ->assertJsonPath('data.gcash_number', '0977 278 8903')
+            ->assertJsonPath('data.gcash_account_name', 'Cyril Fregian Eson');
+
+        // Core setting cannot be deleted
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson('/api/v1/admin/system/config/delivery_fee')
+            ->assertStatus(422);
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson('/api/v1/admin/system/config/gcash_payment')
+            ->assertStatus(422);
+    }
 }

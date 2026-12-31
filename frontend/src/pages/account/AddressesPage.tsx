@@ -7,6 +7,7 @@ import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useAddressMutations, useAddresses } from '@/lib/customerQueries';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { errorMessage, validationErrors } from '@/lib/api';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop, googleMapsPinUrl } from '@/lib/googleMaps';
@@ -34,6 +35,8 @@ const EMPTY_FORM = {
 export default function AddressesPage() {
   const { data: addresses = [], isLoading } = useAddresses();
   const { create, update, remove } = useAddressMutations();
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const deliveryPinRequired = platformStatus?.switches.delivery_map_pin_required ?? true;
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -79,7 +82,7 @@ export default function AddressesPage() {
       setError('Street / Barangay is required.');
       return;
     }
-    if (form.latitude === null || form.longitude === null) {
+    if (deliveryPinRequired && (form.latitude === null || form.longitude === null)) {
       setError('Please pin your exact delivery location on the map before saving.');
       return;
     }
@@ -370,6 +373,7 @@ export default function AddressesPage() {
         </Field>
 
         <AddressMapPickerField
+          required={deliveryPinRequired}
           latitude={form.latitude}
           longitude={form.longitude}
           onChange={({ latitude, longitude }) =>

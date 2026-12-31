@@ -69,6 +69,34 @@ class PlatformStatusService
             'description' => 'Enable the interactive Three.js 3D WebGL globe on Home & Our Beans. When paused, visitors see the lightweight 2.5D animated SVG Coffee Belt map.',
             'default_conditions' => null,
         ],
+        'arbiter_pass_enabled' => [
+            'label' => 'Arbiter Pass VIP Program',
+            'category' => 'loyalty',
+            'default_enabled' => true,
+            'description' => 'Allow VIP applications and apply the Arbiter Pass discount on Online Checkout and POS.',
+            'default_conditions' => null,
+        ],
+        'attendance_geofence_enabled' => [
+            'label' => 'Clock-In GPS Geofence',
+            'category' => 'workforce',
+            'default_enabled' => true,
+            'description' => 'Enforce the shop radius limit when staff clock in. Pause temporarily for off-site pop-ups or catering events.',
+            'default_conditions' => null,
+        ],
+        'delivery_map_pin_required' => [
+            'label' => 'Require Delivery Map Pin',
+            'category' => 'commerce',
+            'default_enabled' => true,
+            'description' => 'Require customers to drop a map pin when adding or editing delivery addresses.',
+            'default_conditions' => null,
+        ],
+        'order_push_notifications_enabled' => [
+            'label' => 'Operational Order Alerts & Push',
+            'category' => 'operations',
+            'default_enabled' => true,
+            'description' => 'Send live in-app and Web Push new-order alerts to baristas, kitchen staff, and admins.',
+            'default_conditions' => null,
+        ],
     ];
 
     /**
@@ -154,6 +182,10 @@ class PlatformStatusService
                 'loyalty_auto_stamp_enabled' => (bool) ($flags->get('loyalty_auto_stamp_enabled')['enabled'] ?? true),
                 'public_registration_enabled' => (bool) ($flags->get('public_registration_enabled')['enabled'] ?? true),
                 'coffee_belt_3d_globe_enabled' => (bool) ($flags->get('coffee_belt_3d_globe_enabled')['enabled'] ?? false),
+                'arbiter_pass_enabled' => (bool) ($flags->get('arbiter_pass_enabled')['enabled'] ?? true),
+                'attendance_geofence_enabled' => (bool) ($flags->get('attendance_geofence_enabled')['enabled'] ?? true),
+                'delivery_map_pin_required' => (bool) ($flags->get('delivery_map_pin_required')['enabled'] ?? true),
+                'order_push_notifications_enabled' => (bool) ($flags->get('order_push_notifications_enabled')['enabled'] ?? true),
             ],
         ];
     }

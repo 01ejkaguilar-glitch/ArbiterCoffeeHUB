@@ -87,20 +87,25 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/push-sw.js?v=2'],
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js', 'home.html', 'privacy-policy.html', 'terms-of-service.html', 'loyalty-terms.html'],
+        globPatterns: ['**/*.{js,css,svg,png,ico,woff2}'],
+        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js'],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [
-          /^\/api\//,
-          /^\/sitemap\.xml$/,
-          /^\/llms\.txt$/,
-          /^\/privacy-policy\/?$/,
-          /^\/terms-of-service\/?$/,
-          /^\/loyalty-terms\/?$/,
-        ],
+        navigateFallback: null,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // Always fetch fresh HTML and .htaccess security/CSP headers when online; fall back to cache offline
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' &&
+              !/^\/(api\/|sitemap\.xml$|llms\.txt$)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'pages',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Public catalog & info: fast from cache, refreshed in background
             urlPattern: ({ url }) =>

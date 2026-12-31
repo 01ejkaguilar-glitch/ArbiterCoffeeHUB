@@ -57,6 +57,8 @@ export interface ContactInfo {
   };
   map_coordinates: { latitude: number; longitude: number };
   delivery_fee?: number;
+  gcash_number?: string;
+  gcash_account_name?: string;
 }
 
 const OPEN: DayHours = { open: '09:00', close: '21:00', is_open: true };
@@ -88,6 +90,8 @@ export const DEFAULT_CONTACT: ContactInfo = {
   },
   map_coordinates: { latitude: 12.751724280270828, longitude: 121.48253475276138 },
   delivery_fee: 50,
+  gcash_number: '0977 278 8903',
+  gcash_account_name: 'Cyril Fregian Eson',
 };
 
 export const GCASH_ACCOUNT_NAME = 'Cyril Fregian Eson';

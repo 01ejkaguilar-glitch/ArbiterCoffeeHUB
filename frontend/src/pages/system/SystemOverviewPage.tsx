@@ -6,17 +6,20 @@ import {
   ArrowRight,
   CheckCircle2,
   Cpu,
+  Crown,
   Database,
   HardDrive,
   KeyRound,
   Layers,
   Lock,
+  MapPin,
   RefreshCw,
   ScrollText,
   Server,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Wifi,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge, Skeleton } from '@/components/ui/primitives';
@@ -86,7 +89,7 @@ export default function SystemOverviewPage() {
       <section
         className={cn(
           'rounded-2xl p-3 text-white shadow-soft sm:rounded-3xl sm:p-6',
-          healthy ? 'bg-gradient-to-br from-brand-black via-[#162920] to-brand-green-dark' : 'bg-gradient-to-br from-brand-black via-red-950 to-red-900',
+          healthy ? 'bg-linear-to-br from-brand-black via-[#162920] to-brand-green-dark' : 'bg-linear-to-br from-brand-black via-red-950 to-red-900',
         )}
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
@@ -251,6 +254,73 @@ export default function SystemOverviewPage() {
           </p>
           <p className={cn('mt-0.5 text-[11px] font-medium sm:mt-1 sm:text-xs', data.governance.audit_warnings_24h > 0 ? 'text-amber-700' : 'text-ink-500')}>
             {data.governance.audit_warnings_24h} warning / critical
+          </p>
+        </Link>
+      </section>
+
+      {/* Platform Operations Snapshot */}
+      <section className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+        <Link
+          to="/manage/admin/arbiter-pass"
+          className="group rounded-2xl border border-[#d9b15e]/35 bg-[#141914] p-3 text-white shadow-soft transition-colors hover:border-[#d9b15e]/60 sm:rounded-3xl sm:p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#f3d88e]/85 sm:text-[11px]">
+              Arbiter Pass VIPs
+            </span>
+            <Crown className="size-4 text-[#f3d88e]" aria-hidden />
+          </div>
+          <p className="mt-1.5 font-display text-xl font-bold tabular-nums text-[#f3d88e] sm:text-2xl">
+            {data.governance.active_vips_count ?? 0}
+            {(data.governance.pending_vips_count ?? 0) > 0 && (
+              <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                {data.governance.pending_vips_count} pending
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-white/70">
+            Manage memberships <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </p>
+        </Link>
+
+        <Link
+          to="/system/integrations"
+          className="group rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-colors hover:border-brand-green/40 sm:rounded-3xl sm:p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-500 sm:text-[11px]">
+              Realtime Broadcasting
+            </span>
+            <Wifi className={cn('size-4', data.governance.realtime_configured ? 'text-brand-green-dark' : 'text-ink-400')} aria-hidden />
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <Badge tone={data.governance.realtime_configured ? 'green' : 'muted'}>
+              {data.governance.realtime_configured ? 'LIVE' : 'POLLING'}
+            </Badge>
+            <span className="font-mono text-xs font-semibold text-brand-black">
+              {data.governance.realtime_driver ?? 'log'}
+            </span>
+          </div>
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-brand-green-dark">
+            View integrations <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </p>
+        </Link>
+
+        <Link
+          to="/system/audit"
+          className="group rounded-2xl border border-ink-100 bg-white p-3 shadow-soft transition-colors hover:border-brand-green/40 sm:rounded-3xl sm:p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-500 sm:text-[11px]">
+              Geofence Blocks (24h)
+            </span>
+            <MapPin className={cn('size-4', (data.governance.geofence_blocked_24h ?? 0) > 0 ? 'text-amber-600' : 'text-brand-green-dark')} aria-hidden />
+          </div>
+          <p className="mt-1.5 font-display text-xl font-bold tabular-nums text-brand-black sm:text-2xl">
+            {data.governance.geofence_blocked_24h ?? 0}
+          </p>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-brand-green-dark">
+            Review clock-in audit <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
           </p>
         </Link>
       </section>

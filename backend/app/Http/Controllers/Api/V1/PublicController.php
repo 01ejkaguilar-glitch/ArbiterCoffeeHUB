@@ -55,9 +55,22 @@ class PublicController extends Controller
             ],
         ]);
 
-        if (is_array($contactInfo) && !array_key_exists('delivery_fee', $contactInfo)) {
+        if (is_array($contactInfo)) {
             $fee = SystemConfig::getValue('delivery_fee', 50.00);
             $contactInfo['delivery_fee'] = is_numeric($fee) ? max(0.0, (float) $fee) : 50.00;
+
+            $gcash = SystemConfig::getValue('gcash_payment', []);
+            if (is_string($gcash) && $gcash !== '') {
+                $decoded = json_decode($gcash, true);
+                $gcash = is_array($decoded) ? $decoded : [];
+            }
+            $gcashArr = is_array($gcash) ? $gcash : [];
+            $contactInfo['gcash_number'] = (isset($gcashArr['number']) && is_string($gcashArr['number']) && trim($gcashArr['number']) !== '')
+                ? trim($gcashArr['number'])
+                : (string) ($contactInfo['phone'] ?? '0977 278 8903');
+            $contactInfo['gcash_account_name'] = (isset($gcashArr['account_name']) && is_string($gcashArr['account_name']) && trim($gcashArr['account_name']) !== '')
+                ? trim($gcashArr['account_name'])
+                : 'Cyril Fregian Eson';
         }
 
         return $this->sendResponse($contactInfo, 'Contact information retrieved successfully');

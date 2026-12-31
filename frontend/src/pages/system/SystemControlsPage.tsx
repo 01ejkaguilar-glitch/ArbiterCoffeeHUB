@@ -180,7 +180,7 @@ export default function SystemControlsPage() {
       </section>
 
       {/* Feature Kill Switches */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-brand-black">Feature Kill Switches</h2>
           <p className="text-xs text-ink-500">
@@ -188,81 +188,114 @@ export default function SystemControlsPage() {
           </p>
         </div>
 
-        <div className="grid gap-2.5 sm:gap-4 md:grid-cols-2">
-          {killSwitches.map((flag) => {
-            const confirming = pendingDisable === flag.name;
-            return (
-              <article key={flag.name} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <h3 className="font-display text-sm font-bold text-brand-black sm:text-base">{flag.label}</h3>
-                      <Badge
-                        tone={flag.enabled ? 'green' : 'muted'}
-                        className={!flag.enabled ? 'bg-red-100 text-red-800 ring-red-200' : undefined}
-                      >
-                        {flag.enabled ? 'ACTIVE' : 'PAUSED'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-ink-500">{flag.description}</p>
-                    <p className="font-mono text-[11px] text-ink-400">{flag.name}</p>
-                  </div>
+        {(
+          [
+            { title: 'Commerce & Checkout', categories: ['commerce'] },
+            { title: 'VIP & Loyalty Programs', categories: ['loyalty'] },
+            { title: 'Workforce & Operations', categories: ['workforce', 'operations'] },
+            { title: 'Authentication & Experience', categories: ['auth', 'experience'] },
+          ] as const
+        ).map((group) => {
+          const groupFlags = killSwitches.filter((f) =>
+            (group.categories as readonly string[]).includes(f.category),
+          );
+          if (groupFlags.length === 0) return null;
+          const pausedInGroup = groupFlags.filter((f) => !f.enabled).length;
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={flag.enabled}
-                    aria-label={`Toggle ${flag.label}`}
-                    disabled={updateFlag.isPending}
-                    onClick={() => {
-                      if (flag.enabled) {
-                        setPendingDisable(flag.name);
-                      } else {
-                        void handleToggleSwitch(flag.name, flag.label, true);
-                      }
-                    }}
-                    className={cn(
-                      'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
-                      flag.enabled ? 'bg-brand-green-dark' : 'bg-ink-300',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'pointer-events-none inline-block size-6 transform rounded-full bg-white shadow transition',
-                        flag.enabled ? 'translate-x-5' : 'translate-x-0',
-                      )}
-                    />
-                  </button>
-                </div>
-
-                {confirming && (
-                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                    <div className="flex items-start gap-2">
-                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
-                      <div className="space-y-2">
-                        <p className="font-semibold">Pause {flag.label} immediately?</p>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="bg-amber-600 text-white hover:bg-amber-700"
-                            disabled={updateFlag.isPending}
-                            onClick={() => void handleToggleSwitch(flag.name, flag.label, false)}
-                          >
-                            Confirm Pause
-                          </Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => setPendingDisable(null)}>
-                            Cancel
-                          </Button>
+          return (
+            <div key={group.title} className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-ink-600">
+                  {group.title}
+                </h3>
+                <Badge
+                  tone={pausedInGroup > 0 ? 'muted' : 'green'}
+                  className={cn(
+                    'px-2 py-0.5 text-[10px]',
+                    pausedInGroup > 0 && 'bg-red-100 text-red-800 ring-red-200',
+                  )}
+                >
+                  {pausedInGroup > 0 ? `${pausedInGroup} paused` : `${groupFlags.length} active`}
+                </Badge>
+              </div>
+              <div className="grid gap-2.5 sm:gap-4 md:grid-cols-2">
+                {groupFlags.map((flag) => {
+                  const confirming = pendingDisable === flag.name;
+                  return (
+                    <article key={flag.name} className="rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <h4 className="font-display text-sm font-bold text-brand-black sm:text-base">{flag.label}</h4>
+                            <Badge
+                              tone={flag.enabled ? 'green' : 'muted'}
+                              className={!flag.enabled ? 'bg-red-100 text-red-800 ring-red-200' : undefined}
+                            >
+                              {flag.enabled ? 'ACTIVE' : 'PAUSED'}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-ink-500">{flag.description}</p>
+                          <p className="font-mono text-[11px] text-ink-400">{flag.name}</p>
                         </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={flag.enabled}
+                          aria-label={`Toggle ${flag.label}`}
+                          disabled={updateFlag.isPending}
+                          onClick={() => {
+                            if (flag.enabled) {
+                              setPendingDisable(flag.name);
+                            } else {
+                              void handleToggleSwitch(flag.name, flag.label, true);
+                            }
+                          }}
+                          className={cn(
+                            'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
+                            flag.enabled ? 'bg-brand-green-dark' : 'bg-ink-300',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'pointer-events-none inline-block size-6 transform rounded-full bg-white shadow transition',
+                              flag.enabled ? 'translate-x-5' : 'translate-x-0',
+                            )}
+                          />
+                        </button>
                       </div>
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+
+                      {confirming && (
+                        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+                            <div className="space-y-2">
+                              <p className="font-semibold">Pause {flag.label} immediately?</p>
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="bg-amber-600 text-white hover:bg-amber-700"
+                                  disabled={updateFlag.isPending}
+                                  onClick={() => void handleToggleSwitch(flag.name, flag.label, false)}
+                                >
+                                  Confirm Pause
+                                </Button>
+                                <Button type="button" size="sm" variant="outline" onClick={() => setPendingDisable(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       {/* Safe Cache Maintenance */}

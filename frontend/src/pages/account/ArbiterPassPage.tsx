@@ -14,12 +14,15 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useApplyArbiterPass, useMyArbiterPass } from '@/lib/customerQueries';
+import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { errorMessage } from '@/lib/api';
 import { formatDate, formatPrice } from '@/lib/utils';
 
 export default function ArbiterPassPage() {
   const { data, isLoading } = useMyArbiterPass();
   const applyPass = useApplyArbiterPass();
+  const { data: platformStatus } = usePublicPlatformStatus();
+  const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
 
   const [birthdayInput, setBirthdayInput] = useState('');
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
@@ -56,6 +59,12 @@ export default function ArbiterPassPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       <Seo title="Arbiter Pass VIP" path="/account/arbiter-pass" />
+
+      {!vipEnabled && (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 sm:text-sm">
+          Arbiter Pass VIP applications and automatic checkout discounts are temporarily paused for maintenance. Your existing membership remains intact.
+        </div>
+      )}
 
       {/* Hero / Pass Display */}
       <section className="overflow-hidden rounded-2xl border border-[#d9b15e]/30 bg-linear-to-br from-[#0e1410] via-[#131b15] to-[#0a2315] p-4 text-white shadow-soft sm:rounded-3xl sm:p-6">

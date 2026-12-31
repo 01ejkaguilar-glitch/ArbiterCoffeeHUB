@@ -134,8 +134,13 @@ class PosController extends BaseController
             // Auto-link active Arbiter Pass when cashier only scanned the Loyalty Card
             $arbiterPass = $passService->getActivePassForUser($loyaltyCard->user);
         }
-        if ($request->input('discount_type') === 'arbiter_pass' && !$arbiterPass) {
-            return $this->sendError('Please scan or enter an active Arbiter Pass to apply the VIP discount.', 422);
+        if ($request->input('discount_type') === 'arbiter_pass') {
+            if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
+                return $this->sendError('Arbiter Pass VIP discounts are temporarily paused.', 503);
+            }
+            if (!$arbiterPass) {
+                return $this->sendError('Please scan or enter an active Arbiter Pass to apply the VIP discount.', 422);
+            }
         }
 
         try {

@@ -61,7 +61,10 @@ export default function CheckoutPage() {
   const { data: arbiterPassData } = useMyArbiterPass();
   const onlineOrderingEnabled = platformStatus?.switches.online_ordering_enabled ?? true;
   const deliveryEnabled = platformStatus?.switches.delivery_enabled ?? true;
-  const gcashNumber = contactInfo?.phone || DEFAULT_CONTACT.phone;
+  const arbiterPassEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
+  const deliveryPinRequired = platformStatus?.switches.delivery_map_pin_required ?? true;
+  const gcashNumber = contactInfo?.gcash_number || contactInfo?.phone || DEFAULT_CONTACT.phone;
+  const gcashAccountName = contactInfo?.gcash_account_name || GCASH_ACCOUNT_NAME;
   const configuredDeliveryFee = Number.isFinite(Number(contactInfo?.delivery_fee))
     ? Math.max(0, Number(contactInfo?.delivery_fee))
     : 50;
@@ -105,7 +108,7 @@ export default function CheckoutPage() {
     }
   }, [deliveryEnabled, orderType]);
 
-  const isVipActive = Boolean(arbiterPassData?.pass?.is_active);
+  const isVipActive = arbiterPassEnabled && Boolean(arbiterPassData?.pass?.is_active);
   const vipDiscountPercent = isVipActive ? Number(arbiterPassData?.config?.discount_percent ?? 5) : 0;
   const vipDiscountAmount = isVipActive && vipDiscountPercent > 0
     ? Math.round(cart.subtotal * (vipDiscountPercent / 100) * 100) / 100
@@ -131,7 +134,7 @@ export default function CheckoutPage() {
       setAddressError('Street / Barangay is required.');
       return;
     }
-    if (newAddress.latitude === null || newAddress.longitude === null) {
+    if (deliveryPinRequired && (newAddress.latitude === null || newAddress.longitude === null)) {
       setAddressError('Please pin your exact delivery location on the map before saving.');
       return;
     }
@@ -492,6 +495,7 @@ export default function CheckoutPage() {
                         )}
                       </Field>
                       <AddressMapPickerField
+                        required={deliveryPinRequired}
                         latitude={newAddress.latitude}
                         longitude={newAddress.longitude}
                         onChange={({ latitude, longitude }) =>
@@ -593,7 +597,7 @@ export default function CheckoutPage() {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Send GCash to</p>
                         <p className="font-mono text-base font-bold text-brand-black">{gcashNumber}</p>
-                        <p className="text-xs font-semibold text-sky-900">Account Name: {GCASH_ACCOUNT_NAME}</p>
+                        <p className="text-xs font-semibold text-sky-900">Account Name: {gcashAccountName}</p>
                       </div>
                       <button
                         type="button"

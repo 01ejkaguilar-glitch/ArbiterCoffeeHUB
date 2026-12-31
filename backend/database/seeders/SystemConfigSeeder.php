@@ -64,6 +64,47 @@ class SystemConfigSeeder extends Seeder
         );
 
         SystemConfig::firstOrCreate(
+            ['key' => 'gcash_payment'],
+            [
+                'value' => [
+                    'number' => '0977 278 8903',
+                    'account_name' => 'Cyril Fregian Eson',
+                ],
+                'type' => 'json',
+                'description' => 'GCash recipient number and account holder name shown at Checkout',
+            ]
+        );
+
+        SystemConfig::firstOrCreate(
+            ['key' => 'arbiter_pass_config'],
+            [
+                'value' => [
+                    'spend_threshold' => 5000,
+                    'discount_percent' => 5,
+                    'validity_months' => 12,
+                    'birthday_window' => 'birth_month',
+                ],
+                'type' => 'json',
+                'description' => 'Arbiter Pass VIP spend threshold, discount rate, validity, and birthday perk rules',
+            ]
+        );
+
+        SystemConfig::firstOrCreate(
+            ['key' => 'attendance_geofence'],
+            [
+                'value' => [
+                    'enabled' => true,
+                    'shop_name' => 'Arbiter Coffee Shop',
+                    'shop_latitude' => 12.7515873,
+                    'shop_longitude' => 121.4825682,
+                    'radius_meters' => 1000,
+                ],
+                'type' => 'json',
+                'description' => 'Staff Clock-In GPS geofence anchor coordinates and radius (meters)',
+            ]
+        );
+
+        SystemConfig::firstOrCreate(
             ['key' => 'company_timeline'],
             [
                 'value' => [

@@ -1,6 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock, Copy, KeyRound, MapPin, Save, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Crown,
+  KeyRound,
+  Lock,
+  MapPin,
+  Navigation,
+  Save,
+  Smartphone,
+  Trash2,
+} from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -8,12 +22,64 @@ import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge } from '@/components/ui/primitives';
 import { useContactInfo, useOperatingHours } from '@/lib/queries';
 import { useSystemConfigs } from '@/lib/manageQueries';
-import { DAY_ORDER, DEFAULT_CONTACT, DEFAULT_HOURS, type ContactInfo, type OperatingHours } from '@/config/brand';
+import {
+  DAY_ORDER,
+  DEFAULT_CONTACT,
+  DEFAULT_HOURS,
+  GCASH_ACCOUNT_NAME,
+  type ContactInfo,
+  type OperatingHours,
+} from '@/config/brand';
 import { DAY_LABEL } from '@/lib/hours';
+import { parseGoogleMapsCoords } from '@/lib/googleMaps';
 import { deleteData, errorMessage, postData } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 
-type Tab = 'contact' | 'hours' | 'keys';
+type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'keys';
+
+const PROTECTED_KEYS = new Set([
+  'operating_hours',
+  'contact_info',
+  'delivery_fee',
+  'gcash_payment',
+  'arbiter_pass_config',
+  'attendance_geofence',
+]);
+
+const RADIUS_PRESETS = [
+  { label: '250 m', value: 250 },
+  { label: '500 m', value: 500 },
+  { label: '1 km', value: 1000 },
+  { label: '2 km', value: 2000 },
+] as const;
+
+function parseConfigJson<T>(raw: unknown, fallback: T): T {
+  if (raw === null || raw === undefined) return fallback;
+  if (typeof raw === 'string') {
+    try {
+      const decoded = JSON.parse(raw);
+      return (decoded && typeof decoded === 'object' ? { ...fallback, ...decoded } : fallback) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  if (typeof raw === 'object') {
+    return { ...fallback, ...(raw as Record<string, unknown>) } as T;
+  }
+  return fallback;
+}
+
+function summarizeConfigValue(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string') return value.length > 80 ? `${value.slice(0, 77)}...` : value;
+  try {
+    const json = JSON.stringify(value);
+    return json.length > 90 ? `${json.slice(0, 87)}...` : json;
+  } catch {
+    return '[object]';
+  }
+}
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
@@ -21,9 +87,33 @@ export default function AdminSettingsPage() {
   const { data: liveHours = DEFAULT_HOURS } = useOperatingHours();
   const { data: configs = [] } = useSystemConfigs();
 
+  const configMap = useMemo(() => {
+    const map = new Map<string, unknown>();
+    for (const c of configs) {
+      map.set(c.key, c.value);
+    }
+    return map;
+  }, [configs]);
+
   const [tab, setTab] = useState<Tab>('contact');
   const [contact, setContact] = useState<ContactInfo>(DEFAULT_CONTACT);
   const [hours, setHours] = useState<OperatingHours>(DEFAULT_HOURS);
+  const [deliveryFee, setDeliveryFee] = useState<number>(50);
+  const [gcash, setGcash] = useState({ number: DEFAULT_CONTACT.phone, account_name: GCASH_ACCOUNT_NAME });
+  const [vipCfg, setVipCfg] = useState({
+    spend_threshold: 5000,
+    discount_percent: 5,
+    validity_months: 12,
+    birthday_window: 'birth_month',
+  });
+  const [geofence, setGeofence] = useState({
+    enabled: true,
+    shop_name: 'Arbiter Coffee Shop',
+    shop_latitude: 12.7515873,
+    shop_longitude: 121.4825682,
+    radius_meters: 1000,
+  });
+  const [mapsLinkInput, setMapsLinkInput] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -37,17 +127,102 @@ export default function AdminSettingsPage() {
     setHours(liveHours);
   }, [liveHours]);
 
-  const saveConfig = async (key: string, value: unknown, description: string) => {
+  useEffect(() => {
+    const feeRaw = configMap.get('delivery_fee') ?? liveContact.delivery_fee;
+    const feeNum = Number(feeRaw);
+    if (Number.isFinite(feeNum) && feeNum >= 0) {
+      setDeliveryFee(feeNum);
+    }
+
+    setGcash(
+      parseConfigJson(configMap.get('gcash_payment'), {
+        number: liveContact.gcash_number || liveContact.phone || DEFAULT_CONTACT.phone,
+        account_name: liveContact.gcash_account_name || GCASH_ACCOUNT_NAME,
+      }),
+    );
+
+    const parsedVip = parseConfigJson(configMap.get('arbiter_pass_config'), {
+      spend_threshold: 5000,
+      discount_percent: 5,
+      validity_months: 12,
+      birthday_window: 'birth_month',
+    });
+    setVipCfg({
+      spend_threshold: Number(parsedVip.spend_threshold ?? 5000),
+      discount_percent: Number(parsedVip.discount_percent ?? 5),
+      validity_months: Number(parsedVip.validity_months ?? 12),
+      birthday_window: 'birth_month',
+    });
+
+    const parsedGeo = parseConfigJson(configMap.get('attendance_geofence'), {
+      enabled: true,
+      shop_name: 'Arbiter Coffee Shop',
+      shop_latitude: 12.7515873,
+      shop_longitude: 121.4825682,
+      radius_meters: 1000,
+    });
+    setGeofence({
+      enabled: Boolean(parsedGeo.enabled),
+      shop_name: String(parsedGeo.shop_name || 'Arbiter Coffee Shop'),
+      shop_latitude: Number(parsedGeo.shop_latitude ?? 12.7515873),
+      shop_longitude: Number(parsedGeo.shop_longitude ?? 121.4825682),
+      radius_meters: Math.max(50, Number(parsedGeo.radius_meters ?? 1000)),
+    });
+  }, [configMap, liveContact]);
+
+  const saveConfig = async (
+    key: string,
+    value: unknown,
+    description: string,
+    type: 'json' | 'number' | 'string' | 'boolean' = 'json',
+  ) => {
     setMsg(null);
     setErr(null);
     setSaving(true);
     try {
-      await postData('/admin/system/config', { key, value, type: 'json', description });
-      await queryClient.invalidateQueries({ queryKey: ['settings'] });
-      await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'configs'] });
+      await postData('/admin/system/config', { key, value, type, description });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'configs'] }),
+        queryClient.invalidateQueries({ queryKey: ['customer', 'arbiter-pass'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'attendance'] }),
+      ]);
       setMsg(`Saved "${key}" settings.`);
     } catch (e) {
       setErr(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCommerce = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setErr(null);
+    setSaving(true);
+    try {
+      await postData('/admin/system/config', {
+        key: 'delivery_fee',
+        value: Math.max(0, Number(deliveryFee) || 0),
+        type: 'number',
+        description: 'Standard delivery fee (PHP)',
+      });
+      await postData('/admin/system/config', {
+        key: 'gcash_payment',
+        value: {
+          number: gcash.number.trim(),
+          account_name: gcash.account_name.trim(),
+        },
+        type: 'json',
+        description: 'GCash recipient number and account holder name shown at Checkout',
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'configs'] }),
+      ]);
+      setMsg('Saved Delivery Fee & GCash payment details.');
+    } catch (ex) {
+      setErr(errorMessage(ex));
     } finally {
       setSaving(false);
     }
@@ -65,8 +240,27 @@ export default function AdminSettingsPage() {
     }));
   };
 
+  const handleParseMapsLink = () => {
+    setErr(null);
+    setMsg(null);
+    const coords = parseGoogleMapsCoords(mapsLinkInput);
+    if (!coords) {
+      setErr('Could not find coordinates in that Google Maps link. Paste a full URL or "lat, lng" pair.');
+      return;
+    }
+    setGeofence((g) => ({
+      ...g,
+      shop_latitude: coords.latitude,
+      shop_longitude: coords.longitude,
+    }));
+    setMapsLinkInput('');
+    setMsg(`Parsed shop pin: ${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}. Click Save to apply.`);
+  };
+
   const handleDeleteKey = async (key: string) => {
     setConfirmDeleteKey(null);
+    setMsg(null);
+    setErr(null);
     try {
       await deleteData(`/admin/system/config/${key}`);
       await queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'configs'] });
@@ -76,6 +270,15 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const tabs: Array<{ id: Tab; label: string; Icon: typeof MapPin; count?: number }> = [
+    { id: 'contact', label: 'Contact & Socials', Icon: MapPin },
+    { id: 'hours', label: 'Operating Hours', Icon: Clock },
+    { id: 'commerce', label: 'Delivery & GCash', Icon: Smartphone },
+    { id: 'vip', label: 'Arbiter Pass VIP', Icon: Crown },
+    { id: 'geofence', label: 'Clock-In Geofence', Icon: Navigation },
+    { id: 'keys', label: 'Config Keys', Icon: KeyRound, count: configs.length },
+  ];
+
   return (
     <div className="space-y-4 sm:space-y-5">
       <Seo title="System Settings" path="/manage/admin/settings" />
@@ -83,41 +286,34 @@ export default function AdminSettingsPage() {
       {/* Tab Bar */}
       <div className="rounded-2xl border border-ink-100 bg-white p-1.5 shadow-soft sm:rounded-3xl sm:p-2">
         <ScrollStrip fadeFrom="white" contentClassName="gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('contact')}
-            className={cn(
-              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
-              tab === 'contact' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-            )}
-          >
-            <MapPin className="size-3.5 sm:size-4" aria-hidden /> Contact &amp; Socials
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('hours')}
-            className={cn(
-              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
-              tab === 'hours' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-            )}
-          >
-            <Clock className="size-3.5 sm:size-4" aria-hidden /> Operating Hours
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('keys')}
-            className={cn(
-              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
-              tab === 'keys' ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
-            )}
-          >
-            <KeyRound className="size-3.5 sm:size-4" aria-hidden /> Config Keys
-            {configs.length > 0 && (
-              <span className="rounded-full bg-ink-200 px-1.5 py-0.5 text-[10px] font-bold text-ink-800 tabular-nums">
-                {configs.length}
-              </span>
-            )}
-          </button>
+          {tabs.map(({ id, label, Icon, count }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setTab(id);
+                setMsg(null);
+                setErr(null);
+              }}
+              className={cn(
+                'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm',
+                tab === id ? 'bg-brand-black text-white' : 'text-ink-600 hover:bg-ink-100',
+              )}
+            >
+              <Icon className="size-3.5 sm:size-4" aria-hidden />
+              <span>{label}</span>
+              {typeof count === 'number' && count > 0 && (
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                    tab === id ? 'bg-white/20 text-white' : 'bg-ink-200 text-ink-800',
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
         </ScrollStrip>
       </div>
 
@@ -344,43 +540,359 @@ export default function AdminSettingsPage() {
         </form>
       )}
 
+      {/* Delivery & GCash */}
+      {tab === 'commerce' && (
+        <form
+          onSubmit={(e) => void handleSaveCommerce(e)}
+          className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+        >
+          <div>
+            <h2 className="font-display text-lg font-bold sm:text-2xl">Delivery Fee &amp; GCash Checkout</h2>
+            <p className="text-xs text-ink-500">Shown live on online Checkout whenever customers select Delivery or GCash.</p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+            <Field label="Standard Delivery Fee (PHP)" hint="Set to 0 for free delivery.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="1"
+                  required
+                  value={deliveryFee}
+                  onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                />
+              )}
+            </Field>
+            <Field label="GCash Mobile Number">
+              {(p) => (
+                <Input
+                  {...p}
+                  required
+                  value={gcash.number}
+                  onChange={(e) => setGcash((g) => ({ ...g, number: e.target.value }))}
+                  placeholder="0977 278 8903"
+                />
+              )}
+            </Field>
+            <Field label="GCash Account Name">
+              {(p) => (
+                <Input
+                  {...p}
+                  required
+                  value={gcash.account_name}
+                  onChange={(e) => setGcash((g) => ({ ...g, account_name: e.target.value }))}
+                  placeholder="Cyril Fregian Eson"
+                />
+              )}
+            </Field>
+          </div>
+
+          {/* Live Checkout Preview */}
+          <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-800">Checkout Preview</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Send GCash to</p>
+                <p className="font-mono text-base font-bold text-brand-black">{gcash.number || '—'}</p>
+                <p className="text-xs font-semibold text-sky-900">Account Name: {gcash.account_name || '—'}</p>
+              </div>
+              <Badge tone="green">Delivery Fee: {deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</Badge>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              <Save className="size-4" aria-hidden /> Save Delivery &amp; GCash
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Arbiter Pass VIP Rules */}
+      {tab === 'vip' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveConfig(
+              'arbiter_pass_config',
+              {
+                spend_threshold: Math.max(0, Number(vipCfg.spend_threshold) || 0),
+                discount_percent: Math.max(0, Math.min(50, Number(vipCfg.discount_percent) || 0)),
+                validity_months: Math.max(1, Math.round(Number(vipCfg.validity_months) || 12)),
+                birthday_window: 'birth_month',
+              },
+              'Arbiter Pass VIP spend threshold, discount rate, validity, and birthday perk rules',
+            );
+          }}
+          className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Arbiter Pass VIP Rules</h2>
+              <p className="text-xs text-ink-500">Controls spend qualification, discount percentage, and pass validity across Online &amp; POS.</p>
+            </div>
+            <Link
+              to="/manage/admin/arbiter-pass"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#d9b15e]/50 bg-[#141914] px-3.5 text-xs font-semibold text-[#f3d88e] hover:bg-brand-black"
+            >
+              <Crown className="size-3.5" aria-hidden /> Manage VIP Members <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+            <Field label="Spend Threshold (PHP)" hint="Settled order spend needed to qualify.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="50"
+                  required
+                  value={vipCfg.spend_threshold}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, spend_threshold: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="VIP Discount (%)" hint="0% to 50% off entire order (non-stackable).">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  max={50}
+                  step="0.5"
+                  required
+                  value={vipCfg.discount_percent}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, discount_percent: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="Validity (Months)" hint="Default 12 months (1 year) per approval.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={1}
+                  max={60}
+                  step="1"
+                  required
+                  value={vipCfg.validity_months}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, validity_months: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9b15e]/35 bg-[#141914] p-4 text-xs text-white">
+            <div className="flex items-center gap-2">
+              <Crown className="size-4 text-[#f3d88e]" aria-hidden />
+              <span>
+                Qualify at <strong className="text-[#f3d88e]">{formatPrice(vipCfg.spend_threshold)}</strong> ·{' '}
+                <strong className="text-[#f3d88e]">{vipCfg.discount_percent}% off</strong> all orders ·{' '}
+                <strong className="text-[#f3d88e]">{vipCfg.validity_months} mo</strong> validity · 1 free drink in birth month
+              </span>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              <Save className="size-4" aria-hidden /> Save VIP Rules
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Clock-In Geofence */}
+      {tab === 'geofence' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveConfig(
+              'attendance_geofence',
+              {
+                enabled: geofence.enabled,
+                shop_name: geofence.shop_name.trim() || 'Arbiter Coffee Shop',
+                shop_latitude: Number(geofence.shop_latitude),
+                shop_longitude: Number(geofence.shop_longitude),
+                radius_meters: Math.max(50, Math.round(Number(geofence.radius_meters) || 1000)),
+              },
+              'Staff Clock-In GPS geofence anchor coordinates and radius (meters)',
+            );
+          }}
+          className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">Clock-In GPS Geofence</h2>
+              <p className="text-xs text-ink-500">Restricts employee Clock-In to a radius around the shop (also respects System Admin kill switch).</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={geofence.enabled}
+              aria-label="Toggle Clock-In Geofence"
+              onClick={() => setGeofence((g) => ({ ...g, enabled: !g.enabled }))}
+              className={cn(
+                'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                geofence.enabled ? 'bg-brand-green-dark' : 'bg-ink-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-5 transform rounded-full bg-white shadow transition',
+                  geofence.enabled ? 'translate-x-6' : 'translate-x-1',
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-2xl border border-ink-100 bg-ink-50/70 p-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <Field label="Paste Google Maps Link or Coordinates" hint="Auto-fills Latitude & Longitude below.">
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={mapsLinkInput}
+                    onChange={(e) => setMapsLinkInput(e.target.value)}
+                    placeholder="https://www.google.com/maps/place/..."
+                  />
+                )}
+              </Field>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={handleParseMapsLink} className="h-10 shrink-0">
+              Extract Pin
+            </Button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+            <Field label="Shop Anchor Label">
+              {(p) => (
+                <Input
+                  {...p}
+                  required
+                  value={geofence.shop_name}
+                  onChange={(e) => setGeofence((g) => ({ ...g, shop_name: e.target.value }))}
+                />
+              )}
+            </Field>
+            <Field label="Allowed Radius (meters)" hint="Minimum 50m (1000m = 1 km).">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={50}
+                  step="50"
+                  required
+                  value={geofence.radius_meters}
+                  onChange={(e) => setGeofence((g) => ({ ...g, radius_meters: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="Anchor Latitude">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  step="any"
+                  required
+                  value={geofence.shop_latitude}
+                  onChange={(e) => setGeofence((g) => ({ ...g, shop_latitude: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="Anchor Longitude">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  step="any"
+                  required
+                  value={geofence.shop_longitude}
+                  onChange={(e) => setGeofence((g) => ({ ...g, shop_longitude: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-ink-500">Quick radius:</span>
+            {RADIUS_PRESETS.map((preset) => (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => setGeofence((g) => ({ ...g, radius_meters: preset.value }))}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                  geofence.radius_meters === preset.value
+                    ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                    : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50',
+                )}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              <Save className="size-4" aria-hidden /> Save Geofence Settings
+            </Button>
+          </div>
+        </form>
+      )}
+
       {/* Stored Config Keys */}
       {tab === 'keys' && (
         <section className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6">
           <h2 className="font-display text-lg font-bold sm:text-xl">Stored Configuration Keys</h2>
-          <p className="mt-0.5 text-xs text-ink-500">Raw JSON records managed in the `system_configs` table.</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Raw records in the <code className="font-mono">system_configs</code> table. Core settings are protected from accidental deletion.
+          </p>
 
           {configs.length === 0 ? (
             <p className="mt-3 rounded-2xl bg-ink-50 p-5 text-center text-sm text-ink-500 sm:mt-4 sm:p-6">No configuration keys stored yet.</p>
           ) : (
             <div className="mt-3 space-y-1.5 sm:mt-4 sm:space-y-2">
-              {configs.map((c) => (
-                <div key={c.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-3 py-2 text-xs sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm">
-                  <div className="min-w-0">
-                    <span className="break-all font-mono font-semibold text-brand-black">{c.key}</span>
-                    {c.description && <p className="text-xs text-ink-500">{c.description}</p>}
-                  </div>
-                  {confirmDeleteKey === c.key ? (
-                    <div className="flex gap-1.5">
-                      <Button size="sm" className="h-8 bg-red-600 px-3 text-xs text-white hover:bg-red-700" onClick={() => void handleDeleteKey(c.key)}>
-                        Confirm
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => setConfirmDeleteKey(null)}>
-                        Cancel
-                      </Button>
+              {configs.map((c) => {
+                const isProtected = PROTECTED_KEYS.has(c.key);
+                return (
+                  <div key={c.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-3 py-2.5 text-xs sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="break-all font-mono font-semibold text-brand-black">{c.key}</span>
+                        {isProtected && (
+                          <Badge tone="green" className="gap-1 px-2 py-0.5 text-[10px]">
+                            <Lock className="size-2.5" aria-hidden /> Protected
+                          </Badge>
+                        )}
+                      </div>
+                      {c.description && <p className="text-xs text-ink-500">{c.description}</p>}
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-ink-400">{summarizeConfigValue(c.value)}</p>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteKey(c.key)}
-                      className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
-                      aria-label={`Delete ${c.key}`}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                    {isProtected ? null : confirmDeleteKey === c.key ? (
+                      <div className="flex gap-1.5">
+                        <Button size="sm" className="h-8 bg-red-600 px-3 text-xs text-white hover:bg-red-700" onClick={() => void handleDeleteKey(c.key)}>
+                          Confirm
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => setConfirmDeleteKey(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(c.key)}
+                        className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                        aria-label={`Delete ${c.key}`}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>

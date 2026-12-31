@@ -37,6 +37,9 @@ class AddressController extends BaseController
     public function store(Request $request)
     {
         try {
+            $pinRequired = app(\App\Services\PlatformStatusService::class)->isEnabled('delivery_map_pin_required', true);
+            $coordRule = $pinRequired ? 'required|numeric' : 'nullable|numeric';
+
             $request->validate(
                 [
                     'type' => 'required|in:home,work,other',
@@ -44,8 +47,8 @@ class AddressController extends BaseController
                     'city' => 'required|string|max:100',
                     'province' => 'required|string|max:100',
                     'postal_code' => 'required|string|max:10',
-                    'latitude' => 'required|numeric|between:-90,90',
-                    'longitude' => 'required|numeric|between:-180,180',
+                    'latitude' => "{$coordRule}|between:-90,90",
+                    'longitude' => "{$coordRule}|between:-180,180",
                     'landmark' => 'nullable|string|max:255',
                     'is_default' => 'sometimes|boolean',
                 ],
@@ -79,8 +82,8 @@ class AddressController extends BaseController
                 'city' => $request->input('city'),
                 'province' => $request->input('province'),
                 'postal_code' => $request->input('postal_code'),
-                'latitude' => (float) $request->input('latitude'),
-                'longitude' => (float) $request->input('longitude'),
+                'latitude' => $request->filled('latitude') ? (float) $request->input('latitude') : null,
+                'longitude' => $request->filled('longitude') ? (float) $request->input('longitude') : null,
                 'landmark' => $landmark,
                 'is_default' => $isDefault,
             ]);
@@ -132,9 +135,10 @@ class AddressController extends BaseController
                 return $this->sendError('Address not found', 404);
             }
 
+            $pinRequired = app(\App\Services\PlatformStatusService::class)->isEnabled('delivery_map_pin_required', true);
             $updatingDetails = $request->hasAny(['street', 'city', 'province', 'postal_code']);
             $hasCoordsInRequest = $request->filled('latitude') && $request->filled('longitude');
-            if ($updatingDetails && !$hasCoordsInRequest && ($address->latitude === null || $address->longitude === null)) {
+            if ($pinRequired && $updatingDetails && !$hasCoordsInRequest && ($address->latitude === null || $address->longitude === null)) {
                 return $this->sendValidationError([
                     'latitude' => ['Please pin your delivery location on the map.'],
                     'longitude' => ['Please pin your delivery location on the map.'],

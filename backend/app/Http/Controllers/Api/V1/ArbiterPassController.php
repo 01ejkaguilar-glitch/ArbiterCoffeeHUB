@@ -25,6 +25,10 @@ class ArbiterPassController extends BaseController
 
     public function apply(Request $request, ArbiterPassService $passes): JsonResponse
     {
+        if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
+            return $this->sendError('Arbiter Pass VIP applications are temporarily paused. Please check back soon.', 503);
+        }
+
         $validated = $request->validate([
             'birthday' => 'nullable|date|before:today',
         ]);

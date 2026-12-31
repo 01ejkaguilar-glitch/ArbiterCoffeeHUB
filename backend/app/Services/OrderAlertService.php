@@ -185,6 +185,14 @@ class OrderAlertService
             return 0;
         }
 
+        try {
+            if (!app(PlatformStatusService::class)->isEnabled('order_push_notifications_enabled', true)) {
+                return 0;
+            }
+        } catch (\Throwable) {
+            // Fall through and alert if flags table is unavailable
+        }
+
         $order->loadMissing(['orderItems.product.category', 'user']);
 
         $stations = $this->classifyOrderStations($order);
