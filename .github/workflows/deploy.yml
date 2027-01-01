@@ -200,6 +200,7 @@ jobs:
           PUSHER_APP_KEY: ${{ secrets.PUSHER_APP_KEY }}
           PUSHER_APP_SECRET: ${{ secrets.PUSHER_APP_SECRET }}
           PUSHER_APP_CLUSTER: ${{ secrets.PUSHER_APP_CLUSTER || 'ap1' }}
+          FCM_SERVICE_ACCOUNT_BASE64: ${{ secrets.FCM_SERVICE_ACCOUNT_BASE64 }}
         run: |
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
@@ -234,6 +235,26 @@ jobs:
                 echo \"Updated Pusher broadcasting settings in remote .env\\n\";
               ' -- '${HOSTINGER_BACKEND_PATH}'"
           fi
+          if [ -n "${FCM_SERVICE_ACCOUNT_BASE64:-}" ]; then
+            printf '%s\n' "$FCM_SERVICE_ACCOUNT_BASE64" \
+              | ssh hostinger "$HOSTINGER_PHP_BIN -r '
+                \$appDir = \$argv[1];
+                \$envFile = \$appDir . \"/.env\";
+                if (!is_file(\$envFile)) { fwrite(STDERR, \"Missing .env\\n\"); exit(1); }
+                \$b64 = trim((string) stream_get_contents(STDIN));
+                if (\$b64 === \"\") { exit(0); }
+                \$content = file_get_contents(\$envFile);
+                \$pattern = \"/^FCM_SERVICE_ACCOUNT_BASE64=.*$/m\";
+                \$line = \"FCM_SERVICE_ACCOUNT_BASE64=\" . \$b64;
+                if (preg_match(\$pattern, \$content)) {
+                    \$content = preg_replace_callback(\$pattern, static function () use (\$line) { return \$line; }, \$content, 1);
+                } else {
+                    \$content = rtrim(\$content, \"\\r\\n\") . \"\\n\" . \$line . \"\\n\";
+                }
+                file_put_contents(\$envFile, \$content);
+                echo \"Updated FCM service account setting in remote .env\\n\";
+              ' -- '${HOSTINGER_BACKEND_PATH}'"
+          fi
           ssh hostinger bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
           set -euo pipefail
           APP_DIR="$1"
@@ -251,6 +272,13 @@ jobs:
           "$PHP_BIN" artisan db:seed --class=SystemConfigSeeder --force
           "$PHP_BIN" artisan optimize:clear
           "$PHP_BIN" artisan optimize
+          "$PHP_BIN" -r '
+            require "vendor/autoload.php";
+            $app = require_once "bootstrap/app.php";
+            $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+            $kernel->bootstrap();
+            echo "FCM configured: " . (app(App\Services\FcmService::class)->isConfigured() ? "YES" : "NO") . "\n";
+          '
           EOF
 
       - name: Deploy frontend to Hostinger
