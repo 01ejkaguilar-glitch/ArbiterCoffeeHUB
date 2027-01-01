@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
@@ -1354,6 +1355,8 @@ export default function AdminSettingsPage() {
           )}
         </section>
       )}
+
+      <AppUpdatesCard variant="light" />
     </div>
   );
 }

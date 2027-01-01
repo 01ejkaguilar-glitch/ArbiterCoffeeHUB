@@ -1,10 +1,16 @@
 package com.arbitercoffeeshop.app;
 
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -15,6 +21,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
@@ -27,9 +34,12 @@ public class ApkUpdaterPlugin extends Plugin {
     private static final String ALLOWED_URL_PREFIX = "https://arbitercoffeeshop.com/";
     private static final String UPDATE_DIR_NAME = "updates";
     private static final String UPDATE_FILE_NAME = "arbiter-update.apk";
+    private static final String INSTALL_RESULT_ACTION_SUFFIX = ".APK_INSTALL_RESULT";
     private static final long PROGRESS_THROTTLE_MS = 150L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private BroadcastReceiver installResultReceiver;
+    private boolean receiverRegistered = false;
 
     @PluginMethod
     public void canInstallPackages(PluginCall call) {
@@ -173,20 +183,18 @@ public class ApkUpdaterPlugin extends Plugin {
                     return;
                 }
 
-                Uri apkUri = FileProvider.getUriForFile(
-                    context,
-                    context.getPackageName() + ".fileprovider",
-                    apkFile
-                );
-                Intent installIntent = new Intent(Intent.ACTION_VIEW);
-                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(installIntent);
+                try {
+                    installViaPackageInstallerSession(context, apkFile);
+                } catch (Exception sessionError) {
+                    // Fallback to FileProvider ACTION_VIEW if a custom ROM rejects PackageInstaller.Session
+                    fallbackActionViewInstall(context, apkFile);
+                }
 
                 JSObject result = new JSObject();
                 result.put("status", "installing");
                 call.resolve(result);
             } catch (Exception e) {
+                emitInstallStatus("failed", e.getMessage() != null ? e.getMessage() : "APK update failed.");
                 call.reject(e.getMessage() != null ? e.getMessage() : "APK update failed.", e);
             } finally {
                 if (connection != null) {
@@ -196,10 +204,172 @@ public class ApkUpdaterPlugin extends Plugin {
         });
     }
 
+    private void ensureInstallResultReceiver(Context context) {
+        if (receiverRegistered) return;
+        final String action = context.getPackageName() + INSTALL_RESULT_ACTION_SUFFIX;
+
+        installResultReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context ctx, Intent intent) {
+                if (intent == null || !action.equals(intent.getAction())) return;
+
+                int status = intent.getIntExtra(
+                    PackageInstaller.EXTRA_STATUS,
+                    PackageInstaller.STATUS_FAILURE
+                );
+                String statusMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+
+                switch (status) {
+                    case PackageInstaller.STATUS_PENDING_USER_ACTION: {
+                        emitInstallStatus("pending_user_action", null);
+                        Intent confirmIntent = extractParcelableIntent(intent);
+                        if (confirmIntent != null) {
+                            Activity activity = getActivity();
+                            if (activity != null && !activity.isFinishing()) {
+                                activity.startActivity(confirmIntent);
+                            } else {
+                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                ctx.startActivity(confirmIntent);
+                            }
+                        } else {
+                            emitInstallStatus("failed", "Android did not provide an install confirmation dialog.");
+                        }
+                        break;
+                    }
+                    case PackageInstaller.STATUS_SUCCESS:
+                        emitInstallStatus("success", null);
+                        break;
+                    case PackageInstaller.STATUS_FAILURE_ABORTED:
+                        emitInstallStatus("aborted", "Update cancelled.");
+                        break;
+                    default:
+                        emitInstallStatus(
+                            "failed",
+                            statusMessage != null && !statusMessage.isEmpty()
+                                ? statusMessage
+                                : "Installation failed (code " + status + ")."
+                        );
+                        break;
+                }
+            }
+        };
+
+        ContextCompat.registerReceiver(
+            context.getApplicationContext(),
+            installResultReceiver,
+            new IntentFilter(action),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+        receiverRegistered = true;
+    }
+
+    @SuppressWarnings("deprecation")
+    private Intent extractParcelableIntent(Intent source) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return source.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        }
+        return source.getParcelableExtra(Intent.EXTRA_INTENT);
+    }
+
+    private void installViaPackageInstallerSession(Context context, File apkFile) throws Exception {
+        ensureInstallResultReceiver(context);
+        emitInstallStatus("preparing_session", null);
+
+        PackageInstaller packageInstaller = context.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+            new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(context.getPackageName());
+        params.setSize(apkFile.length());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+
+        int sessionId = packageInstaller.createSession(params);
+        PackageInstaller.Session session = null;
+        try {
+            session = packageInstaller.openSession(sessionId);
+            try (InputStream in = new FileInputStream(apkFile);
+                 OutputStream out = session.openWrite(UPDATE_FILE_NAME, 0, apkFile.length())) {
+                byte[] buffer = new byte[16 * 1024];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                session.fsync(out);
+            }
+
+            String action = context.getPackageName() + INSTALL_RESULT_ACTION_SUFFIX;
+            Intent callbackIntent = new Intent(action);
+            callbackIntent.setPackage(context.getPackageName());
+
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags |= PendingIntent.FLAG_MUTABLE;
+            }
+
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                callbackIntent,
+                flags
+            );
+            session.commit(pendingIntent.getIntentSender());
+        } catch (Exception e) {
+            if (session != null) {
+                try {
+                    session.abandon();
+                } catch (Exception ignored) {
+                    // Best-effort cleanup
+                }
+            }
+            throw e;
+        } finally {
+            if (session != null) {
+                session.close();
+            }
+        }
+    }
+
+    private void fallbackActionViewInstall(Context context, File apkFile) {
+        Uri apkUri = FileProvider.getUriForFile(
+            context,
+            context.getPackageName() + ".fileprovider",
+            apkFile
+        );
+        Intent installIntent = new Intent(Intent.ACTION_VIEW);
+        installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+        installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = getActivity();
+        if (activity != null && !activity.isFinishing()) {
+            activity.startActivity(installIntent);
+        } else {
+            context.startActivity(installIntent);
+        }
+        emitInstallStatus("pending_user_action", null);
+    }
+
     @Override
     protected void handleOnDestroy() {
+        if (receiverRegistered && installResultReceiver != null) {
+            try {
+                getContext().getApplicationContext().unregisterReceiver(installResultReceiver);
+            } catch (Exception ignored) {
+                // Already unregistered
+            }
+            receiverRegistered = false;
+            installResultReceiver = null;
+        }
         executor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void emitInstallStatus(String status, String message) {
+        JSObject payload = new JSObject();
+        payload.put("status", status);
+        if (message != null && !message.isEmpty()) {
+            payload.put("message", message);
+        }
+        notifyListeners("installStatus", payload);
     }
 
     private void emitProgress(long receivedBytes, long totalBytes) {

@@ -17,6 +17,13 @@ export interface OtaUpdateReadyDetail {
   mandatory: boolean;
 }
 
+export interface OtaBundleInfo {
+  nativeVersion: string | null;
+  bundleVersion: string;
+  isBuiltin: boolean;
+  pendingVersion: string | null;
+}
+
 export const OTA_READY_EVENT = 'arbiter:ota-ready';
 export const DEFAULT_OTA_MANIFEST_URL = 'https://arbitercoffeeshop.com/ota/latest.json';
 const CHECK_COOLDOWN_MS = 10 * 60 * 1000;
@@ -24,6 +31,39 @@ const CHECK_COOLDOWN_MS = 10 * 60 * 1000;
 let lastCheckAt = 0;
 let inFlightCheck: Promise<boolean> | null = null;
 let pendingBundleId: string | null = null;
+let pendingOtaDetail: OtaUpdateReadyDetail | null = null;
+
+export function getPendingOtaUpdate(): OtaUpdateReadyDetail | null {
+  return pendingOtaDetail;
+}
+
+export async function getOtaBundleInfo(): Promise<OtaBundleInfo> {
+  if (!Capacitor.isNativePlatform()) {
+    return {
+      nativeVersion: null,
+      bundleVersion: 'Web PWA',
+      isBuiltin: true,
+      pendingVersion: null,
+    };
+  }
+  try {
+    const info = await CapacitorUpdater.current();
+    const version = info?.bundle?.version?.trim() || 'builtin';
+    return {
+      nativeVersion: info?.native?.trim() || null,
+      bundleVersion: version,
+      isBuiltin: version === 'builtin' || info?.bundle?.id === 'builtin',
+      pendingVersion: pendingOtaDetail?.version ?? null,
+    };
+  } catch {
+    return {
+      nativeVersion: null,
+      bundleVersion: 'builtin',
+      isBuiltin: true,
+      pendingVersion: pendingOtaDetail?.version ?? null,
+    };
+  }
+}
 
 /** Parses the leading X.Y.Z semver tuple, ignoring any leading `v` or prerelease/build suffix. */
 export function parseSemverParts(v: string): [number, number, number] {
@@ -134,14 +174,15 @@ export async function checkForOtaUpdate(options?: { force?: boolean }): Promise<
       }
 
       pendingBundleId = downloaded.id;
+      pendingOtaDetail = {
+        version: manifest.version,
+        notes: manifest.notes,
+        mandatory: false,
+      };
       await CapacitorUpdater.next(downloaded);
       window.dispatchEvent(
         new CustomEvent<OtaUpdateReadyDetail>(OTA_READY_EVENT, {
-          detail: {
-            version: manifest.version,
-            notes: manifest.notes,
-            mandatory: false,
-          },
+          detail: pendingOtaDetail,
         }),
       );
       return true;
@@ -163,6 +204,7 @@ export async function applyPendingOtaNow(): Promise<void> {
     if (pendingBundleId) {
       await CapacitorUpdater.set({ id: pendingBundleId });
       pendingBundleId = null;
+      pendingOtaDetail = null;
       return;
     }
     await CapacitorUpdater.reload();

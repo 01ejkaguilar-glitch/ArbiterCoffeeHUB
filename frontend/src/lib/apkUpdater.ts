@@ -21,6 +21,18 @@ export interface ApkDownloadProgress {
 
 export type ApkInstallStatus = 'installing' | 'needs_install_permission' | 'opened_browser';
 
+export type ApkSessionStatus =
+  | 'preparing_session'
+  | 'pending_user_action'
+  | 'success'
+  | 'aborted'
+  | 'failed';
+
+export interface ApkInstallStatusEvent {
+  status: ApkSessionStatus;
+  message?: string;
+}
+
 interface ApkUpdaterPluginInterface {
   canInstallPackages(): Promise<{ granted: boolean }>;
   openInstallPermissionSettings(): Promise<void>;
@@ -31,6 +43,10 @@ interface ApkUpdaterPluginInterface {
   addListener(
     eventName: 'downloadProgress',
     listenerFunc: (progress: ApkDownloadProgress) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'installStatus',
+    listenerFunc: (event: ApkInstallStatusEvent) => void,
   ): Promise<PluginListenerHandle>;
 }
 
@@ -92,6 +108,67 @@ export function getAvailableAndroidRelease(): AndroidReleaseManifest | null {
 export function formatApkSizeMb(sizeBytes?: number): string | null {
   if (!sizeBytes || !Number.isFinite(sizeBytes) || sizeBytes <= 0) return null;
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Formats a native `PackageInstaller.Session` status event for display inside React. */
+export function formatInstallStatusMessage(event: ApkInstallStatusEvent): {
+  tone: 'info' | 'success' | 'error';
+  text: string;
+} {
+  switch (event.status) {
+    case 'preparing_session':
+      return { tone: 'info', text: 'Preparing Android update…' };
+    case 'pending_user_action':
+      return { tone: 'info', text: 'Tap Update on the Android prompt to finish.' };
+    case 'success':
+      return { tone: 'success', text: 'Update installed! Reopen the app if it does not restart automatically.' };
+    case 'aborted':
+      return { tone: 'info', text: event.message?.trim() || 'Update cancelled.' };
+    case 'failed':
+      return { tone: 'error', text: event.message?.trim() || 'Installation failed. Please try again.' };
+  }
+}
+
+/** Returns the installed native app version and build number, or null on web. */
+export async function getInstalledAppVersion(): Promise<{ version: string; build: string } | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const info = await App.getInfo();
+    return {
+      version: info.version?.trim() || '1.0.0',
+      build: info.build?.trim() || '1',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Subscribes to native `PackageInstaller.Session` status events (safe no-op on web/iOS). */
+export function addApkInstallStatusListener(
+  callback: (event: ApkInstallStatusEvent) => void,
+): () => void {
+  if (!isAndroidNative()) return () => {};
+  let disposed = false;
+  let handle: PluginListenerHandle | null = null;
+
+  void ApkUpdater.addListener('installStatus', (event) => {
+    if (!disposed) callback(event);
+  })
+    .then((h) => {
+      if (disposed) {
+        void h.remove().catch(() => {});
+      } else {
+        handle = h;
+      }
+    })
+    .catch(() => {
+      // Ignore on older APKs without native ApkUpdaterPlugin
+    });
+
+  return () => {
+    disposed = true;
+    void handle?.remove().catch(() => {});
+  };
 }
 
 /**

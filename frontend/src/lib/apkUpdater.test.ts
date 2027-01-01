@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatApkSizeMb, isNewerAndroidRelease } from '@/lib/apkUpdater';
+import {
+  formatApkSizeMb,
+  formatInstallStatusMessage,
+  isNewerAndroidRelease,
+} from '@/lib/apkUpdater';
 
 describe('apkUpdater helpers', () => {
   it('detects newer build numbers and semver versions', () => {
@@ -48,5 +52,25 @@ describe('apkUpdater helpers', () => {
     expect(formatApkSizeMb(7917054)).toBe('7.6 MB');
     expect(formatApkSizeMb(0)).toBeNull();
     expect(formatApkSizeMb(undefined)).toBeNull();
+  });
+
+  it('formats PackageInstaller.Session status events', () => {
+    expect(formatInstallStatusMessage({ status: 'preparing_session' })).toEqual({
+      tone: 'info',
+      text: 'Preparing Android update…',
+    });
+    expect(formatInstallStatusMessage({ status: 'pending_user_action' })).toEqual({
+      tone: 'info',
+      text: 'Tap Update on the Android prompt to finish.',
+    });
+    expect(formatInstallStatusMessage({ status: 'success' }).tone).toBe('success');
+    expect(formatInstallStatusMessage({ status: 'aborted' })).toEqual({
+      tone: 'info',
+      text: 'Update cancelled.',
+    });
+    expect(formatInstallStatusMessage({ status: 'failed', message: 'Disk full' })).toEqual({
+      tone: 'error',
+      text: 'Disk full',
+    });
   });
 });

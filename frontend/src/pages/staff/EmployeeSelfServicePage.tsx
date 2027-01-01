@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { BaristaSensoryReference } from '@/components/flavor-wheel/BaristaSensoryReference';
+import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
@@ -692,6 +693,9 @@ export default function EmployeeSelfServicePage() {
 
       {/* Web Push Alerts */}
       <WebPushToggle variant="dark" />
+
+      {/* App Updates */}
+      <AppUpdatesCard variant="dark" />
 
       {/* Leave Requests */}
       {showLeave && (

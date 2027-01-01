@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { TasteProfileSection } from '@/components/flavor-wheel/TasteProfileSection';
+import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/primitives';
@@ -378,6 +379,8 @@ export default function ProfilePage() {
           </Button>
         </form>
       )}
+
+      <AppUpdatesCard variant="light" />
     </div>
   );
 }

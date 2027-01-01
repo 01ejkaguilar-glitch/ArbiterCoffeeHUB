@@ -7,7 +7,9 @@ import { useAuth } from '@/context/AuthContext';
 import { MANAGER_ROLES, STAFF_ROLES, SUPER_ADMIN_ROLES, hasAnyRole } from '@/lib/auth';
 import {
   APK_UPDATE_AVAILABLE_EVENT,
+  addApkInstallStatusListener,
   formatApkSizeMb,
+  formatInstallStatusMessage,
   getAvailableAndroidRelease,
   startNativeApkInstall,
   type AndroidReleaseManifest,
@@ -111,7 +113,22 @@ export function PwaPrompts() {
     };
     window.addEventListener(OTA_READY_EVENT, onOtaReady);
     window.addEventListener(APK_UPDATE_AVAILABLE_EVENT, onApkAvailable);
+    const removeSessionListener = addApkInstallStatusListener((event) => {
+      const formatted = formatInstallStatusMessage(event);
+      if (formatted.tone === 'error') {
+        setApkError(formatted.text);
+        setApkStatusNote(null);
+      } else {
+        setApkStatusNote(formatted.text);
+        setApkError(null);
+      }
+      if (event.status === 'aborted' || event.status === 'failed' || event.status === 'success') {
+        setApkBusy(false);
+        setApkProgress(null);
+      }
+    });
     return () => {
+      removeSessionListener();
       window.removeEventListener(OTA_READY_EVENT, onOtaReady);
       window.removeEventListener(APK_UPDATE_AVAILABLE_EVENT, onApkAvailable);
     };
@@ -235,14 +252,17 @@ export function PwaPrompts() {
         setApkStatusNote(
           "Enable 'Allow from this source' for Arbiter Coffee Shop, then tap Update again.",
         );
+        setApkBusy(false);
+        setApkProgress(null);
       } else if (result.status === 'installing') {
-        setApkStatusNote('Opening Android installer… tap Update to finish.');
+        setApkStatusNote('Tap Update on the Android prompt to finish.');
       } else {
         setApkStatusNote('Opened download in browser — tap the downloaded APK to install.');
+        setApkBusy(false);
+        setApkProgress(null);
       }
     } catch (err) {
       setApkError(err instanceof Error ? err.message : 'Could not download update.');
-    } finally {
       setApkBusy(false);
       setApkProgress(null);
     }
