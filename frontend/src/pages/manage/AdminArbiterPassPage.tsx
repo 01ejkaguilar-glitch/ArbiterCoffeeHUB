@@ -4,6 +4,8 @@ import {
   Banknote,
   Cake,
   Check,
+  ChevronDown,
+  ChevronUp,
   Crown,
   Download,
   FileSpreadsheet,
@@ -129,6 +131,8 @@ export default function AdminArbiterPassPage() {
   const [search, setSearch] = useState('');
   const [ledgerMethod, setLedgerMethod] = useState<string>('all');
   const [ledgerType, setLedgerType] = useState<string>('all');
+  const [perkHistoryFilter, setPerkHistoryFilter] = useState<'all' | 'redeemed' | 'voided'>('all');
+  const [showAllPerksHistory, setShowAllPerksHistory] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [previewPass, setPreviewPass] = useState<ArbiterPassRecord | null>(null);
 
@@ -232,6 +236,27 @@ export default function AdminArbiterPassPage() {
   const payments = ledger?.payments ?? [];
   const discounts = ledger?.discounts ?? [];
   const perks = ledger?.perks ?? [];
+  const activePerksCount = useMemo(
+    () => perks.filter((pk) => pk.status !== 'voided').length,
+    [perks],
+  );
+  const voidedPerksCount = useMemo(
+    () => perks.filter((pk) => pk.status === 'voided').length,
+    [perks],
+  );
+  const filteredPerks = useMemo(() => {
+    if (perkHistoryFilter === 'redeemed') {
+      return perks.filter((pk) => pk.status !== 'voided');
+    }
+    if (perkHistoryFilter === 'voided') {
+      return perks.filter((pk) => pk.status === 'voided');
+    }
+    return perks;
+  }, [perks, perkHistoryFilter]);
+  const visiblePerks = useMemo(
+    () => (showAllPerksHistory ? filteredPerks : filteredPerks.slice(0, 10)),
+    [filteredPerks, showAllPerksHistory],
+  );
 
   const selectedPasses = useMemo(
     () => items.filter((p) => selectedIds.includes(p.id)),
@@ -1137,7 +1162,7 @@ export default function AdminArbiterPassPage() {
       {workspaceTab === 'discounts' && (
         <div className="space-y-4">
           <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-3.5 py-2.5 sm:px-4 sm:py-3">
               <div>
                 <h3 className="font-display text-base font-bold text-brand-black">Completed VIP Discounted Orders</h3>
                 <p className="text-[11px] text-ink-500">Tracks every completed/paid POS &amp; Online order where Arbiter Pass discount applied.</p>
@@ -1153,7 +1178,7 @@ export default function AdminArbiterPassPage() {
                 {/* Mobile Card List */}
                 <div className="divide-y divide-ink-100 md:hidden">
                   {discounts.map((d) => (
-                    <article key={d.order_id} className="space-y-2 p-4 text-xs">
+                    <article key={d.order_id} className="space-y-1.5 p-3 text-xs">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1183,7 +1208,7 @@ export default function AdminArbiterPassPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-ink-50/70 px-3 py-2 text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between rounded-xl bg-ink-50/70 px-2.5 py-1.5 text-[11px] tabular-nums">
                         <span className="text-ink-500">Subtotal {formatPrice(d.subtotal)}</span>
                         <span className="font-bold text-brand-black">Net Paid {formatPrice(d.total_amount)}</span>
                       </div>
@@ -1251,81 +1276,306 @@ export default function AdminArbiterPassPage() {
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Cake className="size-4 text-amber-700" aria-hidden />
-                <div>
+            <div className="flex flex-col gap-2 border-b border-ink-100 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Cake className="size-4 shrink-0 text-amber-700" aria-hidden />
+                <div className="min-w-0">
                   <h3 className="font-display text-base font-bold text-brand-black">Redeemed Perks History</h3>
-                  <p className="text-[11px] text-ink-500">Permanent multi-year log of complimentary birthday drinks and VIP perks.</p>
+                  <p className="truncate text-[11px] text-ink-500">Permanent log of birthday drinks and VIP perks.</p>
                 </div>
               </div>
-              <Badge tone="muted">{perks.length} redeemed</Badge>
-            </div>
-            {perks.length === 0 ? (
-              <p className="p-6 text-center text-xs text-ink-500">No VIP perks redeemed in this period yet.</p>
-            ) : (
-              <div className="divide-y divide-ink-100">
-                {perks.map((pk) => {
-                  const isVoided = pk.status === 'voided';
-                  return (
-                    <div
-                      key={pk.id}
-                      className={cn(
-                        'flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs',
-                        isVoided && 'bg-ink-50/50 opacity-75',
-                      )}
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className={cn('font-semibold text-brand-black', isVoided && 'line-through')}>
-                            {pk.title} — {pk.member_name}
-                          </p>
-                          {isVoided && <Badge tone="dark">Voided</Badge>}
-                          {pk.verification_method === 'otp' && (
-                            <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
-                              PIN Verified
-                            </Badge>
-                          )}
-                          {pk.verification_method === 'valid_id' && (
-                            <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
-                              Valid ID
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-ink-500">
-                          {pk.claim_code ? <span className="font-mono font-semibold text-brand-green-dark">{pk.claim_code}</span> : 'Redeemed'}
-                          {pk.order_number ? ` · Order ${pk.order_number}` : ''}
-                          {pk.estimated_value > 0 ? ` · Comp: ${formatPrice(pk.estimated_value)}` : ''}
-                          {pk.pass_number ? ` · ${pk.pass_number}` : ''}
-                          {pk.redeemed_by_name ? ` · Staff: ${pk.redeemed_by_name}` : ''}
-                          {` · ${formatDate(pk.redeemed_at)}`}
-                        </p>
-                        {pk.notes && <p className="text-[11px] text-ink-600">Note: {pk.notes}</p>}
-                        {pk.void_reason && (
-                          <p className="text-[11px] font-medium text-red-700">Voided: {pk.void_reason}</p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {!isVoided ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                            onClick={() => {
-                              setVoidPerkTarget(pk);
-                              setVoidPerkReason('');
-                            }}
-                          >
-                            <Undo2 className="size-3.5" aria-hidden /> Void
-                          </Button>
-                        ) : (
-                          <span className="text-[10px] text-ink-400">Reversed</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter redeemed perks history">
+                {(
+                  [
+                    ['all', `All (${perks.length})`],
+                    ['redeemed', `Active (${activePerksCount})`],
+                    ['voided', `Voided (${voidedPerksCount})`],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={perkHistoryFilter === id}
+                    onClick={() => {
+                      setPerkHistoryFilter(id);
+                      setShowAllPerksHistory(false);
+                    }}
+                    className={cn(
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors tabular-nums',
+                      perkHistoryFilter === id
+                        ? 'bg-brand-black text-white'
+                        : 'bg-ink-100 text-ink-600 hover:bg-ink-200',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+            </div>
+            {filteredPerks.length === 0 ? (
+              <p className="p-5 text-center text-xs text-ink-500">
+                {perks.length === 0
+                  ? 'No VIP perks redeemed in this period yet.'
+                  : `No ${perkHistoryFilter === 'voided' ? 'voided' : 'active'} perks match this filter.`}
+              </p>
+            ) : (
+              <>
+                {/* Mobile Compact Card List */}
+                <div className="divide-y divide-ink-100 md:hidden">
+                  {visiblePerks.map((pk) => {
+                    const isVoided = pk.status === 'voided';
+                    return (
+                      <article
+                        key={pk.id}
+                        className={cn('space-y-1.5 p-3 text-xs', isVoided && 'bg-ink-50/50 opacity-80')}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={cn(
+                                'line-clamp-2 font-semibold leading-snug text-brand-black wrap-break-word',
+                                isVoided && 'line-through',
+                              )}
+                              title={pk.title}
+                            >
+                              {pk.title}
+                            </p>
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-ink-500 tabular-nums">
+                              <span className="font-semibold text-brand-green-dark">
+                                {pk.claim_code || 'Redeemed'}
+                              </span>
+                              {pk.order_number ? ` · ${pk.order_number}` : ''} · {formatDate(pk.redeemed_at)}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-0.5">
+                            {pk.estimated_value > 0 && (
+                              <span
+                                className={cn(
+                                  'font-display text-xs font-bold text-brand-black tabular-nums whitespace-nowrap',
+                                  isVoided && 'line-through',
+                                )}
+                              >
+                                {formatPrice(pk.estimated_value)}
+                              </span>
+                            )}
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {isVoided ? (
+                                <Badge tone="dark" className="px-1.5 py-0 text-[10px]">
+                                  Voided
+                                </Badge>
+                              ) : (
+                                <Badge tone="green" className="px-1.5 py-0 text-[10px]">
+                                  Redeemed
+                                </Badge>
+                              )}
+                              {pk.verification_method === 'otp' && (
+                                <Badge tone="muted" className="bg-sky-50 px-1.5 py-0 text-[10px] text-sky-800 ring-sky-200">
+                                  PIN
+                                </Badge>
+                              )}
+                              {pk.verification_method === 'valid_id' && (
+                                <Badge tone="muted" className="bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800 ring-amber-200">
+                                  Valid ID
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-x-2.5 gap-y-0.5 rounded-xl bg-ink-50/70 px-2.5 py-1.5 text-[11px]">
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-bold tracking-wider text-ink-400 uppercase">Member</span>
+                            <span className="block truncate font-medium text-brand-black">{pk.member_name}</span>
+                            {(pk.card_number || pk.pass_number) && (
+                              <span className="block truncate font-mono text-[10px] text-ink-500">
+                                {pk.card_number || pk.pass_number}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-bold tracking-wider text-ink-400 uppercase">Staff</span>
+                            <span className="block truncate font-medium text-ink-700">
+                              {pk.redeemed_by_name ?? 'System'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="min-w-0 flex-1 space-y-0.5 text-[10px]">
+                            {pk.notes && (
+                              <p className="wrap-break-word text-ink-600">Note: {pk.notes}</p>
+                            )}
+                            {pk.void_reason && (
+                              <p className="wrap-break-word font-medium text-red-700">Voided: {pk.void_reason}</p>
+                            )}
+                          </div>
+                          <div className="shrink-0">
+                            {!isVoided ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-[11px] text-red-600 hover:bg-red-50 hover:text-red-700"
+                                onClick={() => {
+                                  setVoidPerkTarget(pk);
+                                  setVoidPerkReason('');
+                                }}
+                              >
+                                <Undo2 className="size-3" aria-hidden /> Void
+                              </Button>
+                            ) : (
+                              <span className="text-[10px] font-medium text-ink-400">Reversed</span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop & Tablet Compact Table (no horizontal scroll) */}
+                <div className="hidden md:block">
+                  <table className="w-full table-fixed text-left text-xs">
+                    <thead className="border-b border-ink-100 bg-ink-50/70 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
+                      <tr>
+                        <th className="w-[34%] px-2.5 py-2">Perk &amp; Code</th>
+                        <th className="w-[22%] px-2.5 py-2">Member / Pass</th>
+                        <th className="w-[17%] px-2.5 py-2">Staff / Date</th>
+                        <th className="w-[17%] px-2.5 py-2 text-right">Value &amp; Status</th>
+                        <th className="w-[10%] px-2.5 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink-100">
+                      {visiblePerks.map((pk) => {
+                        const isVoided = pk.status === 'voided';
+                        const metaLine = [
+                          pk.claim_code || 'Redeemed',
+                          pk.order_number ? `Order ${pk.order_number}` : null,
+                          pk.notes ? `Note: ${pk.notes}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+
+                        return (
+                          <tr key={pk.id} className={cn(isVoided && 'bg-ink-50/40 opacity-75')}>
+                            <td className="min-w-0 px-2.5 py-2 align-middle">
+                              <p
+                                className={cn('truncate font-semibold text-brand-black', isVoided && 'line-through')}
+                                title={pk.title}
+                              >
+                                {pk.title}
+                              </p>
+                              <p className="truncate text-[10px] text-ink-500" title={metaLine}>
+                                <span className="font-mono font-semibold text-brand-green-dark">
+                                  {pk.claim_code || 'Redeemed'}
+                                </span>
+                                {pk.order_number ? ` · Order ${pk.order_number}` : ''}
+                                {pk.notes ? ` · Note: ${pk.notes}` : ''}
+                              </p>
+                            </td>
+                            <td className="min-w-0 px-2.5 py-2 align-middle">
+                              <p className="truncate font-semibold text-brand-black" title={pk.member_name}>
+                                {pk.member_name}
+                              </p>
+                              <p
+                                className="truncate font-mono text-[10px] text-ink-500"
+                                title={pk.card_number || pk.pass_number || ''}
+                              >
+                                {pk.card_number || pk.pass_number || '—'}
+                              </p>
+                            </td>
+                            <td className="min-w-0 px-2.5 py-2 align-middle">
+                              <p className="truncate text-ink-700" title={pk.redeemed_by_name ?? 'System'}>
+                                {pk.redeemed_by_name ?? 'System'}
+                              </p>
+                              <p className="truncate text-[10px] text-ink-500 tabular-nums">
+                                {formatDate(pk.redeemed_at)}
+                              </p>
+                            </td>
+                            <td className="min-w-0 px-2.5 py-2 text-right align-middle">
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span
+                                  className={cn(
+                                    'font-bold text-brand-black tabular-nums whitespace-nowrap',
+                                    isVoided && 'line-through',
+                                  )}
+                                >
+                                  {pk.estimated_value > 0 ? formatPrice(pk.estimated_value) : '—'}
+                                </span>
+                                <div className="flex flex-wrap justify-end gap-1">
+                                  {isVoided ? (
+                                    <Badge tone="dark" className="px-1.5 py-0 text-[10px]">
+                                      Voided
+                                    </Badge>
+                                  ) : (
+                                    <Badge tone="green" className="px-1.5 py-0 text-[10px]">
+                                      Redeemed
+                                    </Badge>
+                                  )}
+                                  {pk.verification_method === 'otp' && (
+                                    <Badge tone="muted" className="bg-sky-50 px-1.5 py-0 text-[10px] text-sky-800 ring-sky-200">
+                                      PIN
+                                    </Badge>
+                                  )}
+                                  {pk.verification_method === 'valid_id' && (
+                                    <Badge tone="muted" className="bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800 ring-amber-200">
+                                      ID
+                                    </Badge>
+                                  )}
+                                </div>
+                                {pk.void_reason && (
+                                  <p
+                                    className="max-w-full truncate text-[10px] text-red-700"
+                                    title={pk.void_reason}
+                                  >
+                                    {pk.void_reason}
+                                  </p>
+                                )}
+                              </div>
+                            </td>
+                            <td className="min-w-0 px-2.5 py-2 text-right align-middle">
+                              {!isVoided ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-[11px] text-red-600 hover:bg-red-50 hover:text-red-700"
+                                  onClick={() => {
+                                    setVoidPerkTarget(pk);
+                                    setVoidPerkReason('');
+                                  }}
+                                >
+                                  <Undo2 className="size-3" aria-hidden /> Void
+                                </Button>
+                              ) : (
+                                <span className="text-[10px] text-ink-400">Reversed</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {filteredPerks.length > 10 && (
+                  <div className="flex justify-center border-t border-ink-100 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPerksHistory((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-white px-3.5 py-1 text-[11px] font-semibold text-ink-700 hover:bg-ink-50"
+                    >
+                      {showAllPerksHistory ? (
+                        <>
+                          <ChevronUp className="size-3.5" aria-hidden /> Show Less
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="size-3.5" aria-hidden /> Show All ({filteredPerks.length})
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </section>
         </div>
