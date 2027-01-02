@@ -368,7 +368,7 @@ export default function AdminArbiterPassPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Seo title="Arbiter Pass VIP" path="/manage/admin/arbiter-pass" />
 
       {feedback && (
@@ -413,8 +413,8 @@ export default function AdminArbiterPassPage() {
       </div>
 
       {/* Financial & Program KPI Strip */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
-        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Fees Collected</p>
             <Banknote className="size-4 shrink-0 text-brand-green-dark" aria-hidden />
@@ -430,7 +430,7 @@ export default function AdminArbiterPassPage() {
           </p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">VIP Discounts</p>
             <Percent className="size-4 shrink-0 text-amber-700" aria-hidden />
@@ -444,7 +444,7 @@ export default function AdminArbiterPassPage() {
           <p className="text-[10px] text-ink-400">Settled orders only (excl. cancelled)</p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Net Balance</p>
             <Receipt className="size-4 shrink-0 text-brand-black" aria-hidden />
@@ -463,7 +463,7 @@ export default function AdminArbiterPassPage() {
           <p className="text-[10px] text-ink-400">Fees collected − discounts granted</p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Members &amp; Perks</p>
             <Crown className="size-4 shrink-0 text-[#b88b2e]" aria-hidden />
@@ -481,7 +481,7 @@ export default function AdminArbiterPassPage() {
       </div>
 
       {/* Workspace Tabs + Search */}
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:p-4">
+      <div className="flex flex-col gap-2 rounded-2xl border border-ink-100 bg-white p-2.5 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:p-3">
         <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Arbiter Pass management view">
           {WORKSPACE_TABS.map((t) => (
             <button
@@ -589,13 +589,13 @@ export default function AdminArbiterPassPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {items.map((p) => {
                 const checked = selectedIds.includes(p.id);
                 return (
                   <article
                     key={p.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2.5 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:flex-row sm:items-center sm:justify-between sm:p-3.5"
                   >
                     <div className="flex min-w-0 items-start gap-3">
                       <input
