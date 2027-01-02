@@ -260,6 +260,7 @@ class ReminderService
         $passService = app(ArbiterPassService::class);
         $passCfg = $passService->getConfig();
         $threshold = (float) $passCfg['spend_threshold'];
+        $membershipFee = (float) ($passCfg['membership_fee'] ?? 300);
         $discount = (float) $passCfg['discount_percent'];
         $spend = $passService->lifetimeSettledSpend($user);
 
@@ -267,9 +268,13 @@ class ReminderService
             return false;
         }
 
+        $feeClause = $membershipFee > 0
+            ? ' (₱' . number_format($membershipFee, 0) . ' annual fee)'
+            : '';
+
         $alert = new AppAlertNotification(
             title: 'Arbiter Pass VIP Unlocked!',
-            message: 'Your completed orders reached ₱' . number_format($threshold, 0) . "! Apply now for {$discount}% off every order and a free birth-month drink.",
+            message: 'Your completed orders reached ₱' . number_format($threshold, 0) . "! Activate your Arbiter Pass{$feeClause} for {$discount}% off every order and a free birth-month drink.",
             type: 'vip_qualified',
             actionUrl: '/account/arbiter-pass',
             actionLabel: 'Apply for Arbiter Pass',
@@ -277,6 +282,7 @@ class ReminderService
             data: [
                 'settled_spend' => $spend,
                 'threshold' => $threshold,
+                'membership_fee' => $membershipFee,
                 'discount_percent' => $discount,
             ],
         );

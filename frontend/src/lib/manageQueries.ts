@@ -8,7 +8,11 @@ import type {
   AdminPalateInsightsData,
   AdminUser,
   Announcement,
+  ArbiterPassAdminLedger,
   ArbiterPassAdminList,
+  ArbiterPassPaymentEntryType,
+  ArbiterPassPaymentMethod,
+  ArbiterPassPaymentRecord,
   ArbiterPassRecord,
   Category,
   CoffeeBean,
@@ -291,15 +295,57 @@ export function useAdminArbiterPasses(params: { status?: string; search?: string
   });
 }
 
+export interface ArbiterPassPaymentInput {
+  fee_amount?: number;
+  payment_method?: ArbiterPassPaymentMethod;
+  payment_reference?: string;
+  payment_notes?: string;
+  waive_fee?: boolean;
+}
+
+export function useAdminArbiterPassLedger(
+  params: {
+    range?: 'all' | 'month' | '30d' | 'year';
+    search?: string;
+    payment_method?: string;
+    entry_type?: string;
+  } = {},
+) {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'arbiter-passes-ledger', params],
+    queryFn: () =>
+      getData<ArbiterPassAdminLedger>('/admin/arbiter-passes/ledger', {
+        ...(params.range ? { range: params.range } : {}),
+        ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+        ...(params.payment_method && params.payment_method !== 'all'
+          ? { payment_method: params.payment_method }
+          : {}),
+        ...(params.entry_type && params.entry_type !== 'all'
+          ? { entry_type: params.entry_type }
+          : {}),
+      }),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage customers'], ADMIN_ROLES),
+  });
+}
+
 export function useArbiterPassAdminMutations() {
   const queryClient = useQueryClient();
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes'] });
+    void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes-ledger'] });
   };
 
   const approve = useMutation({
-    mutationFn: ({ id, notes }: { id: number; notes?: string }) =>
-      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/approve`, notes ? { notes } : {}),
+    mutationFn: ({
+      id,
+      notes,
+      ...payment
+    }: { id: number; notes?: string } & ArbiterPassPaymentInput) =>
+      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/approve`, {
+        ...(notes ? { notes } : {}),
+        ...payment,
+      }),
     onSuccess: invalidate,
   });
 
@@ -310,7 +356,8 @@ export function useArbiterPassAdminMutations() {
   });
 
   const renew = useMutation({
-    mutationFn: (id: number) => postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/renew`, {}),
+    mutationFn: ({ id, ...payment }: { id: number } & ArbiterPassPaymentInput) =>
+      postData<ArbiterPassRecord>(`/admin/arbiter-passes/${id}/renew`, payment),
     onSuccess: invalidate,
   });
 
@@ -326,10 +373,43 @@ export function useArbiterPassAdminMutations() {
   });
 
   const grant = useMutation({
-    mutationFn: (payload: { user_id: number; notes?: string }) =>
+    mutationFn: (payload: { user_id: number; notes?: string } & ArbiterPassPaymentInput) =>
       postData<ArbiterPassRecord>('/admin/arbiter-passes/grant', payload),
     onSuccess: invalidate,
   });
 
-  return { approve, decline, renew, revoke, reissue, grant };
+  const recordPayment = useMutation({
+    mutationFn: ({
+      passId,
+      ...payload
+    }: {
+      passId: number;
+      entry_type: ArbiterPassPaymentEntryType;
+      amount: number;
+      payment_method: ArbiterPassPaymentMethod;
+      reference_number?: string;
+      paid_at?: string;
+      notes?: string;
+    }) => postData<ArbiterPassPaymentRecord>(`/admin/arbiter-passes/${passId}/payments`, payload),
+    onSuccess: invalidate,
+  });
+
+  const voidPayment = useMutation({
+    mutationFn: ({
+      paymentId,
+      reason,
+      status,
+    }: {
+      paymentId: number;
+      reason: string;
+      status?: 'voided' | 'refunded';
+    }) =>
+      postData<ArbiterPassPaymentRecord>(`/admin/arbiter-passes/payments/${paymentId}/void`, {
+        reason,
+        ...(status ? { status } : {}),
+      }),
+    onSuccess: invalidate,
+  });
+
+  return { approve, decline, renew, revoke, reissue, grant, recordPayment, voidPayment };
 }

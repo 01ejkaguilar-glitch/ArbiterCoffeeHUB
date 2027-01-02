@@ -181,6 +181,9 @@ export default function AdminSettingsPage() {
   const [gcash, setGcash] = useState({ number: DEFAULT_CONTACT.phone, account_name: GCASH_ACCOUNT_NAME });
   const [vipCfg, setVipCfg] = useState({
     spend_threshold: 5000,
+    membership_fee: 300,
+    renewal_fee: 300,
+    reissue_fee: 0,
     discount_percent: 5,
     validity_months: 12,
     birthday_window: 'birth_month',
@@ -240,12 +243,18 @@ export default function AdminSettingsPage() {
 
     const parsedVip = parseConfigJson(configMap.get('arbiter_pass_config'), {
       spend_threshold: 5000,
+      membership_fee: 300,
+      renewal_fee: 300,
+      reissue_fee: 0,
       discount_percent: 5,
       validity_months: 12,
       birthday_window: 'birth_month',
     });
     setVipCfg({
       spend_threshold: Number(parsedVip.spend_threshold ?? 5000),
+      membership_fee: Number(parsedVip.membership_fee ?? 300),
+      renewal_fee: Number(parsedVip.renewal_fee ?? 300),
+      reissue_fee: Number(parsedVip.reissue_fee ?? 0),
       discount_percent: Number(parsedVip.discount_percent ?? 5),
       validity_months: Number(parsedVip.validity_months ?? 12),
       birthday_window: 'birth_month',
@@ -829,11 +838,14 @@ export default function AdminSettingsPage() {
               'arbiter_pass_config',
               {
                 spend_threshold: Math.max(0, Number(vipCfg.spend_threshold) || 0),
+                membership_fee: Math.max(0, Number(vipCfg.membership_fee) || 0),
+                renewal_fee: Math.max(0, Number(vipCfg.renewal_fee) || 0),
+                reissue_fee: Math.max(0, Number(vipCfg.reissue_fee) || 0),
                 discount_percent: Math.max(0, Math.min(50, Number(vipCfg.discount_percent) || 0)),
                 validity_months: Math.max(1, Math.round(Number(vipCfg.validity_months) || 12)),
                 birthday_window: 'birth_month',
               },
-              'Arbiter Pass VIP spend threshold, discount rate, validity, and birthday perk rules',
+              'Arbiter Pass VIP spend threshold, membership fees, discount rate, validity, and birthday perk rules',
             );
           }}
           className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
@@ -893,13 +905,54 @@ export default function AdminSettingsPage() {
                 />
               )}
             </Field>
+            <Field label="Membership Fee (PHP)" hint="Fee required to activate a newly qualified pass.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="10"
+                  required
+                  value={vipCfg.membership_fee}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, membership_fee: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="Annual Renewal Fee (PHP)" hint="Pre-filled when renewing an Arbiter Pass.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="10"
+                  required
+                  value={vipCfg.renewal_fee}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, renewal_fee: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+            <Field label="Card Reissue Fee (PHP)" hint="Optional fee when replacing a lost PVC card.">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={0}
+                  step="10"
+                  required
+                  value={vipCfg.reissue_fee}
+                  onChange={(e) => setVipCfg((v) => ({ ...v, reissue_fee: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9b15e]/35 bg-[#141914] p-4 text-xs text-white">
             <div className="flex items-center gap-2">
-              <Crown className="size-4 text-[#f3d88e]" aria-hidden />
+              <Crown className="size-4 shrink-0 text-[#f3d88e]" aria-hidden />
               <span>
                 Qualify at <strong className="text-[#f3d88e]">{formatPrice(vipCfg.spend_threshold)}</strong> ·{' '}
+                Fee <strong className="text-[#f3d88e]">{formatPrice(vipCfg.membership_fee)}</strong> (renewal{' '}
+                <strong className="text-[#f3d88e]">{formatPrice(vipCfg.renewal_fee)}</strong>) ·{' '}
                 <strong className="text-[#f3d88e]">{vipCfg.discount_percent}% off</strong> all orders ·{' '}
                 <strong className="text-[#f3d88e]">{vipCfg.validity_months} mo</strong> validity · 1 free drink in birth month
               </span>

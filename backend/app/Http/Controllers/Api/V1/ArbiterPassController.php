@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
 use App\Models\ArbiterPass;
+use App\Models\ArbiterPassPayment;
 use App\Models\User;
 use App\Notifications\AppAlertNotification;
 use App\Services\ArbiterPassService;
@@ -31,12 +32,28 @@ class ArbiterPassController extends BaseController
 
         $validated = $request->validate([
             'birthday' => 'nullable|date|before:today',
+            'payment_method' => 'nullable|in:counter,gcash',
+            'payment_reference' => 'nullable|string|max:100',
         ]);
 
         try {
-            $pass = $passes->applyForUser($request->user(), $validated['birthday'] ?? null);
+            $pass = $passes->applyForUser(
+                $request->user(),
+                $validated['birthday'] ?? null,
+                $validated['payment_method'] ?? null,
+                $validated['payment_reference'] ?? null
+            );
         } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot apply for Arbiter Pass.');
+        }
+
+        $feeHint = '';
+        if ($pass->application_payment_method === 'gcash') {
+            $feeHint = $pass->application_payment_reference
+                ? " · GCash Ref: {$pass->application_payment_reference}"
+                : ' · GCash payment';
+        } elseif ($pass->application_payment_method === 'counter') {
+            $feeHint = ' · Pay at Counter';
         }
 
         // Notify admins about the new Arbiter Pass application
@@ -44,7 +61,7 @@ class ArbiterPassController extends BaseController
             $admins = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'super-admin']))->get();
             $alert = new AppAlertNotification(
                 title: 'New Arbiter Pass Application',
-                message: "{$request->user()->name} applied for Arbiter Pass VIP Membership (₱" . number_format((float) $pass->qualifying_spend, 2) . ' spend).',
+                message: "{$request->user()->name} applied for Arbiter Pass VIP Membership (₱" . number_format((float) $pass->qualifying_spend, 2) . " spend{$feeHint}).",
                 type: 'arbiter_pass_application',
                 actionUrl: '/manage/admin/arbiter-pass',
                 actionLabel: 'Review Application',
@@ -110,15 +127,32 @@ class ArbiterPassController extends BaseController
         ], 'Arbiter Passes retrieved successfully');
     }
 
+    public function adminLedger(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        $report = $passes->getAdminFinancialReport(
+            range: $request->input('range', 'all'),
+            search: $request->input('search'),
+            paymentMethod: $request->input('payment_method'),
+            entryType: $request->input('entry_type'),
+        );
+
+        return $this->sendResponse($report, 'Arbiter Pass financial ledger retrieved successfully');
+    }
+
     public function grant(Request $request, ArbiterPassService $passes): JsonResponse
     {
         $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
             'notes' => 'nullable|string|max:500',
+            'fee_amount' => 'nullable|numeric|min:0|max:100000',
+            'payment_method' => 'nullable|in:cash,gcash,bank_transfer,waived',
+            'payment_reference' => 'nullable|string|max:100',
+            'payment_notes' => 'nullable|string|max:500',
+            'waive_fee' => 'nullable|boolean',
         ]);
 
         $target = User::findOrFail((int) $validated['user_id']);
-        $pass = $passes->grantManualPass($target, $request->user(), $validated['notes'] ?? null);
+        $pass = $passes->grantManualPass($target, $request->user(), $validated['notes'] ?? null, $validated);
 
         app(AuditLogService::class)->record(
             'data_change',
@@ -128,7 +162,13 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $pass->id,
-            ['pass_number' => $pass->pass_number, 'card_number' => $pass->card_number, 'target_user_id' => $target->id],
+            [
+                'pass_number' => $pass->pass_number,
+                'card_number' => $pass->card_number,
+                'target_user_id' => $target->id,
+                'payment_method' => $validated['payment_method'] ?? 'waived',
+                'fee_amount' => $validated['fee_amount'] ?? 0,
+            ],
             'info'
         );
 
@@ -144,9 +184,14 @@ class ArbiterPassController extends BaseController
 
         $validated = $request->validate([
             'notes' => 'nullable|string|max:500',
+            'fee_amount' => 'nullable|numeric|min:0|max:100000',
+            'payment_method' => 'nullable|in:cash,gcash,bank_transfer,waived',
+            'payment_reference' => 'nullable|string|max:100',
+            'payment_notes' => 'nullable|string|max:500',
+            'waive_fee' => 'nullable|boolean',
         ]);
 
-        $updated = $passes->approvePass($pass, $request->user(), $validated['notes'] ?? null);
+        $updated = $passes->approvePass($pass, $request->user(), $validated['notes'] ?? null, $validated);
 
         app(AuditLogService::class)->record(
             'data_change',
@@ -156,7 +201,14 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $updated->id,
-            ['pass_number' => $updated->pass_number, 'card_number' => $updated->card_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
+            [
+                'pass_number' => $updated->pass_number,
+                'card_number' => $updated->card_number,
+                'expires_at' => $updated->expires_at?->toIso8601String(),
+                'payment_method' => $validated['payment_method'] ?? null,
+                'fee_amount' => $validated['fee_amount'] ?? null,
+                'waive_fee' => (bool) ($validated['waive_fee'] ?? false),
+            ],
             'info'
         );
 
@@ -195,7 +247,15 @@ class ArbiterPassController extends BaseController
             return $this->sendNotFound('Arbiter Pass not found');
         }
 
-        $updated = $passes->renewPass($pass, $request->user());
+        $validated = $request->validate([
+            'fee_amount' => 'nullable|numeric|min:0|max:100000',
+            'payment_method' => 'nullable|in:cash,gcash,bank_transfer,waived',
+            'payment_reference' => 'nullable|string|max:100',
+            'payment_notes' => 'nullable|string|max:500',
+            'waive_fee' => 'nullable|boolean',
+        ]);
+
+        $updated = $passes->renewPass($pass, $request->user(), $validated);
 
         app(AuditLogService::class)->record(
             'data_change',
@@ -205,11 +265,101 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPass::class,
             $updated->id,
-            ['pass_number' => $updated->pass_number, 'card_number' => $updated->card_number, 'expires_at' => $updated->expires_at?->toIso8601String()],
+            [
+                'pass_number' => $updated->pass_number,
+                'card_number' => $updated->card_number,
+                'expires_at' => $updated->expires_at?->toIso8601String(),
+                'payment_method' => $validated['payment_method'] ?? null,
+                'fee_amount' => $validated['fee_amount'] ?? null,
+                'waive_fee' => (bool) ($validated['waive_fee'] ?? false),
+            ],
             'info'
         );
 
         return $this->sendResponse($passes->formatPass($updated), 'Arbiter Pass renewed for 1 year.');
+    }
+
+    public function recordPayment(Request $request, int $id, ArbiterPassService $passes): JsonResponse
+    {
+        $pass = ArbiterPass::with('user')->find($id);
+        if (!$pass) {
+            return $this->sendNotFound('Arbiter Pass not found');
+        }
+
+        $validated = $request->validate([
+            'entry_type' => 'required|in:initial,renewal,reissue,adjustment',
+            'amount' => 'required|numeric|min:0|max:100000',
+            'payment_method' => 'required|in:cash,gcash,bank_transfer,waived',
+            'reference_number' => 'nullable|string|max:100',
+            'paid_at' => 'nullable|date',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $payment = $passes->recordPayment($pass, $request->user(), $validated);
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_payment_recorded',
+            "Recorded {$payment->entry_type} fee (₱" . number_format((float) $payment->amount, 2) . ", {$payment->payment_method}) for {$pass->pass_number}",
+            $request,
+            $request->user(),
+            ArbiterPassPayment::class,
+            $payment->id,
+            [
+                'arbiter_pass_id' => $pass->id,
+                'pass_number' => $pass->pass_number,
+                'entry_type' => $payment->entry_type,
+                'amount' => (float) $payment->amount,
+                'payment_method' => $payment->payment_method,
+                'reference_number' => $payment->reference_number,
+            ],
+            'info'
+        );
+
+        return $this->sendResponse($passes->formatPayment($payment), 'Membership fee entry recorded.', 201);
+    }
+
+    public function voidPayment(Request $request, int $paymentId, ArbiterPassService $passes): JsonResponse
+    {
+        $payment = ArbiterPassPayment::with(['arbiterPass', 'user'])->find($paymentId);
+        if (!$payment) {
+            return $this->sendNotFound('Membership fee entry not found');
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|min:3|max:255',
+            'status' => 'nullable|in:voided,refunded',
+        ]);
+
+        try {
+            $updated = $passes->voidPayment(
+                $payment,
+                $request->user(),
+                $validated['reason'],
+                $validated['status'] ?? ArbiterPassPayment::STATUS_VOIDED
+            );
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot void entry.');
+        }
+
+        app(AuditLogService::class)->record(
+            'security',
+            'arbiter_pass_payment_voided',
+            "Marked Arbiter Pass fee entry #{$updated->id} as {$updated->status} (₱" . number_format((float) $updated->amount, 2) . "): {$updated->void_reason}",
+            $request,
+            $request->user(),
+            ArbiterPassPayment::class,
+            $updated->id,
+            [
+                'arbiter_pass_id' => $updated->arbiter_pass_id,
+                'status' => $updated->status,
+                'amount' => (float) $updated->amount,
+                'reason' => $updated->void_reason,
+            ],
+            'warning'
+        );
+
+        return $this->sendResponse($passes->formatPayment($updated), "Entry marked as {$updated->status}.");
     }
 
     public function revoke(Request $request, int $id, ArbiterPassService $passes): JsonResponse

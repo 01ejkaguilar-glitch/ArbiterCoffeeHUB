@@ -1,13 +1,20 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Banknote,
   Cake,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Crown,
   Lock,
   Percent,
   Pin,
+  Receipt,
+  Smartphone,
   Sparkles,
+  Store,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ArbiterPassCard } from '@/components/arbiter-pass/ArbiterPassCard';
@@ -16,20 +23,74 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { useApplyArbiterPass, useMyArbiterPass } from '@/lib/customerQueries';
+import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
+import { DEFAULT_CONTACT, GCASH_ACCOUNT_NAME } from '@/config/brand';
 import { ANNOUNCEMENT_CATEGORY_META } from '@/lib/announcements';
 import { assetUrl, errorMessage } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 
+type HistoryFilter = 'all' | 'discounts' | 'perks' | 'payments';
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: 'Cash',
+  gcash: 'GCash',
+  bank_transfer: 'Bank Transfer',
+  waived: 'Waived',
+};
+
+const ENTRY_TYPE_LABELS: Record<string, string> = {
+  initial: 'Membership Fee',
+  renewal: 'Annual Renewal',
+  reissue: 'Card Reissue',
+  adjustment: 'Adjustment',
+};
+
 export default function ArbiterPassPage() {
   const { data, isLoading } = useMyArbiterPass();
   const applyPass = useApplyArbiterPass();
+  const { data: contactInfo } = useContactInfo();
   const { data: platformStatus } = usePublicPlatformStatus();
   const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
 
   const [birthdayInput, setBirthdayInput] = useState('');
+  const [paymentChoice, setPaymentChoice] = useState<'counter' | 'gcash'>('counter');
+  const [gcashReference, setGcashReference] = useState('');
+  const [copiedGcash, setCopiedGcash] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+
+  const gcashNumber = contactInfo?.gcash_number || contactInfo?.phone || DEFAULT_CONTACT.phone;
+  const gcashAccountName = contactInfo?.gcash_account_name || GCASH_ACCOUNT_NAME;
+
+  const history = data?.perks_history;
+  const combinedHistory = useMemo(() => {
+    if (!history) return [];
+    const items: Array<
+      | { kind: 'discount'; id: string; date: string; data: (typeof history.discounts)[number] }
+      | { kind: 'perk'; id: string; date: string; data: (typeof history.perks)[number] }
+      | { kind: 'payment'; id: string; date: string; data: (typeof history.payments)[number] }
+    > = [];
+
+    if (historyFilter === 'all' || historyFilter === 'discounts') {
+      for (const d of history.discounts) {
+        items.push({ kind: 'discount', id: `d-${d.order_id}`, date: d.date ?? '', data: d });
+      }
+    }
+    if (historyFilter === 'all' || historyFilter === 'perks') {
+      for (const pk of history.perks) {
+        items.push({ kind: 'perk', id: `pk-${pk.id}`, date: pk.redeemed_at, data: pk });
+      }
+    }
+    if (historyFilter === 'all' || historyFilter === 'payments') {
+      for (const pm of history.payments) {
+        items.push({ kind: 'payment', id: `pm-${pm.id}`, date: pm.paid_at ?? pm.created_at ?? '', data: pm });
+      }
+    }
+
+    return items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [history, historyFilter]);
 
   if (isLoading || !data) {
     return (
@@ -43,17 +104,41 @@ export default function ArbiterPassPage() {
   const { pass, spend, config, birthday_drink: bday, vip_announcements: vipNews } = data;
   const isActive = Boolean(pass?.is_active);
   const isPending = pass?.status === 'pending';
+  const membershipFee = Number(config.membership_fee ?? 300);
+  const showHistorySection =
+    isActive ||
+    Boolean(
+      history &&
+        (history.discounts.length > 0 || history.perks.length > 0 || history.payments.length > 0),
+    );
+
+  const handleCopyGcash = async () => {
+    try {
+      await navigator.clipboard.writeText(gcashNumber.replace(/\s+/g, ''));
+      setCopiedGcash(true);
+      setTimeout(() => setCopiedGcash(false), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted webviews
+    }
+  };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     try {
-      await applyPass.mutateAsync(
-        !bday.birthday_set && birthdayInput ? { birthday: birthdayInput } : {},
-      );
+      await applyPass.mutateAsync({
+        ...(!bday.birthday_set && birthdayInput ? { birthday: birthdayInput } : {}),
+        payment_method: paymentChoice,
+        ...(paymentChoice === 'gcash' && gcashReference.trim()
+          ? { payment_reference: gcashReference.trim() }
+          : {}),
+      });
       setFeedback({
         tone: 'green',
-        text: 'Application submitted! Our team will review and activate your Arbiter Pass soon.',
+        text:
+          paymentChoice === 'gcash'
+            ? 'Application submitted! Our team will verify your GCash membership fee and activate your Arbiter Pass soon.'
+            : 'Application submitted! Please settle your membership fee at the counter so our team can activate your Arbiter Pass.',
       });
     } catch (err) {
       setFeedback({ tone: 'red', text: errorMessage(err) });
@@ -81,11 +166,11 @@ export default function ArbiterPassPage() {
               Arbiter Pass
             </h2>
             <p className="mt-1 max-w-xl text-xs text-white/75 sm:text-sm">
-              Separate from your stamp Loyalty Card — enjoy {config.discount_percent}% off every order (POS &amp; Online), a complimentary drink in your birth month, and exclusive VIP access.
+              Separate from your stamp Loyalty Card — qualify at {formatPrice(spend.threshold)} in completed orders, then activate with a {formatPrice(membershipFee)} annual membership fee for {config.discount_percent}% off every order (POS &amp; Online), a free birth-month drink, and exclusive VIP access.
             </p>
           </div>
           <Badge tone={isActive ? 'green' : isPending ? 'light' : 'dark'} className="shrink-0 capitalize">
-            {isActive ? 'Active VIP' : isPending ? 'Pending Approval' : pass?.status ?? 'Not Enrolled'}
+            {isActive ? 'Active VIP' : isPending ? 'Pending Verification' : pass?.status ?? (spend.qualified ? 'Qualified' : 'Not Enrolled')}
           </Badge>
         </div>
 
@@ -154,7 +239,7 @@ export default function ArbiterPassPage() {
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-semibold tracking-wider text-[#e6c884] uppercase">
-                    Qualification Progress
+                    Step 1 · Qualification Progress
                   </p>
                   <p className="mt-0.5 text-xl font-bold text-white tabular-nums sm:text-2xl">
                     {formatPrice(spend.total_settled_spend)}{' '}
@@ -175,8 +260,8 @@ export default function ArbiterPassPage() {
               </div>
               <p className="mt-2 text-xs text-white/70">
                 {spend.qualified
-                  ? 'You have met the ₱5,000 spend threshold and can register for your Arbiter Pass!'
-                  : `Spend ${formatPrice(spend.remaining)} more in completed orders to qualify for your printable & digital Arbiter Pass.`}
+                  ? `You've qualified! Complete Step 2 below (${formatPrice(membershipFee)} annual membership fee) to activate your VIP pass.`
+                  : `Spend ${formatPrice(spend.remaining)} more in completed orders to qualify. Once qualified, a ${formatPrice(membershipFee)} annual membership fee activates your pass.`}
               </p>
             </div>
 
@@ -196,16 +281,111 @@ export default function ArbiterPassPage() {
             {isPending ? (
               <div className="flex items-start gap-2.5 rounded-2xl border border-[#d9b15e]/35 bg-[#d9b15e]/10 px-4 py-3 text-xs text-[#f6e3b3]">
                 <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <div>
-                  <p className="font-bold">Application under review</p>
-                  <p className="mt-0.5 opacity-85">
-                    Submitted {pass?.applied_at ? formatDate(pass.applied_at) : 'recently'}. Once approved, your QR pass and physical printable card will be activated for 1 year.
+                <div className="space-y-1">
+                  <p className="font-bold">Application under review &amp; fee verification</p>
+                  <p className="opacity-90">
+                    Submitted {pass?.applied_at ? formatDate(pass.applied_at) : 'recently'} · Membership Fee:{' '}
+                    <strong>{formatPrice(pass?.application_fee_amount ?? membershipFee)}</strong> · Method:{' '}
+                    <strong>
+                      {pass?.application_payment_method === 'gcash' ? 'GCash' : 'Pay at Counter'}
+                    </strong>
+                    {pass?.application_payment_reference ? (
+                      <>
+                        {' '}· Ref:{' '}
+                        <span className="font-mono font-bold">{pass.application_payment_reference}</span>
+                      </>
+                    ) : null}
+                    .
+                  </p>
+                  <p className="opacity-80">
+                    Once our team confirms your payment, your QR pass and printable card will be activated for {config.validity_months} months.
                   </p>
                 </div>
               </div>
             ) : (
               spend.qualified && (
-                <form onSubmit={(e) => void handleApply(e)} className="space-y-3 rounded-2xl border border-[#d9b15e]/35 bg-white/5 p-4">
+                <form
+                  onSubmit={(e) => void handleApply(e)}
+                  className="space-y-4 rounded-2xl border border-[#d9b15e]/35 bg-white/5 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-semibold tracking-wider text-[#e6c884] uppercase">
+                        Step 2 · Activate with Membership Fee
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-white">
+                        {formatPrice(membershipFee)} <span className="text-xs font-normal text-white/65">for {config.validity_months} months</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice('counter')}
+                      className={cn(
+                        'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors',
+                        paymentChoice === 'counter'
+                          ? 'border-[#d9b15e] bg-[#d9b15e]/15 text-white'
+                          : 'border-white/15 bg-white/5 text-white/75 hover:border-white/30',
+                      )}
+                    >
+                      <Store className="mt-0.5 size-4 shrink-0 text-[#e6c884]" aria-hidden />
+                      <div>
+                        <p className="text-xs font-bold">Pay at Counter</p>
+                        <p className="text-[11px] opacity-80">Cash or GCash on your next visit.</p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice('gcash')}
+                      className={cn(
+                        'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors',
+                        paymentChoice === 'gcash'
+                          ? 'border-[#d9b15e] bg-[#d9b15e]/15 text-white'
+                          : 'border-white/15 bg-white/5 text-white/75 hover:border-white/30',
+                      )}
+                    >
+                      <Smartphone className="mt-0.5 size-4 shrink-0 text-[#e6c884]" aria-hidden />
+                      <div>
+                        <p className="text-xs font-bold">Pay via GCash</p>
+                        <p className="text-[11px] opacity-80">Submit reference # now for faster approval.</p>
+                      </div>
+                    </button>
+                  </div>
+
+                  {paymentChoice === 'gcash' && (
+                    <div className="space-y-3 rounded-xl border border-sky-300/30 bg-sky-950/40 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-bold tracking-wider text-sky-200 uppercase">Send GCash to</p>
+                          <p className="font-mono text-base font-bold text-white">{gcashNumber}</p>
+                          <p className="text-xs text-sky-100/90">Account Name: {gcashAccountName}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyGcash()}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20"
+                        >
+                          {copiedGcash ? <Check className="size-3.5 text-emerald-300" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                          {copiedGcash ? 'Copied' : 'Copy No.'}
+                        </button>
+                      </div>
+                      <Field label="GCash Reference No. (optional)" className="text-white">
+                        {(p) => (
+                          <Input
+                            {...p}
+                            value={gcashReference}
+                            onChange={(e) => setGcashReference(e.target.value)}
+                            placeholder="e.g., 1029 3847 5610"
+                            className="bg-white text-brand-black"
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  )}
+
                   {!bday.birthday_set && (
                     <Field label="Your Birthday (for your free birth-month drink)" className="text-white">
                       {(p) => (
@@ -221,7 +401,7 @@ export default function ArbiterPassPage() {
                     </Field>
                   )}
                   <Button type="submit" loading={applyPass.isPending} className="w-full sm:w-auto">
-                    <Crown className="size-4" aria-hidden /> Register for Arbiter Pass
+                    <Crown className="size-4" aria-hidden /> Submit Arbiter Pass Application
                   </Button>
                 </form>
               )
@@ -283,6 +463,178 @@ export default function ArbiterPassPage() {
           </div>
         </div>
       </div>
+
+      {/* My VIP Perks & Savings History */}
+      {showHistorySection && history && (
+        <section className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-display text-lg font-bold text-brand-black sm:text-xl">
+                My VIP Perks &amp; Savings
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Complete record of discounts earned, perks redeemed, and membership fee receipts.
+              </p>
+            </div>
+            {history.summary.paid_for_itself && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-green/25 bg-leaf-50 px-3 py-1 text-xs font-bold text-brand-green-dark">
+                <Sparkles className="size-3.5" aria-hidden />
+                Your pass has paid for itself!
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="rounded-2xl border border-ink-100 bg-leaf-50/50 p-3">
+              <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Total Saved</p>
+              <p className="mt-1 font-display text-lg font-bold text-brand-green-dark tabular-nums sm:text-2xl">
+                {formatPrice(history.summary.total_saved)}
+              </p>
+              {history.summary.total_fees_paid > 0 && (
+                <p className="text-[10px] text-ink-500 tabular-nums">
+                  Fees paid: {formatPrice(history.summary.total_fees_paid)}
+                </p>
+              )}
+            </div>
+            <div className="rounded-2xl border border-ink-100 bg-ink-50/50 p-3">
+              <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">VIP Orders</p>
+              <p className="mt-1 font-display text-lg font-bold text-brand-black tabular-nums sm:text-2xl">
+                {history.summary.discounted_orders_count}
+              </p>
+              <p className="text-[10px] text-ink-500">Completed orders</p>
+            </div>
+            <div className="rounded-2xl border border-ink-100 bg-amber-50/60 p-3">
+              <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Perks Claimed</p>
+              <p className="mt-1 font-display text-lg font-bold text-amber-800 tabular-nums sm:text-2xl">
+                {history.summary.perks_redeemed_count}
+              </p>
+              <p className="text-[10px] text-ink-500">Birthday &amp; VIP perks</p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['all', 'All'],
+                ['discounts', `Order Discounts (${history.discounts.length})`],
+                ['perks', `Perks & Birthday (${history.perks.length})`],
+                ['payments', `Membership Fees (${history.payments.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setHistoryFilter(id)}
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
+                  historyFilter === id
+                    ? 'bg-brand-green-dark text-white'
+                    : 'bg-ink-100 text-ink-600 hover:bg-ink-200',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {combinedHistory.length === 0 ? (
+            <p className="mt-4 rounded-2xl border border-dashed border-ink-200 px-4 py-6 text-center text-xs text-ink-500">
+              No records in this category yet. Use your Arbiter Pass on Online Checkout or scan at POS to start tracking savings!
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-ink-100 rounded-2xl border border-ink-100">
+              {combinedHistory.map((item) => {
+                if (item.kind === 'discount') {
+                  const d = item.data;
+                  return (
+                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark">
+                          <Receipt className="size-4" aria-hidden />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {d.channel === 'online' ? (
+                              <Link
+                                to={`/account/orders/${d.order_id}`}
+                                className="font-mono font-bold text-brand-black hover:text-brand-green-dark hover:underline"
+                              >
+                                {d.order_number}
+                              </Link>
+                            ) : (
+                              <span className="font-mono font-bold text-brand-black">{d.order_number}</span>
+                            )}
+                            <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="uppercase">
+                              {d.channel}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-ink-500 tabular-nums">
+                            {d.date ? formatDate(d.date) : '—'} · Subtotal {formatPrice(d.subtotal)} → Paid {formatPrice(d.total_amount)}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-display text-sm font-bold text-brand-green-dark tabular-nums">
+                        -{formatPrice(d.discount_amount)} saved
+                      </span>
+                    </li>
+                  );
+                }
+
+                if (item.kind === 'perk') {
+                  const pk = item.data;
+                  return (
+                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                          <Cake className="size-4" aria-hidden />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-brand-black">{pk.title}</p>
+                          <p className="mt-0.5 text-[11px] text-ink-500">
+                            {formatDate(pk.redeemed_at)}
+                            {pk.claim_code ? (
+                              <>
+                                {' '}· Code{' '}
+                                <span className="font-mono font-semibold text-amber-800">{pk.claim_code}</span>
+                              </>
+                            ) : null}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge tone="light">Redeemed</Badge>
+                    </li>
+                  );
+                }
+
+                const pm = item.data;
+                return (
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-ink-100 text-brand-black">
+                        <Banknote className="size-4" aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-brand-black">
+                          {ENTRY_TYPE_LABELS[pm.entry_type] ?? pm.entry_type}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-ink-500">
+                          {pm.paid_at ? formatDate(pm.paid_at) : '—'} ·{' '}
+                          {pm.is_legacy ? 'Legacy / Waived' : PAYMENT_METHOD_LABELS[pm.payment_method] ?? pm.payment_method}
+                          {pm.reference_number ? ` · Ref: ${pm.reference_number}` : ''}
+                          {pm.period_end ? ` · Valid until ${formatDate(pm.period_end)}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-display text-sm font-bold text-brand-black tabular-nums">
+                      {pm.is_legacy || pm.payment_method === 'waived' ? 'Waived' : formatPrice(pm.amount)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* VIP-Only Announcements */}
       {isActive && (

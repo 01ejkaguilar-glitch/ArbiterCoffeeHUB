@@ -252,8 +252,13 @@ export function useMyArbiterPass() {
 export function useApplyArbiterPass() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { birthday?: string } = {}) =>
-      postData<ArbiterPassOverview>('/customer/arbiter-pass/apply', payload),
+    mutationFn: (
+      payload: {
+        birthday?: string;
+        payment_method?: 'counter' | 'gcash';
+        payment_reference?: string;
+      } = {},
+    ) => postData<ArbiterPassOverview>('/customer/arbiter-pass/apply', payload),
     onSuccess: (res) => {
       queryClient.setQueryData(['customer', 'arbiter-pass'], res.data);
       void queryClient.invalidateQueries({ queryKey: ['customer', 'profile'] });

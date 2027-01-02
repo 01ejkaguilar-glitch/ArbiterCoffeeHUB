@@ -4,10 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ArbiterPass extends Model
 {
     public const DEFAULT_SPEND_THRESHOLD = 5000.0;
+
+    public const DEFAULT_MEMBERSHIP_FEE = 300.0;
+
+    public const DEFAULT_RENEWAL_FEE = 300.0;
+
+    public const DEFAULT_REISSUE_FEE = 0.0;
 
     public const DEFAULT_DISCOUNT_PERCENT = 5.0;
 
@@ -30,6 +37,9 @@ class ArbiterPass extends Model
         'status',
         'qualification_basis',
         'qualifying_spend',
+        'application_payment_method',
+        'application_payment_reference',
+        'application_fee_amount',
         'applied_at',
         'approved_by',
         'approved_at',
@@ -46,6 +56,7 @@ class ArbiterPass extends Model
     {
         return [
             'qualifying_spend' => 'float',
+            'application_fee_amount' => 'float',
             'applied_at' => 'datetime',
             'approved_at' => 'datetime',
             'expires_at' => 'datetime',
@@ -68,6 +79,21 @@ class ArbiterPass extends Model
     public function birthdayDrinkClaimedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'birthday_drink_claimed_by');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(ArbiterPassPayment::class);
+    }
+
+    public function perkRedemptions(): HasMany
+    {
+        return $this->hasMany(ArbiterPassPerkRedemption::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
     }
 
     public function isExpired(): bool

@@ -506,6 +506,116 @@ export interface ArbiterPassBirthdayDrink {
   claim_code: string | null;
 }
 
+export type ArbiterPassFeeStatus =
+  | 'paid'
+  | 'legacy'
+  | 'waived'
+  | 'submitted'
+  | 'counter_pending'
+  | 'unpaid';
+
+export type ArbiterPassPaymentEntryType = 'initial' | 'renewal' | 'reissue' | 'adjustment';
+export type ArbiterPassPaymentMethod = 'cash' | 'gcash' | 'bank_transfer' | 'waived';
+export type ArbiterPassPaymentStatus = 'paid' | 'voided' | 'refunded';
+
+export interface ArbiterPassPaymentRecord {
+  id: number;
+  arbiter_pass_id: number;
+  pass_number?: string | null;
+  card_number?: string | null;
+  user_id: number;
+  member_name: string;
+  member_email: string;
+  entry_type: ArbiterPassPaymentEntryType;
+  amount: number;
+  payment_method: ArbiterPassPaymentMethod;
+  reference_number?: string | null;
+  status: ArbiterPassPaymentStatus;
+  is_legacy: boolean;
+  received_by_name?: string | null;
+  paid_at?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
+  notes?: string | null;
+  voided_at?: string | null;
+  voided_by_name?: string | null;
+  void_reason?: string | null;
+  created_at?: string | null;
+}
+
+export interface ArbiterPassDiscountOrderRecord {
+  order_id: number;
+  order_number: string;
+  channel: 'pos' | 'online';
+  order_type: string;
+  member_name?: string;
+  member_email?: string;
+  pass_number?: string | null;
+  card_number?: string | null;
+  subtotal: number;
+  discount_amount: number;
+  total_amount: number;
+  payment_method: string;
+  date?: string | null;
+}
+
+export interface ArbiterPassPerkRecord {
+  id: number;
+  arbiter_pass_id: number;
+  pass_number?: string | null;
+  card_number?: string | null;
+  user_id: number;
+  member_name: string;
+  member_email: string;
+  perk_type: 'birthday_drink' | 'custom_perk' | string;
+  title: string;
+  claim_code?: string | null;
+  estimated_value: number;
+  order_id?: number | null;
+  redeemed_by_name?: string | null;
+  redeemed_at: string;
+  notes?: string | null;
+}
+
+export interface ArbiterPassPerksHistory {
+  summary: {
+    total_saved: number;
+    discounted_orders_count: number;
+    perks_redeemed_count: number;
+    total_fees_paid: number;
+    has_legacy_waiver: boolean;
+    paid_for_itself: boolean;
+  };
+  discounts: ArbiterPassDiscountOrderRecord[];
+  perks: ArbiterPassPerkRecord[];
+  payments: ArbiterPassPaymentRecord[];
+}
+
+export interface ArbiterPassAdminLedger {
+  range: 'all' | 'month' | '30d' | 'year';
+  kpis: {
+    fees_collected: number;
+    fees_paid_count: number;
+    waived_count: number;
+    legacy_count: number;
+    voided_count: number;
+    fees_by_method: {
+      cash: number;
+      gcash: number;
+      bank_transfer: number;
+    };
+    discounts_granted: number;
+    discounted_orders_count: number;
+    vip_order_revenue: number;
+    net_program_balance: number;
+    perks_redeemed_count: number;
+    perks_estimated_value: number;
+  };
+  payments: ArbiterPassPaymentRecord[];
+  discounts: ArbiterPassDiscountOrderRecord[];
+  perks: ArbiterPassPerkRecord[];
+}
+
 export interface ArbiterPassRecord {
   id: number;
   user_id: number;
@@ -515,6 +625,14 @@ export interface ArbiterPassRecord {
   is_active: boolean;
   qualification_basis: 'spend' | 'manual' | string;
   qualifying_spend: number;
+  application_payment_method?: 'counter' | 'gcash' | null;
+  application_payment_reference?: string | null;
+  application_fee_amount?: number | null;
+  fee_status?: ArbiterPassFeeStatus;
+  total_fees_paid?: number;
+  total_discounts_granted?: number;
+  discounted_orders_count?: number;
+  perks_redeemed_count?: number;
   applied_at?: string | null;
   approved_at?: string | null;
   approved_by_name?: string | null;
@@ -533,6 +651,9 @@ export interface ArbiterPassRecord {
 
 export interface ArbiterPassConfig {
   spend_threshold: number;
+  membership_fee?: number;
+  renewal_fee?: number;
+  reissue_fee?: number;
   discount_percent: number;
   validity_months: number;
   birthday_window: string;
@@ -550,6 +671,7 @@ export interface ArbiterPassOverview {
   config: ArbiterPassConfig;
   birthday_drink: ArbiterPassBirthdayDrink;
   vip_announcements: Announcement[];
+  perks_history?: ArbiterPassPerksHistory;
 }
 
 export interface ArbiterPassAdminList {

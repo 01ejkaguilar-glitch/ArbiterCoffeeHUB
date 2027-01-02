@@ -200,6 +200,9 @@ class AnalyticsController extends BaseController
             $vipDiscountsGranted = round((float) (clone $paidOrdersBase)
                 ->where('discount_type', 'arbiter_pass')
                 ->sum('discount_amount'), 2);
+            $vipMembershipFeesCollected = round((float) \App\Models\ArbiterPassPayment::where('status', \App\Models\ArbiterPassPayment::STATUS_PAID)
+                ->whereBetween('paid_at', [$dbStart, $dbEnd])
+                ->sum('amount'), 2);
             $activeVips = ArbiterPass::where('status', ArbiterPass::STATUS_ACTIVE)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
@@ -225,6 +228,7 @@ class AnalyticsController extends BaseController
                     'vip_revenue' => $vipRevenue,
                     'vip_revenue_share' => $vipRevenueShare,
                     'vip_discounts_granted' => $vipDiscountsGranted,
+                    'vip_membership_fees_collected' => $vipMembershipFeesCollected,
                 ],
                 'summary' => [
                     'total_sales' => round($totalSales, 2),

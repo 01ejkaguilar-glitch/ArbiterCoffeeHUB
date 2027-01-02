@@ -392,7 +392,10 @@ Route::prefix('v1')->group(function () {
             // Arbiter Pass (VIP Membership) Management
             Route::middleware('perm.enforce:manage customers,admin|super-admin')->prefix('admin/arbiter-passes')->group(function () {
                 Route::get('/', [ArbiterPassController::class, 'adminIndex']);
+                Route::get('/ledger', [ArbiterPassController::class, 'adminLedger']);
                 Route::post('/grant', [ArbiterPassController::class, 'grant']);
+                Route::post('/payments/{paymentId}/void', [ArbiterPassController::class, 'voidPayment']);
+                Route::post('/{id}/payments', [ArbiterPassController::class, 'recordPayment']);
                 Route::post('/{id}/approve', [ArbiterPassController::class, 'approve']);
                 Route::post('/{id}/decline', [ArbiterPassController::class, 'decline']);
                 Route::post('/{id}/renew', [ArbiterPassController::class, 'renew']);

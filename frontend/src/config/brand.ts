@@ -76,6 +76,9 @@ export interface ContactInfo {
   gcash_account_name?: string;
   arbiter_pass?: {
     spend_threshold: number;
+    membership_fee?: number;
+    renewal_fee?: number;
+    reissue_fee?: number;
     discount_percent: number;
     validity_months: number;
   };
@@ -115,6 +118,9 @@ export const DEFAULT_CONTACT: ContactInfo = {
   gcash_account_name: 'Cyril Fregian Eson',
   arbiter_pass: {
     spend_threshold: 5000,
+    membership_fee: 300,
+    renewal_fee: 300,
+    reissue_fee: 0,
     discount_percent: 5,
     validity_months: 12,
   },

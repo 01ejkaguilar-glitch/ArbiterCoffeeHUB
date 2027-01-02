@@ -513,4 +513,192 @@ class ArbiterPassTest extends TestCase
         $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$originalPassNumber}")
             ->assertStatus(404);
     }
+
+    public function test_membership_fee_submission_approval_ledger_void_and_customer_perks_history(): void
+    {
+        Event::fake();
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2027, 1, 2, 6, 0, 0, 'UTC')); // Jan 2027 in Asia/Manila
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin, 'product' => $product] = $this->seedActors();
+        $customer->customerProfile()->create(['birthday' => '1995-01-15']);
+
+        // Qualify with ₱5,000 settled spend
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 5000,
+            'total_amount' => 5000,
+        ]);
+
+        // Public contact-info exposes membership fee defaults (₱300)
+        $this->getJson('/api/v1/settings/contact-info')
+            ->assertOk()
+            ->assertJsonPath('data.arbiter_pass.membership_fee', 300)
+            ->assertJsonPath('data.arbiter_pass.renewal_fee', 300)
+            ->assertJsonPath('data.arbiter_pass.reissue_fee', 0);
+
+        // Customer applies choosing GCash with reference number
+        Sanctum::actingAs($customer);
+        $apply = $this->postJson('/api/v1/customer/arbiter-pass/apply', [
+            'payment_method' => 'gcash',
+            'payment_reference' => 'GCASH-998877',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.pass.status', 'pending')
+            ->assertJsonPath('data.pass.application_payment_method', 'gcash')
+            ->assertJsonPath('data.pass.application_payment_reference', 'GCASH-998877')
+            ->assertJsonPath('data.pass.application_fee_amount', 300)
+            ->assertJsonPath('data.pass.fee_status', 'submitted');
+
+        $passId = (int) $apply->json('data.pass.id');
+
+        // Admin approves and records ₱300 GCash fee
+        Sanctum::actingAs($admin);
+        $approved = $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/approve", [
+            'fee_amount' => 300,
+            'payment_method' => 'gcash',
+            'payment_reference' => 'GCASH-998877',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.fee_status', 'paid')
+            ->assertJsonPath('data.total_fees_paid', 300);
+
+        $passNumber = (string) $approved->json('data.pass_number');
+
+        // Admin renews (+₱300 cash)
+        $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/renew", [
+            'fee_amount' => 300,
+            'payment_method' => 'cash',
+        ])->assertOk()
+            ->assertJsonPath('data.total_fees_paid', 600);
+
+        // Admin records standalone reissue fee (₱150) and then voids it with a reason
+        $reissuePayment = $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/payments", [
+            'entry_type' => 'reissue',
+            'amount' => 150,
+            'payment_method' => 'cash',
+            'notes' => 'Duplicate entry test',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.amount', 150);
+
+        $reissuePaymentId = (int) $reissuePayment->json('data.id');
+
+        $this->postJson("/api/v1/admin/arbiter-passes/payments/{$reissuePaymentId}/void", [
+            'reason' => 'Recorded in error',
+            'status' => 'voided',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'voided');
+
+        // Cannot void twice
+        $this->postJson("/api/v1/admin/arbiter-passes/payments/{$reissuePaymentId}/void", [
+            'reason' => 'Second void attempt',
+        ])->assertStatus(422);
+
+        // Completed VIP order discount (₱400 -> 5% = ₱20) + cancelled VIP order (excluded!)
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'arbiter_pass_id' => $passId,
+            'arbiter_pass_number' => $passNumber,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 400,
+            'discount_type' => 'arbiter_pass',
+            'discount_amount' => 20,
+            'total_amount' => 380,
+        ]);
+
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'arbiter_pass_id' => $passId,
+            'arbiter_pass_number' => $passNumber,
+            'status' => 'cancelled',
+            'payment_status' => 'pending',
+            'subtotal' => 1000,
+            'discount_type' => 'arbiter_pass',
+            'discount_amount' => 50,
+            'total_amount' => 950,
+        ]);
+
+        // Redeem birthday drink perk -> creates immutable perk redemption entry
+        Sanctum::actingAs($barista);
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-birthday', [
+            'pass_id' => $passId,
+        ])->assertOk();
+
+        // Admin ledger reflects accurate totals (voided entry & cancelled order excluded)
+        Sanctum::actingAs($admin);
+        $ledger = $this->getJson('/api/v1/admin/arbiter-passes/ledger?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.fees_collected', 600)
+            ->assertJsonPath('data.kpis.fees_paid_count', 2)
+            ->assertJsonPath('data.kpis.voided_count', 1)
+            ->assertJsonPath('data.kpis.fees_by_method.gcash', 300)
+            ->assertJsonPath('data.kpis.fees_by_method.cash', 300)
+            ->assertJsonPath('data.kpis.discounts_granted', 20)
+            ->assertJsonPath('data.kpis.discounted_orders_count', 1)
+            ->assertJsonPath('data.kpis.net_program_balance', 580)
+            ->assertJsonPath('data.kpis.perks_redeemed_count', 1);
+
+        $this->assertCount(3, $ledger->json('data.payments'));
+        $this->assertCount(1, $ledger->json('data.discounts'));
+        $this->assertCount(1, $ledger->json('data.perks'));
+
+        // Customer perks_history shows savings, completed discounts only, perks, and fee receipts
+        Sanctum::actingAs($customer);
+        $overview = $this->getJson('/api/v1/customer/arbiter-pass')
+            ->assertOk()
+            ->assertJsonPath('data.perks_history.summary.total_saved', 20)
+            ->assertJsonPath('data.perks_history.summary.discounted_orders_count', 1)
+            ->assertJsonPath('data.perks_history.summary.perks_redeemed_count', 1)
+            ->assertJsonPath('data.perks_history.summary.total_fees_paid', 600)
+            ->assertJsonPath('data.perks_history.summary.paid_for_itself', false);
+
+        $this->assertCount(1, $overview->json('data.perks_history.discounts'));
+        $this->assertCount(1, $overview->json('data.perks_history.perks'));
+        $this->assertCount(2, $overview->json('data.perks_history.payments'));
+    }
+
+    public function test_waived_approval_and_default_manual_grant_record_zero_fee_waiver(): void
+    {
+        Event::fake();
+        Queue::fake();
+
+        ['customer' => $customer, 'admin' => $admin] = $this->seedActors();
+        $second = User::factory()->create();
+
+        Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'subtotal' => 5000,
+            'total_amount' => 5000,
+        ]);
+
+        Sanctum::actingAs($customer);
+        $passId = (int) $this->postJson('/api/v1/customer/arbiter-pass/apply')
+            ->assertStatus(201)
+            ->assertJsonPath('data.pass.fee_status', 'counter_pending')
+            ->json('data.pass.id');
+
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/approve", [
+            'waive_fee' => true,
+            'payment_notes' => 'VIP founding regular waiver',
+        ])->assertOk()
+            ->assertJsonPath('data.fee_status', 'waived')
+            ->assertJsonPath('data.total_fees_paid', 0);
+
+        $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $second->id,
+            'notes' => 'Complimentary grant',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.fee_status', 'waived')
+            ->assertJsonPath('data.total_fees_paid', 0);
+
+        $this->getJson('/api/v1/admin/arbiter-passes/ledger?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.fees_collected', 0)
+            ->assertJsonPath('data.kpis.waived_count', 2);
+    }
 }

@@ -70,6 +70,9 @@ class PublicController extends Controller
             $arbiterPassCfg = app(ArbiterPassService::class)->getConfig();
             $contactInfo['arbiter_pass'] = [
                 'spend_threshold' => $arbiterPassCfg['spend_threshold'],
+                'membership_fee' => $arbiterPassCfg['membership_fee'],
+                'renewal_fee' => $arbiterPassCfg['renewal_fee'],
+                'reissue_fee' => $arbiterPassCfg['reissue_fee'],
                 'discount_percent' => $arbiterPassCfg['discount_percent'],
                 'validity_months' => $arbiterPassCfg['validity_months'],
             ];

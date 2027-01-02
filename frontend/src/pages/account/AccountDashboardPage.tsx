@@ -421,8 +421,8 @@ export default function AccountDashboardPage() {
 
               <p className="text-xs text-white/75">
                 {arbiterPass.spend.qualified
-                  ? `You've qualified! Submit your application to unlock ${arbiterPass.config.discount_percent}% off every order.`
-                  : `${formatPrice(arbiterPass.spend.remaining)} more in completed orders to unlock ${arbiterPass.config.discount_percent}% off every order.`}
+                  ? `You've qualified! Activate your pass (${formatPrice(arbiterPass.config.membership_fee ?? 300)} annual fee) to unlock ${arbiterPass.config.discount_percent}% off every order.`
+                  : `${formatPrice(arbiterPass.spend.remaining)} more in completed orders to qualify for the ${formatPrice(arbiterPass.config.membership_fee ?? 300)} Arbiter Pass (${arbiterPass.config.discount_percent}% off every order).`}
               </p>
             </div>
           )}

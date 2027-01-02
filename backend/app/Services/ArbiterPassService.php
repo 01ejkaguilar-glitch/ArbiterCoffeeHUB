@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Announcement;
 use App\Models\ArbiterPass;
+use App\Models\ArbiterPassPayment;
+use App\Models\ArbiterPassPerkRedemption;
 use App\Models\Order;
 use App\Models\SystemConfig;
 use App\Models\User;
@@ -22,7 +24,15 @@ class ArbiterPassService
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
-     * @return array{spend_threshold: float, discount_percent: float, validity_months: int, birthday_window: string}
+     * @return array{
+     *   spend_threshold: float,
+     *   membership_fee: float,
+     *   renewal_fee: float,
+     *   reissue_fee: float,
+     *   discount_percent: float,
+     *   validity_months: int,
+     *   birthday_window: string
+     * }
      */
     public function getConfig(): array
     {
@@ -44,6 +54,15 @@ class ArbiterPassService
             'spend_threshold' => isset($cfg['spend_threshold']) && is_numeric($cfg['spend_threshold'])
                 ? max(0.0, (float) $cfg['spend_threshold'])
                 : ArbiterPass::DEFAULT_SPEND_THRESHOLD,
+            'membership_fee' => isset($cfg['membership_fee']) && is_numeric($cfg['membership_fee'])
+                ? max(0.0, round((float) $cfg['membership_fee'], 2))
+                : ArbiterPass::DEFAULT_MEMBERSHIP_FEE,
+            'renewal_fee' => isset($cfg['renewal_fee']) && is_numeric($cfg['renewal_fee'])
+                ? max(0.0, round((float) $cfg['renewal_fee'], 2))
+                : ArbiterPass::DEFAULT_RENEWAL_FEE,
+            'reissue_fee' => isset($cfg['reissue_fee']) && is_numeric($cfg['reissue_fee'])
+                ? max(0.0, round((float) $cfg['reissue_fee'], 2))
+                : ArbiterPass::DEFAULT_REISSUE_FEE,
             'discount_percent' => isset($cfg['discount_percent']) && is_numeric($cfg['discount_percent'])
                 ? max(0.0, min(50.0, (float) $cfg['discount_percent']))
                 : ArbiterPass::DEFAULT_DISCOUNT_PERCENT,
@@ -150,8 +169,12 @@ class ArbiterPassService
         ];
     }
 
-    public function applyForUser(User $user, ?string $birthday = null): ArbiterPass
-    {
+    public function applyForUser(
+        User $user,
+        ?string $birthday = null,
+        ?string $paymentMethod = null,
+        ?string $paymentReference = null
+    ): ArbiterPass {
         $existing = ArbiterPass::where('user_id', $user->id)->first();
         if ($existing) {
             $existing = $this->syncExpiration($existing);
@@ -183,11 +206,19 @@ class ArbiterPassService
             ]);
         }
 
+        $normalizedMethod = in_array($paymentMethod, ['counter', 'gcash'], true) ? $paymentMethod : 'counter';
+        $normalizedRef = ($paymentReference !== null && trim($paymentReference) !== '')
+            ? trim($paymentReference)
+            : null;
+
         if ($existing) {
             $existing->update([
                 'status' => ArbiterPass::STATUS_PENDING,
                 'qualification_basis' => 'spend',
                 'qualifying_spend' => $spend,
+                'application_payment_method' => $normalizedMethod,
+                'application_payment_reference' => $normalizedRef,
+                'application_fee_amount' => $cfg['membership_fee'],
                 'applied_at' => now(),
                 'revoked_at' => null,
             ]);
@@ -201,77 +232,178 @@ class ArbiterPassService
             'status' => ArbiterPass::STATUS_PENDING,
             'qualification_basis' => 'spend',
             'qualifying_spend' => $spend,
+            'application_payment_method' => $normalizedMethod,
+            'application_payment_reference' => $normalizedRef,
+            'application_fee_amount' => $cfg['membership_fee'],
             'applied_at' => now(),
         ]);
 
         return $pass->load(['user.customerProfile', 'approvedBy']);
     }
 
-    public function approvePass(ArbiterPass $pass, User $admin, ?string $notes = null): ArbiterPass
+    /**
+     * @param  array<string, mixed>  $paymentInput
+     */
+    public function approvePass(ArbiterPass $pass, User $admin, ?string $notes = null, array $paymentInput = []): ArbiterPass
     {
         $cfg = $this->getConfig();
-        $spend = $this->lifetimeSettledSpend($pass->user);
-        $approvedAt = now();
-        $cardNumber = $pass->card_number ?: $this->generateUniqueCardNumber($approvedAt);
+        $approvedPass = DB::transaction(function () use ($pass, $admin, $notes, $paymentInput, $cfg): ArbiterPass {
+            /** @var ArbiterPass $locked */
+            $locked = ArbiterPass::where('id', $pass->id)->with('user')->lockForUpdate()->firstOrFail();
+            $spend = $this->lifetimeSettledSpend($locked->user);
+            $approvedAt = now();
+            $expiresAt = $approvedAt->copy()->addMonths($cfg['validity_months']);
+            $cardNumber = $locked->card_number ?: $this->generateUniqueCardNumber($approvedAt);
 
-        $pass->update([
-            'status' => ArbiterPass::STATUS_ACTIVE,
-            'card_number' => $cardNumber,
-            'qualifying_spend' => max((float) $pass->qualifying_spend, $spend),
-            'approved_by' => $admin->id,
-            'approved_at' => $approvedAt,
-            'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
-            'revoked_at' => null,
-            'notes' => $notes !== null ? $notes : $pass->notes,
-        ]);
+            $locked->update([
+                'status' => ArbiterPass::STATUS_ACTIVE,
+                'card_number' => $cardNumber,
+                'qualifying_spend' => max((float) $locked->qualifying_spend, $spend),
+                'approved_by' => $admin->id,
+                'approved_at' => $approvedAt,
+                'expires_at' => $expiresAt,
+                'revoked_at' => null,
+                'notes' => $notes !== null ? $notes : $locked->notes,
+            ]);
+
+            $isWaived = (bool) ($paymentInput['waive_fee'] ?? false)
+                || ($paymentInput['payment_method'] ?? null) === ArbiterPassPayment::METHOD_WAIVED;
+
+            if ($isWaived) {
+                $amount = 0.0;
+                $method = ArbiterPassPayment::METHOD_WAIVED;
+                $reference = null;
+            } else {
+                $rawAmount = $paymentInput['fee_amount'] ?? ($locked->application_fee_amount ?? $cfg['membership_fee']);
+                $amount = is_numeric($rawAmount) ? max(0.0, round((float) $rawAmount, 2)) : (float) $cfg['membership_fee'];
+                $rawMethod = $paymentInput['payment_method'] ?? ($locked->application_payment_method === 'gcash' ? ArbiterPassPayment::METHOD_GCASH : ArbiterPassPayment::METHOD_CASH);
+                $method = in_array($rawMethod, [
+                    ArbiterPassPayment::METHOD_CASH,
+                    ArbiterPassPayment::METHOD_GCASH,
+                    ArbiterPassPayment::METHOD_BANK_TRANSFER,
+                    ArbiterPassPayment::METHOD_WAIVED,
+                ], true) ? $rawMethod : ArbiterPassPayment::METHOD_CASH;
+                $rawRef = $paymentInput['payment_reference'] ?? $locked->application_payment_reference;
+                $reference = ($rawRef !== null && trim((string) $rawRef) !== '') ? trim((string) $rawRef) : null;
+            }
+
+            ArbiterPassPayment::create([
+                'arbiter_pass_id' => $locked->id,
+                'user_id' => $locked->user_id,
+                'entry_type' => ArbiterPassPayment::TYPE_INITIAL,
+                'amount' => $amount,
+                'payment_method' => $method,
+                'reference_number' => $reference,
+                'status' => ArbiterPassPayment::STATUS_PAID,
+                'is_legacy' => false,
+                'received_by' => $admin->id,
+                'paid_at' => $approvedAt,
+                'period_start' => $approvedAt,
+                'period_end' => $expiresAt,
+                'notes' => $paymentInput['payment_notes'] ?? $notes ?? ($isWaived ? 'Membership fee waived on approval' : 'Initial membership fee'),
+            ]);
+
+            return $locked->fresh(['user.customerProfile', 'approvedBy']);
+        });
 
         $this->notifyMember(
-            $pass->user,
+            $approvedPass->user,
             'Arbiter Pass Approved!',
             "Welcome to the Arbiter Pass VIP Club! Enjoy {$cfg['discount_percent']}% off all orders and a complimentary drink during your birth month.",
             '/account/arbiter-pass',
             'View Arbiter Pass'
         );
 
-        return $pass->fresh(['user.customerProfile', 'approvedBy']);
+        return $approvedPass;
     }
 
-    public function grantManualPass(User $targetUser, User $admin, ?string $notes = null): ArbiterPass
+    /**
+     * @param  array<string, mixed>  $paymentInput
+     */
+    public function grantManualPass(User $targetUser, User $admin, ?string $notes = null, array $paymentInput = []): ArbiterPass
     {
         $cfg = $this->getConfig();
-        $spend = $this->lifetimeSettledSpend($targetUser);
-        $existing = ArbiterPass::where('user_id', $targetUser->id)->first();
-        $approvedAt = now();
+        $pass = DB::transaction(function () use ($targetUser, $admin, $notes, $paymentInput, $cfg): ArbiterPass {
+            $spend = $this->lifetimeSettledSpend($targetUser);
+            $existing = ArbiterPass::where('user_id', $targetUser->id)->first();
+            $approvedAt = now();
+            $expiresAt = $approvedAt->copy()->addMonths($cfg['validity_months']);
 
-        if ($existing) {
-            $cardNumber = $existing->card_number ?: $this->generateUniqueCardNumber($approvedAt);
-            $existing->update([
-                'status' => ArbiterPass::STATUS_ACTIVE,
-                'card_number' => $cardNumber,
-                'qualification_basis' => 'manual',
-                'qualifying_spend' => $spend,
-                'approved_by' => $admin->id,
-                'approved_at' => $approvedAt,
-                'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
-                'revoked_at' => null,
-                'notes' => $notes !== null ? $notes : $existing->notes,
-            ]);
-            $pass = $existing;
-        } else {
-            $pass = ArbiterPass::create([
+            if ($existing) {
+                $cardNumber = $existing->card_number ?: $this->generateUniqueCardNumber($approvedAt);
+                $existing->update([
+                    'status' => ArbiterPass::STATUS_ACTIVE,
+                    'card_number' => $cardNumber,
+                    'qualification_basis' => 'manual',
+                    'qualifying_spend' => $spend,
+                    'approved_by' => $admin->id,
+                    'approved_at' => $approvedAt,
+                    'expires_at' => $expiresAt,
+                    'revoked_at' => null,
+                    'notes' => $notes !== null ? $notes : $existing->notes,
+                ]);
+                $locked = $existing;
+            } else {
+                $locked = ArbiterPass::create([
+                    'user_id' => $targetUser->id,
+                    'pass_number' => $this->generateUniquePassNumber(),
+                    'card_number' => $this->generateUniqueCardNumber($approvedAt),
+                    'status' => ArbiterPass::STATUS_ACTIVE,
+                    'qualification_basis' => 'manual',
+                    'qualifying_spend' => $spend,
+                    'applied_at' => $approvedAt,
+                    'approved_by' => $admin->id,
+                    'approved_at' => $approvedAt,
+                    'expires_at' => $expiresAt,
+                    'notes' => $notes,
+                ]);
+            }
+
+            $hasExplicitMethod = isset($paymentInput['payment_method'])
+                && in_array($paymentInput['payment_method'], [
+                    ArbiterPassPayment::METHOD_CASH,
+                    ArbiterPassPayment::METHOD_GCASH,
+                    ArbiterPassPayment::METHOD_BANK_TRANSFER,
+                ], true);
+            $hasExplicitPositiveFee = isset($paymentInput['fee_amount'])
+                && is_numeric($paymentInput['fee_amount'])
+                && (float) $paymentInput['fee_amount'] > 0;
+            $explicitlyWaived = (bool) ($paymentInput['waive_fee'] ?? false)
+                || ($paymentInput['payment_method'] ?? null) === ArbiterPassPayment::METHOD_WAIVED;
+
+            if (!$explicitlyWaived && ($hasExplicitMethod || $hasExplicitPositiveFee)) {
+                $method = $hasExplicitMethod ? (string) $paymentInput['payment_method'] : ArbiterPassPayment::METHOD_CASH;
+                $amount = isset($paymentInput['fee_amount']) && is_numeric($paymentInput['fee_amount'])
+                    ? max(0.0, round((float) $paymentInput['fee_amount'], 2))
+                    : (float) $cfg['membership_fee'];
+                $rawRef = $paymentInput['payment_reference'] ?? null;
+                $reference = ($rawRef !== null && trim((string) $rawRef) !== '') ? trim((string) $rawRef) : null;
+                $paymentNotes = $paymentInput['payment_notes'] ?? $notes ?? 'Membership fee collected on manual grant';
+            } else {
+                $method = ArbiterPassPayment::METHOD_WAIVED;
+                $amount = 0.0;
+                $reference = null;
+                $paymentNotes = $paymentInput['payment_notes'] ?? ($notes ?: 'Manual admin VIP grant (fee waived)');
+            }
+
+            ArbiterPassPayment::create([
+                'arbiter_pass_id' => $locked->id,
                 'user_id' => $targetUser->id,
-                'pass_number' => $this->generateUniquePassNumber(),
-                'card_number' => $this->generateUniqueCardNumber($approvedAt),
-                'status' => ArbiterPass::STATUS_ACTIVE,
-                'qualification_basis' => 'manual',
-                'qualifying_spend' => $spend,
-                'applied_at' => $approvedAt,
-                'approved_by' => $admin->id,
-                'approved_at' => $approvedAt,
-                'expires_at' => $approvedAt->copy()->addMonths($cfg['validity_months']),
-                'notes' => $notes,
+                'entry_type' => ArbiterPassPayment::TYPE_INITIAL,
+                'amount' => $amount,
+                'payment_method' => $method,
+                'reference_number' => $reference,
+                'status' => ArbiterPassPayment::STATUS_PAID,
+                'is_legacy' => false,
+                'received_by' => $admin->id,
+                'paid_at' => $approvedAt,
+                'period_start' => $approvedAt,
+                'period_end' => $expiresAt,
+                'notes' => $paymentNotes,
             ]);
-        }
+
+            return $locked->fresh(['user.customerProfile', 'approvedBy']);
+        });
 
         $this->notifyMember(
             $targetUser,
@@ -281,30 +413,138 @@ class ArbiterPassService
             'View Arbiter Pass'
         );
 
-        return $pass->fresh(['user.customerProfile', 'approvedBy']);
+        return $pass;
     }
 
-    public function renewPass(ArbiterPass $pass, User $admin): ArbiterPass
+    /**
+     * @param  array<string, mixed>  $paymentInput
+     */
+    public function renewPass(ArbiterPass $pass, User $admin, array $paymentInput = []): ArbiterPass
     {
         $cfg = $this->getConfig();
-        $base = ($pass->expires_at && $pass->expires_at->isFuture()) ? $pass->expires_at->copy() : now();
+        $renewed = DB::transaction(function () use ($pass, $admin, $paymentInput, $cfg): ArbiterPass {
+            /** @var ArbiterPass $locked */
+            $locked = ArbiterPass::where('id', $pass->id)->with('user')->lockForUpdate()->firstOrFail();
+            $base = ($locked->expires_at && $locked->expires_at->isFuture()) ? $locked->expires_at->copy() : now();
+            $newExpiresAt = $base->copy()->addMonths($cfg['validity_months']);
 
-        $pass->update([
-            'status' => ArbiterPass::STATUS_ACTIVE,
-            'approved_by' => $admin->id,
-            'expires_at' => $base->addMonths($cfg['validity_months']),
-            'revoked_at' => null,
-        ]);
+            $locked->update([
+                'status' => ArbiterPass::STATUS_ACTIVE,
+                'approved_by' => $admin->id,
+                'expires_at' => $newExpiresAt,
+                'revoked_at' => null,
+            ]);
+
+            $isWaived = (bool) ($paymentInput['waive_fee'] ?? false)
+                || ($paymentInput['payment_method'] ?? null) === ArbiterPassPayment::METHOD_WAIVED;
+
+            if ($isWaived) {
+                $amount = 0.0;
+                $method = ArbiterPassPayment::METHOD_WAIVED;
+                $reference = null;
+            } else {
+                $rawAmount = $paymentInput['fee_amount'] ?? $cfg['renewal_fee'];
+                $amount = is_numeric($rawAmount) ? max(0.0, round((float) $rawAmount, 2)) : (float) $cfg['renewal_fee'];
+                $rawMethod = $paymentInput['payment_method'] ?? ArbiterPassPayment::METHOD_CASH;
+                $method = in_array($rawMethod, [
+                    ArbiterPassPayment::METHOD_CASH,
+                    ArbiterPassPayment::METHOD_GCASH,
+                    ArbiterPassPayment::METHOD_BANK_TRANSFER,
+                    ArbiterPassPayment::METHOD_WAIVED,
+                ], true) ? $rawMethod : ArbiterPassPayment::METHOD_CASH;
+                $rawRef = $paymentInput['payment_reference'] ?? null;
+                $reference = ($rawRef !== null && trim((string) $rawRef) !== '') ? trim((string) $rawRef) : null;
+            }
+
+            ArbiterPassPayment::create([
+                'arbiter_pass_id' => $locked->id,
+                'user_id' => $locked->user_id,
+                'entry_type' => ArbiterPassPayment::TYPE_RENEWAL,
+                'amount' => $amount,
+                'payment_method' => $method,
+                'reference_number' => $reference,
+                'status' => ArbiterPassPayment::STATUS_PAID,
+                'is_legacy' => false,
+                'received_by' => $admin->id,
+                'paid_at' => now(),
+                'period_start' => $base,
+                'period_end' => $newExpiresAt,
+                'notes' => $paymentInput['payment_notes'] ?? ($isWaived ? 'Renewal fee waived' : 'Annual membership renewal'),
+            ]);
+
+            return $locked->fresh(['user.customerProfile', 'approvedBy']);
+        });
 
         $this->notifyMember(
-            $pass->user,
+            $renewed->user,
             'Arbiter Pass Renewed',
-            'Your Arbiter Pass VIP Membership has been renewed for another 12 months.',
+            "Your Arbiter Pass VIP Membership has been renewed for another {$cfg['validity_months']} months.",
             '/account/arbiter-pass',
             'View Pass'
         );
 
-        return $pass->fresh(['user.customerProfile', 'approvedBy']);
+        return $renewed;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function recordPayment(ArbiterPass $pass, User $admin, array $data): ArbiterPassPayment
+    {
+        $method = (string) ($data['payment_method'] ?? ArbiterPassPayment::METHOD_CASH);
+        $amount = $method === ArbiterPassPayment::METHOD_WAIVED
+            ? 0.0
+            : max(0.0, round((float) ($data['amount'] ?? 0), 2));
+        $reference = isset($data['reference_number']) && trim((string) $data['reference_number']) !== ''
+            ? trim((string) $data['reference_number'])
+            : null;
+        $paidAt = !empty($data['paid_at'])
+            ? Carbon::parse((string) $data['paid_at'])
+            : now();
+
+        $payment = ArbiterPassPayment::create([
+            'arbiter_pass_id' => $pass->id,
+            'user_id' => $pass->user_id,
+            'entry_type' => (string) ($data['entry_type'] ?? ArbiterPassPayment::TYPE_ADJUSTMENT),
+            'amount' => $amount,
+            'payment_method' => $method,
+            'reference_number' => $reference,
+            'status' => ArbiterPassPayment::STATUS_PAID,
+            'is_legacy' => false,
+            'received_by' => $admin->id,
+            'paid_at' => $paidAt,
+            'period_start' => !empty($data['period_start']) ? Carbon::parse((string) $data['period_start']) : null,
+            'period_end' => !empty($data['period_end']) ? Carbon::parse((string) $data['period_end']) : null,
+            'notes' => isset($data['notes']) && trim((string) $data['notes']) !== '' ? trim((string) $data['notes']) : null,
+        ]);
+
+        return $payment->load(['arbiterPass', 'user', 'receivedBy', 'voidedBy']);
+    }
+
+    public function voidPayment(
+        ArbiterPassPayment $payment,
+        User $admin,
+        string $reason,
+        string $status = ArbiterPassPayment::STATUS_VOIDED
+    ): ArbiterPassPayment {
+        if ($payment->status !== ArbiterPassPayment::STATUS_PAID) {
+            throw ValidationException::withMessages([
+                'payment' => ["This entry is already {$payment->status} and cannot be voided again."],
+            ]);
+        }
+
+        $targetStatus = in_array($status, [ArbiterPassPayment::STATUS_VOIDED, ArbiterPassPayment::STATUS_REFUNDED], true)
+            ? $status
+            : ArbiterPassPayment::STATUS_VOIDED;
+
+        $payment->update([
+            'status' => $targetStatus,
+            'voided_at' => now(),
+            'voided_by' => $admin->id,
+            'void_reason' => trim($reason),
+        ]);
+
+        return $payment->fresh(['arbiterPass', 'user', 'receivedBy', 'voidedBy']);
     }
 
     public function revokeOrDeclinePass(ArbiterPass $pass, User $admin, string $status, ?string $notes = null): ArbiterPass
@@ -370,11 +610,24 @@ class ArbiterPassService
             }
 
             $claimCode = 'BDAY-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+            $claimedAt = now();
             $locked->update([
                 'birthday_drink_claimed_year' => (int) $manilaNow->year,
-                'birthday_drink_claimed_at' => now(),
+                'birthday_drink_claimed_at' => $claimedAt,
                 'birthday_drink_claimed_by' => $staffUser?->id,
                 'birthday_drink_claim_code' => $claimCode,
+            ]);
+
+            ArbiterPassPerkRedemption::create([
+                'arbiter_pass_id' => $locked->id,
+                'user_id' => $locked->user_id,
+                'perk_type' => ArbiterPassPerkRedemption::TYPE_BIRTHDAY_DRINK,
+                'title' => 'Complimentary Birthday Drink',
+                'claim_code' => $claimCode,
+                'estimated_value' => 0.0,
+                'redeemed_by' => $staffUser?->id,
+                'redeemed_at' => $claimedAt,
+                'notes' => "Birth month perk ({$manilaNow->format('F Y')})",
             ]);
 
             $this->notifyMember(
@@ -455,12 +708,102 @@ class ArbiterPassService
     /**
      * @return array<string, mixed>
      */
+    public function formatPayment(ArbiterPassPayment $payment): array
+    {
+        $payment->loadMissing(['arbiterPass', 'user', 'receivedBy', 'voidedBy']);
+
+        return [
+            'id' => $payment->id,
+            'arbiter_pass_id' => $payment->arbiter_pass_id,
+            'pass_number' => $payment->arbiterPass?->pass_number,
+            'card_number' => $payment->arbiterPass?->card_number,
+            'user_id' => $payment->user_id,
+            'member_name' => $payment->user?->name ?? 'Member',
+            'member_email' => $payment->user?->email ?? '',
+            'entry_type' => $payment->entry_type,
+            'amount' => round((float) $payment->amount, 2),
+            'payment_method' => $payment->payment_method,
+            'reference_number' => $payment->reference_number,
+            'status' => $payment->status,
+            'is_legacy' => (bool) $payment->is_legacy,
+            'received_by_name' => $payment->receivedBy?->name,
+            'paid_at' => $payment->paid_at?->toIso8601String(),
+            'period_start' => $payment->period_start?->toIso8601String(),
+            'period_end' => $payment->period_end?->toIso8601String(),
+            'notes' => $payment->notes,
+            'voided_at' => $payment->voided_at?->toIso8601String(),
+            'voided_by_name' => $payment->voidedBy?->name,
+            'void_reason' => $payment->void_reason,
+            'created_at' => $payment->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formatPerkRedemption(ArbiterPassPerkRedemption $perk): array
+    {
+        $perk->loadMissing(['arbiterPass', 'user', 'redeemedBy']);
+
+        return [
+            'id' => $perk->id,
+            'arbiter_pass_id' => $perk->arbiter_pass_id,
+            'pass_number' => $perk->arbiterPass?->pass_number,
+            'card_number' => $perk->arbiterPass?->card_number,
+            'user_id' => $perk->user_id,
+            'member_name' => $perk->user?->name ?? 'Member',
+            'member_email' => $perk->user?->email ?? '',
+            'perk_type' => $perk->perk_type,
+            'title' => $perk->title,
+            'claim_code' => $perk->claim_code,
+            'estimated_value' => round((float) $perk->estimated_value, 2),
+            'order_id' => $perk->order_id,
+            'redeemed_by_name' => $perk->redeemedBy?->name,
+            'redeemed_at' => $perk->redeemed_at?->toIso8601String(),
+            'notes' => $perk->notes,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function formatPass(ArbiterPass $pass): array
     {
         $pass->loadMissing(['user.customerProfile', 'approvedBy']);
         $pass = $this->syncExpiration($pass);
         $pass = $this->ensureCardNumber($pass);
         $user = $pass->user;
+
+        $paidPayments = ArbiterPassPayment::where('arbiter_pass_id', $pass->id)
+            ->where('status', ArbiterPassPayment::STATUS_PAID)
+            ->orderByDesc('paid_at')
+            ->get(['amount', 'payment_method', 'is_legacy']);
+
+        $totalFeesPaid = round((float) $paidPayments->sum('amount'), 2);
+        $hasLegacy = $paidPayments->contains(fn (ArbiterPassPayment $p) => (bool) $p->is_legacy);
+        $hasWaived = $paidPayments->contains(fn (ArbiterPassPayment $p) => $p->payment_method === ArbiterPassPayment::METHOD_WAIVED);
+
+        if ($totalFeesPaid > 0) {
+            $feeStatus = 'paid';
+        } elseif ($hasLegacy) {
+            $feeStatus = 'legacy';
+        } elseif ($hasWaived) {
+            $feeStatus = 'waived';
+        } elseif ($pass->status === ArbiterPass::STATUS_PENDING && !empty($pass->application_payment_reference)) {
+            $feeStatus = 'submitted';
+        } elseif ($pass->status === ArbiterPass::STATUS_PENDING && $pass->application_payment_method === 'counter') {
+            $feeStatus = 'counter_pending';
+        } else {
+            $feeStatus = 'unpaid';
+        }
+
+        $discountQuery = Order::query()
+            ->settledSales()
+            ->where('discount_type', 'arbiter_pass')
+            ->where('arbiter_pass_id', $pass->id);
+        $totalDiscountsGranted = round((float) (clone $discountQuery)->sum('discount_amount'), 2);
+        $discountedOrdersCount = (clone $discountQuery)->count();
+        $perksRedeemedCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $pass->id)->count();
 
         return [
             'id' => $pass->id,
@@ -471,6 +814,14 @@ class ArbiterPassService
             'is_active' => $pass->isActive(),
             'qualification_basis' => $pass->qualification_basis,
             'qualifying_spend' => (float) $pass->qualifying_spend,
+            'application_payment_method' => $pass->application_payment_method,
+            'application_payment_reference' => $pass->application_payment_reference,
+            'application_fee_amount' => $pass->application_fee_amount !== null ? (float) $pass->application_fee_amount : null,
+            'fee_status' => $feeStatus,
+            'total_fees_paid' => $totalFeesPaid,
+            'total_discounts_granted' => $totalDiscountsGranted,
+            'discounted_orders_count' => $discountedOrdersCount,
+            'perks_redeemed_count' => $perksRedeemedCount,
             'applied_at' => $pass->applied_at?->toIso8601String(),
             'approved_at' => $pass->approved_at?->toIso8601String(),
             'approved_by_name' => $pass->approvedBy?->name,
@@ -485,6 +836,286 @@ class ArbiterPassService
             'birthday' => $user?->customerProfile?->birthday?->format('Y-m-d'),
             'birthday_drink' => $user ? $this->birthdayDrinkStatus($user, $pass) : null,
             'created_at' => $pass->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Customer-facing perks, completed VIP discounts, and membership fee receipts.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCustomerPerksHistory(User $user, ?ArbiterPass $pass): array
+    {
+        $ordersBase = Order::query()
+            ->settledSales()
+            ->where('discount_type', 'arbiter_pass')
+            ->where('discount_amount', '>', 0)
+            ->where(function ($q) use ($user, $pass): void {
+                $q->where('user_id', $user->id);
+                if ($pass !== null) {
+                    $q->orWhere('arbiter_pass_id', $pass->id);
+                }
+            });
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Order> $discountOrders */
+        $discountOrders = (clone $ordersBase)
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get([
+                'id',
+                'order_number',
+                'order_type',
+                'barista_id',
+                'subtotal',
+                'discount_amount',
+                'delivery_fee',
+                'total_amount',
+                'payment_method',
+                'status',
+                'arbiter_pass_number',
+                'created_at',
+                'completed_at',
+            ]);
+
+        $discounts = $discountOrders->map(fn (Order $o): array => [
+            'order_id' => $o->id,
+            'order_number' => $o->order_number,
+            'channel' => ($o->barista_id !== null || str_starts_with((string) $o->order_number, 'POS-')) ? 'pos' : 'online',
+            'order_type' => $o->order_type,
+            'subtotal' => round((float) $o->subtotal, 2),
+            'discount_amount' => round((float) $o->discount_amount, 2),
+            'total_amount' => round((float) $o->total_amount, 2),
+            'payment_method' => $o->payment_method,
+            'pass_number' => $o->arbiter_pass_number,
+            'date' => ($o->completed_at ?? $o->created_at)?->toIso8601String(),
+        ])->values()->all();
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPayment> $paymentRows */
+        $paymentRows = ArbiterPassPayment::with(['arbiterPass', 'user', 'receivedBy', 'voidedBy'])
+            ->where('user_id', $user->id)
+            ->whereIn('status', [ArbiterPassPayment::STATUS_PAID, ArbiterPassPayment::STATUS_REFUNDED])
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerkRedemption> $perkRows */
+        $perkRows = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy'])
+            ->where('user_id', $user->id)
+            ->orderByDesc('redeemed_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        $totalSaved = round((float) (clone $ordersBase)->sum('discount_amount'), 2);
+        $discountedCount = (clone $ordersBase)->count();
+        $totalFeesPaid = round((float) ArbiterPassPayment::where('user_id', $user->id)
+            ->where('status', ArbiterPassPayment::STATUS_PAID)
+            ->sum('amount'), 2);
+        $hasLegacyWaiver = $paymentRows->contains(
+            fn (ArbiterPassPayment $p) => $p->status === ArbiterPassPayment::STATUS_PAID && (bool) $p->is_legacy
+        );
+        $perksCount = ArbiterPassPerkRedemption::where('user_id', $user->id)->count();
+
+        return [
+            'summary' => [
+                'total_saved' => $totalSaved,
+                'discounted_orders_count' => $discountedCount,
+                'perks_redeemed_count' => $perksCount,
+                'total_fees_paid' => $totalFeesPaid,
+                'has_legacy_waiver' => $hasLegacyWaiver,
+                'paid_for_itself' => $totalFeesPaid > 0 && $totalSaved >= $totalFeesPaid,
+            ],
+            'discounts' => $discounts,
+            'perks' => $perkRows->map(fn (ArbiterPassPerkRedemption $perk) => $this->formatPerkRedemption($perk))->values()->all(),
+            'payments' => $paymentRows->map(fn (ArbiterPassPayment $p) => $this->formatPayment($p))->values()->all(),
+        ];
+    }
+
+    /**
+     * Admin financial ledger & ROI report covering membership fees, settled VIP discounts, and perk redemptions.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAdminFinancialReport(
+        ?string $range = 'all',
+        ?string $search = null,
+        ?string $paymentMethod = null,
+        ?string $entryType = null
+    ): array {
+        $normalizedRange = in_array($range, ['all', 'month', '30d', 'year'], true) ? $range : 'all';
+        $manilaNow = Carbon::now(self::SHOP_TIMEZONE);
+        $windowStart = match ($normalizedRange) {
+            'month' => $manilaNow->copy()->startOfMonth()->utc(),
+            '30d' => $manilaNow->copy()->subDays(30)->startOfDay()->utc(),
+            'year' => $manilaNow->copy()->startOfYear()->utc(),
+            default => null,
+        };
+
+        $searchTerm = $search !== null && trim($search) !== '' ? trim($search) : null;
+
+        // 1. Payments (all entries for ledger visibility + KPI sums from status=paid)
+        $paymentsQuery = ArbiterPassPayment::with(['arbiterPass', 'user', 'receivedBy', 'voidedBy'])
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id');
+        if ($windowStart) {
+            $paymentsQuery->where('paid_at', '>=', $windowStart);
+        }
+        if ($paymentMethod && $paymentMethod !== 'all') {
+            $paymentsQuery->where('payment_method', $paymentMethod);
+        }
+        if ($entryType && $entryType !== 'all') {
+            $paymentsQuery->where('entry_type', $entryType);
+        }
+        if ($searchTerm) {
+            $paymentsQuery->where(function ($q) use ($searchTerm): void {
+                $q->where('reference_number', 'like', "%{$searchTerm}%")
+                    ->orWhere('notes', 'like', "%{$searchTerm}%")
+                    ->orWhereHas('arbiterPass', function ($pq) use ($searchTerm): void {
+                        $pq->where('pass_number', 'like', "%{$searchTerm}%")
+                            ->orWhere('card_number', 'like', "%{$searchTerm}%");
+                    })
+                    ->orWhereHas('user', function ($uq) use ($searchTerm): void {
+                        $uq->where('name', 'like', "%{$searchTerm}%")
+                            ->orWhere('email', 'like', "%{$searchTerm}%");
+                    });
+            });
+        }
+
+        // KPI payments always respect only the date window (not table sub-filters)
+        $kpiPaymentsBase = ArbiterPassPayment::query();
+        if ($windowStart) {
+            $kpiPaymentsBase->where('paid_at', '>=', $windowStart);
+        }
+        $paidKpiPayments = (clone $kpiPaymentsBase)->where('status', ArbiterPassPayment::STATUS_PAID);
+        $feesCollected = round((float) (clone $paidKpiPayments)->sum('amount'), 2);
+        $feesPaidCount = (clone $paidKpiPayments)->where('amount', '>', 0)->count();
+        $waivedCount = (clone $paidKpiPayments)
+            ->where('payment_method', ArbiterPassPayment::METHOD_WAIVED)
+            ->where('is_legacy', false)
+            ->count();
+        $legacyCount = (clone $paidKpiPayments)->where('is_legacy', true)->count();
+        $voidedCount = (clone $kpiPaymentsBase)
+            ->whereIn('status', [ArbiterPassPayment::STATUS_VOIDED, ArbiterPassPayment::STATUS_REFUNDED])
+            ->count();
+
+        $feesByMethod = [
+            'cash' => round((float) (clone $paidKpiPayments)->where('payment_method', ArbiterPassPayment::METHOD_CASH)->sum('amount'), 2),
+            'gcash' => round((float) (clone $paidKpiPayments)->where('payment_method', ArbiterPassPayment::METHOD_GCASH)->sum('amount'), 2),
+            'bank_transfer' => round((float) (clone $paidKpiPayments)->where('payment_method', ArbiterPassPayment::METHOD_BANK_TRANSFER)->sum('amount'), 2),
+        ];
+
+        // 2. Settled VIP orders & discounts
+        $vipOrdersKpiBase = Order::query()
+            ->settledSales()
+            ->where(function ($q): void {
+                $q->whereNotNull('arbiter_pass_id')
+                    ->orWhereNotNull('arbiter_pass_number')
+                    ->orWhere('discount_type', 'arbiter_pass');
+            });
+        if ($windowStart) {
+            $vipOrdersKpiBase->where('created_at', '>=', $windowStart);
+        }
+        $vipOrderRevenue = round((float) (clone $vipOrdersKpiBase)->sum('total_amount'), 2);
+
+        $discountsKpiBase = Order::query()
+            ->settledSales()
+            ->where('discount_type', 'arbiter_pass')
+            ->where('discount_amount', '>', 0);
+        if ($windowStart) {
+            $discountsKpiBase->where('created_at', '>=', $windowStart);
+        }
+        $discountsGranted = round((float) (clone $discountsKpiBase)->sum('discount_amount'), 2);
+        $discountedOrdersCount = (clone $discountsKpiBase)->count();
+
+        $discountsListQuery = (clone $discountsKpiBase)
+            ->with(['user:id,name,email', 'arbiterPass:id,pass_number,card_number'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+        if ($searchTerm) {
+            $discountsListQuery->where(function ($q) use ($searchTerm): void {
+                $q->where('order_number', 'like', "%{$searchTerm}%")
+                    ->orWhere('arbiter_pass_number', 'like', "%{$searchTerm}%")
+                    ->orWhereHas('user', function ($uq) use ($searchTerm): void {
+                        $uq->where('name', 'like', "%{$searchTerm}%")
+                            ->orWhere('email', 'like', "%{$searchTerm}%");
+                    })
+                    ->orWhereHas('arbiterPass', function ($pq) use ($searchTerm): void {
+                        $pq->where('pass_number', 'like', "%{$searchTerm}%")
+                            ->orWhere('card_number', 'like', "%{$searchTerm}%");
+                    });
+            });
+        }
+
+        // 3. Perk redemptions
+        $perksKpiBase = ArbiterPassPerkRedemption::query();
+        if ($windowStart) {
+            $perksKpiBase->where('redeemed_at', '>=', $windowStart);
+        }
+        $perksRedeemedCount = (clone $perksKpiBase)->count();
+        $perksEstimatedValue = round((float) (clone $perksKpiBase)->sum('estimated_value'), 2);
+
+        $perksListQuery = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy'])
+            ->orderByDesc('redeemed_at')
+            ->orderByDesc('id');
+        if ($windowStart) {
+            $perksListQuery->where('redeemed_at', '>=', $windowStart);
+        }
+        if ($searchTerm) {
+            $perksListQuery->where(function ($q) use ($searchTerm): void {
+                $q->where('claim_code', 'like', "%{$searchTerm}%")
+                    ->orWhere('title', 'like', "%{$searchTerm}%")
+                    ->orWhereHas('user', function ($uq) use ($searchTerm): void {
+                        $uq->where('name', 'like', "%{$searchTerm}%")
+                            ->orWhere('email', 'like', "%{$searchTerm}%");
+                    })
+                    ->orWhereHas('arbiterPass', function ($pq) use ($searchTerm): void {
+                        $pq->where('pass_number', 'like', "%{$searchTerm}%")
+                            ->orWhere('card_number', 'like', "%{$searchTerm}%");
+                    });
+            });
+        }
+
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPayment> $paymentRows */
+        $paymentRows = $paymentsQuery->limit(200)->get();
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Order> $discountRows */
+        $discountRows = $discountsListQuery->limit(200)->get();
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerkRedemption> $perkRows */
+        $perkRows = $perksListQuery->limit(200)->get();
+
+        return [
+            'range' => $normalizedRange,
+            'kpis' => [
+                'fees_collected' => $feesCollected,
+                'fees_paid_count' => $feesPaidCount,
+                'waived_count' => $waivedCount,
+                'legacy_count' => $legacyCount,
+                'voided_count' => $voidedCount,
+                'fees_by_method' => $feesByMethod,
+                'discounts_granted' => $discountsGranted,
+                'discounted_orders_count' => $discountedOrdersCount,
+                'vip_order_revenue' => $vipOrderRevenue,
+                'net_program_balance' => round($feesCollected - $discountsGranted, 2),
+                'perks_redeemed_count' => $perksRedeemedCount,
+                'perks_estimated_value' => $perksEstimatedValue,
+            ],
+            'payments' => $paymentRows->map(fn (ArbiterPassPayment $p) => $this->formatPayment($p))->values()->all(),
+            'discounts' => $discountRows->map(fn (Order $o): array => [
+                'order_id' => $o->id,
+                'order_number' => $o->order_number,
+                'channel' => ($o->barista_id !== null || str_starts_with((string) $o->order_number, 'POS-')) ? 'pos' : 'online',
+                'order_type' => $o->order_type,
+                'member_name' => $o->user?->name ?? 'VIP Member',
+                'member_email' => $o->user?->email ?? '',
+                'pass_number' => $o->arbiter_pass_number ?? $o->arbiterPass?->pass_number,
+                'card_number' => $o->arbiterPass?->card_number,
+                'subtotal' => round((float) $o->subtotal, 2),
+                'discount_amount' => round((float) $o->discount_amount, 2),
+                'total_amount' => round((float) $o->total_amount, 2),
+                'payment_method' => $o->payment_method,
+                'date' => ($o->completed_at ?? $o->created_at)?->toIso8601String(),
+            ])->values()->all(),
+            'perks' => $perkRows->map(fn (ArbiterPassPerkRedemption $perk) => $this->formatPerkRedemption($perk))->values()->all(),
         ];
     }
 
@@ -533,6 +1164,7 @@ class ArbiterPassService
             'config' => $cfg,
             'birthday_drink' => $this->birthdayDrinkStatus($user, $pass),
             'vip_announcements' => $vipAnnouncements,
+            'perks_history' => $this->getCustomerPerksHistory($user, $pass),
         ];
     }
 

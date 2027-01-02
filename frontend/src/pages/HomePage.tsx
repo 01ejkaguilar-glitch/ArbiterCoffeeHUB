@@ -246,6 +246,7 @@ function ArbiterPassShowcase() {
 
   const cfg = contact.arbiter_pass ?? DEFAULT_CONTACT.arbiter_pass!;
   const spendThreshold = Number(cfg.spend_threshold ?? 5000);
+  const membershipFee = Number(cfg.membership_fee ?? 300);
   const discountPercent = Number(cfg.discount_percent ?? 5);
   const validityMonths = Number(cfg.validity_months ?? 12);
 
@@ -253,6 +254,10 @@ function ArbiterPassShowcase() {
     spendThreshold % 1 === 0
       ? `₱${spendThreshold.toLocaleString('en-PH')}`
       : formatPrice(spendThreshold);
+  const feeLabel =
+    membershipFee % 1 === 0
+      ? `₱${membershipFee.toLocaleString('en-PH')}`
+      : formatPrice(membershipFee);
   const validityLabel = validityMonths === 12 ? '1 year' : `${validityMonths} months`;
   const isActiveVip = Boolean(user?.vip?.is_active);
 
@@ -311,10 +316,11 @@ function ArbiterPassShowcase() {
               </h2>
 
               <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-white/80 sm:text-base">
-                Our VIP membership for Arbiter regulars — qualify automatically once you reach{' '}
-                <strong className="text-white">{thresholdLabel}</strong> in completed orders, valid
-                for <strong className="text-white">{validityLabel}</strong> with both a digital
-                &amp; printable QR card.
+                Our VIP membership for Arbiter regulars — qualify once you reach{' '}
+                <strong className="text-white">{thresholdLabel}</strong> in completed orders, then
+                activate with a <strong className="text-white">{feeLabel}</strong> annual membership
+                fee. Valid for <strong className="text-white">{validityLabel}</strong> with both a
+                digital &amp; printable QR card.
               </p>
 
               <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
