@@ -1016,8 +1016,18 @@ export default function ArbiterPassPage() {
                         <p className="text-xs font-semibold text-brand-green-dark">
                           → {pk.reward_text}
                         </p>
-                        {(pk.min_order_amount > 0 || pk.max_uses_per_day || pk.verification_mode === 'otp_or_id' || pk.daily_limit_reached) && (
+                        {(pk.discount_amount > 0 || (pk.applicable_category_names?.length ?? 0) > 0 || pk.min_order_amount > 0 || pk.max_uses_per_day || pk.verification_mode === 'otp_or_id' || pk.daily_limit_reached) && (
                           <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            {pk.discount_amount > 0 && (
+                              <span className="rounded-full bg-leaf-100 px-2 py-0.5 text-[10px] font-bold text-brand-green-dark">
+                                -{formatPrice(pk.discount_amount)} at POS · stacks w/ VIP
+                              </span>
+                            )}
+                            {(pk.applicable_category_names?.length ?? 0) > 0 && (
+                              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                Applies to: {pk.applicable_category_names.join(', ')}
+                              </span>
+                            )}
                             {pk.daily_limit_reached && (
                               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
                                 Daily limit reached

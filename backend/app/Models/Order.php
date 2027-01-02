@@ -74,6 +74,7 @@ class Order extends Model
         'subtotal',
         'discount_type',
         'discount_amount',
+        'perk_discount_amount',
         'delivery_fee',
         'total_amount',
         'payment_method',
@@ -91,6 +92,7 @@ class Order extends Model
     protected $casts = [
         'subtotal' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'perk_discount_amount' => 'decimal:2',
         'delivery_fee' => 'decimal:2',
         'total_amount' => 'decimal:2',
         'scheduled_time' => 'datetime',

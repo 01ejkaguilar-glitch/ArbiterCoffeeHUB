@@ -1021,4 +1021,177 @@ class ArbiterPassTest extends TestCase
         $this->assertFalse((bool) $refreshed['google-review']['is_claimed']);
         $this->assertTrue((bool) $refreshed['morning-rush']['daily_limit_reached']);
     }
+
+    public function test_stacked_peso_perk_discount_category_scoping_and_order_void_reversal(): void
+    {
+        Event::fake();
+        Queue::fake();
+        // Monday 10:00 AM Asia/Manila (02:00 UTC) -> Morning Rush active
+        Carbon::setTestNow(Carbon::create(2027, 1, 4, 2, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin, 'product' => $coffeeProduct] = $this->seedActors();
+        $coffeeCatId = (int) $coffeeProduct->category_id;
+
+        $riceBowlCat = \App\Models\Category::create([
+            'name' => 'Japanese Rice Bowls',
+            'is_active' => true,
+            'sort_order' => 2,
+        ]);
+        $riceBowlProduct = \App\Models\Product::create([
+            'category_id' => $riceBowlCat->id,
+            'name' => 'Gyudon Beef Bowl',
+            'description' => 'Savory beef rice bowl',
+            'price' => 250,
+            'is_available' => true,
+            'stock_quantity' => 50,
+        ]);
+
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passCode = (string) $granted->json('data.pass_number');
+
+        $perksList = collect(
+            $this->getJson('/api/v1/admin/arbiter-passes/perks')->assertOk()->json('data')
+        )->keyBy('code');
+        $morningRushId = (int) $perksList['morning-rush']['id'];
+        $googleReviewId = (int) $perksList['google-review']['id'];
+
+        // Admin configures Morning Rush (-₱10 on coffee category) & Google Review (-₱10 on rice bowl category)
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$morningRushId}", [
+            'discount_amount' => 10,
+            'applicable_category_ids' => [$coffeeCatId],
+        ])->assertOk()
+            ->assertJsonPath('data.discount_amount', 10)
+            ->assertJsonPath('data.applicable_category_ids.0', $coffeeCatId);
+
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$googleReviewId}", [
+            'discount_amount' => 10,
+            'applicable_category_ids' => [$riceBowlCat->id],
+        ])->assertOk()
+            ->assertJsonPath('data.discount_amount', 10)
+            ->assertJsonPath('data.applicable_category_ids.0', $riceBowlCat->id);
+
+        // POS rejects Morning Rush when ticket only contains Rice Bowl (wrong category)
+        Sanctum::actingAs($barista);
+        $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 300,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $riceBowlProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [['perk_id' => $morningRushId]],
+        ])->assertStatus(422);
+
+        // POS rejects combining Arbiter Pass perk with Senior discount
+        $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 300,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'senior',
+            'items' => [['product_id' => $coffeeProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [['perk_id' => $morningRushId]],
+        ])->assertStatus(422);
+
+        // Valid stacked checkout: ₱200 coffee + 5% VIP (₱10) + Morning Rush (₱10) = ₱180 total
+        $stackedRes = $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 200,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $coffeeProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [['perk_id' => $morningRushId]],
+        ])->assertStatus(201);
+
+        $this->assertEquals(200.0, (float) $stackedRes->json('data.order.subtotal'));
+        $this->assertEquals(20.0, (float) $stackedRes->json('data.order.discount_amount'));
+        $this->assertEquals(10.0, (float) $stackedRes->json('data.order.perk_discount_amount'));
+        $this->assertEquals(180.0, (float) $stackedRes->json('data.order.total_amount'));
+        $this->assertEquals(10.0, (float) $stackedRes->json('data.arbiter_pass.vip_discount_amount'));
+        $this->assertEquals(10.0, (float) $stackedRes->json('data.arbiter_pass.perk_discount_amount'));
+        $this->assertCount(1, $stackedRes->json('data.arbiter_pass.applied_perks'));
+
+        $firstOrderId = (int) $stackedRes->json('data.order.id');
+        $this->assertDatabaseHas('arbiter_pass_perk_redemptions', [
+            'arbiter_pass_id' => $passId,
+            'perk_id' => $morningRushId,
+            'order_id' => $firstOrderId,
+            'status' => 'redeemed',
+        ]);
+
+        // Daily cap (1/day) blocks re-applying Morning Rush on a second order same day
+        Carbon::setTestNow(Carbon::now()->addSeconds(65));
+        $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 200,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $coffeeProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [['perk_id' => $morningRushId]],
+        ])->assertStatus(422);
+
+        // OTP-gated Google Review (-₱10 on Rice Bowls): bad OTP fails cleanly without creating an order
+        Sanctum::actingAs($customer);
+        $otp = (string) $this->postJson('/api/v1/customer/arbiter-pass/counter-otp')->assertOk()->json('data.otp');
+        $ordersBefore = Order::count();
+
+        Sanctum::actingAs($barista);
+        $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 300,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $riceBowlProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [[
+                'perk_id' => $googleReviewId,
+                'verification_method' => 'otp',
+                'counter_otp' => $otp === '9999' ? '0000' : '9999',
+                'notes' => 'Google review check',
+            ]],
+        ])->assertStatus(422);
+        $this->assertSame($ordersBefore, Order::count());
+
+        // Valid OTP + proof note succeeds: ₱250 - 5% (₱12.50) - ₱10 = ₱227.50
+        $googleOrderRes = $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 300,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $riceBowlProduct->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [[
+                'perk_id' => $googleReviewId,
+                'verification_method' => 'otp',
+                'counter_otp' => $otp,
+                'notes' => 'Google review verified',
+            ]],
+        ])->assertStatus(201);
+        $googleOrderId = (int) $googleOrderRes->json('data.order.id');
+        $this->assertEquals(227.5, (float) $googleOrderRes->json('data.order.total_amount'));
+
+        // Voiding the POS order automatically reverses the linked 1× voucher redemption
+        $this->postJson("/api/v1/barista/pos/orders/{$googleOrderId}/void", [
+            'reason' => 'Customer cancelled order',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('arbiter_pass_perk_redemptions', [
+            'order_id' => $googleOrderId,
+            'perk_id' => $googleReviewId,
+            'status' => 'voided',
+        ]);
+
+        $refreshed = collect(
+            $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")
+                ->assertOk()
+                ->json('data.monthly_perks')
+        )->keyBy('code');
+        $this->assertFalse((bool) $refreshed['google-review']['is_claimed']);
+    }
 }

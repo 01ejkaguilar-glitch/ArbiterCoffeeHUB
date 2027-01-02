@@ -119,6 +119,14 @@ function PosConsoleInner() {
   const [perkVerifyMethod, setPerkVerifyMethod] = useState<'otp' | 'valid_id'>('otp');
   const [perkOtpInput, setPerkOtpInput] = useState('');
   const [perkProofNotes, setPerkProofNotes] = useState('');
+  const [appliedPerks, setAppliedPerks] = useState<
+    Array<{
+      perk: ArbiterPassCatalogPerk;
+      verification_method: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    }>
+  >([]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
   const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
@@ -181,11 +189,54 @@ function PosConsoleInner() {
     }
     return map;
   }, [ticket]);
-  const discountPercent = discountType === 'none' ? 0 : DISCOUNTS[discountType].percent;
-  const discountAmount = Math.round(subtotal * (discountPercent / 100) * 100) / 100;
-  const total = Math.max(0, subtotal - discountAmount);
+  const ticketCategoryIds = useMemo(() => {
+    const set = new Set<number>();
+    for (const i of ticket) {
+      const catId = i.category_id ?? productCategoryMap.get(i.product_id)?.id;
+      if (catId) set.add(catId);
+    }
+    return set;
+  }, [ticket, productCategoryMap]);
+  const discountPercent =
+    discountType === 'none'
+      ? 0
+      : discountType === 'arbiter_pass' && attachedPass?.pass.is_active
+        ? attachedPass.discount_percent
+        : DISCOUNTS[discountType].percent;
+  const vipDiscountAmount = Math.round(subtotal * (discountPercent / 100) * 100) / 100;
+  const rawPerkDiscount = useMemo(
+    () => appliedPerks.reduce((sum, ap) => sum + (ap.perk.discount_amount ?? 0), 0),
+    [appliedPerks],
+  );
+  const perkDiscountAmount = Math.min(
+    Math.max(0, Math.round((subtotal - vipDiscountAmount) * 100) / 100),
+    Math.round(rawPerkDiscount * 100) / 100,
+  );
+  const discountAmount = Math.round((vipDiscountAmount + perkDiscountAmount) * 100) / 100;
+  const total = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
   const tenderedNum = Number.parseFloat(amountTendered) || 0;
   const changeDue = paymentMethod === 'cash' && tenderedNum > total ? tenderedNum - total : 0;
+
+  useEffect(() => {
+    if (appliedPerks.length === 0) return;
+    const removedTitles: string[] = [];
+    const next = appliedPerks.filter((ap) => {
+      if (ticket.length === 0) {
+        removedTitles.push(ap.perk.title);
+        return false;
+      }
+      const reqCats = ap.perk.applicable_category_ids ?? [];
+      if (reqCats.length > 0 && !reqCats.some((id) => ticketCategoryIds.has(id))) {
+        removedTitles.push(ap.perk.title);
+        return false;
+      }
+      return true;
+    });
+    if (next.length !== appliedPerks.length) {
+      setAppliedPerks(next);
+      setLoyaltyMsg(`Removed perk (${removedTitles.join(', ')}) — qualifying item no longer on ticket.`);
+    }
+  }, [ticket.length, ticketCategoryIds, appliedPerks]);
 
   const addCustomizedToTicket = (
     p: PosProduct,
@@ -285,6 +336,7 @@ function PosConsoleInner() {
     setLoyaltyQuery('');
     setAttachedLoyalty(null);
     setAttachedPass(null);
+    setAppliedPerks([]);
     setLoyaltyMsg(null);
     setShowLoyaltyBox(false);
     setMobilePane('menu');
@@ -384,6 +436,7 @@ function PosConsoleInner() {
           pass_id: passId,
           perk_id: perkId,
           ticket_subtotal: subtotal,
+          ticket_category_ids: Array.from(ticketCategoryIds),
           ...(options?.verification_method ? { verification_method: options.verification_method } : {}),
           ...(options?.counter_otp ? { counter_otp: options.counter_otp } : {}),
           ...(options?.notes?.trim() ? { notes: options.notes.trim() } : {}),
@@ -406,7 +459,53 @@ function PosConsoleInner() {
     }
   };
 
+  const attachCashPerkToTicket = (
+    pk: ArbiterPassCatalogPerk,
+    options?: {
+      verification_method?: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    },
+  ) => {
+    setError(null);
+    if (discountType === 'senior' || discountType === 'pwd') {
+      setError('Arbiter Pass perks cannot be combined with Senior/PWD discounts.');
+      return;
+    }
+    if (ticket.length === 0) {
+      setError('Add a qualifying item to the ticket before applying this perk discount.');
+      return;
+    }
+    const reqCats = pk.applicable_category_ids ?? [];
+    if (reqCats.length > 0 && !reqCats.some((id) => ticketCategoryIds.has(id))) {
+      setError(`Requires an item from: ${pk.applicable_category_names?.join(', ') || 'qualifying category'}.`);
+      return;
+    }
+    setAppliedPerks((prev) => {
+      const filtered = prev.filter((ap) => ap.perk.id !== pk.id);
+      return [
+        ...filtered,
+        {
+          perk: pk,
+          verification_method: options?.verification_method ?? 'none',
+          counter_otp: options?.counter_otp,
+          notes: options?.notes,
+        },
+      ];
+    });
+    setLoyaltyMsg(`Applied ${pk.title} (-${formatPrice(pk.discount_amount)}) to ticket — stacks with VIP!`);
+    setVerifyPerkTarget(null);
+    setPerkOtpInput('');
+    setPerkProofNotes('');
+  };
+
   const handlePerkRedeemClick = (passId: number, pk: ArbiterPassCatalogPerk) => {
+    const isCashDiscount = (pk.discount_amount ?? 0) > 0;
+    if (isCashDiscount && appliedPerks.some((ap) => ap.perk.id === pk.id)) {
+      setAppliedPerks((prev) => prev.filter((ap) => ap.perk.id !== pk.id));
+      setLoyaltyMsg(`Removed ${pk.title} from ticket.`);
+      return;
+    }
     const needsModal =
       pk.verification_mode === 'otp_or_id' || pk.require_proof_note || pk.min_order_amount > 0;
     if (needsModal) {
@@ -414,6 +513,10 @@ function PosConsoleInner() {
       setPerkVerifyMethod('otp');
       setPerkOtpInput('');
       setPerkProofNotes('');
+      return;
+    }
+    if (isCashDiscount) {
+      attachCashPerkToTicket(pk);
       return;
     }
     void handleRedeemCatalogPerk(passId, pk.id);
@@ -489,8 +592,18 @@ function PosConsoleInner() {
     ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
     ...(attachedLoyalty ? { loyalty_card_number: attachedLoyalty.card.card_number } : {}),
     ...(attachedPass?.pass.is_active ? { arbiter_pass_number: attachedPass.pass.pass_number } : {}),
+    ...(appliedPerks.length > 0
+      ? {
+          arbiter_pass_perks: appliedPerks.map((ap) => ({
+            perk_id: ap.perk.id,
+            verification_method: ap.verification_method,
+            ...(ap.counter_otp ? { counter_otp: ap.counter_otp } : {}),
+            ...(ap.notes ? { notes: ap.notes } : {}),
+          })),
+        }
+      : {}),
     ...(discountType !== 'none'
-      ? { discount_type: discountType, discount_percent: DISCOUNTS[discountType].percent }
+      ? { discount_type: discountType, discount_percent: discountPercent }
       : {}),
     ...(notes.trim() ? { notes: notes.trim() } : {}),
   });
@@ -903,6 +1016,7 @@ function PosConsoleInner() {
                       onClick={() => {
                         setAttachedLoyalty(null);
                         setAttachedPass(null);
+                        setAppliedPerks([]);
                         if (discountType === 'arbiter_pass') setDiscountType('none');
                         setLoyaltyQuery('');
                         setLoyaltyMsg(null);
@@ -1000,13 +1114,38 @@ function PosConsoleInner() {
                               .sort((a, b) => Number(b.can_redeem_now) - Number(a.can_redeem_now))
                               .map((pk) => {
                                 const isChallenge = pk.perk_kind === 'challenge';
+                                const isCashDiscount = (pk.discount_amount ?? 0) > 0;
+                                const isApplied = isCashDiscount && appliedPerks.some((ap) => ap.perk.id === pk.id);
+                                const reqCats = pk.applicable_category_ids ?? [];
+                                const categoryMatched =
+                                  reqCats.length === 0 || reqCats.some((id) => ticketCategoryIds.has(id));
+                                const blockedByDiscount =
+                                  isCashDiscount && (discountType === 'senior' || discountType === 'pwd');
+                                const blockedByTicket =
+                                  isCashDiscount && !isApplied && (ticket.length === 0 || !categoryMatched || blockedByDiscount);
                                 return (
                                   <div key={pk.id} className="flex items-center justify-between gap-2 py-1.5 text-[11px]">
                                     <div className="min-w-0">
                                       <p className="truncate font-semibold text-white">{pk.title}</p>
                                       <p className="truncate text-[10px] text-white/60">{pk.reward_text}</p>
+                                      {isCashDiscount && (pk.applicable_category_names?.length ?? 0) > 0 && (
+                                        <p className="truncate text-[10px] text-emerald-300/80">
+                                          {pk.applicable_category_names.join(', ')}
+                                        </p>
+                                      )}
                                       {!pk.is_window_active && pk.window_reason && (
                                         <p className="text-[10px] text-amber-300">{pk.window_reason}</p>
+                                      )}
+                                      {pk.is_window_active && blockedByDiscount && (
+                                        <p className="text-[10px] text-amber-300">Not w/ Senior/PWD</p>
+                                      )}
+                                      {pk.is_window_active && !blockedByDiscount && isCashDiscount && !isApplied && ticket.length === 0 && (
+                                        <p className="text-[10px] text-white/45">Add item to ticket first</p>
+                                      )}
+                                      {pk.is_window_active && !blockedByDiscount && isCashDiscount && !isApplied && ticket.length > 0 && !categoryMatched && (
+                                        <p className="truncate text-[10px] text-amber-300">
+                                          Needs: {pk.applicable_category_names.join(', ')}
+                                        </p>
                                       )}
                                     </div>
                                     <div className="flex shrink-0 items-center gap-1">
@@ -1027,14 +1166,28 @@ function PosConsoleInner() {
                                         >
                                           +1 ({pk.current_count}/{pk.target_count})
                                         </button>
+                                      ) : isApplied ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => handlePerkRedeemClick(attachedPass.pass.id, pk)}
+                                          className="rounded-full bg-emerald-500 px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-emerald-400"
+                                        >
+                                          Applied ✓
+                                        </button>
                                       ) : (
                                         <button
                                           type="button"
-                                          disabled={loyaltyLoading || !pk.can_redeem_now}
+                                          disabled={loyaltyLoading || !pk.can_redeem_now || blockedByTicket}
                                           onClick={() => handlePerkRedeemClick(attachedPass.pass.id, pk)}
                                           className="rounded-full bg-[#d9b15e] px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-[#e6c884] disabled:bg-white/10 disabled:text-white/40"
                                         >
-                                          {pk.verification_mode === 'otp_or_id' ? 'Verify' : 'Redeem'}
+                                          {isCashDiscount
+                                            ? pk.verification_mode === 'otp_or_id'
+                                              ? `Verify -₱${pk.discount_amount}`
+                                              : `Apply -₱${pk.discount_amount}`
+                                            : pk.verification_mode === 'otp_or_id'
+                                              ? 'Verify'
+                                              : 'Redeem'}
                                         </button>
                                       )}
                                     </div>
@@ -1198,7 +1351,14 @@ function PosConsoleInner() {
           <div>
             <select
               value={discountType}
-              onChange={(e) => setDiscountType(e.target.value as PosDiscountType | 'none')}
+              onChange={(e) => {
+                const next = e.target.value as PosDiscountType | 'none';
+                setDiscountType(next);
+                if ((next === 'senior' || next === 'pwd') && appliedPerks.length > 0) {
+                  setAppliedPerks([]);
+                  setLoyaltyMsg('Arbiter Pass perks cleared — cannot combine with Senior/PWD.');
+                }
+              }}
               aria-label="Apply discount"
               className="h-9 w-full min-w-0 rounded-xl border border-white/15 bg-brand-black px-3 text-xs text-white focus:border-brand-green focus:outline-none sm:text-sm"
             >
@@ -1206,12 +1366,31 @@ function PosConsoleInner() {
               {Object.entries(DISCOUNTS)
                 .filter(([k]) => k !== 'arbiter_pass' || Boolean(attachedPass?.pass.is_active))
                 .map(([k, v]) => (
-                  <option key={k} value={k}>{v.label}</option>
+                  <option key={k} value={k}>
+                    {k === 'arbiter_pass' && attachedPass?.pass.is_active
+                      ? `Arbiter Pass VIP (${attachedPass.discount_percent}%)`
+                      : v.label}
+                  </option>
                 ))}
             </select>
             <p className="mt-1 px-1 text-[10px] text-white/45">
-              Senior, PWD, or active Arbiter Pass VIP (non-stackable).
+              Senior/PWD non-stackable. Fixed-peso VIP perks stack on top of Arbiter Pass %.
             </p>
+            {appliedPerks.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {appliedPerks.map((ap) => (
+                  <button
+                    key={ap.perk.id}
+                    type="button"
+                    onClick={() => setAppliedPerks((prev) => prev.filter((x) => x.perk.id !== ap.perk.id))}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#d9b15e]/20 px-2 py-0.5 text-[10px] font-semibold text-[#f3d88e] ring-1 ring-[#d9b15e]/40 hover:bg-[#d9b15e]/30"
+                  >
+                    {ap.perk.title} (-{formatPrice(ap.perk.discount_amount)})
+                    <X className="size-2.5" aria-hidden />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Payment */}
@@ -1275,10 +1454,20 @@ function PosConsoleInner() {
               <dt>Subtotal</dt>
               <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
             </div>
-            {discountAmount > 0 && (
+            {vipDiscountAmount > 0 && (
               <div className="flex justify-between text-brand-green">
-                <dt>Discount ({discountPercent}%)</dt>
-                <dd className="tabular-nums">-{formatPrice(discountAmount)}</dd>
+                <dt>
+                  {discountType === 'arbiter_pass'
+                    ? `VIP Discount (${discountPercent}%)`
+                    : `Discount (${discountPercent}%)`}
+                </dt>
+                <dd className="tabular-nums">-{formatPrice(vipDiscountAmount)}</dd>
+              </div>
+            )}
+            {perkDiscountAmount > 0 && (
+              <div className="flex justify-between text-[#f3d88e]">
+                <dt>Arbiter Pass Perks</dt>
+                <dd className="tabular-nums">-{formatPrice(perkDiscountAmount)}</dd>
               </div>
             )}
             <div className="flex justify-between text-base font-bold text-white sm:text-lg">
@@ -1366,31 +1555,56 @@ function PosConsoleInner() {
               ))}
             </ul>
             <div className="mt-4 space-y-1 border-t border-ink-100 pt-3 text-sm">
-              {receipt.order.discount_amount > 0 && (
-                <>
-                  <div className="flex justify-between text-ink-600">
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">{formatPrice(receipt.order.subtotal)}</span>
-                  </div>
-                  <div
-                    className={cn(
-                      'flex justify-between font-semibold',
-                      receipt.order.discount_type === 'arbiter_pass' ? 'text-amber-800' : 'text-brand-green-dark',
+              {receipt.order.discount_amount > 0 && (() => {
+                const perkDisc = Number(receipt.arbiter_pass?.perk_discount_amount ?? receipt.order.perk_discount_amount ?? 0);
+                const vipOrPctDisc = Math.max(0, Math.round((receipt.order.discount_amount - perkDisc) * 100) / 100);
+                return (
+                  <>
+                    <div className="flex justify-between text-ink-600">
+                      <span>Subtotal</span>
+                      <span className="tabular-nums">{formatPrice(receipt.order.subtotal)}</span>
+                    </div>
+                    {vipOrPctDisc > 0 && (
+                      <div
+                        className={cn(
+                          'flex justify-between font-semibold',
+                          receipt.order.discount_type === 'arbiter_pass' ? 'text-amber-800' : 'text-brand-green-dark',
+                        )}
+                      >
+                        <span>
+                          {receipt.order.discount_type === 'arbiter_pass'
+                            ? `Arbiter Pass VIP Discount (${receipt.arbiter_pass?.discount_percent ?? 5}%)`
+                            : receipt.order.discount_type === 'senior'
+                              ? 'Senior Citizen Discount'
+                              : receipt.order.discount_type === 'pwd'
+                                ? 'PWD Discount'
+                                : 'Discount'}
+                        </span>
+                        <span className="tabular-nums">-{formatPrice(vipOrPctDisc)}</span>
+                      </div>
                     )}
-                  >
-                    <span>
-                      {receipt.order.discount_type === 'arbiter_pass'
-                        ? 'Arbiter Pass VIP Discount'
-                        : receipt.order.discount_type === 'senior'
-                          ? 'Senior Citizen Discount'
-                          : receipt.order.discount_type === 'pwd'
-                            ? 'PWD Discount'
-                            : 'Discount'}
-                    </span>
-                    <span className="tabular-nums">-{formatPrice(receipt.order.discount_amount)}</span>
-                  </div>
-                </>
-              )}
+                    {perkDisc > 0 && (
+                      <div className="space-y-0.5 text-brand-green-dark">
+                        {(receipt.arbiter_pass?.applied_perks?.length ?? 0) > 0 ? (
+                          receipt.arbiter_pass!.applied_perks!.map((ap) => (
+                            <div key={ap.claim_code} className="flex justify-between text-xs font-semibold">
+                              <span>
+                                {ap.title} <span className="font-mono text-[10px] opacity-75">({ap.claim_code})</span>
+                              </span>
+                              <span className="tabular-nums">-{formatPrice(ap.discount_amount)}</span>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="flex justify-between font-semibold">
+                            <span>Arbiter Pass Perk Discount</span>
+                            <span className="tabular-nums">-{formatPrice(perkDisc)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               <div className="flex justify-between text-base font-bold">
                 <span>Total Paid ({receipt.payment.method.toUpperCase()})</span>
                 <span className="text-brand-green-dark">{formatPrice(receipt.order.total_amount)}</span>
@@ -1594,15 +1808,20 @@ function PosConsoleInner() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!verifyPerkTarget || !attachedPass) return;
-          void handleRedeemCatalogPerk(attachedPass.pass.id, verifyPerkTarget.id, {
+          const opts = {
             verification_method:
-              verifyPerkTarget.verification_mode === 'otp_or_id' ? perkVerifyMethod : 'none',
+              verifyPerkTarget.verification_mode === 'otp_or_id' ? perkVerifyMethod : ('none' as const),
             counter_otp:
               verifyPerkTarget.verification_mode === 'otp_or_id' && perkVerifyMethod === 'otp'
                 ? perkOtpInput.trim()
                 : undefined,
             notes: perkProofNotes.trim() || undefined,
-          });
+          };
+          if ((verifyPerkTarget.discount_amount ?? 0) > 0) {
+            attachCashPerkToTicket(verifyPerkTarget, opts);
+            return;
+          }
+          void handleRedeemCatalogPerk(attachedPass.pass.id, verifyPerkTarget.id, opts);
         }}
         busy={loyaltyLoading}
         footer={
@@ -1623,7 +1842,7 @@ function PosConsoleInner() {
                 (verifyPerkTarget.require_proof_note && perkProofNotes.trim().length < 3)
               }
             >
-              Confirm &amp; Redeem
+              Confirm &amp; {(verifyPerkTarget?.discount_amount ?? 0) > 0 ? 'Apply to Ticket' : 'Redeem'}
             </Button>
           </>
         }

@@ -483,8 +483,10 @@ class ArbiterPassController extends BaseController
             ->orderBy('id')
             ->get();
 
+        $categoryNameMap = $passes->resolveCategoryNamesMap();
+
         return $this->sendResponse(
-            $rows->map(fn (ArbiterPassPerk $p) => $passes->formatCatalogPerk($p))->values(),
+            $rows->map(fn (ArbiterPassPerk $p) => $passes->formatCatalogPerk($p, null, null, null, null, null, $categoryNameMap))->values(),
             'Arbiter Pass perks catalog retrieved successfully'
         );
     }
@@ -502,7 +504,10 @@ class ArbiterPassController extends BaseController
             'max_uses_per_day' => 'nullable|integer|min:1|max:99',
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'discount_amount' => 'nullable|numeric|min:0|max:10000',
             'min_order_amount' => 'nullable|numeric|min:0|max:100000',
+            'applicable_category_ids' => 'nullable|array',
+            'applicable_category_ids.*' => 'integer|exists:categories,id',
             'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'weekdays_only' => 'nullable|boolean',
@@ -524,6 +529,8 @@ class ArbiterPassController extends BaseController
             $n++;
         }
 
+        $normalizedCategoryIds = $passes->normalizeCategoryIds($validated['applicable_category_ids'] ?? null);
+
         $perk = ArbiterPassPerk::create([
             'code' => $code,
             'title' => trim($validated['title']),
@@ -538,7 +545,9 @@ class ArbiterPassController extends BaseController
                 ? max(1, (int) ($validated['target_count'] ?? 10))
                 : 1,
             'estimated_value' => round((float) ($validated['estimated_value'] ?? 0), 2),
+            'discount_amount' => round((float) ($validated['discount_amount'] ?? 0), 2),
             'min_order_amount' => round((float) ($validated['min_order_amount'] ?? 0), 2),
+            'applicable_category_ids' => count($normalizedCategoryIds) > 0 ? $normalizedCategoryIds : null,
             'start_time' => $validated['start_time'] ?? null,
             'end_time' => $validated['end_time'] ?? null,
             'weekdays_only' => (bool) ($validated['weekdays_only'] ?? false),
@@ -587,7 +596,10 @@ class ArbiterPassController extends BaseController
             'max_uses_per_day' => 'nullable|integer|min:1|max:99',
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'discount_amount' => 'nullable|numeric|min:0|max:10000',
             'min_order_amount' => 'nullable|numeric|min:0|max:100000',
+            'applicable_category_ids' => 'nullable|array',
+            'applicable_category_ids.*' => 'integer|exists:categories,id',
             'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'weekdays_only' => 'nullable|boolean',
@@ -597,6 +609,14 @@ class ArbiterPassController extends BaseController
             'is_active' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0|max:999',
         ]);
+
+        if (array_key_exists('applicable_category_ids', $validated)) {
+            $norm = $passes->normalizeCategoryIds($validated['applicable_category_ids']);
+            $validated['applicable_category_ids'] = count($norm) > 0 ? $norm : null;
+        }
+        if (array_key_exists('discount_amount', $validated)) {
+            $validated['discount_amount'] = round((float) ($validated['discount_amount'] ?? 0), 2);
+        }
 
         $perk->fill($validated);
         if ($perk->perk_kind !== ArbiterPassPerk::KIND_CHALLENGE) {
@@ -690,6 +710,8 @@ class ArbiterPassController extends BaseController
             'verification_method' => 'nullable|in:none,otp,valid_id',
             'counter_otp' => 'nullable|string|max:12',
             'ticket_subtotal' => 'nullable|numeric|min:0|max:500000',
+            'ticket_category_ids' => 'nullable|array',
+            'ticket_category_ids.*' => 'integer',
             'order_id' => 'nullable|integer|exists:orders,id',
         ]);
 
@@ -707,6 +729,7 @@ class ArbiterPassController extends BaseController
                     'verification_method' => $validated['verification_method'] ?? 'none',
                     'counter_otp' => $validated['counter_otp'] ?? null,
                     'ticket_subtotal' => $validated['ticket_subtotal'] ?? 0,
+                    'ticket_category_ids' => $validated['ticket_category_ids'] ?? null,
                     'order_id' => $validated['order_id'] ?? null,
                 ]
             );

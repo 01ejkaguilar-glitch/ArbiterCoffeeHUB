@@ -30,6 +30,7 @@ import {
   useAdminArbiterPasses,
   useAdminArbiterPassLedger,
   useAdminArbiterPassPerks,
+  useAdminCategories,
   useAdminUsers,
   useArbiterPassAdminMutations,
 } from '@/lib/manageQueries';
@@ -177,6 +178,8 @@ export default function AdminArbiterPassPage() {
   const [perkMaxUses, setPerkMaxUses] = useState('');
   const [perkTargetCount, setPerkTargetCount] = useState('10');
   const [perkValue, setPerkValue] = useState('0');
+  const [perkDiscountAmount, setPerkDiscountAmount] = useState('0');
+  const [perkCategoryIds, setPerkCategoryIds] = useState<number[]>([]);
   const [perkStartTime, setPerkStartTime] = useState('09:00');
   const [perkEndTime, setPerkEndTime] = useState('11:00');
   const [perkWeekdaysOnly, setPerkWeekdaysOnly] = useState(false);
@@ -201,6 +204,7 @@ export default function AdminArbiterPassPage() {
     entry_type: ledgerType,
   });
   const { data: catalogPerks = [], isLoading: perksLoading } = useAdminArbiterPassPerks();
+  const { data: shopCategories = [] } = useAdminCategories();
   const { data: users = [] } = useAdminUsers();
   const {
     approve,
@@ -296,6 +300,8 @@ export default function AdminArbiterPassPage() {
     setPerkMaxUses('');
     setPerkTargetCount('10');
     setPerkValue('0');
+    setPerkDiscountAmount('0');
+    setPerkCategoryIds([]);
     setPerkStartTime('09:00');
     setPerkEndTime('11:00');
     setPerkWeekdaysOnly(false);
@@ -318,6 +324,8 @@ export default function AdminArbiterPassPage() {
     setPerkMaxUses(perk.max_uses ? String(perk.max_uses) : '');
     setPerkTargetCount(String(perk.target_count || 10));
     setPerkValue(String(perk.estimated_value ?? 0));
+    setPerkDiscountAmount(String(perk.discount_amount ?? 0));
+    setPerkCategoryIds(Array.isArray(perk.applicable_category_ids) ? perk.applicable_category_ids : []);
     setPerkStartTime(perk.start_time ?? '09:00');
     setPerkEndTime(perk.end_time ?? '11:00');
     setPerkWeekdaysOnly(Boolean(perk.weekdays_only));
@@ -343,7 +351,9 @@ export default function AdminArbiterPassPage() {
       max_uses_per_day: perkMaxPerDay.trim() ? Math.max(1, Number(perkMaxPerDay)) : null,
       target_count: perkKind === 'challenge' ? Math.max(1, Number(perkTargetCount) || 10) : 1,
       estimated_value: Math.max(0, Number(perkValue) || 0),
+      discount_amount: Math.max(0, Number(perkDiscountAmount) || 0),
       min_order_amount: Math.max(0, Number(perkMinOrder) || 0),
+      applicable_category_ids: perkCategoryIds.length > 0 ? perkCategoryIds : null,
       start_time: perkKind === 'time_window' ? perkStartTime : null,
       end_time: perkKind === 'time_window' ? perkEndTime : null,
       weekdays_only: perkKind === 'time_window' ? perkWeekdaysOnly : false,
@@ -747,8 +757,20 @@ export default function AdminArbiterPassPage() {
                       {pk.campaign_month ? ` · Month: ${pk.campaign_month}` : ' · Always Active'}
                       {pk.estimated_value > 0 ? ` · Est. ${formatPrice(pk.estimated_value)}` : ''}
                     </p>
-                    {(pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
+                    {(pk.discount_amount > 0 || pk.applicable_category_names?.length > 0 || pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
                       <div className="flex flex-wrap items-center gap-1">
+                        {pk.discount_amount > 0 && (
+                          <Badge tone="green">
+                            POS -{formatPrice(pk.discount_amount)}/tx
+                          </Badge>
+                        )}
+                        {pk.applicable_category_names?.length > 0 ? (
+                          <Badge tone="muted">
+                            {pk.applicable_category_names.join(', ')}
+                          </Badge>
+                        ) : pk.discount_amount > 0 ? (
+                          <Badge tone="muted">All categories</Badge>
+                        ) : null}
                         {pk.verification_mode === 'otp_or_id' && (
                           <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
                             PIN or Valid ID
@@ -1214,6 +1236,11 @@ export default function AdminArbiterPassPage() {
                           <p className="font-display text-sm font-bold text-amber-700 tabular-nums whitespace-nowrap">
                             -{formatPrice(d.discount_amount)}
                           </p>
+                          {(d.perk_discount_amount ?? 0) > 0 && (
+                            <p className="text-[10px] font-medium text-brand-green-dark tabular-nums whitespace-nowrap">
+                              incl. -{formatPrice(d.perk_discount_amount ?? 0)} perk
+                            </p>
+                          )}
                           <p className="mt-0.5 text-[11px] text-ink-500 tabular-nums whitespace-nowrap">
                             {d.date ? formatDate(d.date) : '—'}
                           </p>
@@ -1263,7 +1290,12 @@ export default function AdminArbiterPassPage() {
                             {formatPrice(d.subtotal)}
                           </td>
                           <td className="px-3 py-3 text-right font-bold text-amber-700 whitespace-nowrap tabular-nums">
-                            -{formatPrice(d.discount_amount)}
+                            <p>-{formatPrice(d.discount_amount)}</p>
+                            {(d.perk_discount_amount ?? 0) > 0 && (
+                              <p className="text-[10px] font-medium text-brand-green-dark">
+                                incl. -{formatPrice(d.perk_discount_amount ?? 0)} perk
+                              </p>
+                            )}
                           </td>
                           <td className="px-3 py-3 text-right font-bold text-brand-black whitespace-nowrap tabular-nums">
                             {formatPrice(d.total_amount)}
@@ -1884,6 +1916,79 @@ export default function AdminArbiterPassPage() {
               />
             )}
           </Field>
+          <Field
+            label="POS Cash Discount (PHP / tx)"
+            hint="0 = non-cash perk · >0 deducts from POS total & stacks on 5% VIP"
+            className="sm:col-span-2"
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                step="1"
+                value={perkDiscountAmount}
+                onChange={(e) => {
+                  setPerkDiscountAmount(e.target.value);
+                  const num = Number(e.target.value);
+                  if (Number.isFinite(num) && num > 0 && (Number(perkValue) || 0) === 0) {
+                    setPerkValue(String(num));
+                  }
+                }}
+              />
+            )}
+          </Field>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-ink-200 bg-ink-50/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-brand-black">Applies to Categories</p>
+              <p className="text-[10px] text-ink-500">
+                Leave unchecked to apply to any category. POS requires an item in a selected category.
+              </p>
+            </div>
+            {perkCategoryIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPerkCategoryIds([])}
+                className="text-[10px] font-semibold text-brand-green-dark hover:underline"
+              >
+                Clear (All)
+              </button>
+            )}
+          </div>
+          {shopCategories.length === 0 ? (
+            <p className="text-[11px] text-ink-400">No categories loaded.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {shopCategories.map((cat) => {
+                const selected = perkCategoryIds.includes(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      setPerkCategoryIds((prev) =>
+                        prev.includes(cat.id)
+                          ? prev.filter((id) => id !== cat.id)
+                          : [...prev, cat.id],
+                      )
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                      selected
+                        ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                        : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green',
+                    )}
+                  >
+                    {selected && <Check className="size-3" aria-hidden />}
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {perkKind === 'challenge' && (

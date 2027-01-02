@@ -554,6 +554,7 @@ export interface ArbiterPassDiscountOrderRecord {
   card_number?: string | null;
   subtotal: number;
   discount_amount: number;
+  perk_discount_amount?: number;
   total_amount: number;
   payment_method: string;
   date?: string | null;
@@ -670,7 +671,10 @@ export interface ArbiterPassCatalogPerk {
   max_uses_per_day?: number | null;
   target_count: number;
   estimated_value: number;
+  discount_amount: number;
   min_order_amount: number;
+  applicable_category_ids: number[];
+  applicable_category_names: string[];
   start_time?: string | null;
   end_time?: string | null;
   weekdays_only: boolean;
@@ -771,6 +775,12 @@ export interface PosOrderPayload {
   customer_name?: string;
   loyalty_card_number?: string;
   arbiter_pass_number?: string;
+  arbiter_pass_perks?: Array<{
+    perk_id: number;
+    verification_method?: 'none' | 'otp' | 'valid_id';
+    counter_otp?: string;
+    notes?: string;
+  }>;
   discount_type?: PosDiscountType;
   discount_percent?: number;
   notes?: string;
@@ -782,6 +792,14 @@ export interface PosReceiptArbiterPass {
   discount_applied: boolean;
   discount_percent: number;
   discount_amount: number;
+  vip_discount_amount?: number;
+  perk_discount_amount?: number;
+  applied_perks?: Array<{
+    perk_id: number;
+    title: string;
+    claim_code: string;
+    discount_amount: number;
+  }>;
   expires_at?: string | null;
   birth_month_eligible?: boolean;
 }
@@ -795,6 +813,7 @@ export interface PosOrderReceipt {
     subtotal: number;
     discount_type?: string | null;
     discount_amount: number;
+    perk_discount_amount?: number;
     is_vip_order?: boolean;
     arbiter_pass_number?: string | null;
     total_amount: number;

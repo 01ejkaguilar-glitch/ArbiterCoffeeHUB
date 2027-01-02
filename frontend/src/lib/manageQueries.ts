@@ -342,7 +342,9 @@ export interface ArbiterPassPerkPayload {
   max_uses_per_day?: number | null;
   target_count?: number;
   estimated_value?: number;
+  discount_amount?: number;
   min_order_amount?: number;
+  applicable_category_ids?: number[] | null;
   start_time?: string | null;
   end_time?: string | null;
   weekdays_only?: boolean;

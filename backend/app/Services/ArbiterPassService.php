@@ -8,6 +8,7 @@ use App\Models\ArbiterPassPayment;
 use App\Models\ArbiterPassPerk;
 use App\Models\ArbiterPassPerkProgress;
 use App\Models\ArbiterPassPerkRedemption;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\SystemConfig;
 use App\Models\User;
@@ -883,6 +884,7 @@ class ArbiterPassService
                 'barista_id',
                 'subtotal',
                 'discount_amount',
+                'perk_discount_amount',
                 'delivery_fee',
                 'total_amount',
                 'payment_method',
@@ -899,6 +901,7 @@ class ArbiterPassService
             'order_type' => $o->order_type,
             'subtotal' => round((float) $o->subtotal, 2),
             'discount_amount' => round((float) $o->discount_amount, 2),
+            'perk_discount_amount' => round((float) ($o->perk_discount_amount ?? 0), 2),
             'total_amount' => round((float) $o->total_amount, 2),
             'payment_method' => $o->payment_method,
             'pass_number' => $o->arbiter_pass_number,
@@ -1130,6 +1133,7 @@ class ArbiterPassService
                 'card_number' => $o->arbiterPass?->card_number,
                 'subtotal' => round((float) $o->subtotal, 2),
                 'discount_amount' => round((float) $o->discount_amount, 2),
+                'perk_discount_amount' => round((float) ($o->perk_discount_amount ?? 0), 2),
                 'total_amount' => round((float) $o->total_amount, 2),
                 'payment_method' => $o->payment_method,
                 'date' => ($o->completed_at ?? $o->created_at)?->toIso8601String(),
@@ -1302,6 +1306,37 @@ class ArbiterPassService
     }
 
     /**
+     * @return array<int, string>
+     */
+    public function resolveCategoryNamesMap(): array
+    {
+        return Category::query()
+            ->pluck('name', 'id')
+            ->mapWithKeys(fn ($name, $id) => [(int) $id => (string) $name])
+            ->all();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function normalizeCategoryIds(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($raw as $v) {
+            if (is_numeric($v) && (int) $v > 0) {
+                $ids[] = (int) $v;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param  array<int, string>|null  $categoryNameMap
      * @return array<string, mixed>
      */
     public function formatCatalogPerk(
@@ -1310,7 +1345,8 @@ class ArbiterPassService
         ?Carbon $now = null,
         ?int $redemptionsCount = null,
         ?ArbiterPassPerkProgress $progress = null,
-        ?int $todayRedemptionsCount = null
+        ?int $todayRedemptionsCount = null,
+        ?array $categoryNameMap = null
     ): array {
         $window = $this->isPerkWindowActiveNow($perk, $now);
         $usesCount = $redemptionsCount ?? 0;
@@ -1322,6 +1358,12 @@ class ArbiterPassService
         $completedCycles = $progress ? (int) $progress->completed_cycles : 0;
         $isChallenge = $perk->perk_kind === ArbiterPassPerk::KIND_CHALLENGE;
         $passActive = $pass !== null && $pass->isActive();
+        $applicableCategoryIds = $this->normalizeCategoryIds($perk->applicable_category_ids);
+        $nameMap = $categoryNameMap ?? (count($applicableCategoryIds) > 0 ? $this->resolveCategoryNamesMap() : []);
+        $applicableCategoryNames = array_values(array_filter(array_map(
+            fn (int $id) => $nameMap[$id] ?? null,
+            $applicableCategoryIds
+        )));
 
         $canIncrement = $passActive
             && $perk->is_active
@@ -1350,7 +1392,10 @@ class ArbiterPassService
             'max_uses_per_day' => $perk->max_uses_per_day,
             'target_count' => $targetCount,
             'estimated_value' => round((float) $perk->estimated_value, 2),
+            'discount_amount' => round((float) ($perk->discount_amount ?? 0), 2),
             'min_order_amount' => round((float) ($perk->min_order_amount ?? 0), 2),
+            'applicable_category_ids' => $applicableCategoryIds,
+            'applicable_category_names' => $applicableCategoryNames,
             'start_time' => $perk->start_time,
             'end_time' => $perk->end_time,
             'weekdays_only' => (bool) $perk->weekdays_only,
@@ -1431,13 +1476,16 @@ class ArbiterPassService
             }
         }
 
+        $categoryNameMap = $this->resolveCategoryNamesMap();
+
         return $perks->map(fn (ArbiterPassPerk $perk): array => $this->formatCatalogPerk(
             $perk,
             $pass,
             $manila,
             $redemptionCounts[$perk->id] ?? 0,
             $progressMap[$perk->id] ?? null,
-            $todayRedemptionCounts[$perk->id] ?? 0
+            $todayRedemptionCounts[$perk->id] ?? 0,
+            $categoryNameMap
         ))->values()->all();
     }
 
@@ -1608,6 +1656,38 @@ class ArbiterPassService
                 $linkedOrderId = (int) $security['order_id'];
             }
 
+            // 4b. Applicable category restriction check
+            $requiredCategoryIds = $this->normalizeCategoryIds($perk->applicable_category_ids);
+            if (count($requiredCategoryIds) > 0) {
+                $ticketCategoryIds = [];
+                if (isset($security['ticket_category_ids']) && is_array($security['ticket_category_ids'])) {
+                    $ticketCategoryIds = $this->normalizeCategoryIds($security['ticket_category_ids']);
+                } elseif ($linkedOrderId !== null) {
+                    $ticketCategoryIds = Order::where('id', $linkedOrderId)
+                        ->with('orderItems.product:id,category_id')
+                        ->first()
+                        ?->orderItems
+                        ->pluck('product.category_id')
+                        ->filter()
+                        ->map(fn ($id) => (int) $id)
+                        ->unique()
+                        ->values()
+                        ->all() ?? [];
+                }
+
+                if (count(array_intersect($requiredCategoryIds, $ticketCategoryIds)) === 0) {
+                    $catMap = $this->resolveCategoryNamesMap();
+                    $catNames = array_values(array_filter(array_map(
+                        fn (int $id) => $catMap[$id] ?? null,
+                        $requiredCategoryIds
+                    )));
+                    $label = count($catNames) > 0 ? implode(', ', $catNames) : 'qualifying category';
+                    throw ValidationException::withMessages([
+                        'ticket_category_ids' => ["Requires at least one item from: {$label}."],
+                    ]);
+                }
+            }
+
             // 5. Dual-path Counter Verification (2-min single-use OTP or Valid ID)
             $verificationMethod = (string) ($security['verification_method'] ?? 'none');
             if ($perk->verification_mode === ArbiterPassPerk::VERIFY_OTP_OR_ID) {
@@ -1693,13 +1773,24 @@ class ArbiterPassService
                 'notes' => $trimmedNotes,
             ]);
 
-            $this->notifyMember(
-                $locked->user,
-                'VIP Perk Redeemed!',
-                "{$perk->title} ({$perk->reward_text}) redeemed · Code: {$claimCode}.",
-                '/account/arbiter-pass',
-                'View Perks'
-            );
+            $deferSideEffects = (bool) ($security['defer_side_effects'] ?? false);
+            $memberNotificationPayload = [
+                'user' => $locked->user,
+                'title' => 'VIP Perk Redeemed!',
+                'message' => "{$perk->title} ({$perk->reward_text}) redeemed · Code: {$claimCode}.",
+                'action_url' => '/account/arbiter-pass',
+                'action_label' => 'View Perks',
+            ];
+
+            if (!$deferSideEffects) {
+                $this->notifyMember(
+                    $memberNotificationPayload['user'],
+                    $memberNotificationPayload['title'],
+                    $memberNotificationPayload['message'],
+                    $memberNotificationPayload['action_url'],
+                    $memberNotificationPayload['action_label']
+                );
+            }
 
             return [
                 'claim_code' => $claimCode,
@@ -1707,24 +1798,74 @@ class ArbiterPassService
                 'estimated_value' => $estimatedValue,
                 'pass_number' => $locked->pass_number,
                 'member_name' => $locked->user?->name ?? 'Member',
+                'pending_member_notification' => $deferSideEffects ? $memberNotificationPayload : null,
+                'pending_alert' => $deferSideEffects ? [
+                    'perk' => $perk,
+                    'staff' => $staff,
+                    'member_name' => $locked->user?->name ?? 'Member',
+                    'pass_number' => $locked->pass_number,
+                    'claim_code' => $claimCode,
+                    'estimated_value' => $estimatedValue,
+                ] : null,
                 'redemption' => $this->formatPerkRedemption($redemption),
                 'perk' => $this->formatCatalogPerk($perk, $locked, $manila, $usesCount + 1, $progress, $todayUsesCount + 1),
             ];
         });
 
-        // 8. Post-commit non-blocking Admin Alert on high-value (≥ ₱100) or rapid burst (≥ 4/hr by same staff)
-        $this->maybeAlertAdminsForPerkSecurity(
-            $perk,
-            $staff,
-            (string) $result['member_name'],
-            (string) $result['pass_number'],
-            (string) $result['claim_code'],
-            (float) $result['estimated_value']
-        );
+        $deferSideEffects = (bool) ($security['defer_side_effects'] ?? false);
+        if (!$deferSideEffects) {
+            // 8. Post-commit non-blocking Admin Alert on high-value (≥ ₱100) or rapid burst (≥ 4/hr by same staff)
+            $this->maybeAlertAdminsForPerkSecurity(
+                $perk,
+                $staff,
+                (string) $result['member_name'],
+                (string) $result['pass_number'],
+                (string) $result['claim_code'],
+                (float) $result['estimated_value']
+            );
+            unset($result['pending_member_notification'], $result['pending_alert']);
+        }
 
         unset($result['estimated_value'], $result['pass_number'], $result['member_name']);
 
         return $result;
+    }
+
+    /**
+     * Dispatch member notifications and Admin security alerts collected while inside an outer DB transaction.
+     *
+     * @param  array<int, array{pending_member_notification?: array<string, mixed>|null, pending_alert?: array<string, mixed>|null}>  $effectsList
+     */
+    public function dispatchDeferredPerkSideEffects(array $effectsList): void
+    {
+        foreach ($effectsList as $effects) {
+            $member = $effects['pending_member_notification'] ?? null;
+            if (is_array($member) && ($member['user'] ?? null) instanceof User) {
+                $this->notifyMember(
+                    $member['user'],
+                    (string) $member['title'],
+                    (string) $member['message'],
+                    (string) $member['action_url'],
+                    (string) $member['action_label']
+                );
+            }
+
+            $alert = $effects['pending_alert'] ?? null;
+            if (
+                is_array($alert)
+                && ($alert['perk'] ?? null) instanceof ArbiterPassPerk
+                && ($alert['staff'] ?? null) instanceof User
+            ) {
+                $this->maybeAlertAdminsForPerkSecurity(
+                    $alert['perk'],
+                    $alert['staff'],
+                    (string) $alert['member_name'],
+                    (string) $alert['pass_number'],
+                    (string) $alert['claim_code'],
+                    (float) $alert['estimated_value']
+                );
+            }
+        }
     }
 
     public function voidPerkRedemption(ArbiterPassPerkRedemption $redemption, User $admin, string $reason): ArbiterPassPerkRedemption

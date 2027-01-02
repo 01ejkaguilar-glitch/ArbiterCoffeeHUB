@@ -103,6 +103,11 @@ class PosController extends BaseController
             'customer_name' => 'nullable|string|max:100',
             'loyalty_card_number' => 'nullable|string|max:32',
             'arbiter_pass_number' => 'nullable|string|max:32',
+            'arbiter_pass_perks' => 'nullable|array|max:5',
+            'arbiter_pass_perks.*.perk_id' => 'required|integer|exists:arbiter_pass_perks,id',
+            'arbiter_pass_perks.*.verification_method' => 'nullable|in:none,otp,valid_id',
+            'arbiter_pass_perks.*.counter_otp' => 'nullable|string|max:12',
+            'arbiter_pass_perks.*.notes' => 'nullable|string|max:255',
             'discount_type' => 'nullable|in:senior,pwd,arbiter_pass',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:500',
@@ -135,6 +140,26 @@ class PosController extends BaseController
             // Auto-link active Arbiter Pass when cashier only scanned the Loyalty Card
             $arbiterPass = $passService->getActivePassForUser($loyaltyCard->user);
         }
+        $requestedPerksInput = $request->input('arbiter_pass_perks', []);
+        if (!is_array($requestedPerksInput)) {
+            $requestedPerksInput = [];
+        }
+        if (count($requestedPerksInput) > 0) {
+            if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
+                return $this->sendError('Arbiter Pass VIP discounts are temporarily paused.', 503);
+            }
+            if (!$arbiterPass) {
+                return $this->sendError('Please scan or enter an active Arbiter Pass to apply VIP perks.', 422);
+            }
+            if (in_array($request->input('discount_type'), ['senior', 'pwd'], true)) {
+                return $this->sendError('Arbiter Pass perks cannot be combined with Senior/PWD discounts.', 422);
+            }
+            $perkIdsCheck = array_map(fn ($p) => (int) ($p['perk_id'] ?? 0), $requestedPerksInput);
+            if (count($perkIdsCheck) !== count(array_unique($perkIdsCheck))) {
+                return $this->sendError('Duplicate Arbiter Pass perks are not allowed on the same transaction.', 422);
+            }
+        }
+
         if ($request->input('discount_type') === 'arbiter_pass') {
             if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
                 return $this->sendError('Arbiter Pass VIP discounts are temporarily paused.', 503);
@@ -210,18 +235,56 @@ class PosController extends BaseController
                 }
             }
 
-            // Apply discount (mutually exclusive — non-stacking)
+            // Apply VIP/Statutory percentage discount + stacked fixed-peso Arbiter Pass perks
             $discountType = $request->input('discount_type');
             $discountPercent = (float) $request->input('discount_percent', 0);
             if ($discountType === 'arbiter_pass' && $arbiterPass) {
                 $discountPercent = (float) $passService->getConfig()['discount_percent'];
             }
-            $discountAmount = 0;
+            $vipDiscountAmount = 0.0;
             if ($discountType && $discountPercent > 0) {
-                $discountAmount = round($subtotal * ($discountPercent / 100), 2);
+                $vipDiscountAmount = round($subtotal * ($discountPercent / 100), 2);
             }
 
+            $orderCategoryIds = array_values(array_unique(array_filter(array_map(
+                fn ($i) => (int) ($products->get((int) $i['product_id'])?->category_id ?? 0),
+                $items
+            ))));
+
+            $perkModelsById = [];
+            $rawPerkDiscount = 0.0;
+            if (count($requestedPerksInput) > 0) {
+                $reqIds = array_map(fn ($p) => (int) $p['perk_id'], $requestedPerksInput);
+                $perkModels = \App\Models\ArbiterPassPerk::whereIn('id', $reqIds)->get()->keyBy('id');
+                foreach ($requestedPerksInput as $entry) {
+                    $pid = (int) $entry['perk_id'];
+                    $pm = $perkModels->get($pid);
+                    if (!$pm || (float) ($pm->discount_amount ?? 0) <= 0) {
+                        DB::rollBack();
+                        return $this->sendValidationError([
+                            'arbiter_pass_perks' => ['One of the selected perks does not have a POS cash discount amount configured.'],
+                        ]);
+                    }
+                    $perkModelsById[$pid] = $pm;
+                    $rawPerkDiscount += (float) $pm->discount_amount;
+                }
+            }
+
+            $perkDiscountAmount = min(
+                max(0.0, round($subtotal - $vipDiscountAmount, 2)),
+                round($rawPerkDiscount, 2)
+            );
+            if ($perkDiscountAmount > 0 && !$discountType) {
+                $discountType = 'arbiter_pass';
+            }
+
+            $discountAmount = round($vipDiscountAmount + $perkDiscountAmount, 2);
             $totalAmount = max(0, round($subtotal - $discountAmount, 2));
+
+            $perkNotesList = array_map(
+                fn ($pm) => "{$pm->title} (-₱" . number_format((float) $pm->discount_amount, 2) . ')',
+                array_values($perkModelsById)
+            );
 
             // Generate POS-prefixed order number in shop timezone
             $orderNumber = 'POS-' . Carbon::now(self::SHOP_TIMEZONE)->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
@@ -237,6 +300,7 @@ class PosController extends BaseController
                 'subtotal' => $subtotal,
                 'discount_type' => $discountType ?: null,
                 'discount_amount' => $discountAmount,
+                'perk_discount_amount' => $perkDiscountAmount,
                 'delivery_fee' => 0,
                 'total_amount' => $totalAmount,
                 'payment_method' => $request->input('payment_method'),
@@ -244,7 +308,8 @@ class PosController extends BaseController
                 'notes' => trim(implode(' | ', array_filter([
                     $customerName ? 'Customer: ' . $customerName : null,
                     $arbiterPass ? "Arbiter Pass: {$arbiterPass->pass_number}" : null,
-                    $discountType ? "Discount: {$discountType} ({$discountPercent}%)" : null,
+                    $discountType && $vipDiscountAmount > 0 ? "Discount: {$discountType} ({$discountPercent}%)" : null,
+                    count($perkNotesList) > 0 ? 'Perks: ' . implode(', ', $perkNotesList) : null,
                     $request->input('notes'),
                 ]))),
                 'special_instructions' => null,
@@ -259,6 +324,46 @@ class PosController extends BaseController
                     'special_instructions' => $item['special_instructions'],
                     'customizations' => $item['customizations'] ?? null,
                 ]);
+            }
+
+            // Atomically validate & redeem stacked fixed-peso Arbiter Pass perks linked to this order
+            $appliedPerksSummary = [];
+            $deferredPerkEffects = [];
+            if (count($requestedPerksInput) > 0 && $arbiterPass) {
+                foreach ($requestedPerksInput as $entry) {
+                    $pid = (int) $entry['perk_id'];
+                    $pm = $perkModelsById[$pid];
+                    try {
+                        $redeemRes = $passService->redeemCatalogPerk(
+                            $arbiterPass,
+                            $pm,
+                            $barista,
+                            (float) $pm->discount_amount,
+                            isset($entry['notes']) ? (string) $entry['notes'] : null,
+                            [
+                                'order_id' => $order->id,
+                                'ticket_subtotal' => $subtotal,
+                                'ticket_category_ids' => $orderCategoryIds,
+                                'verification_method' => $entry['verification_method'] ?? 'none',
+                                'counter_otp' => $entry['counter_otp'] ?? null,
+                                'defer_side_effects' => true,
+                            ]
+                        );
+                    } catch (\Illuminate\Validation\ValidationException $ve) {
+                        DB::rollBack();
+                        return $this->sendValidationError(
+                            $ve->errors(),
+                            collect($ve->errors())->flatten()->first() ?? 'Could not apply Arbiter Pass perk.'
+                        );
+                    }
+                    $deferredPerkEffects[] = $redeemRes;
+                    $appliedPerksSummary[] = [
+                        'perk_id' => $pm->id,
+                        'title' => $pm->title,
+                        'claim_code' => $redeemRes['claim_code'],
+                        'discount_amount' => round((float) $pm->discount_amount, 2),
+                    ];
+                }
             }
 
             // Process payment immediately for POS
@@ -319,6 +424,10 @@ class PosController extends BaseController
             }
 
             DB::commit();
+
+            if (count($deferredPerkEffects) > 0) {
+                $passService->dispatchDeferredPerkSideEffects($deferredPerkEffects);
+            }
 
             // Build response
             $order->load('orderItems.product.category', 'user.arbiterPass', 'user.customerProfile');
@@ -383,6 +492,9 @@ class PosController extends BaseController
                     'discount_applied' => $discountType === 'arbiter_pass' && $discountAmount > 0,
                     'discount_percent' => $discountType === 'arbiter_pass' ? $discountPercent : 0,
                     'discount_amount' => $discountType === 'arbiter_pass' ? $discountAmount : 0,
+                    'vip_discount_amount' => $discountType === 'arbiter_pass' ? $vipDiscountAmount : 0,
+                    'perk_discount_amount' => $perkDiscountAmount,
+                    'applied_perks' => $appliedPerksSummary,
                     'expires_at' => $arbiterPass->expires_at?->toIso8601String(),
                     'birth_month_eligible' => (bool) ($bdayStatus['eligible_now'] ?? false),
                 ];
@@ -397,6 +509,7 @@ class PosController extends BaseController
                     'subtotal' => (float) $order->subtotal,
                     'discount_type' => $order->discount_type,
                     'discount_amount' => $discountAmount,
+                    'perk_discount_amount' => (float) $perkDiscountAmount,
                     'is_vip_order' => (bool) $order->is_vip_order,
                     'arbiter_pass_number' => $order->arbiter_pass_number,
                     'total_amount' => (float) $order->total_amount,
@@ -696,6 +809,19 @@ class PosController extends BaseController
                     // Mark payment as refunded
                     Payment::where('order_id', $order->id)->update(['status' => 'refunded']);
                     $order->payment_status = 'refunded';
+
+                    // Reverse any Arbiter Pass perk redemptions linked to this POS order
+                    $passService = app(\App\Services\ArbiterPassService::class);
+                    $linkedRedemptions = \App\Models\ArbiterPassPerkRedemption::where('order_id', $order->id)
+                        ->where('status', \App\Models\ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                        ->get();
+                    foreach ($linkedRedemptions as $redemption) {
+                        $passService->voidPerkRedemption(
+                            $redemption,
+                            Auth::user(),
+                            "POS order {$order->order_number} voided: {$reason}"
+                        );
+                    }
                 }
 
                 $order->save();
