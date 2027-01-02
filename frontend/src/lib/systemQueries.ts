@@ -253,7 +253,11 @@ export function useSystemControlMutations() {
   });
 
   const sendTestPush = useMutation({
-    mutationFn: () => postData<{ sent?: number; failed?: number; removed?: number }>('/system/integrations/test-push'),
+    mutationFn: (channel: 'all' | 'web' | 'native' = 'all') =>
+      postData<{ sent?: number; failed?: number; expired?: number; removed?: number; channel?: string }>(
+        '/system/integrations/test-push',
+        { channel },
+      ),
     onSuccess: invalidateSystem,
   });
 

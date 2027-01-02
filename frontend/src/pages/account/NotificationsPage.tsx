@@ -18,6 +18,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
+import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import {
   useNotificationActions,
@@ -25,6 +26,7 @@ import {
   useOrderAlertPreferences,
   useUpdateOrderAlertPreferences,
 } from '@/lib/customerQueries';
+import { classifyNotificationCategory, type NotificationCategory } from '@/lib/notificationCategory';
 import { errorMessage } from '@/lib/api';
 import { cn, formatDate } from '@/lib/utils';
 
@@ -91,6 +93,7 @@ export default function NotificationsPage() {
   const { data: prefs } = useOrderAlertPreferences();
   const updatePrefs = useUpdateOrderAlertPreferences();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
+  const [category, setCategory] = useState<'all' | NotificationCategory>('all');
   const [confirmClear, setConfirmClear] = useState(false);
   const [quietStart, setQuietStart] = useState('21:00');
   const [quietEnd, setQuietEnd] = useState('08:00');
@@ -136,9 +139,26 @@ export default function NotificationsPage() {
       quietEnd !== (prefs?.quiet_hours_end ?? '08:00'));
 
   const unreadCount = useMemo(() => items.filter((n) => !n.read).length, [items]);
-  const visible = useMemo(
+  const tabFiltered = useMemo(
     () => (tab === 'unread' ? items.filter((n) => !n.read) : items),
     [items, tab],
+  );
+  const categoryCounts = useMemo(() => {
+    const counts: Record<NotificationCategory, number> = {
+      orders: 0,
+      rewards: 0,
+      staff: 0,
+      news: 0,
+    };
+    for (const n of tabFiltered) {
+      counts[classifyNotificationCategory(n)] += 1;
+    }
+    return counts;
+  }, [tabFiltered]);
+  const showStaffChip = Boolean(prefs?.is_staff_or_admin) || items.some((n) => classifyNotificationCategory(n) === 'staff');
+  const visible = useMemo(
+    () => (category === 'all' ? tabFiltered : tabFiltered.filter((n) => classifyNotificationCategory(n) === category)),
+    [tabFiltered, category],
   );
 
   return (
@@ -326,35 +346,79 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        {/* All / Unread Segmented Tabs */}
+        {/* All / Unread Segmented Tabs + Category Filter Chips */}
         {items.length > 0 && (
-          <div className="mt-5 inline-flex rounded-full border border-ink-200 bg-ink-50 p-1">
-            {(
-              [
-                { id: 'all', label: 'All', count: items.length },
-                { id: 'unread', label: 'Unread', count: unreadCount },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors',
-                  tab === t.id ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
-                )}
-              >
-                {t.label}
-                <span
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="inline-flex w-fit rounded-full border border-ink-200 bg-ink-50 p-1">
+              {(
+                [
+                  { id: 'all', label: 'All', count: items.length },
+                  { id: 'unread', label: 'Unread', count: unreadCount },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
                   className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                    tab === t.id ? 'bg-white/20 text-white' : 'bg-white text-ink-600',
+                    'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors',
+                    tab === t.id ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',
                   )}
                 >
-                  {t.count}
-                </span>
-              </button>
-            ))}
+                  {t.label}
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                      tab === t.id ? 'bg-white/20 text-white' : 'bg-white text-ink-600',
+                    )}
+                  >
+                    {t.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <ScrollStrip
+              fadeFrom="white"
+              aria-label="Notification categories"
+              contentClassName="flex items-center gap-1.5 py-0.5"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All', count: tabFiltered.length },
+                  { id: 'orders', label: 'Orders', count: categoryCounts.orders },
+                  { id: 'rewards', label: 'Rewards & VIP', count: categoryCounts.rewards },
+                  { id: 'news', label: 'News', count: categoryCounts.news },
+                  ...(showStaffChip ? [{ id: 'staff' as const, label: 'Staff', count: categoryCounts.staff }] : []),
+                ] as Array<{ id: 'all' | NotificationCategory; label: string; count: number }>
+              ).map((chip) => {
+                const active = category === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategory(chip.id)}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                      active
+                        ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark'
+                        : 'border-ink-200 bg-white text-ink-600 hover:border-brand-green/40 hover:text-brand-black',
+                    )}
+                  >
+                    {chip.label}
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                        active ? 'bg-brand-green-dark/10 text-brand-green-dark' : 'bg-ink-100 text-ink-600',
+                      )}
+                    >
+                      {chip.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </ScrollStrip>
           </div>
         )}
 
@@ -367,14 +431,26 @@ export default function NotificationsPage() {
           ) : visible.length === 0 ? (
             <EmptyState
               icon={<Bell className="size-6" />}
-              title={tab === 'unread' ? 'No unread notifications' : 'No notifications yet'}
+              title={
+                category !== 'all'
+                  ? 'No notifications in this category'
+                  : tab === 'unread'
+                    ? 'No unread notifications'
+                    : 'No notifications yet'
+              }
               description={
-                tab === 'unread'
-                  ? 'You have read all your recent updates.'
-                  : 'Order updates, reward alerts, and promos will appear here.'
+                category !== 'all'
+                  ? 'Try switching categories or view all recent updates.'
+                  : tab === 'unread'
+                    ? 'You have read all your recent updates.'
+                    : 'Order updates, reward alerts, and promos will appear here.'
               }
               action={
-                tab === 'unread' ? (
+                category !== 'all' ? (
+                  <Button variant="outline" size="sm" onClick={() => setCategory('all')}>
+                    Show All Categories
+                  </Button>
+                ) : tab === 'unread' ? (
                   <Button variant="outline" size="sm" onClick={() => setTab('all')}>
                     View All Updates
                   </Button>

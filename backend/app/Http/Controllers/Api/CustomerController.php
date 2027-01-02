@@ -419,6 +419,18 @@ public function getTastePreferences()
                 ['taste_preferences' => $tastePreferences]
             );
 
+            $alertSync = [];
+            if (array_key_exists('order_updates', $preferences)) {
+                $alertSync['enabled'] = (bool) $preferences['order_updates'];
+            }
+            if (array_key_exists('promotional_offers', $preferences)) {
+                $alertSync['announcements_and_promos'] = (bool) $preferences['promotional_offers'];
+            }
+            if ($alertSync !== []) {
+                $user->unsetRelation('customerProfile');
+                app(\App\Services\OrderAlertService::class)->updatePreferencesForUser($user, $alertSync);
+            }
+
             return $this->sendResponse($preferences, 'Notification preferences updated successfully');
         } catch (\Illuminate\Validation\ValidationException $e) {
             return $this->sendValidationError($e->errors());

@@ -464,39 +464,112 @@ class SystemControlController extends BaseController
         }
     }
 
-    public function sendTestPush(Request $request, WebPushService $webPush): JsonResponse
+    public function sendTestPush(Request $request, WebPushService $webPush, FcmService $fcm): JsonResponse
     {
-        if (!$webPush->isConfigured()) {
-            return $this->sendError('Web Push VAPID keys are not configured on the server.', 503);
-        }
-
-        if (!$request->user()->pushSubscriptions()->exists()) {
-            return $this->sendError(
-                'No active push subscription found on your account. Enable notifications first in My Account > Notifications.',
-                422
-            );
-        }
-
-        $stats = $webPush->sendToUser($request->user(), [
-            'title' => 'Arbiter Coffee Shop · SysAdmin Test',
-            'body' => 'Web Push integration test succeeded!',
-            'url' => '/system/integrations',
-            'tag' => 'sysadmin-test-push',
+        $validated = $request->validate([
+            'channel' => 'nullable|in:all,web,native',
         ]);
+        $channel = (string) ($validated['channel'] ?? 'all');
+
+        $user = $request->user();
+        $wantWeb = in_array($channel, ['all', 'web'], true);
+        $wantNative = in_array($channel, ['all', 'native'], true);
+
+        $webConfigured = $webPush->isConfigured();
+        $fcmConfigured = $fcm->isConfigured();
+        $hasWeb = $webConfigured && $user->pushSubscriptions()->exists();
+        $hasNative = $fcmConfigured && $user->deviceTokens()->exists();
+
+        if ($channel === 'web') {
+            if (!$webConfigured) {
+                return $this->sendError('Web Push VAPID keys are not configured on the server.', 503);
+            }
+            if (!$hasWeb) {
+                return $this->sendError(
+                    'No active Web Push subscription found on your account. Enable notifications first in My Account > Notifications.',
+                    422
+                );
+            }
+        } elseif ($channel === 'native') {
+            if (!$fcmConfigured) {
+                return $this->sendError('Firebase Cloud Messaging (FCM) is not configured on the server.', 503);
+            }
+            if (!$hasNative) {
+                return $this->sendError(
+                    'No active Android/iOS app device token found on your account. Open the Arbiter mobile app and enable push alerts first.',
+                    422
+                );
+            }
+        } else {
+            if (!$webConfigured && !$fcmConfigured) {
+                return $this->sendError('Neither Web Push nor FCM is configured on the server.', 503);
+            }
+            if (!$hasWeb && !$hasNative) {
+                return $this->sendError(
+                    'No active push subscription or mobile device token found on your account. Enable notifications first in My Account > Notifications.',
+                    422
+                );
+            }
+        }
+
+        $stats = [
+            'sent' => 0,
+            'failed' => 0,
+            'expired' => 0,
+            'removed' => 0,
+            'channel' => $channel,
+        ];
+
+        if ($wantWeb && $hasWeb) {
+            $res = $webPush->sendToUser($user, [
+                'title' => 'Arbiter Coffee Shop · SysAdmin Test',
+                'body' => 'Web Push integration test succeeded!',
+                'url' => '/system/integrations',
+                'tag' => 'sysadmin-test-push',
+                'type' => 'info',
+            ]);
+            $expired = (int) ($res['expired'] ?? $res['removed'] ?? 0);
+            $stats['sent'] += (int) ($res['sent'] ?? 0);
+            $stats['failed'] += (int) ($res['failed'] ?? 0);
+            $stats['expired'] += $expired;
+            $stats['removed'] += $expired;
+        }
+
+        if ($wantNative && $hasNative) {
+            $res = $fcm->sendToUser($user, [
+                'title' => 'Arbiter Coffee Shop · SysAdmin Test',
+                'body' => 'Android/Mobile FCM integration test succeeded!',
+                'url' => '/system/integrations',
+                'tag' => 'sysadmin-test-push',
+                'type' => 'info',
+            ]);
+            $expired = (int) ($res['expired'] ?? 0);
+            $stats['sent'] += (int) ($res['sent'] ?? 0);
+            $stats['failed'] += (int) ($res['failed'] ?? 0);
+            $stats['expired'] += $expired;
+            $stats['removed'] += $expired;
+        }
+
+        $entityId = $channel === 'native' ? 'fcm_push' : ($channel === 'web' ? 'web_push' : 'push');
+        $description = match ($channel) {
+            'native' => 'Sent diagnostic Android/Mobile FCM push test to own registered devices',
+            'web' => 'Sent diagnostic Web Push test to own subscribed devices',
+            default => 'Sent diagnostic push test across Web Push and FCM to own devices',
+        };
 
         app(AuditLogService::class)->record(
             'system',
             'integration_test_push',
-            'Sent diagnostic Web Push test to own subscribed devices',
+            $description,
             $request,
-            $request->user(),
+            $user,
             'integration',
-            'web_push',
+            $entityId,
             $stats,
             'info'
         );
 
-        return $this->sendResponse($stats, ($stats['sent'] ?? 0) > 0
+        return $this->sendResponse($stats, $stats['sent'] > 0
             ? 'Test push notification sent.'
             : 'Push attempted, but no device accepted it.');
     }

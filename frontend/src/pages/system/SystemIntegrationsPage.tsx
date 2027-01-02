@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, CreditCard, Globe, Mail, RefreshCw, Send, Wifi } from 'lucide-react';
+import { Bell, CreditCard, Globe, Mail, RefreshCw, Send, Smartphone, Wifi } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Badge, Skeleton } from '@/components/ui/primitives';
@@ -14,6 +14,7 @@ export default function SystemIntegrationsPage() {
   const { sendTestEmail, sendTestPush } = useSystemControlMutations();
 
   const [testEmailTo, setTestEmailTo] = useState('');
+  const [testingChannel, setTestingChannel] = useState<'web' | 'native' | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
   useEffect(() => {
@@ -33,16 +34,21 @@ export default function SystemIntegrationsPage() {
     }
   };
 
-  const handleTestPush = async () => {
+  const handleTestPush = async (channel: 'web' | 'native') => {
     setFeedback(null);
+    setTestingChannel(channel);
     try {
-      const res = await sendTestPush.mutateAsync();
+      const res = await sendTestPush.mutateAsync(channel);
+      const expired = res.data.expired ?? res.data.removed ?? 0;
+      const label = channel === 'native' ? 'Android FCM push' : 'Web Push';
       setFeedback({
         tone: 'green',
-        text: `Web Push test complete: ${res.data.sent ?? 0} sent, ${res.data.failed ?? 0} failed, ${res.data.removed ?? 0} expired removed.`,
+        text: `${label} test complete: ${res.data.sent ?? 0} sent, ${res.data.failed ?? 0} failed, ${expired} expired removed.`,
       });
     } catch (err) {
       setFeedback({ tone: 'red', text: errorMessage(err) });
+    } finally {
+      setTestingChannel(null);
     }
   };
 
@@ -182,10 +188,58 @@ export default function SystemIntegrationsPage() {
               size="sm"
               className="w-full"
               disabled={!data.web_push.configured || sendTestPush.isPending}
-              onClick={() => void handleTestPush()}
+              onClick={() => void handleTestPush('web')}
             >
               <Send className="size-4" aria-hidden />
-              {sendTestPush.isPending ? 'Sending...' : 'Send Test Push to My Devices'}
+              {testingChannel === 'web' ? 'Sending...' : 'Send Test Web Push'}
+            </Button>
+          </div>
+        </article>
+
+        {/* Android Push (FCM v1) */}
+        <article className="flex flex-col justify-between rounded-2xl border border-ink-100 bg-white p-3 shadow-soft sm:rounded-3xl sm:p-5">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-brand-green-dark sm:size-10 sm:rounded-2xl">
+                  <Smartphone className="size-4 sm:size-5" aria-hidden />
+                </span>
+                <div>
+                  <h3 className="font-display text-sm font-bold sm:text-base">Android Push (FCM v1)</h3>
+                  <p className="max-w-52 truncate text-[11px] text-ink-500 sm:text-xs">
+                    {data.fcm_push?.project_id ? `Project: ${data.fcm_push.project_id}` : 'Firebase service account not set'}
+                  </p>
+                </div>
+              </div>
+              <Badge tone={data.fcm_push?.configured ? 'green' : 'muted'}>
+                {data.fcm_push?.configured ? 'READY' : 'NOT SET'}
+              </Badge>
+            </div>
+            <dl className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:mt-4">
+              <div className="rounded-xl bg-ink-50 p-2.5 sm:rounded-2xl sm:p-3">
+                <dt className="text-[11px] text-ink-500 sm:text-xs">Active Android Devices</dt>
+                <dd className="mt-0.5 font-display text-lg font-bold tabular-nums text-brand-black">
+                  {data.fcm_push?.active_devices_count ?? 0}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-ink-50 p-2.5 sm:rounded-2xl sm:p-3">
+                <dt className="text-[11px] text-ink-500 sm:text-xs">Your Android Devices</dt>
+                <dd className="mt-0.5 font-display text-lg font-bold tabular-nums text-brand-green-dark">
+                  {data.fcm_push?.my_devices_count ?? 0}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <div className="mt-3 border-t border-ink-100 pt-2.5 sm:mt-4 sm:pt-3">
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              disabled={!data.fcm_push?.configured || sendTestPush.isPending}
+              onClick={() => void handleTestPush('native')}
+            >
+              <Send className="size-4" aria-hidden />
+              {testingChannel === 'native' ? 'Sending...' : 'Send Test Android Push'}
             </Button>
           </div>
         </article>

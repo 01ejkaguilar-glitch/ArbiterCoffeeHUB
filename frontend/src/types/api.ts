@@ -1090,6 +1090,12 @@ export interface SystemIntegrationsStatus {
     active_subscriptions_count: number;
     my_subscriptions_count: number;
   };
+  fcm_push?: {
+    configured: boolean;
+    project_id: string | null;
+    active_devices_count: number;
+    my_devices_count: number;
+  };
   mail: {
     configured: boolean;
     mailer: string;

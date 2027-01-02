@@ -26,14 +26,19 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title, options),
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-        for (const client of clients) {
-          client.postMessage({ type: 'ARBITER_PUSH_RECEIVED', payload });
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      let hasFocusedClient = false;
+      for (const client of clients) {
+        if (client.focused || client.visibilityState === 'visible') {
+          hasFocusedClient = true;
         }
-      }),
-    ]),
+        client.postMessage({ type: 'ARBITER_PUSH_RECEIVED', payload });
+      }
+      if (hasFocusedClient) {
+        return undefined;
+      }
+      return self.registration.showNotification(payload.title, options);
+    }),
   );
 });
 

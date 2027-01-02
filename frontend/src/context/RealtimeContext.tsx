@@ -19,6 +19,11 @@ interface LiveToast {
   actionLabel?: string;
 }
 
+type BadgingNavigator = Navigator & {
+  setAppBadge?: (contents?: number) => Promise<void>;
+  clearAppBadge?: () => Promise<void>;
+};
+
 function extractAction(action: AppNotification['action']): { url?: string; label?: string } {
   if (!action) return {};
   if (typeof action === 'string') return { url: action };
@@ -179,6 +184,24 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [isAuthenticated, notificationsFetched, polledNotifications, pushToast, queryClient, ringBell, shouldShowAlert]);
+
+  // Sync unread notification count to the OS/PWA app icon badge when supported
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as BadgingNavigator;
+    const unreadCount = isAuthenticated && polledNotifications
+      ? polledNotifications.filter((n) => !n.read).length
+      : 0;
+    try {
+      if (unreadCount > 0 && typeof nav.setAppBadge === 'function') {
+        void nav.setAppBadge(unreadCount).catch(() => {});
+      } else if (typeof nav.clearAppBadge === 'function') {
+        void nav.clearAppBadge().catch(() => {});
+      }
+    } catch {
+      // Badging API unsupported or blocked in current context
+    }
+  }, [isAuthenticated, polledNotifications]);
 
   const userId = user?.id ?? null;
   const canBaristaQueue = Boolean(

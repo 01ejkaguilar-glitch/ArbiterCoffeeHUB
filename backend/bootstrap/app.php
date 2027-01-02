@@ -134,6 +134,24 @@ $app = Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->runInBackground();
 
+        // Dispatch frequent operational reminders (pre-shift clock-in, missed clock-out, pending tasks)
+        $schedule->command('reminders:dispatch --scope=frequent')
+            ->everyFiveMinutes()
+            ->timezone('Asia/Manila')
+            ->withoutOverlapping();
+
+        // Dispatch daily customer & staff digest reminders (birth-month VIP, VIP expiry, stamp reward, featured origins, low stock)
+        $schedule->command('reminders:dispatch --scope=daily')
+            ->dailyAt('08:30')
+            ->timezone('Asia/Manila')
+            ->withoutOverlapping();
+
+        // Weekly cleanup of read notifications older than 90 days and reminder dispatch logs older than 180 days
+        $schedule->command('notifications:prune --days=90 --dispatch-days=180')
+            ->weeklyOn(0, '03:30')
+            ->timezone('Asia/Manila')
+            ->withoutOverlapping();
+
         // Clean up old logs weekly on Sunday at 3 AM
         // $schedule->command('logs:clean --days=30')
         //     ->weeklyOn(0, '03:00')
