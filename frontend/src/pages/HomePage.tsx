@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -45,10 +45,6 @@ import { DEFAULT_CONTACT, DEFAULT_HOURS, formatAddress, mapsDirectionsUrl } from
 import { formatTime, summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
 import { cn, excerpt, formatDate, formatPrice } from '@/lib/utils';
-
-const LazyArbiterPassCard = lazy(() =>
-  import('@/components/arbiter-pass/ArbiterPassCard').then((m) => ({ default: m.ArbiterPassCard })),
-);
 
 function Hero() {
   return (
@@ -238,7 +234,6 @@ function ArbiterPassShowcase() {
   const { data: platformStatus } = usePublicPlatformStatus();
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const { isAuthenticated, user, openAuthModal } = useAuth();
-  const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
 
   const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
   if (!vipEnabled) return null;
@@ -287,8 +282,7 @@ function ArbiterPassShowcase() {
             className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-[#d9b15e]/15 blur-3xl"
           />
 
-          <div className="relative grid items-center gap-5 lg:grid-cols-12 lg:gap-8">
-            <div className="min-w-0 lg:col-span-8">
+          <div className="relative min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] text-[#e6c884] uppercase">
                   <Crown className="size-3.5 text-[#e6c884]" aria-hidden />
@@ -390,76 +384,6 @@ function ArbiterPassShowcase() {
                   </>
                 )}
               </div>
-            </div>
-
-            <div className="min-w-0 lg:col-span-4">
-              <div className="relative mx-auto max-w-44 sm:max-w-50">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-2 rounded-2xl border border-[#d9b15e]/25 bg-[#0a140e]/80"
-                />
-                <div className="relative">
-                  <Suspense
-                    fallback={
-                      <Skeleton className="aspect-[713/1091] w-full rounded-2xl bg-white/10" />
-                    }
-                  >
-                    <LazyArbiterPassCard
-                      side={cardSide}
-                      passNumber={
-                        isActiveVip && user?.vip?.pass_number
-                          ? user.vip.pass_number
-                          : 'ARB-PASS-VIP2026'
-                      }
-                      cardNumber={
-                        isActiveVip && user?.vip?.card_number
-                          ? user.vip.card_number
-                          : 'ARB 2026 1231 0001'
-                      }
-                      memberName={isActiveVip && user?.name ? user.name : 'Arbiter VIP Member'}
-                      expiresAt={isActiveVip ? user?.vip?.expires_at : null}
-                      discountPercent={discountPercent}
-                    />
-                  </Suspense>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-col items-center gap-2">
-                <div
-                  className="inline-flex rounded-full border border-white/15 bg-white/5 p-1"
-                  role="tablist"
-                  aria-label="Arbiter Pass card preview side"
-                >
-                  {(
-                    [
-                      ['front', 'Card Front'],
-                      ['back', 'QR Back'],
-                    ] as const
-                  ).map(([side, label]) => (
-                    <button
-                      key={side}
-                      type="button"
-                      role="tab"
-                      aria-selected={cardSide === side}
-                      onClick={() => setCardSide(side)}
-                      className={cn(
-                        'rounded-full px-3.5 py-1 text-xs font-semibold transition-colors',
-                        cardSide === side
-                          ? 'bg-[#d9b15e] text-[#0e1410]'
-                          : 'text-white/75 hover:text-white',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-center text-[11px] text-white/60">
-                  {isActiveVip
-                    ? 'Your active VIP pass · Scan at POS'
-                    : 'Sample card preview · Digital & printable QR'}
-                </p>
-              </div>
-            </div>
           </div>
         </div>
   );

@@ -28,6 +28,7 @@ export default function ArbiterPassPage() {
   const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
 
   const [birthdayInput, setBirthdayInput] = useState('');
+  const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
   if (isLoading || !data) {
@@ -89,23 +90,62 @@ export default function ArbiterPassPage() {
         </div>
 
         {isActive && pass ? (
-          <div className="mx-auto mt-5 grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
-            <ArbiterPassCard
-              passNumber={pass.pass_number}
-              cardNumber={pass.card_number}
-              memberName={pass.member_name}
-              expiresAt={pass.expires_at}
-              side="front"
-              className="mx-auto max-w-48 sm:max-w-52"
-            />
-            <ArbiterPassCard
-              passNumber={pass.pass_number}
-              cardNumber={pass.card_number}
-              memberName={pass.member_name}
-              expiresAt={pass.expires_at}
-              side="back"
-              className="mx-auto max-w-48 sm:max-w-52"
-            />
+          <div className="mt-5 flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => setCardSide((s) => (s === 'front' ? 'back' : 'front'))}
+              aria-label={`Flip Arbiter Pass to ${cardSide === 'front' ? 'QR Back' : 'Card Front'}`}
+              className="group relative mx-auto w-full max-w-48 cursor-pointer rounded-2xl transition-transform hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9b15e] active:scale-[0.99] sm:max-w-52"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rotate-2 rounded-2xl border border-[#d9b15e]/25 bg-[#0a140e]/80"
+              />
+              <div className="relative">
+                <ArbiterPassCard
+                  passNumber={pass.pass_number}
+                  cardNumber={pass.card_number}
+                  memberName={pass.member_name}
+                  expiresAt={pass.expires_at}
+                  side={cardSide}
+                  className="w-full"
+                />
+              </div>
+            </button>
+
+            <div className="mt-3.5 flex flex-col items-center gap-2">
+              <div
+                className="inline-flex rounded-full border border-white/15 bg-white/5 p-1"
+                role="tablist"
+                aria-label="Arbiter Pass card side"
+              >
+                {(
+                  [
+                    ['front', 'Card Front'],
+                    ['back', 'QR Back'],
+                  ] as const
+                ).map(([side, label]) => (
+                  <button
+                    key={side}
+                    type="button"
+                    role="tab"
+                    aria-selected={cardSide === side}
+                    onClick={() => setCardSide(side)}
+                    className={cn(
+                      'rounded-full px-3.5 py-1 text-xs font-semibold transition-colors',
+                      cardSide === side
+                        ? 'bg-[#d9b15e] text-[#0e1410]'
+                        : 'text-white/75 hover:text-white',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-center text-[11px] text-white/60">
+                Tap card or switch tab · Scan QR at POS
+              </p>
+            </div>
           </div>
         ) : (
           <div className="mt-5 space-y-4">
