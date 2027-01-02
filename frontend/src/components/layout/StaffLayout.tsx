@@ -87,7 +87,7 @@ export function StaffLayout() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-brand-black text-white">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-brand-black text-white">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white"
@@ -207,7 +207,7 @@ export function StaffLayout() {
         </ScrollStrip>
       </header>
 
-      <main id="main" className="min-w-0 flex-1 overflow-x-hidden">
+      <main id="main" className="min-w-0 flex-1 overflow-x-clip">
         <Suspense fallback={<StaffFallback />}>
           <Outlet />
         </Suspense>

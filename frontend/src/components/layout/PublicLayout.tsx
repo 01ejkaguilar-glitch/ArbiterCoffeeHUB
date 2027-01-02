@@ -125,7 +125,7 @@ export function PublicLayout() {
   } as CSSProperties;
 
   return (
-    <div className="flex min-h-dvh flex-col" style={layoutStyle}>
+    <div className="flex min-h-dvh flex-col overflow-x-clip" style={layoutStyle}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-60 focus:rounded-full focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white">
         Skip to content
       </a>
@@ -134,7 +134,7 @@ export function PublicLayout() {
       <Header topBanner={topBanner} />
       <main
         id="main"
-        className="flex-1"
+        className="min-w-0 flex-1"
         style={showBanner && bannerHeight > 0 ? { marginTop: `${bannerHeight}px` } : undefined}
       >
         <Suspense fallback={<PageFallback />}>

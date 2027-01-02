@@ -56,8 +56,34 @@ export const ANDROID_NOTIFICATION_CHANNELS: readonly Channel[] = [
 ];
 
 let listenersInitialized = false;
+let listenersReadyPromise: Promise<void> | null = null;
 let channelsCreated = false;
 const listenerHandles: PluginListenerHandle[] = [];
+let pendingTokenWaiter: {
+  resolve: (token: string) => void;
+  reject: (err: Error) => void;
+  timer: number;
+} | null = null;
+
+function clearPendingTokenWaiter(): void {
+  if (!pendingTokenWaiter) return;
+  window.clearTimeout(pendingTokenWaiter.timer);
+  pendingTokenWaiter = null;
+}
+
+function waitForNativeRegistration(timeoutMs = 8000): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    clearPendingTokenWaiter();
+    const timer = window.setTimeout(() => {
+      if (pendingTokenWaiter) {
+        const current = pendingTokenWaiter;
+        pendingTokenWaiter = null;
+        current.reject(new Error('Timed out waiting for Firebase push registration. Please try again.'));
+      }
+    }, timeoutMs);
+    pendingTokenWaiter = { resolve, reject, timer };
+  });
+}
 
 function isNativeMobile(): boolean {
   const platform = Capacitor.getPlatform();
@@ -141,11 +167,12 @@ function extractNotificationData(
 /**
  * Registers native push listeners once at startup. Safe no-op on web browsers.
  */
-export function initNativePushListeners(): void {
-  if (!isNativeMobile() || listenersInitialized) return;
+export function initNativePushListeners(): Promise<void> {
+  if (!isNativeMobile()) return Promise.resolve();
+  if (listenersInitialized && listenersReadyPromise) return listenersReadyPromise;
   listenersInitialized = true;
 
-  void (async () => {
+  listenersReadyPromise = (async () => {
     try {
       await ensureAndroidNotificationChannels();
 
@@ -153,13 +180,40 @@ export function initNativePushListeners(): void {
         if (!token.value) return;
         setStoredNativePushToken(token.value);
         void syncTokenWithBackend(token.value)
-          .then(() => emitNativePushChanged(true))
-          .catch(() => emitNativePushChanged(false));
+          .then(() => {
+            emitNativePushChanged(true);
+            if (pendingTokenWaiter) {
+              const waiter = pendingTokenWaiter;
+              clearPendingTokenWaiter();
+              waiter.resolve(token.value);
+            }
+          })
+          .catch((err) => {
+            emitNativePushChanged(false);
+            if (pendingTokenWaiter) {
+              const waiter = pendingTokenWaiter;
+              clearPendingTokenWaiter();
+              waiter.reject(
+                err instanceof Error
+                  ? err
+                  : new Error('Failed to save device push registration on the server.'),
+              );
+            }
+          });
       });
       listenerHandles.push(regHandle);
 
-      const errHandle = await PushNotifications.addListener('registrationError', () => {
+      const errHandle = await PushNotifications.addListener('registrationError', (err) => {
         emitNativePushChanged(false);
+        if (pendingTokenWaiter) {
+          const waiter = pendingTokenWaiter;
+          clearPendingTokenWaiter();
+          const detail =
+            err && typeof err === 'object' && 'error' in err && typeof (err as { error?: unknown }).error === 'string'
+              ? (err as { error: string }).error
+              : 'Firebase push registration failed.';
+          waiter.reject(new Error(detail));
+        }
       });
       listenerHandles.push(errHandle);
 
@@ -196,6 +250,8 @@ export function initNativePushListeners(): void {
       // Ignore initialization errors when native push plugin is unavailable (e.g., older APK via OTA)
     }
   })();
+
+  return listenersReadyPromise;
 }
 
 export async function getNativePushPermissionState(): Promise<'granted' | 'denied' | 'prompt'> {
@@ -227,7 +283,7 @@ export async function syncNativePushRegistration(options?: {
       return false;
     }
 
-    initNativePushListeners();
+    await initNativePushListeners();
 
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive !== 'granted') {
@@ -267,7 +323,7 @@ export async function enableNativePush(): Promise<void> {
     throw new Error('Android push notifications (FCM) are not configured on the server yet.');
   }
 
-  initNativePushListeners();
+  await initNativePushListeners();
 
   let perm = await PushNotifications.checkPermissions();
   if (perm.receive !== 'granted') {
@@ -278,12 +334,22 @@ export async function enableNativePush(): Promise<void> {
   }
 
   await ensureAndroidNotificationChannels();
-  await PushNotifications.register();
 
   const stored = getStoredNativePushToken();
   if (stored) {
     await syncTokenWithBackend(stored);
     emitNativePushChanged(true);
+    await PushNotifications.register();
+    return;
+  }
+
+  const registrationDone = waitForNativeRegistration();
+  try {
+    await PushNotifications.register();
+    await registrationDone;
+  } catch (err) {
+    clearPendingTokenWaiter();
+    throw err;
   }
 }
 

@@ -53,9 +53,10 @@
 }
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; overflow-x: clip; }
   body {
     @apply bg-brand-white font-sans text-brand-black antialiased;
+    overflow-x: clip;
     text-rendering: optimizeLegibility;
   }
   h1, h2, h3, h4 { @apply font-display tracking-tight text-balance; }

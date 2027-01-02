@@ -230,7 +230,7 @@ export function CoffeeBeltExplorer({
         />
 
         <div className="relative grid items-center gap-5 p-4 sm:gap-6 sm:p-7 lg:grid-cols-12 lg:gap-8 lg:p-9">
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-green/25 bg-leaf-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-green-dark sm:text-[11px]">
               <Globe2 className="size-3.5" aria-hidden />
               The Coffee Belt · 23.5°N – 23.5°S
@@ -325,7 +325,7 @@ export function CoffeeBeltExplorer({
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <div className="relative h-72.5 w-full overflow-hidden rounded-2xl border border-ink-200/80 bg-[#f3f9f5] shadow-inner sm:h-90 lg:h-100">
               {globeFallbackActive ? (
                 <GlobeFallback

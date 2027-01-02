@@ -181,8 +181,10 @@ export function useUpdateOrderAlertPreferences() {
   return useMutation({
     mutationFn: (body: Partial<Omit<OrderAlertPreferences, 'is_staff_or_admin' | 'show_station_filter'>>) =>
       putData<OrderAlertPreferences>('/notifications/preferences', body),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['notifications', 'preferences'], data);
+    onSuccess: (res) => {
+      if (res?.data) {
+        queryClient.setQueryData(['notifications', 'preferences'], res.data);
+      }
     },
   });
 }

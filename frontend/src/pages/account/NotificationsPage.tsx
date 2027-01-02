@@ -25,6 +25,7 @@ import {
   useOrderAlertPreferences,
   useUpdateOrderAlertPreferences,
 } from '@/lib/customerQueries';
+import { errorMessage } from '@/lib/api';
 import { cn, formatDate } from '@/lib/utils';
 
 function notificationIcon(title: string, message: string) {
@@ -94,6 +95,7 @@ export default function NotificationsPage() {
   const [quietStart, setQuietStart] = useState('21:00');
   const [quietEnd, setQuietEnd] = useState('08:00');
   const [prefSavedMsg, setPrefSavedMsg] = useState<string | null>(null);
+  const [prefErr, setPrefErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!prefs) return;
@@ -106,20 +108,24 @@ export default function NotificationsPage() {
     current: boolean,
   ) => {
     setPrefSavedMsg(null);
+    setPrefErr(null);
     updatePrefs.mutate(
       { [key]: !current },
       {
         onSuccess: () => setPrefSavedMsg('Preferences saved.'),
+        onError: (err) => setPrefErr(errorMessage(err, 'Could not save preference.')),
       },
     );
   };
 
   const saveQuietHours = () => {
     setPrefSavedMsg(null);
+    setPrefErr(null);
     updatePrefs.mutate(
       { quiet_hours_start: quietStart, quiet_hours_end: quietEnd },
       {
         onSuccess: () => setPrefSavedMsg('Quiet hours updated.'),
+        onError: (err) => setPrefErr(errorMessage(err, 'Could not save quiet hours.')),
       },
     );
   };
@@ -155,6 +161,12 @@ export default function NotificationsPage() {
               </span>
             )}
           </div>
+
+          {prefErr && (
+            <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {prefErr}
+            </p>
+          )}
 
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             <PreferenceToggle

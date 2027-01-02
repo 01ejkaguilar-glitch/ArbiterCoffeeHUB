@@ -27,6 +27,14 @@ import {
   subscribeToWebPush,
   unsubscribeFromWebPush,
 } from '@/lib/webPush';
+import { isNativeApp } from '@/lib/nativeApp';
+import {
+  NATIVE_PUSH_CHANGED_EVENT,
+  disableNativePush,
+  enableNativePush,
+  getNativePushPermissionState,
+  getStoredNativePushToken,
+} from '@/lib/nativePush';
 import { errorMessage } from '@/lib/api';
 import {
   cn,
@@ -103,10 +111,12 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
   const { data: prefs } = useOrderAlertPreferences();
   const updatePrefs = useUpdateOrderAlertPreferences();
 
-  const pushSupported = isPushSupported();
-  const iosNeedsInstall = !pushSupported && isIosNonStandalone();
+  const native = isNativeApp();
+  const pushSupported = native || isPushSupported();
+  const iosNeedsInstall = !native && !pushSupported && isIosNonStandalone();
   const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [vapidConfigured, setVapidConfigured] = useState(true);
+  const [providerConfigured, setProviderConfigured] = useState(true);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushTesting, setPushTesting] = useState(false);
@@ -177,22 +187,51 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
   useEffect(() => {
     if (!open || view !== 'settings' || !pushSupported) return;
     let active = true;
-    setPushLoading(true);
+    const loadPushState = () => {
+      setPushLoading(true);
+      const task = native
+        ? Promise.all([fetchPushStatus(), getNativePushPermissionState()]).then(
+            ([status, perm]) => {
+              if (!active) return;
+              const storedToken = getStoredNativePushToken();
+              setProviderConfigured(Boolean(status.fcm_configured));
+              setPermissionDenied(perm === 'denied');
+              setPushSubscribed(
+                Boolean(storedToken) && Boolean(status.native_subscribed) && perm === 'granted',
+              );
+            },
+          )
+        : Promise.all([fetchPushStatus(), getBrowserPushSubscription()]).then(
+            ([status, sub]) => {
+              if (!active) return;
+              setProviderConfigured(status.vapid_configured);
+              setPermissionDenied(false);
+              setPushSubscribed(Boolean(sub) && status.subscribed);
+            },
+          );
+      void task
+        .catch(() => {})
+        .finally(() => {
+          if (active) setPushLoading(false);
+        });
+    };
+
     setPushFeedback(null);
-    void Promise.all([fetchPushStatus(), getBrowserPushSubscription()])
-      .then(([status, sub]) => {
-        if (!active) return;
-        setVapidConfigured(status.vapid_configured);
-        setPushSubscribed(Boolean(sub) && status.subscribed);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setPushLoading(false);
-      });
+    loadPushState();
+
+    if (native) {
+      const onChange = () => loadPushState();
+      window.addEventListener(NATIVE_PUSH_CHANGED_EVENT, onChange);
+      return () => {
+        active = false;
+        window.removeEventListener(NATIVE_PUSH_CHANGED_EVENT, onChange);
+      };
+    }
+
     return () => {
       active = false;
     };
-  }, [open, view, pushSupported]);
+  }, [open, view, pushSupported, native]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -221,7 +260,18 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
     setPushFeedback(null);
     setPushBusy(true);
     try {
-      if (pushSubscribed) {
+      if (native) {
+        if (pushSubscribed) {
+          await disableNativePush();
+          setPushSubscribed(false);
+          setPushFeedback({ tone: 'green', text: 'Push alerts turned off for this device.' });
+        } else {
+          await enableNativePush();
+          setPushSubscribed(true);
+          setPermissionDenied(false);
+          setPushFeedback({ tone: 'green', text: 'Push alerts enabled on this device.' });
+        }
+      } else if (pushSubscribed) {
         await unsubscribeFromWebPush();
         setPushSubscribed(false);
         setPushFeedback({ tone: 'green', text: 'Push alerts turned off for this device.' });
@@ -244,11 +294,16 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
     setPushFeedback(null);
     setPushTesting(true);
     try {
-      const stats = await sendTestPush();
+      const stats = await sendTestPush(native ? 'native' : 'web');
       if (stats.sent > 0) {
         setPushFeedback({ tone: 'green', text: `Test sent to ${stats.sent} device${stats.sent === 1 ? '' : 's'}.` });
       } else {
-        setPushFeedback({ tone: 'red', text: 'Could not deliver test alert to this browser.' });
+        setPushFeedback({
+          tone: 'red',
+          text: native
+            ? 'Could not deliver test alert to this device.'
+            : 'Could not deliver test alert to this browser.',
+        });
       }
     } catch (err) {
       setPushFeedback({ tone: 'red', text: errorMessage(err) });
@@ -545,17 +600,23 @@ export function ConsoleNotificationBell({ variant = 'light' }: { variant?: 'ligh
                           ? 'On iOS, tap Share → Add to Home Screen first.'
                           : !pushSupported
                             ? 'Not supported in this browser.'
-                            : !vapidConfigured
-                              ? 'VAPID keys not configured.'
-                              : pushSubscribed
-                                ? 'Active when tab is closed.'
-                                : 'Get alerts even when screen is locked.'}
+                            : !providerConfigured
+                              ? native
+                                ? 'Android push (FCM) not configured.'
+                                : 'VAPID keys not configured.'
+                              : native && permissionDenied
+                                ? 'Notification permission blocked in Android Settings.'
+                                : pushSubscribed
+                                  ? native
+                                    ? 'Active even when the app is closed.'
+                                    : 'Active when tab is closed.'
+                                  : 'Get alerts even when screen is locked.'}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {pushSupported && vapidConfigured && (
+                {pushSupported && providerConfigured && (
                   <div className="mt-2 flex items-center gap-1.5">
                     <button
                       type="button"

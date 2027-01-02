@@ -66,7 +66,7 @@ function Hero() {
       </div>
 
       <div className="container-page grid items-center gap-6 pt-20 pb-16 sm:min-h-svh sm:gap-12 sm:pt-28 sm:pb-24 lg:grid-cols-12 lg:pt-32">
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <OpenStatusBadge variant="glass" />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/85 backdrop-blur-xs sm:px-3 sm:text-xs">
@@ -83,15 +83,15 @@ function Hero() {
             Third-wave single-origin specialty coffee with no artificial syrups, paired with homemade pastries and Japanese-inspired fare in Bongabong. Dine in, take out, or get it delivered.
           </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:gap-3">
-            <ButtonLink to="/menu" size="lg">
+          <div className="mt-5 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:mt-9 sm:flex sm:gap-3">
+            <ButtonLink to="/menu" size="lg" className="px-3.5 sm:px-8">
               Explore the Menu <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
             <ButtonLink
               to="/visit"
               size="lg"
               variant="outline"
-              className="border-white/30 text-white hover:border-white hover:bg-white hover:text-brand-black"
+              className="border-white/30 px-3.5 text-white hover:border-white hover:bg-white hover:text-brand-black sm:px-8"
             >
               <MapPin className="size-4" aria-hidden /> Visit Us
             </ButtonLink>
@@ -195,7 +195,7 @@ function LoyaltyBanner() {
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-dark text-white shadow-soft sm:size-14 sm:rounded-2xl">
             <Gift className="size-5 sm:size-6" aria-hidden />
           </span>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="green">
                 <Award className="size-3" aria-hidden /> Digital Loyalty Card
@@ -288,7 +288,7 @@ function ArbiterPassShowcase() {
           />
 
           <div className="relative grid items-center gap-5 lg:grid-cols-12 lg:gap-8">
-            <div className="lg:col-span-8">
+            <div className="min-w-0 lg:col-span-8">
               <div className="flex flex-wrap items-center gap-2.5">
                 <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] text-[#e6c884] uppercase">
                   <Crown className="size-3.5 text-[#e6c884]" aria-hidden />
@@ -342,7 +342,7 @@ function ArbiterPassShowcase() {
                     <ButtonLink
                       to="/account/arbiter-pass"
                       size="lg"
-                      className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                      className="max-w-full bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
                     >
                       Open My Arbiter Pass <ArrowRight className="size-4" aria-hidden />
                     </ButtonLink>
@@ -392,7 +392,7 @@ function ArbiterPassShowcase() {
               </div>
             </div>
 
-            <div className="lg:col-span-4">
+            <div className="min-w-0 lg:col-span-4">
               <div className="relative mx-auto max-w-44 sm:max-w-50">
                 <div
                   aria-hidden
@@ -502,7 +502,7 @@ function SignatureMenu() {
             ))}
           </div>
         ) : items.length ? (
-          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+          <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-3 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
             {items.map((p) => (
               <div
                 key={p.id}
@@ -673,7 +673,7 @@ function FeaturedBeans() {
                 ref={carouselRef}
                 onScroll={handleCarouselScroll}
                 className={cn(
-                  'no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:grid md:gap-6 md:overflow-visible md:px-0',
+                  'no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-3 pb-2 sm:-mx-6 sm:px-6 md:grid md:gap-6 md:overflow-visible md:px-0',
                   count === 2
                     ? 'md:mx-auto md:max-w-5xl md:grid-cols-2'
                     : 'md:mx-0 md:grid-cols-2 lg:grid-cols-3',
@@ -913,7 +913,7 @@ function VisitCta() {
         <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-green-dark via-[#0a4a27] to-brand-black text-white sm:rounded-4xl">
           <div aria-hidden className="absolute -top-20 -right-20 size-80 rounded-full bg-brand-green opacity-40 blur-3xl" />
           <div className="relative grid gap-5 p-4 sm:gap-10 sm:p-12 lg:grid-cols-2 lg:p-16">
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/85 sm:text-xs">Come say hi</p>
               <h2 className="mt-2 text-2xl font-bold sm:mt-3 sm:text-4xl lg:text-5xl">
                 Your next favorite cup is waiting.
@@ -932,12 +932,12 @@ function VisitCta() {
                   </p>
                 ))}
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-10 sm:flex sm:flex-wrap sm:gap-3">
+              <div className="mt-5 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:mt-10 sm:flex sm:flex-wrap sm:gap-3">
                 <a
                   href={mapsDirectionsUrl(contact.map_coordinates)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={buttonClasses('light', 'lg')}
+                  className={buttonClasses('light', 'lg', 'px-3.5 sm:px-8')}
                 >
                   Get directions <ArrowRight className="size-4" />
                 </a>
@@ -946,14 +946,14 @@ function VisitCta() {
                   className={buttonClasses(
                     'outline',
                     'lg',
-                    'border-white/40 text-white hover:border-white hover:bg-white hover:text-brand-green-dark',
+                    'border-white/40 px-3.5 text-white hover:border-white hover:bg-white hover:text-brand-green-dark sm:px-8',
                   )}
                 >
                   Contact us
                 </Link>
               </div>
             </div>
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-brand-black/25 p-4 backdrop-blur sm:gap-8 sm:rounded-3xl sm:p-8">
+            <div className="min-w-0 flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-brand-black/25 p-4 backdrop-blur sm:gap-8 sm:rounded-3xl sm:p-8">
               <div>
                 <h3 className="font-display text-lg font-bold sm:text-2xl">Follow the brew</h3>
                 <p className="mt-1.5 text-xs text-white/85 sm:mt-2 sm:text-base">
