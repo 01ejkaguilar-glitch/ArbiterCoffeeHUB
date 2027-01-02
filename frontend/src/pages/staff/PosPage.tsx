@@ -32,6 +32,7 @@ import { Badge, Skeleton } from '@/components/ui/primitives';
 import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { QrScannerModal } from '@/components/staff/QrScannerModal';
+import { StationDutyGate } from '@/components/staff/StationDutyGate';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
 import { useContactInfo } from '@/lib/queries';
 import { DEFAULT_CONTACT } from '@/config/brand';
@@ -85,7 +86,7 @@ const DISCOUNTS: Record<PosDiscountType, { label: string; percent: number }> = {
   arbiter_pass: { label: 'Arbiter Pass VIP (5%)', percent: 5 },
 };
 
-export default function PosPage() {
+function PosConsoleInner() {
   const queryClient = useQueryClient();
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const comboCfg = contact.combo_set ?? DEFAULT_COMBO_SET_CONFIG;
@@ -1675,5 +1676,13 @@ export default function PosPage() {
         );
       })()}
     </div>
+  );
+}
+
+export default function PosPage() {
+  return (
+    <StationDutyGate station="pos" title="Point of Sale">
+      <PosConsoleInner />
+    </StationDutyGate>
   );
 }

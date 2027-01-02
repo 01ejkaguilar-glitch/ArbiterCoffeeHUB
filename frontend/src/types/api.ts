@@ -692,6 +692,48 @@ export interface AttendanceRecord {
   hours_worked?: number | null;
 }
 
+export type StationDutyMode = 'off' | 'clock_in_only' | 'clock_in_and_shift';
+
+export interface StationDutyConfig {
+  mode: StationDutyMode;
+  early_grace_minutes: number;
+  late_grace_minutes: number;
+  exempt_admins: boolean;
+  require_shift_when_unscheduled: boolean;
+  kill_switch_enabled: boolean;
+}
+
+export interface StationDutyShiftInfo {
+  id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  start_label: string;
+  end_label: string;
+  window_start_label: string;
+  window_end_label: string;
+  position?: string | null;
+  status: string;
+}
+
+export interface StationDutyStatus {
+  allowed: boolean;
+  enforced: boolean;
+  bypassed: boolean;
+  bypass_reason: 'gate_off' | 'kill_switch_paused' | 'admin_exempt' | null;
+  code: 'NO_EMPLOYEE_PROFILE' | 'NOT_CLOCKED_IN' | 'ALREADY_CLOCKED_OUT' | 'NO_SHIFT_TODAY' | 'OUTSIDE_SHIFT_HOURS' | null;
+  message: string;
+  can_clock_in_to_unlock: boolean;
+  station: 'pos' | 'barista' | 'kitchen';
+  mode: StationDutyMode;
+  config: StationDutyConfig;
+  clock_in: string | null;
+  clock_out: string | null;
+  shift: StationDutyShiftInfo | null;
+  minutes_until_lock: number | null;
+  geofence: AttendanceGeofenceConfig;
+}
+
 export interface AttendanceGeofenceConfig {
   enabled: boolean;
   shop_name: string;

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { FeaturedOriginModal, getShopTodayIso } from '@/components/manage/FeaturedOriginModal';
+import { StationDutyGate } from '@/components/staff/StationDutyGate';
 import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
@@ -301,7 +302,7 @@ function TicketCard({
   );
 }
 
-export default function BaristaConsolePage() {
+function BaristaConsoleInner() {
   const queryClient = useQueryClient();
   const shopToday = useMemo(() => getShopTodayIso(), []);
   const { data: stats } = useBaristaDashboard();
@@ -903,5 +904,13 @@ export default function BaristaConsolePage() {
         defaultDate={shopToday}
       />
     </div>
+  );
+}
+
+export default function BaristaConsolePage() {
+  return (
+    <StationDutyGate station="barista" title="Barista Queue">
+      <BaristaConsoleInner />
+    </StationDutyGate>
   );
 }

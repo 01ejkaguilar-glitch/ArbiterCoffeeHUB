@@ -12,6 +12,11 @@ abstract class TestCase extends BaseTestCase
     use TestHelpers;
 
     /**
+     * Opt-in flag for tests that specifically verify StationDutyGate enforcement.
+     */
+    protected bool $enforceStationDutyGate = false;
+
+    /**
      * Setup the test environment.
      */
     protected function setUp(): void
@@ -26,6 +31,15 @@ abstract class TestCase extends BaseTestCase
         if (Schema::hasTable('roles')) {
             app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
             $this->setupRolesAndPermissions();
+        }
+
+        if (!$this->enforceStationDutyGate && Schema::hasTable('system_configs')) {
+            \App\Models\SystemConfig::setValue(
+                'station_duty_gate',
+                ['mode' => 'off'],
+                'json',
+                'Disabled by default in unrelated feature test fixtures'
+            );
         }
     }
 

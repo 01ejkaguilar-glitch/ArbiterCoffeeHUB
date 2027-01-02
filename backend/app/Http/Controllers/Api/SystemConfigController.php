@@ -16,6 +16,7 @@ class SystemConfigController extends BaseController
         'gcash_payment',
         'arbiter_pass_config',
         'attendance_geofence',
+        'station_duty_gate',
         'reminder_automation',
         'combo_set_config',
     ];

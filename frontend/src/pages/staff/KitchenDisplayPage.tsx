@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { StationDutyGate } from '@/components/staff/StationDutyGate';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { VipBadge } from '@/components/ui/VipBadge';
@@ -45,7 +46,7 @@ function nextKitchenAction(status: OrderStatus): { next: OrderStatus; label: str
   return null;
 }
 
-export default function KitchenDisplayPage() {
+function KitchenDisplayInner() {
   const { data: stats } = useKitchenDashboard();
   const { data: queue, isLoading, refetch, isFetching, dataUpdatedAt } = useKitchenQueue();
   const updateStatus = useUpdateKitchenOrderStatus();
@@ -582,5 +583,13 @@ export default function KitchenDisplayPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function KitchenDisplayPage() {
+  return (
+    <StationDutyGate station="kitchen" title="Kitchen KDS">
+      <KitchenDisplayInner />
+    </StationDutyGate>
   );
 }

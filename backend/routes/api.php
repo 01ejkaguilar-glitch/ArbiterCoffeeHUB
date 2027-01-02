@@ -555,7 +555,7 @@ Route::prefix('v1')->group(function () {
             Route::middleware('role:barista|kitchen-staff|workforce-manager|admin|super-admin')->prefix('barista')->group(function () {
 
                 // Barista Queue, Dashboard, Bean Stock & Checklist
-                Route::middleware('perm.enforce:use barista queue,barista|admin|super-admin')->group(function () {
+                Route::middleware(['perm.enforce:use barista queue,barista|admin|super-admin', 'station.duty:barista'])->group(function () {
                     // Barista Dashboard
                     Route::get('/dashboard', [BaristaController::class, 'getDashboard']);
 
@@ -587,7 +587,7 @@ Route::prefix('v1')->group(function () {
                 });
 
                 // Today's Origin Management (accessible from Barista Queue OR Catalog CRUD)
-                Route::middleware('perm.enforce:use barista queue|manage products,barista|admin|super-admin')->group(function () {
+                Route::middleware(['perm.enforce:use barista queue|manage products,barista|admin|super-admin', 'station.duty:barista'])->group(function () {
                     Route::get('/featured-origins/today', [FeaturedOriginController::class, 'getToday']);
                     Route::get('/featured-origins/today-scheduled', [FeaturedOriginController::class, 'getTodayScheduled']);
                     Route::get('/featured-origins/by-date', [FeaturedOriginController::class, 'getByDate']);
@@ -600,7 +600,7 @@ Route::prefix('v1')->group(function () {
                 });
 
                 // POS (Point of Sale)
-                Route::prefix('pos')->middleware('perm.enforce:use pos,barista|admin|super-admin')->group(function () {
+                Route::prefix('pos')->middleware(['perm.enforce:use pos,barista|admin|super-admin', 'station.duty:pos'])->group(function () {
                     Route::get('/products', [PosController::class, 'getProducts']);
                     Route::post('/orders', [PosController::class, 'createOrder']);
                     Route::post('/orders/hold', [PosController::class, 'holdOrder']);
@@ -620,7 +620,7 @@ Route::prefix('v1')->group(function () {
             // KITCHEN STAFF PORTAL ROUTES
             // ==================================================
 
-            Route::middleware(['role:barista|kitchen-staff|workforce-manager|admin|super-admin', 'perm.enforce:use kitchen kds,kitchen-staff|admin|super-admin'])->prefix('kitchen')->group(function () {
+            Route::middleware(['role:barista|kitchen-staff|workforce-manager|admin|super-admin', 'perm.enforce:use kitchen kds,kitchen-staff|admin|super-admin', 'station.duty:kitchen'])->prefix('kitchen')->group(function () {
 
                 // Kitchen Dashboard
                 Route::get('/dashboard', [KitchenController::class, 'getDashboard']);
@@ -746,6 +746,7 @@ Route::prefix('v1')->group(function () {
 
             // Attendance Clock In/Out
             Route::get('/attendance', [AttendanceController::class, 'getMyAttendance']);
+            Route::get('/duty-status', [AttendanceController::class, 'getDutyStatus']);
             Route::post('/attendance/clock-in', [AttendanceController::class, 'clockIn']);
             Route::post('/attendance/clock-out', [AttendanceController::class, 'clockOut']);
 

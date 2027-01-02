@@ -83,6 +83,13 @@ class PlatformStatusService
             'description' => 'Enforce the shop radius limit when staff clock in. Pause temporarily for off-site pop-ups or catering events.',
             'default_conditions' => null,
         ],
+        'station_duty_gate_enabled' => [
+            'label' => 'On-Duty Station Gate (POS / Barista / Kitchen)',
+            'category' => 'workforce',
+            'default_enabled' => true,
+            'description' => 'Require staff to be clocked in (and within shift hours when configured) before accessing POS, Barista Queue, or Kitchen KDS. Pause temporarily during off-site events or emergencies.',
+            'default_conditions' => null,
+        ],
         'delivery_map_pin_required' => [
             'label' => 'Require Delivery Map Pin',
             'category' => 'commerce',
@@ -184,6 +191,7 @@ class PlatformStatusService
                 'coffee_belt_3d_globe_enabled' => (bool) ($flags->get('coffee_belt_3d_globe_enabled')['enabled'] ?? false),
                 'arbiter_pass_enabled' => (bool) ($flags->get('arbiter_pass_enabled')['enabled'] ?? true),
                 'attendance_geofence_enabled' => (bool) ($flags->get('attendance_geofence_enabled')['enabled'] ?? true),
+                'station_duty_gate_enabled' => (bool) ($flags->get('station_duty_gate_enabled')['enabled'] ?? true),
                 'delivery_map_pin_required' => (bool) ($flags->get('delivery_map_pin_required')['enabled'] ?? true),
                 'order_push_notifications_enabled' => (bool) ($flags->get('order_push_notifications_enabled')['enabled'] ?? true),
             ],

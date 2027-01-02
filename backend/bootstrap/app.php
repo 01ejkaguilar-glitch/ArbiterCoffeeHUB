@@ -21,6 +21,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'perm.enforce' => \App\Http\Middleware\EnsureRolePermission::class,
+            'station.duty' => \App\Http\Middleware\EnsureStationOnDuty::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'cache.response' => \App\Http\Middleware\CacheResponse::class,
             'throttle.user' => \App\Http\Middleware\ThrottleByUser::class,

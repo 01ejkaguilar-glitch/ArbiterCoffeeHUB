@@ -23,7 +23,9 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { BaristaSensoryReference } from '@/components/flavor-wheel/BaristaSensoryReference';
+import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
 import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
+import { readPosQueue } from '@/lib/posOfflineQueue';
 import { WebPushToggle } from '@/components/pwa/WebPushToggle';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
@@ -114,6 +116,7 @@ export default function EmployeeSelfServicePage() {
   const createLeave = useCreateLeaveRequest();
 
   const [now, setNow] = useState(() => new Date());
+  const [queuedPosCount, setQueuedPosCount] = useState(() => readPosQueue().length);
   const [attError, setAttError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationCheck, setLocationCheck] = useState<{
@@ -139,6 +142,12 @@ export default function EmployeeSelfServicePage() {
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const syncQueued = () => setQueuedPosCount(readPosQueue().length);
+    window.addEventListener(POS_QUEUE_EVENT, syncQueued);
+    return () => window.removeEventListener(POS_QUEUE_EVENT, syncQueued);
   }, []);
 
   const todayRecord = attendance?.today;
@@ -389,6 +398,18 @@ export default function EmployeeSelfServicePage() {
         {attError && (
           <p role="alert" className="relative mt-4 rounded-xl border border-red-400/30 bg-red-500/20 px-4 py-2.5 text-sm text-red-100">
             {attError}
+          </p>
+        )}
+
+        {isClockedIn && !isClockedOut && queuedPosCount > 0 && (
+          <p
+            role="status"
+            className="relative mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-4 py-2.5 text-xs font-medium text-amber-100 sm:text-sm"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
+            <span>
+              <strong>{queuedPosCount} offline POS order{queuedPosCount === 1 ? '' : 's'}</strong> haven’t synced yet — open POS while online to sync before clocking out.
+            </span>
           </p>
         )}
 

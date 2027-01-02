@@ -41,7 +41,7 @@ import { DAY_LABEL } from '@/lib/hours';
 import { parseGoogleMapsCoords } from '@/lib/googleMaps';
 import { deleteData, errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
-import type { ReminderAutomationConfig, ReminderSummaryData } from '@/types/api';
+import type { ReminderAutomationConfig, ReminderSummaryData, StationDutyMode } from '@/types/api';
 
 type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'milestones' | 'keys';
 
@@ -52,6 +52,7 @@ const PROTECTED_KEYS = new Set([
   'gcash_payment',
   'arbiter_pass_config',
   'attendance_geofence',
+  'station_duty_gate',
   'reminder_automation',
   'combo_set_config',
   'company_timeline',
@@ -162,6 +163,19 @@ export default function AdminSettingsPage() {
     shop_longitude: 121.4825682,
     radius_meters: 1000,
   });
+  const [dutyGate, setDutyGate] = useState<{
+    mode: StationDutyMode;
+    early_grace_minutes: number;
+    late_grace_minutes: number;
+    exempt_admins: boolean;
+    require_shift_when_unscheduled: boolean;
+  }>({
+    mode: 'clock_in_only',
+    early_grace_minutes: 15,
+    late_grace_minutes: 30,
+    exempt_admins: true,
+    require_shift_when_unscheduled: true,
+  });
   const [mapsLinkInput, setMapsLinkInput] = useState('');
   const [reminderCfg, setReminderCfg] = useState<ReminderAutomationConfig>(DEFAULT_REMINDER_CONFIG);
   const [comboCfg, setComboCfg] = useState<ComboSetAdminConfig>(DEFAULT_COMBO_ADMIN_CONFIG);
@@ -221,6 +235,25 @@ export default function AdminSettingsPage() {
       shop_latitude: Number(parsedGeo.shop_latitude ?? 12.7515873),
       shop_longitude: Number(parsedGeo.shop_longitude ?? 121.4825682),
       radius_meters: Math.max(50, Number(parsedGeo.radius_meters ?? 1000)),
+    });
+
+    const parsedDuty = parseConfigJson(configMap.get('station_duty_gate'), {
+      mode: 'clock_in_only' as StationDutyMode,
+      early_grace_minutes: 15,
+      late_grace_minutes: 30,
+      exempt_admins: true,
+      require_shift_when_unscheduled: true,
+    });
+    const modeVal: StationDutyMode =
+      parsedDuty.mode === 'off' || parsedDuty.mode === 'clock_in_and_shift'
+        ? parsedDuty.mode
+        : 'clock_in_only';
+    setDutyGate({
+      mode: modeVal,
+      early_grace_minutes: Math.max(0, Math.min(120, Number(parsedDuty.early_grace_minutes ?? 15))),
+      late_grace_minutes: Math.max(0, Math.min(180, Number(parsedDuty.late_grace_minutes ?? 30))),
+      exempt_admins: parsedDuty.exempt_admins !== false,
+      require_shift_when_unscheduled: parsedDuty.require_shift_when_unscheduled !== false,
     });
 
     const parsedReminders = parseConfigJson<ReminderAutomationConfig>(
@@ -416,7 +449,7 @@ export default function AdminSettingsPage() {
     { id: 'hours', label: 'Operating Hours', Icon: Clock },
     { id: 'commerce', label: 'Delivery & GCash', Icon: Smartphone },
     { id: 'vip', label: 'Arbiter Pass VIP', Icon: Crown },
-    { id: 'geofence', label: 'Clock-In Geofence', Icon: Navigation },
+    { id: 'geofence', label: 'Clock-In & Duty', Icon: Navigation },
     { id: 'combo', label: 'Combo Set', Icon: Sparkles },
     { id: 'reminders', label: 'Reminders', Icon: BellRing },
     { id: 'milestones', label: 'Milestones', Icon: Flag },
@@ -848,8 +881,9 @@ export default function AdminSettingsPage() {
         </form>
       )}
 
-      {/* Clock-In Geofence */}
+      {/* Clock-In Geofence & On-Duty Station Gate */}
       {tab === 'geofence' && (
+        <div className="space-y-4">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -985,6 +1019,196 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
         </form>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveConfig(
+              'station_duty_gate',
+              {
+                mode: dutyGate.mode,
+                early_grace_minutes: Math.max(0, Math.min(120, Math.round(Number(dutyGate.early_grace_minutes) || 0))),
+                late_grace_minutes: Math.max(0, Math.min(180, Math.round(Number(dutyGate.late_grace_minutes) || 0))),
+                exempt_admins: dutyGate.exempt_admins,
+                require_shift_when_unscheduled: dutyGate.require_shift_when_unscheduled,
+              },
+              'On-duty clock-in & shift hours security gate for POS, Barista Queue, and Kitchen KDS',
+            );
+          }}
+          className="space-y-4 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:rounded-3xl sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold sm:text-2xl">On-Duty Station Security Gate</h2>
+              <p className="text-xs text-ink-500">
+                Protects <strong>POS</strong>, <strong>Barista Queue</strong>, and <strong>Kitchen KDS</strong> from off-duty access. Also respects the System Admin global kill switch.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1 text-xs font-semibold text-brand-green-dark">
+              <Lock className="size-3.5" aria-hidden />
+              {dutyGate.mode === 'off'
+                ? 'Open'
+                : dutyGate.mode === 'clock_in_and_shift'
+                  ? 'Clock-In + Shift Hours'
+                  : 'Clock-In Required'}
+            </span>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {(
+              [
+                {
+                  id: 'off',
+                  title: 'Off',
+                  desc: 'All authorized staff can open stations anytime.',
+                },
+                {
+                  id: 'clock_in_only',
+                  title: 'Clock-In Required',
+                  desc: 'Must have an active GPS clock-in and not be clocked out.',
+                },
+                {
+                  id: 'clock_in_and_shift',
+                  title: 'Clock-In + Shift Hours',
+                  desc: 'Must be clocked in and within today’s scheduled shift window ± grace.',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = dutyGate.mode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDutyGate((d) => ({ ...d, mode: opt.id }))}
+                  className={cn(
+                    'rounded-2xl border p-3.5 text-left transition-colors',
+                    active
+                      ? 'border-brand-green-dark bg-leaf-50/70 ring-1 ring-brand-green-dark/20'
+                      : 'border-ink-200 bg-white hover:bg-ink-50',
+                  )}
+                >
+                  <p className="text-sm font-bold text-brand-black">{opt.title}</p>
+                  <p className="mt-1 text-xs text-ink-500">{opt.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {dutyGate.mode === 'clock_in_and_shift' && (
+            <div className="space-y-3 rounded-2xl border border-ink-100 bg-ink-50/70 p-3.5 sm:p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Early Grace Buffer (minutes)" hint="Allow opening station before shift start (0–120 min).">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      type="number"
+                      min={0}
+                      max={120}
+                      value={dutyGate.early_grace_minutes}
+                      onChange={(e) =>
+                        setDutyGate((d) => ({
+                          ...d,
+                          early_grace_minutes: Math.max(0, Math.min(120, Number(e.target.value))),
+                        }))
+                      }
+                    />
+                  )}
+                </Field>
+                <Field label="Late Grace Buffer (minutes)" hint="Allow finishing tickets after shift end (0–180 min).">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      type="number"
+                      min={0}
+                      max={180}
+                      value={dutyGate.late_grace_minutes}
+                      onChange={(e) =>
+                        setDutyGate((d) => ({
+                          ...d,
+                          late_grace_minutes: Math.max(0, Math.min(180, Number(e.target.value))),
+                        }))
+                      }
+                    />
+                  )}
+                </Field>
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-ink-100">
+                <div>
+                  <p className="text-xs font-semibold text-brand-black sm:text-sm">Require a scheduled shift today</p>
+                  <p className="text-[11px] text-ink-500">
+                    When off, unscheduled staff who clock in on-site can still cover a station.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dutyGate.require_shift_when_unscheduled}
+                  aria-label="Require a scheduled shift today"
+                  onClick={() =>
+                    setDutyGate((d) => ({
+                      ...d,
+                      require_shift_when_unscheduled: !d.require_shift_when_unscheduled,
+                    }))
+                  }
+                  className={cn(
+                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                    dutyGate.require_shift_when_unscheduled ? 'bg-brand-green-dark' : 'bg-ink-300',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-block size-4.5 rounded-full bg-white shadow transition-transform',
+                      dutyGate.require_shift_when_unscheduled ? 'translate-x-5.5' : 'translate-x-1',
+                    )}
+                  />
+                </button>
+              </label>
+            </div>
+          )}
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-ink-50/50 px-3.5 py-3">
+            <div>
+              <p className="text-sm font-semibold text-brand-black">Exempt Admins &amp; Super-Admins</p>
+              <p className="text-xs text-ink-500">
+                Let owners and admins access POS, Barista Queue, and Kitchen KDS anytime without clocking in.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dutyGate.exempt_admins}
+              aria-label="Exempt Admins and Super-Admins"
+              onClick={() => setDutyGate((d) => ({ ...d, exempt_admins: !d.exempt_admins }))}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                dutyGate.exempt_admins ? 'bg-brand-green-dark' : 'bg-ink-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-block size-4.5 rounded-full bg-white shadow transition-transform',
+                  dutyGate.exempt_admins ? 'translate-x-5.5' : 'translate-x-1',
+                )}
+              />
+            </button>
+          </label>
+
+          <p className="text-[11px] text-ink-500">
+            Emergency override: System Admins can pause the <strong>On-Duty Station Gate</strong> globally under{' '}
+            <Link to="/system/flags" className="font-semibold text-brand-green-dark underline">
+              System Controls
+            </Link>
+            .
+          </p>
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              <Save className="size-4" aria-hidden /> Save Station Duty Settings
+            </Button>
+          </div>
+        </form>
+        </div>
       )}
 
       {/* Inline Combo Set Add-On */}

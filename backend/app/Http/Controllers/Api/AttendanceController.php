@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AttendanceGeofenceService;
 use App\Services\AuditLogService;
 use App\Services\EmployeeRoleSyncService;
+use App\Services\StationDutyGateService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -74,7 +75,7 @@ class AttendanceController extends BaseController
                 return $this->sendError('Employee profile not found', 404);
             }
 
-            $todayStr = Carbon::today()->format('Y-m-d');
+            $todayStr = Carbon::now('Asia/Manila')->toDateString();
 
             // Check if already clocked in today
             $attendance = Attendance::query()
@@ -207,7 +208,7 @@ class AttendanceController extends BaseController
                 return $this->sendError('Employee profile not found', 404);
             }
 
-            $todayStr = Carbon::today()->format('Y-m-d');
+            $todayStr = Carbon::now('Asia/Manila')->toDateString();
 
             $attendance = Attendance::query()
                 ->where('employee_id', $employee->id)
@@ -294,11 +295,11 @@ class AttendanceController extends BaseController
             // If no parameters provided, return today's summary for all employees
             if (!$request->has('employee_id') && !$request->has('month')) {
                 app(EmployeeRoleSyncService::class)->syncAll();
-                $today = Carbon::today();
+                $today = Carbon::now('Asia/Manila')->startOfDay();
                 $rosterIds = EmployeeRoleSyncService::rosterQuery()->select('id');
 
                 $attendances = Attendance::query()
-                    ->whereDate('date', $today)
+                    ->whereDate('date', $today->toDateString())
                     ->whereIn('employee_id', $rosterIds)
                     ->get();
 
@@ -377,9 +378,9 @@ class AttendanceController extends BaseController
                 return $this->sendError('Employee record not found', 404);
             }
 
-            $today = Carbon::today();
-            $todayStr = $today->format('Y-m-d');
-            $startOfMonthStr = $today->copy()->startOfMonth()->format('Y-m-d');
+            $today = Carbon::now('Asia/Manila')->startOfDay();
+            $todayStr = $today->toDateString();
+            $startOfMonthStr = $today->copy()->startOfMonth()->toDateString();
 
             // Today's record
             $todayRecord = Attendance::query()
@@ -418,6 +419,26 @@ class AttendanceController extends BaseController
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve attendance', 500, ['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Evaluate the authenticated user's on-duty access status for POS, Barista Queue, or Kitchen KDS.
+     *
+     * @param Request $request
+     * @param StationDutyGateService $gate
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function getDutyStatus(Request $request, StationDutyGateService $gate)
+    {
+        $station = strtolower(trim((string) $request->query('station', 'pos')));
+        if (!in_array($station, ['pos', 'barista', 'kitchen'], true)) {
+            $station = 'pos';
+        }
+
+        return $this->sendResponse(
+            $gate->evaluate($request->user(), $station),
+            'Duty status retrieved successfully'
+        );
     }
 
     /**

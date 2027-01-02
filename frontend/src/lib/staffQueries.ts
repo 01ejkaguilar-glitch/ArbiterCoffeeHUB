@@ -17,6 +17,7 @@ import type {
   PosTransaction,
   ShiftItem,
   StaffTask,
+  StationDutyStatus,
 } from '@/types/api';
 
 /* ---------- Barista ---------- */
@@ -158,6 +159,18 @@ export function useMyAttendance() {
   });
 }
 
+export function useStationDutyStatus(station: 'pos' | 'barista' | 'kitchen') {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['staff', 'me', 'duty-status', station],
+    queryFn: () => getData<StationDutyStatus>('/employee/duty-status', { station }),
+    enabled: isAuthenticated,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+}
+
 export function useClockIn() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -165,6 +178,10 @@ export function useClockIn() {
       postData<AttendanceRecord>('/employee/attendance/clock-in', payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'duty-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] });
     },
   });
 }
@@ -175,6 +192,10 @@ export function useClockOut() {
     mutationFn: () => postData<AttendanceRecord>('/employee/attendance/clock-out', {}),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'duty-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'barista'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen'] });
     },
   });
 }
