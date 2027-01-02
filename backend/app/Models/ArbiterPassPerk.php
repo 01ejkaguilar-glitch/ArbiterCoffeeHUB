@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ArbiterPassPerk extends Model
@@ -32,6 +33,9 @@ class ArbiterPassPerk extends Model
         'target_count',
         'estimated_value',
         'discount_amount',
+        'is_free_item',
+        'reward_product_id',
+        'reward_quantity',
         'min_order_amount',
         'applicable_category_ids',
         'start_time',
@@ -52,6 +56,9 @@ class ArbiterPassPerk extends Model
             'target_count' => 'integer',
             'estimated_value' => 'float',
             'discount_amount' => 'float',
+            'is_free_item' => 'boolean',
+            'reward_product_id' => 'integer',
+            'reward_quantity' => 'integer',
             'min_order_amount' => 'float',
             'applicable_category_ids' => 'array',
             'weekdays_only' => 'boolean',
@@ -65,6 +72,11 @@ class ArbiterPassPerk extends Model
     public function redemptions(): HasMany
     {
         return $this->hasMany(ArbiterPassPerkRedemption::class, 'perk_id');
+    }
+
+    public function rewardProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'reward_product_id');
     }
 
     public function progressEntries(): HasMany

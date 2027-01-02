@@ -10,6 +10,7 @@ use App\Models\ArbiterPassPerkProgress;
 use App\Models\ArbiterPassPerkRedemption;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\SystemConfig;
 use App\Models\User;
 use App\Notifications\AppAlertNotification;
@@ -577,11 +578,12 @@ class ArbiterPassService
     }
 
     /**
-     * @return array{claim_code: string, claimed_at: string, pass: array<string, mixed>}
+     * @param  array<string, mixed>  $options
+     * @return array{claim_code: string, claimed_at: string, pass: array<string, mixed>, pending_member_notification?: array<string, mixed>|null}
      */
-    public function redeemBirthdayDrink(ArbiterPass $pass, ?User $staffUser = null): array
+    public function redeemBirthdayDrink(ArbiterPass $pass, ?User $staffUser = null, array $options = []): array
     {
-        return DB::transaction(function () use ($pass, $staffUser): array {
+        return DB::transaction(function () use ($pass, $staffUser, $options): array {
             /** @var ArbiterPass $locked */
             $locked = ArbiterPass::where('id', $pass->id)
                 ->with('user.customerProfile')
@@ -626,30 +628,51 @@ class ArbiterPassService
                 'birthday_drink_claim_code' => $claimCode,
             ]);
 
+            $estimatedValue = isset($options['estimated_value']) && is_numeric($options['estimated_value'])
+                ? max(0.0, round((float) $options['estimated_value'], 2))
+                : 0.0;
+            $orderId = !empty($options['order_id']) ? (int) $options['order_id'] : null;
+            $notes = isset($options['notes']) && trim((string) $options['notes']) !== ''
+                ? trim((string) $options['notes'])
+                : "Birth month perk ({$manilaNow->format('F Y')})";
+
             ArbiterPassPerkRedemption::create([
                 'arbiter_pass_id' => $locked->id,
                 'user_id' => $locked->user_id,
                 'perk_type' => ArbiterPassPerkRedemption::TYPE_BIRTHDAY_DRINK,
                 'title' => 'Complimentary Birthday Drink',
                 'claim_code' => $claimCode,
-                'estimated_value' => 0.0,
+                'estimated_value' => $estimatedValue,
+                'order_id' => $orderId,
                 'redeemed_by' => $staffUser?->id,
                 'redeemed_at' => $claimedAt,
-                'notes' => "Birth month perk ({$manilaNow->format('F Y')})",
+                'notes' => $notes,
             ]);
 
-            $this->notifyMember(
-                $user,
-                'Happy Birthday from Arbiter!',
-                "Your complimentary birthday drink has been redeemed (Code: {$claimCode}). Enjoy!",
-                '/account/arbiter-pass',
-                'View Pass'
-            );
+            $deferSideEffects = (bool) ($options['defer_side_effects'] ?? false);
+            $memberPayload = [
+                'user' => $user,
+                'title' => 'Happy Birthday from Arbiter!',
+                'message' => "Your complimentary birthday drink has been redeemed (Code: {$claimCode}). Enjoy!",
+                'action_url' => '/account/arbiter-pass',
+                'action_label' => 'View Pass',
+            ];
+
+            if (!$deferSideEffects) {
+                $this->notifyMember(
+                    $memberPayload['user'],
+                    $memberPayload['title'],
+                    $memberPayload['message'],
+                    $memberPayload['action_url'],
+                    $memberPayload['action_label']
+                );
+            }
 
             return [
                 'claim_code' => $claimCode,
                 'claimed_at' => $locked->birthday_drink_claimed_at->toIso8601String(),
                 'pass' => $this->formatPass($locked->fresh(['user.customerProfile', 'approvedBy'])),
+                'pending_member_notification' => $deferSideEffects ? $memberPayload : null,
             ];
         });
     }
@@ -751,7 +774,7 @@ class ArbiterPassService
      */
     public function formatPerkRedemption(ArbiterPassPerkRedemption $perk): array
     {
-        $perk->loadMissing(['arbiterPass', 'user', 'redeemedBy', 'voidedBy']);
+        $perk->loadMissing(['arbiterPass', 'user', 'redeemedBy', 'voidedBy', 'order:id,order_number']);
 
         return [
             'id' => $perk->id,
@@ -766,6 +789,7 @@ class ArbiterPassService
             'claim_code' => $perk->claim_code,
             'estimated_value' => round((float) $perk->estimated_value, 2),
             'order_id' => $perk->order_id,
+            'order_number' => $perk->order?->order_number,
             'verification_method' => $perk->verification_method,
             'status' => $perk->status ?? ArbiterPassPerkRedemption::STATUS_REDEEMED,
             'redeemed_by_name' => $perk->redeemedBy?->name,
@@ -1364,6 +1388,9 @@ class ArbiterPassService
             fn (int $id) => $nameMap[$id] ?? null,
             $applicableCategoryIds
         )));
+        $rewardProduct = $perk->relationLoaded('rewardProduct')
+            ? $perk->rewardProduct
+            : ($perk->reward_product_id ? Product::find($perk->reward_product_id, ['id', 'name', 'price']) : null);
 
         $canIncrement = $passActive
             && $perk->is_active
@@ -1393,6 +1420,11 @@ class ArbiterPassService
             'target_count' => $targetCount,
             'estimated_value' => round((float) $perk->estimated_value, 2),
             'discount_amount' => round((float) ($perk->discount_amount ?? 0), 2),
+            'is_free_item' => (bool) ($perk->is_free_item ?? false),
+            'reward_product_id' => $perk->reward_product_id ? (int) $perk->reward_product_id : null,
+            'reward_product_name' => $rewardProduct?->name,
+            'reward_product_price' => $rewardProduct ? round((float) $rewardProduct->price, 2) : null,
+            'reward_quantity' => max(1, (int) ($perk->reward_quantity ?? 1)),
             'min_order_amount' => round((float) ($perk->min_order_amount ?? 0), 2),
             'applicable_category_ids' => $applicableCategoryIds,
             'applicable_category_names' => $applicableCategoryNames,
@@ -1430,6 +1462,7 @@ class ArbiterPassService
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerk> $perks */
         $perks = ArbiterPassPerk::query()
+            ->with('rewardProduct:id,name,price')
             ->where('is_active', true)
             ->where(function ($q) use ($monthKey): void {
                 $q->whereNull('campaign_month')

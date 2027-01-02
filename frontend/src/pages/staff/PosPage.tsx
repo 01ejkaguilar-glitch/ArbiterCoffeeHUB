@@ -127,6 +127,27 @@ function PosConsoleInner() {
       notes?: string;
     }>
   >([]);
+  const [appliedFreeItems, setAppliedFreeItems] = useState<
+    Array<{
+      perk: ArbiterPassCatalogPerk;
+      product: PosProduct;
+      quantity: number;
+      verification_method: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    }>
+  >([]);
+  const [appliedBirthdayDrink, setAppliedBirthdayDrink] = useState<{ product: PosProduct } | null>(null);
+  const [freeItemPicker, setFreeItemPicker] = useState<{
+    mode: 'birthday' | 'perk';
+    perk?: ArbiterPassCatalogPerk;
+    verification?: {
+      verification_method: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    };
+  } | null>(null);
+  const [freePickerSearch, setFreePickerSearch] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
   const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
@@ -170,6 +191,40 @@ function PosConsoleInner() {
     return map;
   }, [categories]);
 
+  const allPosProducts = useMemo(() => {
+    const map = new Map<number, PosProduct>();
+    for (const c of categories) {
+      for (const p of c.products) {
+        map.set(p.id, p);
+      }
+    }
+    return map;
+  }, [categories]);
+
+  const pickerProducts = useMemo(() => {
+    if (!freeItemPicker) return [];
+    const allowedCatIds =
+      freeItemPicker.mode === 'perk' ? (freeItemPicker.perk?.applicable_category_ids ?? []) : [];
+    const list: Array<PosProduct & { category_name?: string }> = [];
+    for (const c of categories) {
+      if (allowedCatIds.length > 0 && !allowedCatIds.includes(c.id)) continue;
+      for (const p of c.products) {
+        if (comboCfg.enabled && isStandaloneComboDummy(p)) continue;
+        list.push({ ...p, category_name: c.name });
+      }
+    }
+    const q = freePickerSearch.trim().toLowerCase();
+    const filtered = q ? list.filter((p) => p.name.toLowerCase().includes(q) || (p.category_name ?? '').toLowerCase().includes(q)) : list;
+    if (freeItemPicker.mode === 'birthday' && !q) {
+      return [...filtered].sort((a, b) => {
+        const aDrink = /coffee|beverage|drink|latte|tea|matcha/i.test(a.category_name ?? '') ? 1 : 0;
+        const bDrink = /coffee|beverage|drink|latte|tea|matcha/i.test(b.category_name ?? '') ? 1 : 0;
+        return bDrink - aDrink;
+      });
+    }
+    return filtered;
+  }, [categories, freeItemPicker, freePickerSearch, comboCfg.enabled]);
+
   const visibleProducts = useMemo(() => {
     const base =
       selectedCat === 'all'
@@ -181,7 +236,15 @@ function PosConsoleInner() {
   }, [categories, selectedCat, search, comboCfg.enabled]);
 
   const subtotal = useMemo(() => ticket.reduce((s, i) => s + i.price * i.quantity, 0), [ticket]);
-  const ticketCount = useMemo(() => ticket.reduce((s, i) => s + i.quantity, 0), [ticket]);
+  const ticketCount = useMemo(
+    () =>
+      ticket.reduce((s, i) => s + i.quantity, 0) +
+      appliedFreeItems.reduce((s, f) => s + f.quantity, 0) +
+      (appliedBirthdayDrink ? 1 : 0),
+    [ticket, appliedFreeItems, appliedBirthdayDrink],
+  );
+  const hasAnyTicketLine =
+    ticket.length > 0 || appliedFreeItems.length > 0 || appliedBirthdayDrink !== null;
   const qtyByProductId = useMemo(() => {
     const map = new Map<number, number>();
     for (const i of ticket) {
@@ -237,6 +300,22 @@ function PosConsoleInner() {
       setLoyaltyMsg(`Removed perk (${removedTitles.join(', ')}) — qualifying item no longer on ticket.`);
     }
   }, [ticket.length, ticketCategoryIds, appliedPerks]);
+
+  useEffect(() => {
+    if (appliedFreeItems.length === 0) return;
+    const removedTitles: string[] = [];
+    const next = appliedFreeItems.filter((fi) => {
+      if (fi.perk.min_order_amount > 0 && subtotal < fi.perk.min_order_amount) {
+        removedTitles.push(fi.perk.title);
+        return false;
+      }
+      return true;
+    });
+    if (next.length !== appliedFreeItems.length) {
+      setAppliedFreeItems(next);
+      setLoyaltyMsg(`Removed free item (${removedTitles.join(', ')}) — paid subtotal fell below minimum.`);
+    }
+  }, [subtotal, appliedFreeItems]);
 
   const addCustomizedToTicket = (
     p: PosProduct,
@@ -337,6 +416,10 @@ function PosConsoleInner() {
     setAttachedLoyalty(null);
     setAttachedPass(null);
     setAppliedPerks([]);
+    setAppliedFreeItems([]);
+    setAppliedBirthdayDrink(null);
+    setFreeItemPicker(null);
+    setFreePickerSearch('');
     setLoyaltyMsg(null);
     setShowLoyaltyBox(false);
     setMobilePane('menu');
@@ -390,28 +473,6 @@ function PosConsoleInner() {
         setAttachedLoyalty(null);
         setError(errorMessage(err, 'Loyalty card not found.'));
       }
-    } finally {
-      setLoyaltyLoading(false);
-    }
-  };
-
-  const handleRedeemBirthdayDrink = async (passId: number) => {
-    setError(null);
-    setLoyaltyMsg(null);
-    setLoyaltyLoading(true);
-    try {
-      const res = await postData<{ claim_code: string }>('/barista/pos/arbiter-pass/redeem-birthday', {
-        pass_id: passId,
-      });
-      setLoyaltyMsg(`Birthday drink redeemed! Code: ${res.data.claim_code}`);
-      if (attachedPass) {
-        const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
-          code: attachedPass.pass.pass_number,
-        });
-        setAttachedPass(refreshed);
-      }
-    } catch (err) {
-      setError(errorMessage(err));
     } finally {
       setLoyaltyLoading(false);
     }
@@ -499,11 +560,58 @@ function PosConsoleInner() {
     setPerkProofNotes('');
   };
 
+  const attachFreeItemToTicket = (
+    pk: ArbiterPassCatalogPerk,
+    product: PosProduct,
+    options?: {
+      verification_method?: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    },
+  ) => {
+    setError(null);
+    if (discountType === 'senior' || discountType === 'pwd') {
+      setError('Arbiter Pass free items cannot be combined with Senior/PWD discounts.');
+      return;
+    }
+    if (pk.min_order_amount > 0 && subtotal < pk.min_order_amount) {
+      setError(`Requires paid subtotal of at least ${formatPrice(pk.min_order_amount)}.`);
+      return;
+    }
+    const qty = Math.max(1, pk.reward_quantity || 1);
+    setAppliedFreeItems((prev) => {
+      const filtered = prev.filter((f) => f.perk.id !== pk.id);
+      return [
+        ...filtered,
+        {
+          perk: pk,
+          product,
+          quantity: qty,
+          verification_method: options?.verification_method ?? 'none',
+          counter_otp: options?.counter_otp,
+          notes: options?.notes,
+        },
+      ];
+    });
+    setLoyaltyMsg(`Added FREE ${qty}× ${product.name} (₱0.00) to ticket — deducted from stock on checkout!`);
+    setVerifyPerkTarget(null);
+    setFreeItemPicker(null);
+    setFreePickerSearch('');
+    setPerkOtpInput('');
+    setPerkProofNotes('');
+  };
+
   const handlePerkRedeemClick = (passId: number, pk: ArbiterPassCatalogPerk) => {
-    const isCashDiscount = (pk.discount_amount ?? 0) > 0;
+    const isCashDiscount = !pk.is_free_item && (pk.discount_amount ?? 0) > 0;
+    const isFreeItem = Boolean(pk.is_free_item);
     if (isCashDiscount && appliedPerks.some((ap) => ap.perk.id === pk.id)) {
       setAppliedPerks((prev) => prev.filter((ap) => ap.perk.id !== pk.id));
       setLoyaltyMsg(`Removed ${pk.title} from ticket.`);
+      return;
+    }
+    if (isFreeItem && appliedFreeItems.some((fi) => fi.perk.id === pk.id)) {
+      setAppliedFreeItems((prev) => prev.filter((fi) => fi.perk.id !== pk.id));
+      setLoyaltyMsg(`Removed free item for ${pk.title}.`);
       return;
     }
     const needsModal =
@@ -513,6 +621,16 @@ function PosConsoleInner() {
       setPerkVerifyMethod('otp');
       setPerkOtpInput('');
       setPerkProofNotes('');
+      return;
+    }
+    if (isFreeItem) {
+      const linked = pk.reward_product_id ? allPosProducts.get(pk.reward_product_id) : undefined;
+      if (linked) {
+        attachFreeItemToTicket(pk, linked);
+      } else {
+        setFreePickerSearch('');
+        setFreeItemPicker({ mode: 'perk', perk: pk });
+      }
       return;
     }
     if (isCashDiscount) {
@@ -602,6 +720,18 @@ function PosConsoleInner() {
           })),
         }
       : {}),
+    ...(appliedFreeItems.length > 0
+      ? {
+          arbiter_pass_free_items: appliedFreeItems.map((fi) => ({
+            perk_id: fi.perk.id,
+            product_id: fi.product.id,
+            verification_method: fi.verification_method,
+            ...(fi.counter_otp ? { counter_otp: fi.counter_otp } : {}),
+            ...(fi.notes ? { notes: fi.notes } : {}),
+          })),
+        }
+      : {}),
+    ...(appliedBirthdayDrink ? { birthday_drink: { product_id: appliedBirthdayDrink.product.id } } : {}),
     ...(discountType !== 'none'
       ? { discount_type: discountType, discount_percent: discountPercent }
       : {}),
@@ -609,7 +739,7 @@ function PosConsoleInner() {
   });
 
   const handleCharge = async () => {
-    if (ticket.length === 0) return;
+    if (!hasAnyTicketLine) return;
     setError(null);
     setOfflineBanner(null);
 
@@ -1017,6 +1147,8 @@ function PosConsoleInner() {
                         setAttachedLoyalty(null);
                         setAttachedPass(null);
                         setAppliedPerks([]);
+                        setAppliedFreeItems([]);
+                        setAppliedBirthdayDrink(null);
                         if (discountType === 'arbiter_pass') setDiscountType('none');
                         setLoyaltyQuery('');
                         setLoyaltyMsg(null);
@@ -1074,12 +1206,27 @@ function PosConsoleInner() {
                         <BirthMonthBadge />
                         <button
                           type="button"
-                          disabled={loyaltyLoading}
-                          onClick={() => void handleRedeemBirthdayDrink(attachedPass.pass.id)}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#d9b15e] px-3 py-1.5 text-[11px] font-bold text-brand-black hover:bg-[#e6c884]"
+                          disabled={loyaltyLoading || discountType === 'senior' || discountType === 'pwd'}
+                          onClick={() => {
+                            if (appliedBirthdayDrink) {
+                              setAppliedBirthdayDrink(null);
+                              setLoyaltyMsg('Removed Birth-Month Free Drink from ticket.');
+                              return;
+                            }
+                            setFreePickerSearch('');
+                            setFreeItemPicker({ mode: 'birthday' });
+                          }}
+                          className={cn(
+                            'inline-flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-45',
+                            appliedBirthdayDrink
+                              ? 'bg-emerald-500 text-brand-black hover:bg-emerald-400'
+                              : 'bg-[#d9b15e] text-brand-black hover:bg-[#e6c884]',
+                          )}
                         >
                           <Cake className="size-3.5" aria-hidden />
-                          Redeem Birth-Month Free Drink
+                          {appliedBirthdayDrink
+                            ? `Added: ${appliedBirthdayDrink.product.name} (₱0.00) ×`
+                            : 'Add Birth-Month Free Drink (₱0.00)'}
                         </button>
                       </div>
                     )}
@@ -1114,20 +1261,31 @@ function PosConsoleInner() {
                               .sort((a, b) => Number(b.can_redeem_now) - Number(a.can_redeem_now))
                               .map((pk) => {
                                 const isChallenge = pk.perk_kind === 'challenge';
-                                const isCashDiscount = (pk.discount_amount ?? 0) > 0;
-                                const isApplied = isCashDiscount && appliedPerks.some((ap) => ap.perk.id === pk.id);
+                                const isFreeItem = Boolean(pk.is_free_item);
+                                const isCashDiscount = !isFreeItem && (pk.discount_amount ?? 0) > 0;
+                                const isApplied =
+                                  (isCashDiscount && appliedPerks.some((ap) => ap.perk.id === pk.id)) ||
+                                  (isFreeItem && appliedFreeItems.some((fi) => fi.perk.id === pk.id));
                                 const reqCats = pk.applicable_category_ids ?? [];
                                 const categoryMatched =
                                   reqCats.length === 0 || reqCats.some((id) => ticketCategoryIds.has(id));
                                 const blockedByDiscount =
-                                  isCashDiscount && (discountType === 'senior' || discountType === 'pwd');
+                                  (isCashDiscount || isFreeItem) && (discountType === 'senior' || discountType === 'pwd');
+                                const blockedByMin =
+                                  isFreeItem && !isApplied && pk.min_order_amount > 0 && subtotal < pk.min_order_amount;
                                 const blockedByTicket =
-                                  isCashDiscount && !isApplied && (ticket.length === 0 || !categoryMatched || blockedByDiscount);
+                                  (isCashDiscount && !isApplied && (ticket.length === 0 || !categoryMatched || blockedByDiscount)) ||
+                                  (isFreeItem && !isApplied && (blockedByDiscount || blockedByMin));
                                 return (
                                   <div key={pk.id} className="flex items-center justify-between gap-2 py-1.5 text-[11px]">
                                     <div className="min-w-0">
                                       <p className="truncate font-semibold text-white">{pk.title}</p>
                                       <p className="truncate text-[10px] text-white/60">{pk.reward_text}</p>
+                                      {isFreeItem && (
+                                        <p className="truncate text-[10px] text-emerald-300/85">
+                                          FREE {pk.reward_quantity || 1}× {pk.reward_product_name || 'Choice'} · ₱0.00 item
+                                        </p>
+                                      )}
                                       {isCashDiscount && (pk.applicable_category_names?.length ?? 0) > 0 && (
                                         <p className="truncate text-[10px] text-emerald-300/80">
                                           {pk.applicable_category_names.join(', ')}
@@ -1138,6 +1296,11 @@ function PosConsoleInner() {
                                       )}
                                       {pk.is_window_active && blockedByDiscount && (
                                         <p className="text-[10px] text-amber-300">Not w/ Senior/PWD</p>
+                                      )}
+                                      {pk.is_window_active && blockedByMin && !blockedByDiscount && (
+                                        <p className="text-[10px] text-amber-300">
+                                          Min {formatPrice(pk.min_order_amount)} paid subtotal
+                                        </p>
                                       )}
                                       {pk.is_window_active && !blockedByDiscount && isCashDiscount && !isApplied && ticket.length === 0 && (
                                         <p className="text-[10px] text-white/45">Add item to ticket first</p>
@@ -1172,7 +1335,7 @@ function PosConsoleInner() {
                                           onClick={() => handlePerkRedeemClick(attachedPass.pass.id, pk)}
                                           className="rounded-full bg-emerald-500 px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-emerald-400"
                                         >
-                                          Applied ✓
+                                          {isFreeItem ? 'Added ✓' : 'Applied ✓'}
                                         </button>
                                       ) : (
                                         <button
@@ -1181,13 +1344,17 @@ function PosConsoleInner() {
                                           onClick={() => handlePerkRedeemClick(attachedPass.pass.id, pk)}
                                           className="rounded-full bg-[#d9b15e] px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-[#e6c884] disabled:bg-white/10 disabled:text-white/40"
                                         >
-                                          {isCashDiscount
+                                          {isFreeItem
                                             ? pk.verification_mode === 'otp_or_id'
-                                              ? `Verify -₱${pk.discount_amount}`
-                                              : `Apply -₱${pk.discount_amount}`
-                                            : pk.verification_mode === 'otp_or_id'
-                                              ? 'Verify'
-                                              : 'Redeem'}
+                                              ? 'Verify & Add'
+                                              : `Add Free ×${pk.reward_quantity || 1}`
+                                            : isCashDiscount
+                                              ? pk.verification_mode === 'otp_or_id'
+                                                ? `Verify -₱${pk.discount_amount}`
+                                                : `Apply -₱${pk.discount_amount}`
+                                              : pk.verification_mode === 'otp_or_id'
+                                                ? 'Verify'
+                                                : 'Redeem'}
                                         </button>
                                       )}
                                     </div>
@@ -1272,12 +1439,13 @@ function PosConsoleInner() {
 
           {/* Items */}
           <div className="my-3 max-h-52 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {ticket.length === 0 ? (
+            {!hasAnyTicketLine ? (
               <p className="rounded-2xl border border-dashed border-white/10 px-3 py-6 text-center text-xs text-white/45 sm:text-sm">
                 Tap products from the menu to build an order
               </p>
             ) : (
-              ticket.map((item) => {
+              <>
+              {ticket.map((item) => {
                 const combo = extractComboDetails(item.customizations);
                 const canCombo = isComboEligibleProduct(
                   { category_id: item.category_id, category_name: item.category_name },
@@ -1343,7 +1511,61 @@ function PosConsoleInner() {
                   )}
                 </div>
                 );
-              })
+              })}
+              {appliedFreeItems.map((fi) => (
+                <div
+                  key={`free-${fi.perk.id}`}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white sm:text-sm">
+                      {fi.quantity}× {fi.product.name}
+                    </p>
+                    <p className="truncate text-[10px] font-semibold text-[#f3d88e]">
+                      FREE PERK · {fi.perk.title} (Comp {formatPrice(fi.product.price * fi.quantity)})
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                      ₱0.00
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAppliedFreeItems((prev) => prev.filter((x) => x.perk.id !== fi.perk.id))}
+                      className="rounded-lg bg-white/10 p-1 text-white/75 hover:bg-white/20"
+                      aria-label={`Remove ${fi.product.name}`}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {appliedBirthdayDrink && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#d9b15e]/50 bg-[#d9b15e]/15 p-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white sm:text-sm">
+                      1× {appliedBirthdayDrink.product.name}
+                    </p>
+                    <p className="truncate text-[10px] font-semibold text-[#f3d88e]">
+                      BIRTHDAY FREE DRINK (Comp {formatPrice(appliedBirthdayDrink.product.price)})
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-[#d9b15e]/30 px-2 py-0.5 text-[10px] font-bold text-[#f3d88e]">
+                      ₱0.00
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAppliedBirthdayDrink(null)}
+                      className="rounded-lg bg-white/10 p-1 text-white/75 hover:bg-white/20"
+                      aria-label="Remove birthday free drink"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+              </>
             )}
           </div>
 
@@ -1354,8 +1576,13 @@ function PosConsoleInner() {
               onChange={(e) => {
                 const next = e.target.value as PosDiscountType | 'none';
                 setDiscountType(next);
-                if ((next === 'senior' || next === 'pwd') && appliedPerks.length > 0) {
+                if (
+                  (next === 'senior' || next === 'pwd') &&
+                  (appliedPerks.length > 0 || appliedFreeItems.length > 0 || appliedBirthdayDrink)
+                ) {
                   setAppliedPerks([]);
+                  setAppliedFreeItems([]);
+                  setAppliedBirthdayDrink(null);
                   setLoyaltyMsg('Arbiter Pass perks cleared — cannot combine with Senior/PWD.');
                 }
               }}
@@ -1494,12 +1721,12 @@ function PosConsoleInner() {
             </Button>
             <Button
               type="button"
-              disabled={ticket.length === 0}
+              disabled={!hasAnyTicketLine}
               loading={submitting}
               onClick={() => void handleCharge()}
               className="col-span-2 h-10 text-xs sm:h-11 sm:text-sm"
             >
-              Charge {formatPrice(total)}
+              {total === 0 && hasAnyTicketLine ? 'Complete Free Order (₱0.00)' : `Charge ${formatPrice(total)}`}
             </Button>
           </div>
         </aside>
@@ -1548,9 +1775,22 @@ function PosConsoleInner() {
             <p className="mt-2 font-mono text-sm text-ink-500">{receipt.order.order_number}</p>
             <ul className="mt-4 divide-y divide-ink-100 text-sm">
               {receipt.order.items.map((i, idx) => (
-                <li key={idx} className="flex justify-between py-2">
-                  <span>{i.quantity}× {i.product_name}</span>
-                  <span className="font-semibold">{formatPrice(i.total)}</span>
+                <li key={idx} className="flex items-start justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <span className="font-medium">
+                      {i.quantity}× {i.product_name}
+                    </span>
+                    {i.is_complimentary && (
+                      <p className="mt-0.5 text-[10px] font-bold text-brand-green-dark">
+                        FREE · {i.comp_label || 'VIP Perk'}
+                        {i.comp_claim_code ? ` (${i.comp_claim_code})` : ''}
+                        {i.comp_original_price ? ` · Reg. ${formatPrice(i.comp_original_price * i.quantity)}` : ''}
+                      </p>
+                    )}
+                  </div>
+                  <span className={cn('shrink-0 font-semibold', i.is_complimentary && 'text-brand-green-dark')}>
+                    {i.is_complimentary ? 'FREE' : formatPrice(i.total)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1817,6 +2057,19 @@ function PosConsoleInner() {
                 : undefined,
             notes: perkProofNotes.trim() || undefined,
           };
+          if (verifyPerkTarget.is_free_item) {
+            const linked = verifyPerkTarget.reward_product_id
+              ? allPosProducts.get(verifyPerkTarget.reward_product_id)
+              : undefined;
+            if (linked) {
+              attachFreeItemToTicket(verifyPerkTarget, linked, opts);
+            } else {
+              setVerifyPerkTarget(null);
+              setFreePickerSearch('');
+              setFreeItemPicker({ mode: 'perk', perk: verifyPerkTarget, verification: opts });
+            }
+            return;
+          }
           if ((verifyPerkTarget.discount_amount ?? 0) > 0) {
             attachCashPerkToTicket(verifyPerkTarget, opts);
             return;
@@ -1842,7 +2095,12 @@ function PosConsoleInner() {
                 (verifyPerkTarget.require_proof_note && perkProofNotes.trim().length < 3)
               }
             >
-              Confirm &amp; {(verifyPerkTarget?.discount_amount ?? 0) > 0 ? 'Apply to Ticket' : 'Redeem'}
+              Confirm &amp;{' '}
+              {verifyPerkTarget?.is_free_item
+                ? 'Add Free Item'
+                : (verifyPerkTarget?.discount_amount ?? 0) > 0
+                  ? 'Apply to Ticket'
+                  : 'Redeem'}
             </Button>
           </>
         }
@@ -1959,6 +2217,71 @@ function PosConsoleInner() {
         onClose={() => setScannerOpen(false)}
         onScan={handleQrScan}
       />
+
+      {/* Free Item / Birth-Month Drink Picker Modal */}
+      <Modal
+        open={Boolean(freeItemPicker)}
+        onClose={() => setFreeItemPicker(null)}
+        title={
+          freeItemPicker?.mode === 'birthday'
+            ? 'Select Birth-Month Free Drink'
+            : `Select Free Reward · ${freeItemPicker?.perk?.title ?? ''}`
+        }
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <Button type="button" variant="ghost" size="sm" onClick={() => setFreeItemPicker(null)}>
+            Cancel
+          </Button>
+        }
+      >
+        {freeItemPicker && (
+          <div className="space-y-3 text-xs">
+            <input
+              type="text"
+              value={freePickerSearch}
+              onChange={(e) => setFreePickerSearch(e.target.value)}
+              placeholder="Search menu product..."
+              className="h-9 w-full rounded-xl border border-ink-200 px-3 text-xs focus:border-brand-green focus:outline-none"
+            />
+            <div className="max-h-64 divide-y divide-ink-100 overflow-y-auto rounded-xl border border-ink-100">
+              {pickerProducts.length === 0 ? (
+                <p className="p-4 text-center text-ink-500">No matching products found.</p>
+              ) : (
+                pickerProducts.map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => {
+                      if (freeItemPicker.mode === 'birthday') {
+                        setAppliedBirthdayDrink({ product: prod });
+                        setLoyaltyMsg(`Added Birth-Month Free Drink: ${prod.name} (₱0.00) to ticket.`);
+                        setFreeItemPicker(null);
+                        setFreePickerSearch('');
+                      } else if (freeItemPicker.perk) {
+                        attachFreeItemToTicket(freeItemPicker.perk, prod, freeItemPicker.verification);
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-leaf-50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-brand-black">{prod.name}</p>
+                      {prod.category_name && (
+                        <p className="truncate text-[10px] text-ink-500">{prod.category_name}</p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="block font-bold text-brand-green-dark">FREE</span>
+                      <span className="block text-[10px] text-ink-400 line-through">
+                        {formatPrice(prod.price)}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {comboPickerLineKey && (() => {
         const line = ticket.find((i) => i.line_key === comboPickerLineKey);

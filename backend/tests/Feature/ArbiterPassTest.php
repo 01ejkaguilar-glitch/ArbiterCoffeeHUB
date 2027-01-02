@@ -1194,4 +1194,138 @@ class ArbiterPassTest extends TestCase
         )->keyBy('code');
         $this->assertFalse((bool) $refreshed['google-review']['is_claimed']);
     }
+
+    public function test_free_item_perk_and_birthday_drink_pos_order_stock_and_void_reversal(): void
+    {
+        Event::fake();
+        Queue::fake();
+        // Member born in January; set clock to Jan 4, 2027 10:00 AM Manila (02:00 UTC)
+        Carbon::setTestNow(Carbon::create(2027, 1, 4, 2, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin, 'product' => $paidItem] = $this->seedActors();
+        $paidItem->update(['price' => 400, 'stock_quantity' => 50]);
+
+        $customer->customerProfile()->updateOrCreate(
+            ['user_id' => $customer->id],
+            ['birthday' => '1995-01-15']
+        );
+
+        $matcha = \App\Models\Product::create([
+            'category_id' => $paidItem->category_id,
+            'name' => 'Matcha Latte',
+            'description' => 'Ceremonial matcha latte',
+            'price' => 160,
+            'is_available' => true,
+            'stock_quantity' => 20,
+        ]);
+
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passCode = (string) $granted->json('data.pass_number');
+
+        $perks = collect(
+            $this->getJson('/api/v1/admin/arbiter-passes/perks')->assertOk()->json('data')
+        )->keyBy('code');
+        $freeMatchaId = (int) $perks['min-800-free-matcha']['id'];
+
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$freeMatchaId}", [
+            'is_free_item' => true,
+            'reward_product_id' => $matcha->id,
+            'reward_quantity' => 1,
+            'min_order_amount' => 800,
+            'verification_mode' => 'otp_or_id',
+        ])->assertOk()
+            ->assertJsonPath('data.is_free_item', true)
+            ->assertJsonPath('data.reward_product_id', $matcha->id)
+            ->assertJsonPath('data.reward_quantity', 1);
+
+        // Customer generates 4-digit Counter OTP
+        Sanctum::actingAs($customer);
+        $otp = (string) $this->postJson('/api/v1/customer/arbiter-pass/counter-otp')->assertOk()->json('data.otp');
+
+        // 1. Combined paid + free POS order: 2× ₱400 = ₱800 - 5% (₱40) = ₱760 + FREE Matcha Latte (₱0.00)
+        Sanctum::actingAs($barista);
+        $comboRes = $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 800,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $paidItem->id, 'quantity' => 2]],
+            'arbiter_pass_free_items' => [[
+                'perk_id' => $freeMatchaId,
+                'verification_method' => 'otp',
+                'counter_otp' => $otp,
+            ]],
+        ])->assertStatus(201);
+
+        $comboOrderId = (int) $comboRes->json('data.order.id');
+        $this->assertEquals(800.0, (float) $comboRes->json('data.order.subtotal'));
+        $this->assertEquals(40.0, (float) $comboRes->json('data.order.discount_amount'));
+        $this->assertEquals(760.0, (float) $comboRes->json('data.order.total_amount'));
+        $this->assertCount(1, $comboRes->json('data.arbiter_pass.free_items'));
+        $this->assertEquals(160.0, (float) $comboRes->json('data.arbiter_pass.free_items.0.comp_value'));
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $comboOrderId,
+            'product_id' => $matcha->id,
+            'quantity' => 1,
+            'unit_price' => 0.00,
+        ]);
+        $this->assertDatabaseHas('arbiter_pass_perk_redemptions', [
+            'arbiter_pass_id' => $passId,
+            'perk_id' => $freeMatchaId,
+            'order_id' => $comboOrderId,
+            'estimated_value' => 160.00,
+            'status' => 'redeemed',
+        ]);
+        $this->assertSame(19, (int) $matcha->fresh()->stock_quantity);
+
+        // 2. Standalone ₱0.00 Birth-Month Free Drink checkout (no paid items)
+        $bdayRes = $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'take-out',
+            'payment_method' => 'cash',
+            'arbiter_pass_number' => $passCode,
+            'items' => [],
+            'birthday_drink' => ['product_id' => $matcha->id],
+        ])->assertStatus(201);
+
+        $bdayOrderId = (int) $bdayRes->json('data.order.id');
+        $this->assertEquals(0.0, (float) $bdayRes->json('data.order.subtotal'));
+        $this->assertEquals(0.0, (float) $bdayRes->json('data.order.total_amount'));
+        $this->assertSame('paid', $bdayRes->json('data.order.payment_status'));
+        $this->assertSame(18, (int) $matcha->fresh()->stock_quantity);
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $bdayOrderId,
+            'product_id' => $matcha->id,
+            'quantity' => 1,
+            'unit_price' => 0.00,
+        ]);
+        $this->assertDatabaseHas('arbiter_pass_perk_redemptions', [
+            'arbiter_pass_id' => $passId,
+            'perk_type' => 'birthday_drink',
+            'order_id' => $bdayOrderId,
+            'estimated_value' => 160.00,
+            'status' => 'redeemed',
+        ]);
+
+        // 3. Voiding standalone birthday order restores stock AND birthday drink eligibility
+        $this->postJson("/api/v1/barista/pos/orders/{$bdayOrderId}/void", [
+            'reason' => 'Member requested later date',
+        ])->assertOk();
+
+        $this->assertSame(19, (int) $matcha->fresh()->stock_quantity);
+        $this->assertDatabaseHas('arbiter_pass_perk_redemptions', [
+            'order_id' => $bdayOrderId,
+            'perk_type' => 'birthday_drink',
+            'status' => 'voided',
+        ]);
+
+        $lookup = $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")->assertOk();
+        $this->assertTrue((bool) $lookup->json('data.birthday_drink.eligible_now'));
+    }
 }

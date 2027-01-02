@@ -1016,9 +1016,14 @@ export default function ArbiterPassPage() {
                         <p className="text-xs font-semibold text-brand-green-dark">
                           → {pk.reward_text}
                         </p>
-                        {(pk.discount_amount > 0 || (pk.applicable_category_names?.length ?? 0) > 0 || pk.min_order_amount > 0 || pk.max_uses_per_day || pk.verification_mode === 'otp_or_id' || pk.daily_limit_reached) && (
+                        {(pk.is_free_item || pk.discount_amount > 0 || (pk.applicable_category_names?.length ?? 0) > 0 || pk.min_order_amount > 0 || pk.max_uses_per_day || pk.verification_mode === 'otp_or_id' || pk.daily_limit_reached) && (
                           <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                            {pk.discount_amount > 0 && (
+                            {pk.is_free_item && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                FREE {pk.reward_quantity || 1}× {pk.reward_product_name || 'Item'} at POS
+                              </span>
+                            )}
+                            {!pk.is_free_item && pk.discount_amount > 0 && (
                               <span className="rounded-full bg-leaf-100 px-2 py-0.5 text-[10px] font-bold text-brand-green-dark">
                                 -{formatPrice(pk.discount_amount)} at POS · stacks w/ VIP
                               </span>

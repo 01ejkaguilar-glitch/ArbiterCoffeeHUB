@@ -476,9 +476,10 @@ class ArbiterPassController extends BaseController
     public function adminPerksIndex(ArbiterPassService $passes): JsonResponse
     {
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerk> $rows */
-        $rows = ArbiterPassPerk::withCount([
-            'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
-        ])
+        $rows = ArbiterPassPerk::with('rewardProduct:id,name,price')
+            ->withCount([
+                'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
+            ])
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -505,6 +506,9 @@ class ArbiterPassController extends BaseController
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
             'discount_amount' => 'nullable|numeric|min:0|max:10000',
+            'is_free_item' => 'nullable|boolean',
+            'reward_product_id' => 'nullable|integer|exists:products,id',
+            'reward_quantity' => 'nullable|integer|min:1|max:20',
             'min_order_amount' => 'nullable|numeric|min:0|max:100000',
             'applicable_category_ids' => 'nullable|array',
             'applicable_category_ids.*' => 'integer|exists:categories,id',
@@ -530,6 +534,7 @@ class ArbiterPassController extends BaseController
         }
 
         $normalizedCategoryIds = $passes->normalizeCategoryIds($validated['applicable_category_ids'] ?? null);
+        $isFreeItem = (bool) ($validated['is_free_item'] ?? false);
 
         $perk = ArbiterPassPerk::create([
             'code' => $code,
@@ -545,7 +550,10 @@ class ArbiterPassController extends BaseController
                 ? max(1, (int) ($validated['target_count'] ?? 10))
                 : 1,
             'estimated_value' => round((float) ($validated['estimated_value'] ?? 0), 2),
-            'discount_amount' => round((float) ($validated['discount_amount'] ?? 0), 2),
+            'discount_amount' => $isFreeItem ? 0.0 : round((float) ($validated['discount_amount'] ?? 0), 2),
+            'is_free_item' => $isFreeItem,
+            'reward_product_id' => $isFreeItem ? ($validated['reward_product_id'] ?? null) : null,
+            'reward_quantity' => $isFreeItem ? max(1, (int) ($validated['reward_quantity'] ?? 1)) : 1,
             'min_order_amount' => round((float) ($validated['min_order_amount'] ?? 0), 2),
             'applicable_category_ids' => count($normalizedCategoryIds) > 0 ? $normalizedCategoryIds : null,
             'start_time' => $validated['start_time'] ?? null,
@@ -559,6 +567,7 @@ class ArbiterPassController extends BaseController
             'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : true,
             'sort_order' => (int) ($validated['sort_order'] ?? ((int) ArbiterPassPerk::max('sort_order') + 1)),
         ]);
+        $perk->load('rewardProduct:id,name,price');
         $perk->loadCount([
             'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
         ]);
@@ -597,6 +606,9 @@ class ArbiterPassController extends BaseController
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
             'discount_amount' => 'nullable|numeric|min:0|max:10000',
+            'is_free_item' => 'nullable|boolean',
+            'reward_product_id' => 'nullable|integer|exists:products,id',
+            'reward_quantity' => 'nullable|integer|min:1|max:20',
             'min_order_amount' => 'nullable|numeric|min:0|max:100000',
             'applicable_category_ids' => 'nullable|array',
             'applicable_category_ids.*' => 'integer|exists:categories,id',
@@ -619,10 +631,18 @@ class ArbiterPassController extends BaseController
         }
 
         $perk->fill($validated);
+        if ($perk->is_free_item) {
+            $perk->discount_amount = 0.0;
+            $perk->reward_quantity = max(1, (int) ($perk->reward_quantity ?? 1));
+        } else {
+            $perk->reward_product_id = null;
+            $perk->reward_quantity = 1;
+        }
         if ($perk->perk_kind !== ArbiterPassPerk::KIND_CHALLENGE) {
             $perk->target_count = 1;
         }
         $perk->save();
+        $perk->load('rewardProduct:id,name,price');
         $perk->loadCount([
             'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
         ]);

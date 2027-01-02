@@ -31,6 +31,7 @@ import {
   useAdminArbiterPassLedger,
   useAdminArbiterPassPerks,
   useAdminCategories,
+  useAdminProducts,
   useAdminUsers,
   useArbiterPassAdminMutations,
 } from '@/lib/manageQueries';
@@ -179,6 +180,9 @@ export default function AdminArbiterPassPage() {
   const [perkTargetCount, setPerkTargetCount] = useState('10');
   const [perkValue, setPerkValue] = useState('0');
   const [perkDiscountAmount, setPerkDiscountAmount] = useState('0');
+  const [perkIsFreeItem, setPerkIsFreeItem] = useState(false);
+  const [perkRewardProductId, setPerkRewardProductId] = useState('');
+  const [perkRewardQty, setPerkRewardQty] = useState('1');
   const [perkCategoryIds, setPerkCategoryIds] = useState<number[]>([]);
   const [perkStartTime, setPerkStartTime] = useState('09:00');
   const [perkEndTime, setPerkEndTime] = useState('11:00');
@@ -205,6 +209,7 @@ export default function AdminArbiterPassPage() {
   });
   const { data: catalogPerks = [], isLoading: perksLoading } = useAdminArbiterPassPerks();
   const { data: shopCategories = [] } = useAdminCategories();
+  const { data: shopProducts = [] } = useAdminProducts();
   const { data: users = [] } = useAdminUsers();
   const {
     approve,
@@ -301,6 +306,9 @@ export default function AdminArbiterPassPage() {
     setPerkTargetCount('10');
     setPerkValue('0');
     setPerkDiscountAmount('0');
+    setPerkIsFreeItem(false);
+    setPerkRewardProductId('');
+    setPerkRewardQty('1');
     setPerkCategoryIds([]);
     setPerkStartTime('09:00');
     setPerkEndTime('11:00');
@@ -325,6 +333,9 @@ export default function AdminArbiterPassPage() {
     setPerkTargetCount(String(perk.target_count || 10));
     setPerkValue(String(perk.estimated_value ?? 0));
     setPerkDiscountAmount(String(perk.discount_amount ?? 0));
+    setPerkIsFreeItem(Boolean(perk.is_free_item));
+    setPerkRewardProductId(perk.reward_product_id ? String(perk.reward_product_id) : '');
+    setPerkRewardQty(String(perk.reward_quantity || 1));
     setPerkCategoryIds(Array.isArray(perk.applicable_category_ids) ? perk.applicable_category_ids : []);
     setPerkStartTime(perk.start_time ?? '09:00');
     setPerkEndTime(perk.end_time ?? '11:00');
@@ -351,7 +362,10 @@ export default function AdminArbiterPassPage() {
       max_uses_per_day: perkMaxPerDay.trim() ? Math.max(1, Number(perkMaxPerDay)) : null,
       target_count: perkKind === 'challenge' ? Math.max(1, Number(perkTargetCount) || 10) : 1,
       estimated_value: Math.max(0, Number(perkValue) || 0),
-      discount_amount: Math.max(0, Number(perkDiscountAmount) || 0),
+      discount_amount: perkIsFreeItem ? 0 : Math.max(0, Number(perkDiscountAmount) || 0),
+      is_free_item: perkIsFreeItem,
+      reward_product_id: perkIsFreeItem && perkRewardProductId ? Number(perkRewardProductId) : null,
+      reward_quantity: perkIsFreeItem ? Math.max(1, Number(perkRewardQty) || 1) : 1,
       min_order_amount: Math.max(0, Number(perkMinOrder) || 0),
       applicable_category_ids: perkCategoryIds.length > 0 ? perkCategoryIds : null,
       start_time: perkKind === 'time_window' ? perkStartTime : null,
@@ -757,9 +771,14 @@ export default function AdminArbiterPassPage() {
                       {pk.campaign_month ? ` · Month: ${pk.campaign_month}` : ' · Always Active'}
                       {pk.estimated_value > 0 ? ` · Est. ${formatPrice(pk.estimated_value)}` : ''}
                     </p>
-                    {(pk.discount_amount > 0 || pk.applicable_category_names?.length > 0 || pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
+                    {(pk.is_free_item || pk.discount_amount > 0 || pk.applicable_category_names?.length > 0 || pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
                       <div className="flex flex-wrap items-center gap-1">
-                        {pk.discount_amount > 0 && (
+                        {pk.is_free_item && (
+                          <Badge tone="green">
+                            FREE {pk.reward_quantity || 1}× {pk.reward_product_name || 'Choice'}
+                          </Badge>
+                        )}
+                        {!pk.is_free_item && pk.discount_amount > 0 && (
                           <Badge tone="green">
                             POS -{formatPrice(pk.discount_amount)}/tx
                           </Badge>
@@ -1353,6 +1372,8 @@ export default function AdminArbiterPassPage() {
                         </div>
                         <p className="text-[11px] text-ink-500">
                           {pk.claim_code ? <span className="font-mono font-semibold text-brand-green-dark">{pk.claim_code}</span> : 'Redeemed'}
+                          {pk.order_number ? ` · Order ${pk.order_number}` : ''}
+                          {pk.estimated_value > 0 ? ` · Comp: ${formatPrice(pk.estimated_value)}` : ''}
                           {pk.pass_number ? ` · ${pk.pass_number}` : ''}
                           {pk.redeemed_by_name ? ` · Staff: ${pk.redeemed_by_name}` : ''}
                           {` · ${formatDate(pk.redeemed_at)}`}
@@ -1927,7 +1948,8 @@ export default function AdminArbiterPassPage() {
                 type="number"
                 min={0}
                 step="1"
-                value={perkDiscountAmount}
+                disabled={perkIsFreeItem}
+                value={perkIsFreeItem ? '0' : perkDiscountAmount}
                 onChange={(e) => {
                   setPerkDiscountAmount(e.target.value);
                   const num = Number(e.target.value);
@@ -1938,6 +1960,54 @@ export default function AdminArbiterPassPage() {
               />
             )}
           </Field>
+        </div>
+
+        <div className="space-y-2.5 rounded-xl border border-emerald-200/80 bg-leaf-50/50 p-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-black">
+            <input
+              type="checkbox"
+              checked={perkIsFreeItem}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setPerkIsFreeItem(checked);
+                if (checked) setPerkDiscountAmount('0');
+              }}
+              className="size-4 rounded accent-brand-green-dark"
+            />
+            Grants Free POS Product (₱0.00 Order Item · deducts stock &amp; routes to KDS)
+          </label>
+          {perkIsFreeItem && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Reward Product" className="sm:col-span-2">
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={perkRewardProductId}
+                    onChange={(e) => setPerkRewardProductId(e.target.value)}
+                  >
+                    <option value="">Any qualifying product (cashier picks on POS)</option>
+                    {shopProducts.map((prod) => (
+                      <option key={prod.id} value={prod.id}>
+                        {prod.name} ({formatPrice(prod.price)})
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Free Qty">
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={perkRewardQty}
+                    onChange={(e) => setPerkRewardQty(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5 rounded-xl border border-ink-200 bg-ink-50/60 p-3">

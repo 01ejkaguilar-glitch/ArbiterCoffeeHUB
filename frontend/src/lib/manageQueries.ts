@@ -343,6 +343,9 @@ export interface ArbiterPassPerkPayload {
   target_count?: number;
   estimated_value?: number;
   discount_amount?: number;
+  is_free_item?: boolean;
+  reward_product_id?: number | null;
+  reward_quantity?: number;
   min_order_amount?: number;
   applicable_category_ids?: number[] | null;
   start_time?: string | null;

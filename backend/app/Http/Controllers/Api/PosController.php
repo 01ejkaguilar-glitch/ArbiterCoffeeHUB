@@ -91,9 +91,9 @@ class PosController extends BaseController
     public function createOrder(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|integer|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items' => 'nullable|array',
+            'items.*.product_id' => 'required_with:items|integer|exists:products,id',
+            'items.*.quantity' => 'required_with:items|integer|min:1',
             'items.*.special_instructions' => 'nullable|string|max:255',
             'items.*.customizations' => 'nullable|array',
             'order_type' => 'required|in:dine-in,take-out',
@@ -108,6 +108,15 @@ class PosController extends BaseController
             'arbiter_pass_perks.*.verification_method' => 'nullable|in:none,otp,valid_id',
             'arbiter_pass_perks.*.counter_otp' => 'nullable|string|max:12',
             'arbiter_pass_perks.*.notes' => 'nullable|string|max:255',
+            'arbiter_pass_free_items' => 'nullable|array|max:5',
+            'arbiter_pass_free_items.*.perk_id' => 'required|integer|exists:arbiter_pass_perks,id',
+            'arbiter_pass_free_items.*.product_id' => 'nullable|integer|exists:products,id',
+            'arbiter_pass_free_items.*.verification_method' => 'nullable|in:none,otp,valid_id',
+            'arbiter_pass_free_items.*.counter_otp' => 'nullable|string|max:12',
+            'arbiter_pass_free_items.*.notes' => 'nullable|string|max:255',
+            'birthday_drink' => 'nullable|array',
+            'birthday_drink.product_id' => 'required_with:birthday_drink|integer|exists:products,id',
+            'birthday_drink.customizations' => 'nullable|array',
             'discount_type' => 'nullable|in:senior,pwd,arbiter_pass',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:500',
@@ -140,11 +149,29 @@ class PosController extends BaseController
             // Auto-link active Arbiter Pass when cashier only scanned the Loyalty Card
             $arbiterPass = $passService->getActivePassForUser($loyaltyCard->user);
         }
+        $itemsInput = $request->input('items', []);
+        if (!is_array($itemsInput)) {
+            $itemsInput = [];
+        }
+        $requestedFreeItemsInput = $request->input('arbiter_pass_free_items', []);
+        if (!is_array($requestedFreeItemsInput)) {
+            $requestedFreeItemsInput = [];
+        }
+        $birthdayDrinkInput = $request->input('birthday_drink');
+        $hasBirthdayDrink = is_array($birthdayDrinkInput) && !empty($birthdayDrinkInput['product_id']);
+
+        if (count($itemsInput) === 0 && count($requestedFreeItemsInput) === 0 && !$hasBirthdayDrink) {
+            return $this->sendValidationError([
+                'items' => ['Please add at least one item to the order.'],
+            ], 'Please add at least one item to the order.');
+        }
+
         $requestedPerksInput = $request->input('arbiter_pass_perks', []);
         if (!is_array($requestedPerksInput)) {
             $requestedPerksInput = [];
         }
-        if (count($requestedPerksInput) > 0) {
+        $hasAnyArbiterPerk = count($requestedPerksInput) > 0 || count($requestedFreeItemsInput) > 0 || $hasBirthdayDrink;
+        if ($hasAnyArbiterPerk) {
             if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
                 return $this->sendError('Arbiter Pass VIP discounts are temporarily paused.', 503);
             }
@@ -157,6 +184,10 @@ class PosController extends BaseController
             $perkIdsCheck = array_map(fn ($p) => (int) ($p['perk_id'] ?? 0), $requestedPerksInput);
             if (count($perkIdsCheck) !== count(array_unique($perkIdsCheck))) {
                 return $this->sendError('Duplicate Arbiter Pass perks are not allowed on the same transaction.', 422);
+            }
+            $freePerkIdsCheck = array_map(fn ($p) => (int) ($p['perk_id'] ?? 0), $requestedFreeItemsInput);
+            if (count($freePerkIdsCheck) !== count(array_unique($freePerkIdsCheck))) {
+                return $this->sendError('Duplicate free-item perks are not allowed on the same transaction.', 422);
             }
         }
 
@@ -174,13 +205,53 @@ class PosController extends BaseController
 
             $barista = Auth::user();
             $customerName = $request->input('customer_name') ?: $loyaltyCard?->user?->name ?: $arbiterPass?->user?->name;
-            $items = $request->input('items');
+            $items = $itemsInput;
             $subtotal = 0;
             $orderItems = [];
             $requestedTotals = [];
 
-            // Batch-load all products with pessimistic lock in deterministic order
-            $productIds = array_values(array_unique(array_map('intval', array_column($items, 'product_id'))));
+            // Resolve free-item perk configs up-front so we lock all paid + free products together
+            $freePerkModelsById = [];
+            $resolvedFreePlans = [];
+            if (count($requestedFreeItemsInput) > 0) {
+                $freeReqIds = array_map(fn ($p) => (int) $p['perk_id'], $requestedFreeItemsInput);
+                $freeModels = \App\Models\ArbiterPassPerk::whereIn('id', $freeReqIds)->get()->keyBy('id');
+                foreach ($requestedFreeItemsInput as $entry) {
+                    $pid = (int) $entry['perk_id'];
+                    $pm = $freeModels->get($pid);
+                    if (!$pm || !$pm->is_free_item) {
+                        DB::rollBack();
+                        return $this->sendValidationError([
+                            'arbiter_pass_free_items' => ['One of the selected perks is not configured as a free-item reward.'],
+                        ]);
+                    }
+                    $targetProductId = $pm->reward_product_id
+                        ? (int) $pm->reward_product_id
+                        : (int) ($entry['product_id'] ?? 0);
+                    if ($targetProductId <= 0) {
+                        DB::rollBack();
+                        return $this->sendValidationError([
+                            'arbiter_pass_free_items' => ["Please select a reward product for '{$pm->title}'."],
+                        ]);
+                    }
+                    $freePerkModelsById[$pid] = $pm;
+                    $resolvedFreePlans[] = [
+                        'perk' => $pm,
+                        'entry' => $entry,
+                        'product_id' => $targetProductId,
+                        'quantity' => max(1, (int) ($pm->reward_quantity ?? 1)),
+                    ];
+                }
+            }
+
+            $allProductIds = array_map('intval', array_column($items, 'product_id'));
+            foreach ($resolvedFreePlans as $plan) {
+                $allProductIds[] = $plan['product_id'];
+            }
+            if ($hasBirthdayDrink) {
+                $allProductIds[] = (int) $birthdayDrinkInput['product_id'];
+            }
+            $productIds = array_values(array_unique(array_filter($allProductIds)));
             sort($productIds);
             $products = Product::with('category')->whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
             $custService = app(\App\Services\ProductCustomizationService::class);
@@ -224,6 +295,65 @@ class PosController extends BaseController
                     'special_instructions' => $item['special_instructions'] ?? null,
                     'customizations' => $resolved['normalized'],
                 ];
+            }
+
+            // Validate availability & combined stock for free-item perks
+            foreach ($resolvedFreePlans as $idx => $plan) {
+                $fp = $products->get($plan['product_id']);
+                if (!$fp || !$fp->is_available) {
+                    DB::rollBack();
+                    return $this->sendError('Reward product unavailable: ' . ($fp->name ?? 'Unknown'), 400);
+                }
+                $allowedCats = $passService->normalizeCategoryIds($plan['perk']->applicable_category_ids);
+                if (
+                    !$plan['perk']->reward_product_id
+                    && count($allowedCats) > 0
+                    && !in_array((int) ($fp->category_id ?? 0), $allowedCats, true)
+                ) {
+                    DB::rollBack();
+                    return $this->sendValidationError([
+                        'arbiter_pass_free_items' => ["Selected free item '{$fp->name}' is not eligible for '{$plan['perk']->title}'."],
+                    ]);
+                }
+                $requestedTotals[$fp->id] = ($requestedTotals[$fp->id] ?? 0) + $plan['quantity'];
+                if ($fp->stock_quantity !== null && $fp->stock_quantity < $requestedTotals[$fp->id]) {
+                    DB::rollBack();
+                    return $this->sendError("Insufficient stock for free reward {$fp->name}", 422, [
+                        'product' => $fp->name,
+                        'available_stock' => $fp->stock_quantity,
+                    ]);
+                }
+                $resolvedFreePlans[$idx]['product'] = $fp;
+            }
+
+            $bdayProduct = null;
+            $bdayResolved = null;
+            if ($hasBirthdayDrink) {
+                $bdayProduct = $products->get((int) $birthdayDrinkInput['product_id']);
+                if (!$bdayProduct || !$bdayProduct->is_available) {
+                    DB::rollBack();
+                    return $this->sendError('Birthday drink product unavailable: ' . ($bdayProduct->name ?? 'Unknown'), 400);
+                }
+                $requestedTotals[$bdayProduct->id] = ($requestedTotals[$bdayProduct->id] ?? 0) + 1;
+                if ($bdayProduct->stock_quantity !== null && $bdayProduct->stock_quantity < $requestedTotals[$bdayProduct->id]) {
+                    DB::rollBack();
+                    return $this->sendError("Insufficient stock for {$bdayProduct->name}", 422, [
+                        'product' => $bdayProduct->name,
+                        'available_stock' => $bdayProduct->stock_quantity,
+                    ]);
+                }
+                try {
+                    $bdayResolved = $custService->resolveForProduct(
+                        $bdayProduct,
+                        isset($birthdayDrinkInput['customizations']) && is_array($birthdayDrinkInput['customizations'])
+                            ? $birthdayDrinkInput['customizations']
+                            : null,
+                        null,
+                    );
+                } catch (\Illuminate\Validation\ValidationException $ve) {
+                    DB::rollBack();
+                    return $this->sendValidationError($ve->errors());
+                }
             }
 
             // Decrement stock once per product in deterministic lock order
@@ -328,6 +458,8 @@ class PosController extends BaseController
 
             // Atomically validate & redeem stacked fixed-peso Arbiter Pass perks linked to this order
             $appliedPerksSummary = [];
+            $appliedFreeItemsSummary = [];
+            $compNotes = [];
             $deferredPerkEffects = [];
             if (count($requestedPerksInput) > 0 && $arbiterPass) {
                 foreach ($requestedPerksInput as $entry) {
@@ -366,15 +498,138 @@ class PosController extends BaseController
                 }
             }
 
+            // Atomically validate, redeem & record ₱0.00 complimentary OrderItems for free-item perks
+            if (count($resolvedFreePlans) > 0 && $arbiterPass) {
+                foreach ($resolvedFreePlans as $plan) {
+                    $pm = $plan['perk'];
+                    $entry = $plan['entry'];
+                    /** @var Product $fp */
+                    $fp = $plan['product'];
+                    $freeQty = (int) $plan['quantity'];
+                    $regularUnitPrice = round((float) $fp->price, 2);
+                    $compValue = round($regularUnitPrice * $freeQty, 2);
+
+                    try {
+                        $redeemRes = $passService->redeemCatalogPerk(
+                            $arbiterPass,
+                            $pm,
+                            $barista,
+                            $compValue,
+                            isset($entry['notes']) ? (string) $entry['notes'] : null,
+                            [
+                                'order_id' => $order->id,
+                                'ticket_subtotal' => $subtotal,
+                                'ticket_category_ids' => $orderCategoryIds,
+                                'verification_method' => $entry['verification_method'] ?? 'none',
+                                'counter_otp' => $entry['counter_otp'] ?? null,
+                                'defer_side_effects' => true,
+                            ]
+                        );
+                    } catch (\Illuminate\Validation\ValidationException $ve) {
+                        DB::rollBack();
+                        return $this->sendValidationError(
+                            $ve->errors(),
+                            collect($ve->errors())->flatten()->first() ?? 'Could not redeem free-item perk.'
+                        );
+                    }
+
+                    $claimCode = (string) $redeemRes['claim_code'];
+                    OrderItem::create([
+                        'order_id' => $order->id,
+                        'product_id' => $fp->id,
+                        'quantity' => $freeQty,
+                        'unit_price' => 0.00,
+                        'special_instructions' => "VIP FREE PERK: {$pm->title} ({$claimCode})",
+                        'customizations' => [
+                            'is_complimentary' => true,
+                            'comp_source' => 'arbiter_pass_perk',
+                            'comp_label' => $pm->title,
+                            'comp_claim_code' => $claimCode,
+                            'comp_original_price' => $regularUnitPrice,
+                        ],
+                    ]);
+
+                    $compNotes[] = "Free Perk: {$freeQty}x {$fp->name} ({$claimCode})";
+                    $deferredPerkEffects[] = $redeemRes;
+                    $appliedFreeItemsSummary[] = [
+                        'perk_id' => $pm->id,
+                        'title' => $pm->title,
+                        'product_name' => $fp->name,
+                        'quantity' => $freeQty,
+                        'claim_code' => $claimCode,
+                        'comp_value' => $compValue,
+                    ];
+                }
+            }
+
+            // Atomically redeem & record ₱0.00 complimentary OrderItem for Birth-Month Free Drink
+            if ($hasBirthdayDrink && $bdayProduct && $bdayResolved && $arbiterPass) {
+                $bdayRegularPrice = round((float) $bdayResolved['unit_price'], 2);
+                try {
+                    $bdayRes = $passService->redeemBirthdayDrink($arbiterPass, $barista, [
+                        'order_id' => $order->id,
+                        'estimated_value' => $bdayRegularPrice,
+                        'notes' => "Birth-Month Free Drink: {$bdayProduct->name}",
+                        'defer_side_effects' => true,
+                    ]);
+                } catch (\Illuminate\Validation\ValidationException $ve) {
+                    DB::rollBack();
+                    return $this->sendValidationError(
+                        $ve->errors(),
+                        collect($ve->errors())->flatten()->first() ?? 'Could not redeem birthday drink.'
+                    );
+                }
+
+                $bdayClaimCode = (string) $bdayRes['claim_code'];
+                $bdayCust = array_merge(
+                    is_array($bdayResolved['normalized'] ?? null) ? $bdayResolved['normalized'] : [],
+                    [
+                        'is_complimentary' => true,
+                        'comp_source' => 'birthday_drink',
+                        'comp_label' => 'Birth-Month Free Drink',
+                        'comp_claim_code' => $bdayClaimCode,
+                        'comp_original_price' => $bdayRegularPrice,
+                    ]
+                );
+
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $bdayProduct->id,
+                    'quantity' => 1,
+                    'unit_price' => 0.00,
+                    'special_instructions' => "VIP BIRTHDAY FREE DRINK ({$bdayClaimCode})",
+                    'customizations' => $bdayCust,
+                ]);
+
+                $compNotes[] = "Birthday Free Drink: {$bdayProduct->name} ({$bdayClaimCode})";
+                $deferredPerkEffects[] = $bdayRes;
+                $appliedFreeItemsSummary[] = [
+                    'perk_id' => null,
+                    'title' => 'Birth-Month Free Drink',
+                    'product_name' => $bdayProduct->name,
+                    'quantity' => 1,
+                    'claim_code' => $bdayClaimCode,
+                    'comp_value' => $bdayRegularPrice,
+                ];
+            }
+
+            if (count($compNotes) > 0) {
+                $existingNotes = trim((string) $order->notes);
+                $order->notes = trim(implode(' | ', array_filter([$existingNotes, implode(' | ', $compNotes)])));
+                $order->save();
+            }
+
             // Process payment immediately for POS
             $paymentMethod = $request->input('payment_method');
             $payment = Payment::create([
                 'order_id' => $order->id,
                 'amount' => $totalAmount,
                 'method' => $paymentMethod,
-                'transaction_id' => $paymentMethod === 'cash'
-                    ? 'CASH-' . strtoupper(substr(uniqid(), -8))
-                    : ($request->input('reference_number') ?? strtoupper(substr(uniqid(), -8))),
+                'transaction_id' => $totalAmount <= 0
+                    ? 'COMP-' . strtoupper(substr(uniqid(), -8))
+                    : ($paymentMethod === 'cash'
+                        ? 'CASH-' . strtoupper(substr(uniqid(), -8))
+                        : ($request->input('reference_number') ?? strtoupper(substr(uniqid(), -8)))),
                 'status' => 'paid',
                 'paid_at' => now(),
             ]);
@@ -495,6 +750,7 @@ class PosController extends BaseController
                     'vip_discount_amount' => $discountType === 'arbiter_pass' ? $vipDiscountAmount : 0,
                     'perk_discount_amount' => $perkDiscountAmount,
                     'applied_perks' => $appliedPerksSummary,
+                    'free_items' => $appliedFreeItemsSummary,
                     'expires_at' => $arbiterPass->expires_at?->toIso8601String(),
                     'birth_month_eligible' => (bool) ($bdayStatus['eligible_now'] ?? false),
                 ];
@@ -528,6 +784,10 @@ class PosController extends BaseController
                             'quantity' => $oi->quantity,
                             'unit_price' => (float) $oi->unit_price,
                             'total' => (float) ($oi->quantity * $oi->unit_price),
+                            'is_complimentary' => (bool) ($cust['is_complimentary'] ?? false),
+                            'comp_label' => isset($cust['comp_label']) ? (string) $cust['comp_label'] : null,
+                            'comp_claim_code' => isset($cust['comp_claim_code']) ? (string) $cust['comp_claim_code'] : null,
+                            'comp_original_price' => isset($cust['comp_original_price']) ? (float) $cust['comp_original_price'] : null,
                             'customizations' => $cust,
                         ];
                     }),

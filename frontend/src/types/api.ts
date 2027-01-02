@@ -573,6 +573,7 @@ export interface ArbiterPassPerkRecord {
   claim_code?: string | null;
   estimated_value: number;
   order_id?: number | null;
+  order_number?: string | null;
   verification_method?: 'none' | 'otp' | 'valid_id' | string | null;
   status?: 'redeemed' | 'voided';
   redeemed_by_name?: string | null;
@@ -672,6 +673,11 @@ export interface ArbiterPassCatalogPerk {
   target_count: number;
   estimated_value: number;
   discount_amount: number;
+  is_free_item: boolean;
+  reward_product_id?: number | null;
+  reward_product_name?: string | null;
+  reward_product_price?: number | null;
+  reward_quantity: number;
   min_order_amount: number;
   applicable_category_ids: number[];
   applicable_category_names: string[];
@@ -781,6 +787,17 @@ export interface PosOrderPayload {
     counter_otp?: string;
     notes?: string;
   }>;
+  arbiter_pass_free_items?: Array<{
+    perk_id: number;
+    product_id?: number;
+    verification_method?: 'none' | 'otp' | 'valid_id';
+    counter_otp?: string;
+    notes?: string;
+  }>;
+  birthday_drink?: {
+    product_id: number;
+    customizations?: Record<string, unknown> | null;
+  };
   discount_type?: PosDiscountType;
   discount_percent?: number;
   notes?: string;
@@ -799,6 +816,14 @@ export interface PosReceiptArbiterPass {
     title: string;
     claim_code: string;
     discount_amount: number;
+  }>;
+  free_items?: Array<{
+    perk_id: number | null;
+    title: string;
+    product_name: string;
+    quantity: number;
+    claim_code: string;
+    comp_value: number;
   }>;
   expires_at?: string | null;
   birth_month_eligible?: boolean;
@@ -826,6 +851,10 @@ export interface PosOrderReceipt {
       quantity: number;
       unit_price: number;
       total: number;
+      is_complimentary?: boolean;
+      comp_label?: string | null;
+      comp_claim_code?: string | null;
+      comp_original_price?: number | null;
     }>;
     created_at: string;
   };

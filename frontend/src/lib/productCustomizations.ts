@@ -205,3 +205,27 @@ export function buildItemLineKey(productId: number, customizations?: unknown): s
 
   return parts.length === 1 ? `${productId}:plain` : parts.join('|');
 }
+
+export interface ComplimentaryItemDetails {
+  isComplimentary: boolean;
+  source: 'arbiter_pass_perk' | 'birthday_drink' | string;
+  label: string;
+  claimCode: string | null;
+  originalPrice: number;
+}
+
+export function extractComplimentaryDetails(customizations: unknown): ComplimentaryItemDetails | null {
+  if (!customizations || typeof customizations !== 'object' || Array.isArray(customizations)) {
+    return null;
+  }
+  const raw = customizations as Record<string, unknown>;
+  if (!raw.is_complimentary) return null;
+
+  return {
+    isComplimentary: true,
+    source: typeof raw.comp_source === 'string' ? raw.comp_source : 'arbiter_pass_perk',
+    label: typeof raw.comp_label === 'string' && raw.comp_label.trim() ? raw.comp_label.trim() : 'Complimentary Perk',
+    claimCode: typeof raw.comp_claim_code === 'string' && raw.comp_claim_code.trim() ? raw.comp_claim_code.trim() : null,
+    originalPrice: Number.isFinite(Number(raw.comp_original_price)) ? Number(raw.comp_original_price) : 0,
+  };
+}

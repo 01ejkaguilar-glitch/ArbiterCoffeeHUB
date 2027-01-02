@@ -43,7 +43,7 @@ import { formatTime } from '@/lib/hours';
 import { formatDistance } from '@/lib/geofence';
 import { addressDistanceFromShop, googleMapsDirectionsUrl } from '@/lib/googleMaps';
 import { extractComboDetails } from '@/lib/comboSet';
-import { formatModifierChips } from '@/lib/productCustomizations';
+import { extractComplimentaryDetails, formatModifierChips } from '@/lib/productCustomizations';
 import { cn, elapsedMinutes, formatPrice, playChime } from '@/lib/utils';
 import { deleteData, errorMessage } from '@/lib/api';
 import type { DailyFeaturedOrigin, Order, OrderStatus } from '@/types/api';
@@ -189,6 +189,15 @@ function TicketCard({
                       </span>{' '}
                       {item.product?.name ?? `Item #${item.product_id}`}
                     </p>
+                    {(() => {
+                      const comp = extractComplimentaryDetails(item.customizations);
+                      return comp ? (
+                        <p className="mt-0.5 inline-flex items-center gap-1 rounded-lg bg-[#d9b15e]/20 px-2 py-0.5 text-[10px] font-bold text-[#f3d88e] ring-1 ring-[#d9b15e]/40 no-underline">
+                          {comp.source === 'birthday_drink' ? 'BIRTHDAY FREE' : 'FREE PERK'} · {comp.label}
+                          {comp.claimCode ? ` (${comp.claimCode})` : ''}
+                        </p>
+                      ) : null;
+                    })()}
                     {(() => {
                       const chips = formatModifierChips(item.customizations);
                       return chips.length > 0 ? (
