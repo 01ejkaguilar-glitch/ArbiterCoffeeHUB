@@ -265,3 +265,13 @@ export function useApplyArbiterPass() {
     },
   });
 }
+
+export function useGenerateArbiterPassOtp() {
+  return useMutation({
+    mutationFn: () =>
+      postData<{ otp: string; expires_at: string; ttl_seconds: number }>(
+        '/customer/arbiter-pass/counter-otp',
+        {},
+      ),
+  });
+}

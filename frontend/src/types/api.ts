@@ -572,9 +572,14 @@ export interface ArbiterPassPerkRecord {
   claim_code?: string | null;
   estimated_value: number;
   order_id?: number | null;
+  verification_method?: 'none' | 'otp' | 'valid_id' | string | null;
+  status?: 'redeemed' | 'voided';
   redeemed_by_name?: string | null;
   redeemed_at: string;
   notes?: string | null;
+  voided_at?: string | null;
+  voided_by_name?: string | null;
+  void_reason?: string | null;
 }
 
 export interface ArbiterPassPerksHistory {
@@ -644,6 +649,7 @@ export interface ArbiterPassRecord {
   notes?: string | null;
   member_name: string;
   member_email: string;
+  member_avatar?: string | null;
   birthday?: string | null;
   birthday_drink?: ArbiterPassBirthdayDrink | null;
   created_at?: string | null;
@@ -661,16 +667,22 @@ export interface ArbiterPassCatalogPerk {
   campaign_month?: string | null;
   campaign_label?: string | null;
   max_uses?: number | null;
+  max_uses_per_day?: number | null;
   target_count: number;
   estimated_value: number;
+  min_order_amount: number;
   start_time?: string | null;
   end_time?: string | null;
   weekdays_only: boolean;
   dine_in_takeout_only: boolean;
+  verification_mode: 'none' | 'otp_or_id';
+  require_proof_note: boolean;
   is_active: boolean;
   sort_order: number;
   uses_count: number;
+  today_uses_count: number;
   is_claimed: boolean;
+  daily_limit_reached: boolean;
   is_window_active: boolean;
   window_reason?: string | null;
   current_count: number;

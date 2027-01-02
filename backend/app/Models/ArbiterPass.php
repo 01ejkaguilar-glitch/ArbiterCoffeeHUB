@@ -50,6 +50,12 @@ class ArbiterPass extends Model
         'birthday_drink_claimed_by',
         'birthday_drink_claim_code',
         'notes',
+        'counter_otp_hash',
+        'counter_otp_expires_at',
+    ];
+
+    protected $hidden = [
+        'counter_otp_hash',
     ];
 
     protected function casts(): array
@@ -63,6 +69,7 @@ class ArbiterPass extends Model
             'revoked_at' => 'datetime',
             'birthday_drink_claimed_year' => 'integer',
             'birthday_drink_claimed_at' => 'datetime',
+            'counter_otp_expires_at' => 'datetime',
         ];
     }
 

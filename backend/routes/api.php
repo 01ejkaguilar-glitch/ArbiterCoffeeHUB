@@ -397,6 +397,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/perks', [ArbiterPassController::class, 'adminPerksStore']);
                 Route::put('/perks/{perkId}', [ArbiterPassController::class, 'adminPerksUpdate']);
                 Route::delete('/perks/{perkId}', [ArbiterPassController::class, 'adminPerksDestroy']);
+                Route::post('/perks/redemptions/{redemptionId}/void', [ArbiterPassController::class, 'voidPerkRedemption']);
                 Route::post('/grant', [ArbiterPassController::class, 'grant']);
                 Route::post('/payments/{paymentId}/void', [ArbiterPassController::class, 'voidPayment']);
                 Route::post('/{id}/payments', [ArbiterPassController::class, 'recordPayment']);
@@ -492,6 +493,7 @@ Route::prefix('v1')->group(function () {
             // Arbiter Pass (VIP Membership)
             Route::get('/customer/arbiter-pass', [ArbiterPassController::class, 'myPass']);
             Route::post('/customer/arbiter-pass/apply', [ArbiterPassController::class, 'apply']);
+            Route::post('/customer/arbiter-pass/counter-otp', [ArbiterPassController::class, 'generateCounterOtp']);
 
             // Order Management (customer-specific routes)
             Route::get('/orders', [OrderController::class, 'index']);

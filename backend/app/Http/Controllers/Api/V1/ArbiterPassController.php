@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BaseController;
 use App\Models\ArbiterPass;
 use App\Models\ArbiterPassPayment;
 use App\Models\ArbiterPassPerk;
+use App\Models\ArbiterPassPerkRedemption;
 use App\Models\User;
 use App\Notifications\AppAlertNotification;
 use App\Services\ArbiterPassService;
@@ -461,10 +462,23 @@ class ArbiterPassController extends BaseController
         return $this->sendResponse($result, "Birthday complimentary drink redeemed! Code: {$result['claim_code']}");
     }
 
+    public function generateCounterOtp(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        try {
+            $result = $passes->generateCounterOtp($request->user());
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot generate Counter Code.');
+        }
+
+        return $this->sendResponse($result, 'Counter verification code generated (valid for 2 minutes).');
+    }
+
     public function adminPerksIndex(ArbiterPassService $passes): JsonResponse
     {
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerk> $rows */
-        $rows = ArbiterPassPerk::withCount('redemptions')
+        $rows = ArbiterPassPerk::withCount([
+            'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
+        ])
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -485,12 +499,16 @@ class ArbiterPassController extends BaseController
             'campaign_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
             'campaign_label' => 'nullable|string|max:60',
             'max_uses' => 'nullable|integer|min:1|max:999',
+            'max_uses_per_day' => 'nullable|integer|min:1|max:99',
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'min_order_amount' => 'nullable|numeric|min:0|max:100000',
             'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'weekdays_only' => 'nullable|boolean',
             'dine_in_takeout_only' => 'nullable|boolean',
+            'verification_mode' => 'nullable|in:none,otp_or_id',
+            'require_proof_note' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0|max:999',
         ]);
@@ -515,20 +533,26 @@ class ArbiterPassController extends BaseController
             'campaign_month' => $validated['campaign_month'] ?? null,
             'campaign_label' => $validated['campaign_label'] ?? 'Monthly Perks',
             'max_uses' => $validated['max_uses'] ?? null,
+            'max_uses_per_day' => $validated['max_uses_per_day'] ?? null,
             'target_count' => $validated['perk_kind'] === ArbiterPassPerk::KIND_CHALLENGE
                 ? max(1, (int) ($validated['target_count'] ?? 10))
                 : 1,
             'estimated_value' => round((float) ($validated['estimated_value'] ?? 0), 2),
+            'min_order_amount' => round((float) ($validated['min_order_amount'] ?? 0), 2),
             'start_time' => $validated['start_time'] ?? null,
             'end_time' => $validated['end_time'] ?? null,
             'weekdays_only' => (bool) ($validated['weekdays_only'] ?? false),
             'dine_in_takeout_only' => array_key_exists('dine_in_takeout_only', $validated)
                 ? (bool) $validated['dine_in_takeout_only']
                 : true,
+            'verification_mode' => $validated['verification_mode'] ?? ArbiterPassPerk::VERIFY_NONE,
+            'require_proof_note' => (bool) ($validated['require_proof_note'] ?? false),
             'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : true,
             'sort_order' => (int) ($validated['sort_order'] ?? ((int) ArbiterPassPerk::max('sort_order') + 1)),
         ]);
-        $perk->loadCount('redemptions');
+        $perk->loadCount([
+            'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
+        ]);
 
         app(AuditLogService::class)->record(
             'data_change',
@@ -560,12 +584,16 @@ class ArbiterPassController extends BaseController
             'campaign_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
             'campaign_label' => 'nullable|string|max:60',
             'max_uses' => 'nullable|integer|min:1|max:999',
+            'max_uses_per_day' => 'nullable|integer|min:1|max:99',
             'target_count' => 'nullable|integer|min:1|max:100',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'min_order_amount' => 'nullable|numeric|min:0|max:100000',
             'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
             'weekdays_only' => 'nullable|boolean',
             'dine_in_takeout_only' => 'nullable|boolean',
+            'verification_mode' => 'nullable|in:none,otp_or_id',
+            'require_proof_note' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0|max:999',
         ]);
@@ -575,7 +603,9 @@ class ArbiterPassController extends BaseController
             $perk->target_count = 1;
         }
         $perk->save();
-        $perk->loadCount('redemptions');
+        $perk->loadCount([
+            'redemptions' => fn ($q) => $q->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED),
+        ]);
 
         app(AuditLogService::class)->record(
             'data_change',
@@ -618,6 +648,38 @@ class ArbiterPassController extends BaseController
         return $this->sendResponse(null, 'Perk removed from catalog. Past redemption logs are preserved.');
     }
 
+    public function voidPerkRedemption(Request $request, int $redemptionId, ArbiterPassService $passes): JsonResponse
+    {
+        $redemption = ArbiterPassPerkRedemption::with(['arbiterPass', 'user'])->find($redemptionId);
+        if (!$redemption) {
+            return $this->sendNotFound('Perk redemption not found.');
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|min:3|max:255',
+        ]);
+
+        try {
+            $updated = $passes->voidPerkRedemption($redemption, $request->user(), $validated['reason']);
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot void redemption.');
+        }
+
+        app(AuditLogService::class)->record(
+            'security',
+            'arbiter_pass_perk_voided',
+            "Voided perk redemption '{$updated->title}' ({$updated->claim_code}): {$updated->void_reason}",
+            $request,
+            $request->user(),
+            ArbiterPassPerkRedemption::class,
+            $updated->id,
+            ['claim_code' => $updated->claim_code, 'reason' => $updated->void_reason],
+            'warning'
+        );
+
+        return $this->sendResponse($passes->formatPerkRedemption($updated), 'Perk redemption voided and reversed.');
+    }
+
     public function posRedeemPerk(Request $request, ArbiterPassService $passes): JsonResponse
     {
         $validated = $request->validate([
@@ -625,6 +687,10 @@ class ArbiterPassController extends BaseController
             'perk_id' => 'required|integer|exists:arbiter_pass_perks,id',
             'estimated_value' => 'nullable|numeric|min:0|max:10000',
             'notes' => 'nullable|string|max:255',
+            'verification_method' => 'nullable|in:none,otp,valid_id',
+            'counter_otp' => 'nullable|string|max:12',
+            'ticket_subtotal' => 'nullable|numeric|min:0|max:500000',
+            'order_id' => 'nullable|integer|exists:orders,id',
         ]);
 
         $pass = ArbiterPass::findOrFail((int) $validated['pass_id']);
@@ -636,7 +702,13 @@ class ArbiterPassController extends BaseController
                 $perk,
                 $request->user(),
                 isset($validated['estimated_value']) ? (float) $validated['estimated_value'] : null,
-                $validated['notes'] ?? null
+                $validated['notes'] ?? null,
+                [
+                    'verification_method' => $validated['verification_method'] ?? 'none',
+                    'counter_otp' => $validated['counter_otp'] ?? null,
+                    'ticket_subtotal' => $validated['ticket_subtotal'] ?? 0,
+                    'order_id' => $validated['order_id'] ?? null,
+                ]
             );
         } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot redeem perk.');
@@ -650,7 +722,11 @@ class ArbiterPassController extends BaseController
             $request->user(),
             ArbiterPassPerk::class,
             $perk->id,
-            ['pass_id' => $pass->id, 'claim_code' => $result['claim_code']],
+            [
+                'pass_id' => $pass->id,
+                'claim_code' => $result['claim_code'],
+                'verification_method' => $validated['verification_method'] ?? 'none',
+            ],
             'info'
         );
 

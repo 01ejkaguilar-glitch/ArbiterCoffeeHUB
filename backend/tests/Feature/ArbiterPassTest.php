@@ -737,16 +737,20 @@ class ArbiterPassTest extends TestCase
         $lookup = $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")->assertOk();
         $this->assertCount(10, $lookup->json('data.monthly_perks'));
 
-        // One-time voucher redeems once and rejects 2nd claim
+        // One-time voucher redeems once (with ID verification + proof note) and rejects 2nd claim
         $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
             'pass_id' => $passId,
             'perk_id' => $tripAdvisorId,
+            'verification_method' => 'valid_id',
+            'notes' => 'TripAdvisor @coffee',
         ])->assertOk()
             ->assertJsonPath('data.perk.is_claimed', true);
 
         $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
             'pass_id' => $passId,
             'perk_id' => $tripAdvisorId,
+            'verification_method' => 'valid_id',
+            'notes' => 'Second claim attempt',
         ])->assertStatus(422);
 
         // Time-window enforcement: Morning Rush succeeds at 10AM, Happy Hour fails at 10AM
@@ -760,10 +764,11 @@ class ArbiterPassTest extends TestCase
             'perk_id' => $happyHourId,
         ])->assertStatus(422);
 
-        // Challenge perk: reject before 10, increment to 10/10, redeem and reset to 0
+        // Challenge perk: reject before 10, increment to 10/10, redeem (with Valid ID) and reset to 0
         $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
             'pass_id' => $passId,
             'perk_id' => $challengeId,
+            'verification_method' => 'valid_id',
         ])->assertStatus(422);
 
         $this->postJson('/api/v1/barista/pos/arbiter-pass/progress-perk', [
@@ -777,6 +782,7 @@ class ArbiterPassTest extends TestCase
         $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
             'pass_id' => $passId,
             'perk_id' => $challengeId,
+            'verification_method' => 'valid_id',
         ])->assertOk()
             ->assertJsonPath('data.perk.current_count', 0)
             ->assertJsonPath('data.perk.completed_cycles', 1);
@@ -866,5 +872,153 @@ class ArbiterPassTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
         ])->assertStatus(201);
         $this->assertEquals(0.0, (float) $deliveryBlocked->json('data.discount_amount'));
+    }
+
+    public function test_perk_security_otp_min_order_daily_cap_double_tap_and_admin_void(): void
+    {
+        Event::fake();
+        Queue::fake();
+        // Monday 10:00 AM Manila (02:00 UTC)
+        Carbon::setTestNow(Carbon::create(2027, 1, 4, 2, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin] = $this->seedActors();
+
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passCode = (string) $granted->json('data.pass_number');
+
+        Sanctum::actingAs($customer);
+        $perks = collect($this->getJson('/api/v1/customer/arbiter-pass')->assertOk()->json('data.monthly_perks'))
+            ->keyBy('code');
+        $freeMatchaId = (int) $perks['min-800-free-matcha']['id'];
+        $morningRushId = (int) $perks['morning-rush']['id'];
+        $googleReviewId = (int) $perks['google-review']['id'];
+        $challengeId = (int) $perks['buy-10-build-over-ice']['id'];
+
+        // Generate single-use 4-digit Counter OTP
+        $otpRes = $this->postJson('/api/v1/customer/arbiter-pass/counter-otp')
+            ->assertOk()
+            ->assertJsonPath('data.ttl_seconds', 120);
+        $otp = (string) $otpRes->json('data.otp');
+        $this->assertMatchesRegularExpression('/^\d{4}$/', $otp);
+
+        Sanctum::actingAs($barista);
+
+        // Wrong OTP rejected
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $freeMatchaId,
+            'verification_method' => 'otp',
+            'counter_otp' => '9999' === $otp ? '0000' : '9999',
+            'ticket_subtotal' => 900,
+        ])->assertStatus(422);
+
+        // Below ₱800 minimum rejected even with valid OTP
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $freeMatchaId,
+            'verification_method' => 'otp',
+            'counter_otp' => $otp,
+            'ticket_subtotal' => 300,
+        ])->assertStatus(422);
+
+        // Valid OTP + ticket >= ₱800 succeeds and consumes OTP (single-use)
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $freeMatchaId,
+            'verification_method' => 'otp',
+            'counter_otp' => $otp,
+            'ticket_subtotal' => 850,
+        ])->assertOk()
+            ->assertJsonPath('data.redemption.verification_method', 'otp');
+
+        // Advance past 60s lock and verify OTP cannot be reused
+        Carbon::setTestNow(Carbon::now()->addSeconds(65));
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $freeMatchaId,
+            'verification_method' => 'otp',
+            'counter_otp' => $otp,
+            'ticket_subtotal' => 850,
+        ])->assertStatus(422);
+
+        // Daily cap (1/day) blocks 2nd Morning Rush claim same day
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $morningRushId,
+        ])->assertOk();
+
+        Carbon::setTestNow(Carbon::now()->addSeconds(65));
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $morningRushId,
+        ])->assertStatus(422);
+
+        // 60-second double-tap lock on Challenge +1
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/progress-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+            'delta' => 1,
+        ])->assertOk();
+
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/progress-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+            'delta' => 1,
+        ])->assertStatus(422);
+
+        Carbon::setTestNow(Carbon::now()->addSeconds(65));
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/progress-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+            'delta' => 1,
+        ])->assertOk()
+            ->assertJsonPath('data.perk.current_count', 2);
+
+        // Proof note required on Google Review voucher
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $googleReviewId,
+            'verification_method' => 'valid_id',
+        ])->assertStatus(422);
+
+        $googleRedeem = $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $googleReviewId,
+            'verification_method' => 'valid_id',
+            'notes' => 'Google review verified',
+        ])->assertOk();
+
+        $redemptionId = (int) $googleRedeem->json('data.redemption.id');
+
+        // Admin voids redemption -> restores 1× voucher & drops KPI count from 3 to 2
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/v1/admin/arbiter-passes/perks/redemptions/{$redemptionId}/void", [
+            'reason' => 'Staff tapped wrong voucher',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'voided');
+
+        // Cannot void twice
+        $this->postJson("/api/v1/admin/arbiter-passes/perks/redemptions/{$redemptionId}/void", [
+            'reason' => 'Double void attempt',
+        ])->assertStatus(422);
+
+        $this->getJson('/api/v1/admin/arbiter-passes/ledger?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.perks_redeemed_count', 2);
+
+        // Voucher is claimable again on POS lookup
+        Sanctum::actingAs($barista);
+        $refreshed = collect(
+            $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")
+                ->assertOk()
+                ->json('data.monthly_perks')
+        )->keyBy('code');
+
+        $this->assertFalse((bool) $refreshed['google-review']['is_claimed']);
+        $this->assertTrue((bool) $refreshed['morning-rush']['daily_limit_reached']);
     }
 }

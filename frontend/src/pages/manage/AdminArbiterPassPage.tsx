@@ -41,6 +41,7 @@ import type {
   ArbiterPassPaymentMethod,
   ArbiterPassPaymentRecord,
   ArbiterPassPerkKind,
+  ArbiterPassPerkRecord,
   ArbiterPassRecord,
 } from '@/types/api';
 
@@ -179,8 +180,16 @@ export default function AdminArbiterPassPage() {
   const [perkStartTime, setPerkStartTime] = useState('09:00');
   const [perkEndTime, setPerkEndTime] = useState('11:00');
   const [perkWeekdaysOnly, setPerkWeekdaysOnly] = useState(false);
+  const [perkMaxPerDay, setPerkMaxPerDay] = useState('');
+  const [perkMinOrder, setPerkMinOrder] = useState('0');
+  const [perkVerifyMode, setPerkVerifyMode] = useState<'none' | 'otp_or_id'>('none');
+  const [perkRequireProof, setPerkRequireProof] = useState(false);
   const [perkActive, setPerkActive] = useState(true);
   const [perkSortOrder, setPerkSortOrder] = useState('1');
+
+  // Void Perk Redemption modal state
+  const [voidPerkTarget, setVoidPerkTarget] = useState<ArbiterPassPerkRecord | null>(null);
+  const [voidPerkReason, setVoidPerkReason] = useState('');
 
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
@@ -205,6 +214,7 @@ export default function AdminArbiterPassPage() {
     createPerk,
     updatePerk,
     deletePerk,
+    voidPerkRedemption,
   } = useArbiterPassAdminMutations();
 
   const items = data?.items ?? [];
@@ -289,6 +299,10 @@ export default function AdminArbiterPassPage() {
     setPerkStartTime('09:00');
     setPerkEndTime('11:00');
     setPerkWeekdaysOnly(false);
+    setPerkMaxPerDay('1');
+    setPerkMinOrder('0');
+    setPerkVerifyMode('none');
+    setPerkRequireProof(false);
     setPerkActive(true);
     setPerkSortOrder(String(catalogPerks.length + 1));
     setPerkModalOpen(true);
@@ -307,6 +321,10 @@ export default function AdminArbiterPassPage() {
     setPerkStartTime(perk.start_time ?? '09:00');
     setPerkEndTime(perk.end_time ?? '11:00');
     setPerkWeekdaysOnly(Boolean(perk.weekdays_only));
+    setPerkMaxPerDay(perk.max_uses_per_day ? String(perk.max_uses_per_day) : '');
+    setPerkMinOrder(String(perk.min_order_amount ?? 0));
+    setPerkVerifyMode(perk.verification_mode ?? 'none');
+    setPerkRequireProof(Boolean(perk.require_proof_note));
     setPerkActive(Boolean(perk.is_active));
     setPerkSortOrder(String(perk.sort_order ?? 1));
     setPerkModalOpen(true);
@@ -322,12 +340,16 @@ export default function AdminArbiterPassPage() {
       perk_kind: perkKind,
       campaign_month: perkMonth.trim() || null,
       max_uses: perkMaxUses.trim() ? Math.max(1, Number(perkMaxUses)) : null,
+      max_uses_per_day: perkMaxPerDay.trim() ? Math.max(1, Number(perkMaxPerDay)) : null,
       target_count: perkKind === 'challenge' ? Math.max(1, Number(perkTargetCount) || 10) : 1,
       estimated_value: Math.max(0, Number(perkValue) || 0),
+      min_order_amount: Math.max(0, Number(perkMinOrder) || 0),
       start_time: perkKind === 'time_window' ? perkStartTime : null,
       end_time: perkKind === 'time_window' ? perkEndTime : null,
       weekdays_only: perkKind === 'time_window' ? perkWeekdaysOnly : false,
       dine_in_takeout_only: true,
+      verification_mode: perkVerifyMode,
+      require_proof_note: perkRequireProof,
       is_active: perkActive,
       sort_order: Math.max(0, Number(perkSortOrder) || 0),
     };
@@ -717,12 +739,28 @@ export default function AdminArbiterPassPage() {
                         : pk.max_uses
                           ? `Limit: ${pk.max_uses}× per member`
                           : 'Repeatable counter perk'}
+                      {pk.max_uses_per_day ? ` · ${pk.max_uses_per_day}/day` : ''}
+                      {pk.min_order_amount > 0 ? ` · Min ${formatPrice(pk.min_order_amount)}` : ''}
                       {pk.start_time && pk.end_time
                         ? ` · ${pk.weekdays_only ? 'Mon–Fri ' : ''}${pk.start_time}–${pk.end_time}`
                         : ''}
                       {pk.campaign_month ? ` · Month: ${pk.campaign_month}` : ' · Always Active'}
                       {pk.estimated_value > 0 ? ` · Est. ${formatPrice(pk.estimated_value)}` : ''}
                     </p>
+                    {(pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {pk.verification_mode === 'otp_or_id' && (
+                          <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
+                            PIN or Valid ID
+                          </Badge>
+                        )}
+                        {pk.require_proof_note && (
+                          <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
+                            Proof note required
+                          </Badge>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-ink-100 pt-2">
@@ -1254,19 +1292,64 @@ export default function AdminArbiterPassPage() {
               <p className="p-6 text-center text-xs text-ink-500">No VIP perks redeemed in this period yet.</p>
             ) : (
               <div className="divide-y divide-ink-100">
-                {perks.map((pk) => (
-                  <div key={pk.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-                    <div>
-                      <p className="font-semibold text-brand-black">{pk.title} — {pk.member_name}</p>
-                      <p className="text-[11px] text-ink-500">
-                        {pk.claim_code ? <span className="font-mono font-semibold text-brand-green-dark">{pk.claim_code}</span> : 'Redeemed'}
-                        {pk.pass_number ? ` · ${pk.pass_number}` : ''}
-                        {pk.redeemed_by_name ? ` · Staff: ${pk.redeemed_by_name}` : ''}
-                      </p>
+                {perks.map((pk) => {
+                  const isVoided = pk.status === 'voided';
+                  return (
+                    <div
+                      key={pk.id}
+                      className={cn(
+                        'flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs',
+                        isVoided && 'bg-ink-50/50 opacity-75',
+                      )}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className={cn('font-semibold text-brand-black', isVoided && 'line-through')}>
+                            {pk.title} — {pk.member_name}
+                          </p>
+                          {isVoided && <Badge tone="dark">Voided</Badge>}
+                          {pk.verification_method === 'otp' && (
+                            <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
+                              PIN Verified
+                            </Badge>
+                          )}
+                          {pk.verification_method === 'valid_id' && (
+                            <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
+                              Valid ID
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-ink-500">
+                          {pk.claim_code ? <span className="font-mono font-semibold text-brand-green-dark">{pk.claim_code}</span> : 'Redeemed'}
+                          {pk.pass_number ? ` · ${pk.pass_number}` : ''}
+                          {pk.redeemed_by_name ? ` · Staff: ${pk.redeemed_by_name}` : ''}
+                          {` · ${formatDate(pk.redeemed_at)}`}
+                        </p>
+                        {pk.notes && <p className="text-[11px] text-ink-600">Note: {pk.notes}</p>}
+                        {pk.void_reason && (
+                          <p className="text-[11px] font-medium text-red-700">Voided: {pk.void_reason}</p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {!isVoided ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                            onClick={() => {
+                              setVoidPerkTarget(pk);
+                              setVoidPerkReason('');
+                            }}
+                          >
+                            <Undo2 className="size-3.5" aria-hidden /> Void
+                          </Button>
+                        ) : (
+                          <span className="text-[10px] text-ink-400">Reversed</span>
+                        )}
+                      </div>
                     </div>
-                    <span className="text-[11px] text-ink-500 tabular-nums">{formatDate(pk.redeemed_at)}</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1854,6 +1937,56 @@ export default function AdminArbiterPassPage() {
           </div>
         )}
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Max Uses / Day" hint="Blank = unlimited per day">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={1}
+                max={99}
+                value={perkMaxPerDay}
+                onChange={(e) => setPerkMaxPerDay(e.target.value)}
+                placeholder="e.g., 1"
+              />
+            )}
+          </Field>
+          <Field label="Min Order Amount (PHP)" hint="0 = no minimum ticket">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                step="50"
+                value={perkMinOrder}
+                onChange={(e) => setPerkMinOrder(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Counter Verification Mode" className="sm:col-span-2">
+            {(p) => (
+              <Select
+                {...p}
+                value={perkVerifyMode}
+                onChange={(e) => setPerkVerifyMode(e.target.value as 'none' | 'otp_or_id')}
+              >
+                <option value="none">1-Tap Standard (no extra prompt)</option>
+                <option value="otp_or_id">Verified (Member 2-min PIN or Valid ID)</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-black">
+          <input
+            type="checkbox"
+            checked={perkRequireProof}
+            onChange={(e) => setPerkRequireProof(e.target.checked)}
+            className="size-4 rounded accent-brand-green-dark"
+          />
+          Require short proof note on POS (e.g., review username / FB handle)
+        </label>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-black">
             <input
@@ -1875,6 +2008,66 @@ export default function AdminArbiterPassPage() {
             />
           </div>
         </div>
+      </Modal>
+
+      {/* Admin Void Perk Redemption Modal */}
+      <Modal
+        open={Boolean(voidPerkTarget)}
+        onClose={() => setVoidPerkTarget(null)}
+        title={voidPerkTarget ? `Void Perk Redemption · ${voidPerkTarget.claim_code ?? ''}` : 'Void Perk'}
+        asForm
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!voidPerkTarget || voidPerkReason.trim().length < 3) return;
+          await runAction(
+            () =>
+              voidPerkRedemption.mutateAsync({
+                redemptionId: voidPerkTarget.id,
+                reason: voidPerkReason.trim(),
+              }),
+            `Voided perk redemption ${voidPerkTarget.claim_code ?? ''}.`,
+          );
+          setVoidPerkTarget(null);
+          setVoidPerkReason('');
+        }}
+        busy={voidPerkRedemption.isPending}
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setVoidPerkTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              className="bg-red-600 text-white hover:bg-red-700"
+              loading={voidPerkRedemption.isPending}
+              disabled={voidPerkReason.trim().length < 3}
+            >
+              Confirm Void
+            </Button>
+          </>
+        }
+      >
+        {voidPerkTarget && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              Voiding <strong>{voidPerkTarget.title}</strong> for <strong>{voidPerkTarget.member_name}</strong>{' '}
+              re-opens 1× vouchers / birthday drinks / completed challenge cycles and logs an audit event.
+            </div>
+            <Field label="Mandatory Reason" required>
+              {(p) => (
+                <Input
+                  {...p}
+                  required
+                  minLength={3}
+                  value={voidPerkReason}
+                  onChange={(e) => setVoidPerkReason(e.target.value)}
+                  placeholder="e.g., Staff tapped wrong perk by mistake"
+                />
+              )}
+            </Field>
+          </div>
+        )}
       </Modal>
     </div>
   );

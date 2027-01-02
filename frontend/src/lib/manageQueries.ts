@@ -339,12 +339,16 @@ export interface ArbiterPassPerkPayload {
   campaign_month?: string | null;
   campaign_label?: string | null;
   max_uses?: number | null;
+  max_uses_per_day?: number | null;
   target_count?: number;
   estimated_value?: number;
+  min_order_amount?: number;
   start_time?: string | null;
   end_time?: string | null;
   weekdays_only?: boolean;
   dine_in_takeout_only?: boolean;
+  verification_mode?: 'none' | 'otp_or_id';
+  require_proof_note?: boolean;
   is_active?: boolean;
   sort_order?: number;
 }
@@ -460,6 +464,12 @@ export function useArbiterPassAdminMutations() {
     onSuccess: invalidate,
   });
 
+  const voidPerkRedemption = useMutation({
+    mutationFn: ({ redemptionId, reason }: { redemptionId: number; reason: string }) =>
+      postData(`/admin/arbiter-passes/perks/redemptions/${redemptionId}/void`, { reason }),
+    onSuccess: invalidate,
+  });
+
   return {
     approve,
     decline,
@@ -472,5 +482,6 @@ export function useArbiterPassAdminMutations() {
     createPerk,
     updatePerk,
     deletePerk,
+    voidPerkRedemption,
   };
 }

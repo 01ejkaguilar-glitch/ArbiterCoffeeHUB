@@ -11,6 +11,10 @@ class ArbiterPassPerkRedemption extends Model
 
     public const TYPE_CUSTOM = 'custom_perk';
 
+    public const STATUS_REDEEMED = 'redeemed';
+
+    public const STATUS_VOIDED = 'voided';
+
     protected $fillable = [
         'arbiter_pass_id',
         'user_id',
@@ -20,9 +24,14 @@ class ArbiterPassPerkRedemption extends Model
         'claim_code',
         'estimated_value',
         'order_id',
+        'verification_method',
+        'status',
         'redeemed_by',
         'redeemed_at',
         'notes',
+        'voided_at',
+        'voided_by',
+        'void_reason',
     ];
 
     protected function casts(): array
@@ -30,6 +39,7 @@ class ArbiterPassPerkRedemption extends Model
         return [
             'estimated_value' => 'float',
             'redeemed_at' => 'datetime',
+            'voided_at' => 'datetime',
         ];
     }
 
@@ -56,5 +66,10 @@ class ArbiterPassPerkRedemption extends Model
     public function redeemedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'redeemed_by');
+    }
+
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
     }
 }

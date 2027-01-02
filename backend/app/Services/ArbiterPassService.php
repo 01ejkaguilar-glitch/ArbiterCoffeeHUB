@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\AppAlertNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -749,7 +750,7 @@ class ArbiterPassService
      */
     public function formatPerkRedemption(ArbiterPassPerkRedemption $perk): array
     {
-        $perk->loadMissing(['arbiterPass', 'user', 'redeemedBy']);
+        $perk->loadMissing(['arbiterPass', 'user', 'redeemedBy', 'voidedBy']);
 
         return [
             'id' => $perk->id,
@@ -764,9 +765,14 @@ class ArbiterPassService
             'claim_code' => $perk->claim_code,
             'estimated_value' => round((float) $perk->estimated_value, 2),
             'order_id' => $perk->order_id,
+            'verification_method' => $perk->verification_method,
+            'status' => $perk->status ?? ArbiterPassPerkRedemption::STATUS_REDEEMED,
             'redeemed_by_name' => $perk->redeemedBy?->name,
             'redeemed_at' => $perk->redeemed_at?->toIso8601String(),
             'notes' => $perk->notes,
+            'voided_at' => $perk->voided_at?->toIso8601String(),
+            'voided_by_name' => $perk->voidedBy?->name,
+            'void_reason' => $perk->void_reason,
         ];
     }
 
@@ -809,7 +815,9 @@ class ArbiterPassService
             ->where('arbiter_pass_id', $pass->id);
         $totalDiscountsGranted = round((float) (clone $discountQuery)->sum('discount_amount'), 2);
         $discountedOrdersCount = (clone $discountQuery)->count();
-        $perksRedeemedCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $pass->id)->count();
+        $perksRedeemedCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $pass->id)
+            ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+            ->count();
 
         return [
             'id' => $pass->id,
@@ -839,6 +847,7 @@ class ArbiterPassService
             'notes' => $pass->notes,
             'member_name' => $user?->name ?? 'Member',
             'member_email' => $user?->email ?? '',
+            'member_avatar' => $user?->profile_picture,
             'birthday' => $user?->customerProfile?->birthday?->format('Y-m-d'),
             'birthday_drink' => $user ? $this->birthdayDrinkStatus($user, $pass) : null,
             'created_at' => $pass->created_at?->toIso8601String(),
@@ -906,8 +915,9 @@ class ArbiterPassService
             ->get();
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerkRedemption> $perkRows */
-        $perkRows = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy'])
+        $perkRows = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy', 'voidedBy'])
             ->where('user_id', $user->id)
+            ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
             ->orderByDesc('redeemed_at')
             ->orderByDesc('id')
             ->limit(50)
@@ -921,7 +931,9 @@ class ArbiterPassService
         $hasLegacyWaiver = $paymentRows->contains(
             fn (ArbiterPassPayment $p) => $p->status === ArbiterPassPayment::STATUS_PAID && (bool) $p->is_legacy
         );
-        $perksCount = ArbiterPassPerkRedemption::where('user_id', $user->id)->count();
+        $perksCount = ArbiterPassPerkRedemption::where('user_id', $user->id)
+            ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+            ->count();
 
         return [
             'summary' => [
@@ -1053,15 +1065,16 @@ class ArbiterPassService
             });
         }
 
-        // 3. Perk redemptions
-        $perksKpiBase = ArbiterPassPerkRedemption::query();
+        // 3. Perk redemptions (KPI counts exclude voided; full list keeps voided rows for auditability)
+        $perksKpiBase = ArbiterPassPerkRedemption::query()
+            ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED);
         if ($windowStart) {
             $perksKpiBase->where('redeemed_at', '>=', $windowStart);
         }
         $perksRedeemedCount = (clone $perksKpiBase)->count();
         $perksEstimatedValue = round((float) (clone $perksKpiBase)->sum('estimated_value'), 2);
 
-        $perksListQuery = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy'])
+        $perksListQuery = ArbiterPassPerkRedemption::with(['arbiterPass', 'user', 'redeemedBy', 'voidedBy'])
             ->orderByDesc('redeemed_at')
             ->orderByDesc('id');
         if ($windowStart) {
@@ -1260,6 +1273,35 @@ class ArbiterPassService
     }
 
     /**
+     * Generates a single-use 4-digit Counter OTP valid for 2 minutes (anti-screenshot guard).
+     *
+     * @return array{otp: string, expires_at: string, ttl_seconds: int}
+     */
+    public function generateCounterOtp(User $user): array
+    {
+        $pass = $this->getActivePassForUser($user);
+        if (!$pass) {
+            throw ValidationException::withMessages([
+                'pass' => ['You need an active Arbiter Pass to generate a Counter Code.'],
+            ]);
+        }
+
+        $otp = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        $expiresAt = now()->addMinutes(2);
+
+        $pass->update([
+            'counter_otp_hash' => Hash::make($otp),
+            'counter_otp_expires_at' => $expiresAt,
+        ]);
+
+        return [
+            'otp' => $otp,
+            'expires_at' => $expiresAt->toIso8601String(),
+            'ttl_seconds' => 120,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function formatCatalogPerk(
@@ -1267,21 +1309,31 @@ class ArbiterPassService
         ?ArbiterPass $pass = null,
         ?Carbon $now = null,
         ?int $redemptionsCount = null,
-        ?ArbiterPassPerkProgress $progress = null
+        ?ArbiterPassPerkProgress $progress = null,
+        ?int $todayRedemptionsCount = null
     ): array {
         $window = $this->isPerkWindowActiveNow($perk, $now);
         $usesCount = $redemptionsCount ?? 0;
+        $todayUsesCount = $todayRedemptionsCount ?? 0;
         $isClaimed = $perk->max_uses !== null && $usesCount >= $perk->max_uses;
+        $dailyLimitReached = $perk->max_uses_per_day !== null && $todayUsesCount >= $perk->max_uses_per_day;
         $targetCount = max(1, (int) ($perk->target_count ?? 1));
         $currentCount = $progress ? (int) $progress->current_count : 0;
         $completedCycles = $progress ? (int) $progress->completed_cycles : 0;
         $isChallenge = $perk->perk_kind === ArbiterPassPerk::KIND_CHALLENGE;
         $passActive = $pass !== null && $pass->isActive();
 
-        $canIncrement = $passActive && $perk->is_active && $isChallenge && !$isClaimed && $window['active'] && $currentCount < $targetCount;
+        $canIncrement = $passActive
+            && $perk->is_active
+            && $isChallenge
+            && !$isClaimed
+            && !$dailyLimitReached
+            && $window['active']
+            && $currentCount < $targetCount;
         $canRedeemNow = $passActive
             && $perk->is_active
             && !$isClaimed
+            && !$dailyLimitReached
             && $window['active']
             && (!$isChallenge || $currentCount >= $targetCount);
 
@@ -1295,16 +1347,22 @@ class ArbiterPassService
             'campaign_month' => $perk->campaign_month,
             'campaign_label' => $perk->campaign_label,
             'max_uses' => $perk->max_uses,
+            'max_uses_per_day' => $perk->max_uses_per_day,
             'target_count' => $targetCount,
             'estimated_value' => round((float) $perk->estimated_value, 2),
+            'min_order_amount' => round((float) ($perk->min_order_amount ?? 0), 2),
             'start_time' => $perk->start_time,
             'end_time' => $perk->end_time,
             'weekdays_only' => (bool) $perk->weekdays_only,
             'dine_in_takeout_only' => (bool) $perk->dine_in_takeout_only,
+            'verification_mode' => $perk->verification_mode ?: ArbiterPassPerk::VERIFY_NONE,
+            'require_proof_note' => (bool) $perk->require_proof_note,
             'is_active' => (bool) $perk->is_active,
             'sort_order' => (int) $perk->sort_order,
             'uses_count' => $usesCount,
+            'today_uses_count' => $todayUsesCount,
             'is_claimed' => $isClaimed,
+            'daily_limit_reached' => $dailyLimitReached,
             'is_window_active' => $window['active'],
             'window_reason' => $window['reason'],
             'current_count' => $currentCount,
@@ -1322,6 +1380,8 @@ class ArbiterPassService
     {
         $manila = ($now ?? Carbon::now())->copy()->timezone(self::SHOP_TIMEZONE);
         $monthKey = $manila->format('Y-m');
+        $todayStartUtc = $manila->copy()->startOfDay()->utc();
+        $todayEndUtc = $manila->copy()->endOfDay()->utc();
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerk> $perks */
         $perks = ArbiterPassPerk::query()
@@ -1339,11 +1399,23 @@ class ArbiterPassService
         }
 
         $redemptionCounts = [];
+        $todayRedemptionCounts = [];
         $progressMap = [];
         if ($pass !== null) {
             $perkIds = $perks->pluck('id')->all();
             $redemptionCounts = ArbiterPassPerkRedemption::where('arbiter_pass_id', $pass->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
                 ->whereIn('perk_id', $perkIds)
+                ->selectRaw('perk_id, COUNT(*) as cnt')
+                ->groupBy('perk_id')
+                ->pluck('cnt', 'perk_id')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+
+            $todayRedemptionCounts = ArbiterPassPerkRedemption::where('arbiter_pass_id', $pass->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                ->whereIn('perk_id', $perkIds)
+                ->whereBetween('redeemed_at', [$todayStartUtc, $todayEndUtc])
                 ->selectRaw('perk_id, COUNT(*) as cnt')
                 ->groupBy('perk_id')
                 ->pluck('cnt', 'perk_id')
@@ -1364,7 +1436,8 @@ class ArbiterPassService
             $pass,
             $manila,
             $redemptionCounts[$perk->id] ?? 0,
-            $progressMap[$perk->id] ?? null
+            $progressMap[$perk->id] ?? null,
+            $todayRedemptionCounts[$perk->id] ?? 0
         ))->values()->all();
     }
 
@@ -1394,6 +1467,7 @@ class ArbiterPassService
             }
 
             $usesCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $locked->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
                 ->where('perk_id', $perk->id)
                 ->count();
             if ($perk->max_uses !== null && $usesCount >= $perk->max_uses) {
@@ -1406,6 +1480,12 @@ class ArbiterPassService
                 ->where('perk_id', $perk->id)
                 ->lockForUpdate()
                 ->first();
+
+            if ($progress && $progress->last_incremented_at && $progress->last_incremented_at->gt(now()->subSeconds(60))) {
+                throw ValidationException::withMessages([
+                    'perk' => ['Progress was just updated moments ago. Please wait a minute to avoid double-taps.'],
+                ]);
+            }
 
             if (!$progress) {
                 $progress = ArbiterPassPerkProgress::create([
@@ -1423,16 +1503,24 @@ class ArbiterPassService
                 'last_incremented_at' => now(),
             ]);
 
+            $manila = Carbon::now(self::SHOP_TIMEZONE);
+            $todayUsesCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $locked->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                ->where('perk_id', $perk->id)
+                ->whereBetween('redeemed_at', [$manila->copy()->startOfDay()->utc(), $manila->copy()->endOfDay()->utc()])
+                ->count();
+
             $readyText = $newCount >= $target ? ' — Ready to redeem reward!' : '';
 
             return [
                 'message' => "{$perk->title}: {$newCount}/{$target}{$readyText}",
-                'perk' => $this->formatCatalogPerk($perk, $locked, null, $usesCount, $progress),
+                'perk' => $this->formatCatalogPerk($perk, $locked, $manila, $usesCount, $progress, $todayUsesCount),
             ];
         });
     }
 
     /**
+     * @param  array<string, mixed>  $security
      * @return array{claim_code: string, redeemed_at: string, redemption: array<string, mixed>, perk: array<string, mixed>}
      */
     public function redeemCatalogPerk(
@@ -1440,9 +1528,10 @@ class ArbiterPassService
         ArbiterPassPerk $perk,
         User $staff,
         ?float $overrideValue = null,
-        ?string $notes = null
+        ?string $notes = null,
+        array $security = []
     ): array {
-        return DB::transaction(function () use ($pass, $perk, $staff, $overrideValue, $notes): array {
+        $result = DB::transaction(function () use ($pass, $perk, $staff, $overrideValue, $notes, $security): array {
             /** @var ArbiterPass $locked */
             $locked = ArbiterPass::where('id', $pass->id)->with('user')->lockForUpdate()->firstOrFail();
             $locked = $this->syncExpiration($locked);
@@ -1459,13 +1548,107 @@ class ArbiterPassService
                 throw ValidationException::withMessages(['perk' => [$window['reason'] ?? 'This perk is not currently available.']]);
             }
 
+            // 1. 60-second accidental double-tap guard
+            $recentClaim = ArbiterPassPerkRedemption::where('arbiter_pass_id', $locked->id)
+                ->where('perk_id', $perk->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                ->where('redeemed_at', '>', now()->subSeconds(60))
+                ->exists();
+            if ($recentClaim) {
+                throw ValidationException::withMessages([
+                    'perk' => ['This perk was just redeemed moments ago. Please wait a minute to prevent duplicate claims.'],
+                ]);
+            }
+
+            // 2. Lifetime max_uses check (non-voided only)
             $usesCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $locked->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
                 ->where('perk_id', $perk->id)
                 ->count();
             if ($perk->max_uses !== null && $usesCount >= $perk->max_uses) {
                 throw ValidationException::withMessages(['perk' => ['This perk has already been claimed on this pass.']]);
             }
 
+            // 3. Daily max_uses_per_day check (Asia/Manila day boundaries)
+            $manila = Carbon::now(self::SHOP_TIMEZONE);
+            $todayUsesCount = ArbiterPassPerkRedemption::where('arbiter_pass_id', $locked->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                ->where('perk_id', $perk->id)
+                ->whereBetween('redeemed_at', [$manila->copy()->startOfDay()->utc(), $manila->copy()->endOfDay()->utc()])
+                ->count();
+            if ($perk->max_uses_per_day !== null && $todayUsesCount >= $perk->max_uses_per_day) {
+                throw ValidationException::withMessages([
+                    'perk' => ["Daily limit reached ({$perk->max_uses_per_day}/day) for this perk."],
+                ]);
+            }
+
+            // 4. Minimum order amount check (via linked order_id or current POS ticket_subtotal)
+            $linkedOrderId = null;
+            $minOrder = (float) ($perk->min_order_amount ?? 0);
+            if ($minOrder > 0) {
+                $qualifyingAmount = 0.0;
+                if (!empty($security['order_id'])) {
+                    $order = Order::find((int) $security['order_id']);
+                    if ($order) {
+                        $linkedOrderId = $order->id;
+                        $qualifyingAmount = max((float) $order->subtotal, (float) $order->total_amount);
+                    }
+                } elseif (isset($security['ticket_subtotal']) && is_numeric($security['ticket_subtotal'])) {
+                    $qualifyingAmount = (float) $security['ticket_subtotal'];
+                }
+
+                if ($qualifyingAmount < $minOrder) {
+                    $minFormatted = number_format($minOrder, 2);
+                    $curFormatted = number_format($qualifyingAmount, 2);
+                    throw ValidationException::withMessages([
+                        'ticket_subtotal' => ["Minimum order of ₱{$minFormatted} required (current ticket: ₱{$curFormatted})."],
+                    ]);
+                }
+            } elseif (!empty($security['order_id'])) {
+                $linkedOrderId = (int) $security['order_id'];
+            }
+
+            // 5. Dual-path Counter Verification (2-min single-use OTP or Valid ID)
+            $verificationMethod = (string) ($security['verification_method'] ?? 'none');
+            if ($perk->verification_mode === ArbiterPassPerk::VERIFY_OTP_OR_ID) {
+                if ($verificationMethod === 'otp') {
+                    $otp = trim((string) ($security['counter_otp'] ?? ''));
+                    if (
+                        $otp === ''
+                        || empty($locked->counter_otp_hash)
+                        || !$locked->counter_otp_expires_at
+                        || $locked->counter_otp_expires_at->isPast()
+                        || !Hash::check($otp, $locked->counter_otp_hash)
+                    ) {
+                        throw ValidationException::withMessages([
+                            'counter_otp' => ['Invalid or expired 4-digit Counter Code. Ask the member to generate a fresh code or verify their valid ID.'],
+                        ]);
+                    }
+                    // Consume OTP immediately (single-use)
+                    $locked->update([
+                        'counter_otp_hash' => null,
+                        'counter_otp_expires_at' => null,
+                    ]);
+                } elseif ($verificationMethod === 'valid_id') {
+                    // Accepted physical cardholder fallback
+                } else {
+                    throw ValidationException::withMessages([
+                        'verification_method' => ['Verification required: enter the member\'s 4-digit Counter Code or confirm Valid ID.'],
+                    ]);
+                }
+            } else {
+                $verificationMethod = in_array($verificationMethod, ['otp', 'valid_id'], true) ? $verificationMethod : 'none';
+            }
+
+            // 6. Proof note enforcement
+            $trimmedNotes = ($notes !== null && trim($notes) !== '') ? trim($notes) : null;
+            if ($perk->require_proof_note && ($trimmedNotes === null || strlen($trimmedNotes) < 3)) {
+                throw ValidationException::withMessages([
+                    'notes' => ['Please enter a short proof note (e.g., review username or ID check) before redeeming.'],
+                ]);
+            }
+
+            // 7. Challenge progress enforcement & cycle reset
             $progress = null;
             if ($perk->perk_kind === ArbiterPassPerk::KIND_CHALLENGE) {
                 /** @var ArbiterPassPerkProgress|null $progress */
@@ -1502,9 +1685,12 @@ class ArbiterPassService
                 'title' => trim("{$perk->title} — {$perk->reward_text}"),
                 'claim_code' => $claimCode,
                 'estimated_value' => $estimatedValue,
+                'order_id' => $linkedOrderId,
+                'verification_method' => $verificationMethod,
+                'status' => ArbiterPassPerkRedemption::STATUS_REDEEMED,
                 'redeemed_by' => $staff->id,
                 'redeemed_at' => $redeemedAt,
-                'notes' => ($notes !== null && trim($notes) !== '') ? trim($notes) : null,
+                'notes' => $trimmedNotes,
             ]);
 
             $this->notifyMember(
@@ -1518,10 +1704,127 @@ class ArbiterPassService
             return [
                 'claim_code' => $claimCode,
                 'redeemed_at' => $redeemedAt->toIso8601String(),
+                'estimated_value' => $estimatedValue,
+                'pass_number' => $locked->pass_number,
+                'member_name' => $locked->user?->name ?? 'Member',
                 'redemption' => $this->formatPerkRedemption($redemption),
-                'perk' => $this->formatCatalogPerk($perk, $locked, null, $usesCount + 1, $progress),
+                'perk' => $this->formatCatalogPerk($perk, $locked, $manila, $usesCount + 1, $progress, $todayUsesCount + 1),
             ];
         });
+
+        // 8. Post-commit non-blocking Admin Alert on high-value (≥ ₱100) or rapid burst (≥ 4/hr by same staff)
+        $this->maybeAlertAdminsForPerkSecurity(
+            $perk,
+            $staff,
+            (string) $result['member_name'],
+            (string) $result['pass_number'],
+            (string) $result['claim_code'],
+            (float) $result['estimated_value']
+        );
+
+        unset($result['estimated_value'], $result['pass_number'], $result['member_name']);
+
+        return $result;
+    }
+
+    public function voidPerkRedemption(ArbiterPassPerkRedemption $redemption, User $admin, string $reason): ArbiterPassPerkRedemption
+    {
+        return DB::transaction(function () use ($redemption, $admin, $reason): ArbiterPassPerkRedemption {
+            /** @var ArbiterPassPerkRedemption $locked */
+            $locked = ArbiterPassPerkRedemption::where('id', $redemption->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === ArbiterPassPerkRedemption::STATUS_VOIDED) {
+                throw ValidationException::withMessages([
+                    'redemption' => ['This perk redemption is already voided.'],
+                ]);
+            }
+
+            $locked->update([
+                'status' => ArbiterPassPerkRedemption::STATUS_VOIDED,
+                'voided_at' => now(),
+                'voided_by' => $admin->id,
+                'void_reason' => trim($reason),
+            ]);
+
+            if ($locked->perk_type === ArbiterPassPerkRedemption::TYPE_BIRTHDAY_DRINK) {
+                $pass = ArbiterPass::find($locked->arbiter_pass_id);
+                if ($pass && $pass->birthday_drink_claim_code === $locked->claim_code) {
+                    $pass->update([
+                        'birthday_drink_claimed_year' => null,
+                        'birthday_drink_claimed_at' => null,
+                        'birthday_drink_claimed_by' => null,
+                        'birthday_drink_claim_code' => null,
+                    ]);
+                }
+            }
+
+            if ($locked->perk_id !== null) {
+                $perk = ArbiterPassPerk::find($locked->perk_id);
+                if ($perk && $perk->perk_kind === ArbiterPassPerk::KIND_CHALLENGE) {
+                    $progress = ArbiterPassPerkProgress::where('arbiter_pass_id', $locked->arbiter_pass_id)
+                        ->where('perk_id', $perk->id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($progress) {
+                        $progress->update([
+                            'current_count' => max(1, (int) $perk->target_count),
+                            'completed_cycles' => max(0, (int) $progress->completed_cycles - 1),
+                        ]);
+                    }
+                }
+            }
+
+            return $locked->fresh(['arbiterPass', 'user', 'redeemedBy', 'voidedBy']);
+        });
+    }
+
+    private function maybeAlertAdminsForPerkSecurity(
+        ArbiterPassPerk $perk,
+        User $staff,
+        string $memberName,
+        string $passNumber,
+        string $claimCode,
+        float $estimatedValue
+    ): void {
+        try {
+            $recentByStaff = ArbiterPassPerkRedemption::where('redeemed_by', $staff->id)
+                ->where('status', ArbiterPassPerkRedemption::STATUS_REDEEMED)
+                ->where('redeemed_at', '>=', now()->subHour())
+                ->count();
+
+            $isHighValue = $estimatedValue >= 100.0;
+            $isBurst = $recentByStaff >= 4;
+
+            if (!$isHighValue && !$isBurst) {
+                return;
+            }
+
+            $flag = $isHighValue
+                ? 'High-value perk (₱' . number_format($estimatedValue, 2) . ')'
+                : "Rapid redemptions ({$recentByStaff} in 1 hr)";
+
+            $admins = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'super-admin']))->get();
+            $alert = new AppAlertNotification(
+                title: "VIP Perk Alert: {$flag}",
+                message: "{$staff->name} redeemed '{$perk->title}' for {$memberName} ({$passNumber} · {$claimCode}).",
+                type: 'arbiter_pass_security',
+                actionUrl: '/manage/admin/arbiter-pass',
+                actionLabel: 'Review Perks Log',
+                tag: 'arbiter-perk-sec-' . $claimCode,
+                data: [
+                    'claim_code' => $claimCode,
+                    'staff_id' => $staff->id,
+                    'estimated_value' => $estimatedValue,
+                    'staff_redemptions_last_hour' => $recentByStaff,
+                ],
+            );
+
+            foreach ($admins as $admin) {
+                $admin->notifyNow($alert);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to dispatch Arbiter Pass security alert', ['error' => $e->getMessage()]);
+        }
     }
 
     /**

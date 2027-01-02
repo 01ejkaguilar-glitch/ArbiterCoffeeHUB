@@ -15,6 +15,10 @@ class ArbiterPassPerk extends Model
 
     public const KIND_CHALLENGE = 'challenge';
 
+    public const VERIFY_NONE = 'none';
+
+    public const VERIFY_OTP_OR_ID = 'otp_or_id';
+
     protected $fillable = [
         'code',
         'title',
@@ -24,12 +28,16 @@ class ArbiterPassPerk extends Model
         'campaign_month',
         'campaign_label',
         'max_uses',
+        'max_uses_per_day',
         'target_count',
         'estimated_value',
+        'min_order_amount',
         'start_time',
         'end_time',
         'weekdays_only',
         'dine_in_takeout_only',
+        'verification_mode',
+        'require_proof_note',
         'is_active',
         'sort_order',
     ];
@@ -38,10 +46,13 @@ class ArbiterPassPerk extends Model
     {
         return [
             'max_uses' => 'integer',
+            'max_uses_per_day' => 'integer',
             'target_count' => 'integer',
             'estimated_value' => 'float',
+            'min_order_amount' => 'float',
             'weekdays_only' => 'boolean',
             'dine_in_takeout_only' => 'boolean',
+            'require_proof_note' => 'boolean',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];

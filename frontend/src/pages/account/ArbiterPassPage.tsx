@@ -30,7 +30,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge, Skeleton } from '@/components/ui/primitives';
-import { useApplyArbiterPass, useMyArbiterPass } from '@/lib/customerQueries';
+import { useApplyArbiterPass, useGenerateArbiterPassOtp, useMyArbiterPass } from '@/lib/customerQueries';
 import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { DEFAULT_CONTACT, GCASH_ACCOUNT_NAME } from '@/config/brand';
@@ -72,6 +72,7 @@ function getDaysRemaining(iso?: string | null): number | null {
 export default function ArbiterPassPage() {
   const { data, isLoading } = useMyArbiterPass();
   const applyPass = useApplyArbiterPass();
+  const generateOtp = useGenerateArbiterPassOtp();
   const { data: contactInfo } = useContactInfo();
   const { data: platformStatus } = usePublicPlatformStatus();
   const vipEnabled = platformStatus?.switches.arbiter_pass_enabled ?? true;
@@ -83,6 +84,8 @@ export default function ArbiterPassPage() {
   const [copiedPass, setCopiedPass] = useState(false);
   const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [counterOtp, setCounterOtp] = useState<{ otp: string; expiresAt: number } | null>(null);
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('activity');
@@ -101,6 +104,34 @@ export default function ArbiterPassPage() {
     history &&
       (history.discounts.length > 0 || history.perks.length > 0 || history.payments.length > 0),
   );
+
+  useEffect(() => {
+    if (!counterOtp) {
+      setOtpSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((counterOtp.expiresAt - Date.now()) / 1000));
+      setOtpSecondsLeft(rem);
+      if (rem === 0) setCounterOtp(null);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [counterOtp]);
+
+  const handleGenerateOtp = async () => {
+    try {
+      const res = await generateOtp.mutateAsync();
+      const exp = new Date(res.data.expires_at).getTime();
+      setCounterOtp({
+        otp: res.data.otp,
+        expiresAt: Number.isNaN(exp) ? Date.now() + res.data.ttl_seconds * 1000 : exp,
+      });
+    } catch {
+      // Errors show inline via generateOtp.error
+    }
+  };
 
   useEffect(() => {
     if (!data || tabInitialized) return;
@@ -985,6 +1016,30 @@ export default function ArbiterPassPage() {
                         <p className="text-xs font-semibold text-brand-green-dark">
                           → {pk.reward_text}
                         </p>
+                        {(pk.min_order_amount > 0 || pk.max_uses_per_day || pk.verification_mode === 'otp_or_id' || pk.daily_limit_reached) && (
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            {pk.daily_limit_reached && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                Daily limit reached
+                              </span>
+                            )}
+                            {pk.min_order_amount > 0 && (
+                              <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-600">
+                                Min {formatPrice(pk.min_order_amount)}
+                              </span>
+                            )}
+                            {pk.max_uses_per_day && (
+                              <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-600">
+                                {pk.max_uses_per_day}/day
+                              </span>
+                            )}
+                            {pk.verification_mode === 'otp_or_id' && (
+                              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
+                                PIN or Valid ID
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {isChallenge && (
@@ -1171,6 +1226,40 @@ export default function ArbiterPassPage() {
               )}
               <p className="font-mono text-xs text-ink-500">{pass.pass_number}</p>
             </div>
+
+            <div className="rounded-2xl border border-ink-200 bg-ink-50/70 p-3 text-center">
+              <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
+                <ShieldCheck className="size-3.5 text-brand-green-dark" aria-hidden />
+                Counter Security Code (2-Min PIN)
+              </div>
+              {counterOtp && otpSecondsLeft > 0 ? (
+                <div className="mt-2 space-y-1">
+                  <p className="font-mono text-3xl font-extrabold tracking-[0.28em] text-brand-green-dark tabular-nums">
+                    {counterOtp.otp}
+                  </p>
+                  <p className="text-[11px] font-medium text-ink-600 tabular-nums">
+                    Expires in {Math.floor(otpSecondsLeft / 60)}:{String(otpSecondsLeft % 60).padStart(2, '0')} · Single-use
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1 text-[11px] text-ink-500">
+                  Needed only when redeeming verified VIP perks (or present a valid ID).
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={generateOtp.isPending}
+                onClick={() => void handleGenerateOtp()}
+                className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-green-dark px-3.5 text-xs font-semibold text-white hover:bg-brand-green disabled:opacity-50"
+              >
+                <RotateCw className={cn('size-3', generateOtp.isPending && 'animate-spin')} aria-hidden />
+                {counterOtp && otpSecondsLeft > 0 ? 'Refresh PIN' : 'Generate 4-Digit PIN'}
+              </button>
+              {generateOtp.isError && (
+                <p className="mt-1.5 text-[11px] text-red-600">{errorMessage(generateOtp.error)}</p>
+              )}
+            </div>
+
             <p className="inline-flex items-center gap-1 text-[11px] text-ink-500">
               <RotateCw className="size-3" aria-hidden /> Show this QR to the barista before paying
             </p>

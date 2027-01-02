@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
@@ -55,9 +56,10 @@ import {
 } from '@/lib/productCustomizations';
 import { enqueuePosOrder, flushPosQueue, readPosQueue } from '@/lib/posOfflineQueue';
 import { extractLoyaltyScanValue } from '@/lib/qrScanner';
-import { errorMessage, getData, postData } from '@/lib/api';
+import { assetUrl, errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatPrice } from '@/lib/utils';
 import type {
+  ArbiterPassCatalogPerk,
   LoyaltyLookupResult,
   PosArbiterPassLookup,
   PosDiscountType,
@@ -113,6 +115,10 @@ function PosConsoleInner() {
   const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
   const [showLoyaltyBox, setShowLoyaltyBox] = useState(false);
   const [showPassPerks, setShowPassPerks] = useState(false);
+  const [verifyPerkTarget, setVerifyPerkTarget] = useState<ArbiterPassCatalogPerk | null>(null);
+  const [perkVerifyMethod, setPerkVerifyMethod] = useState<'otp' | 'valid_id'>('otp');
+  const [perkOtpInput, setPerkOtpInput] = useState('');
+  const [perkProofNotes, setPerkProofNotes] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
   const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
@@ -359,16 +365,34 @@ function PosConsoleInner() {
     }
   };
 
-  const handleRedeemCatalogPerk = async (passId: number, perkId: number) => {
+  const handleRedeemCatalogPerk = async (
+    passId: number,
+    perkId: number,
+    options?: {
+      verification_method?: 'none' | 'otp' | 'valid_id';
+      counter_otp?: string;
+      notes?: string;
+    },
+  ) => {
     setError(null);
     setLoyaltyMsg(null);
     setLoyaltyLoading(true);
     try {
       const res = await postData<{ claim_code: string; perk: { title: string } }>(
         '/barista/pos/arbiter-pass/redeem-perk',
-        { pass_id: passId, perk_id: perkId },
+        {
+          pass_id: passId,
+          perk_id: perkId,
+          ticket_subtotal: subtotal,
+          ...(options?.verification_method ? { verification_method: options.verification_method } : {}),
+          ...(options?.counter_otp ? { counter_otp: options.counter_otp } : {}),
+          ...(options?.notes?.trim() ? { notes: options.notes.trim() } : {}),
+        },
       );
       setLoyaltyMsg(`${res.data.perk.title} redeemed! Code: ${res.data.claim_code}`);
+      setVerifyPerkTarget(null);
+      setPerkOtpInput('');
+      setPerkProofNotes('');
       if (attachedPass) {
         const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
           code: attachedPass.pass.pass_number,
@@ -380,6 +404,19 @@ function PosConsoleInner() {
     } finally {
       setLoyaltyLoading(false);
     }
+  };
+
+  const handlePerkRedeemClick = (passId: number, pk: ArbiterPassCatalogPerk) => {
+    const needsModal =
+      pk.verification_mode === 'otp_or_id' || pk.require_proof_note || pk.min_order_amount > 0;
+    if (needsModal) {
+      setVerifyPerkTarget(pk);
+      setPerkVerifyMethod('otp');
+      setPerkOtpInput('');
+      setPerkProofNotes('');
+      return;
+    }
+    void handleRedeemCatalogPerk(passId, pk.id);
   };
 
   const handleProgressCatalogPerk = async (passId: number, perkId: number) => {
@@ -889,16 +926,30 @@ function PosConsoleInner() {
                 {attachedPass && (
                   <div className="mt-2 space-y-2 rounded-xl border border-[#d9b15e]/40 bg-[#1a1812] p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-1 truncate font-semibold text-[#f3d88e]">
-                          <Crown className="size-3.5 shrink-0" aria-hidden />
-                          {attachedPass.pass.member_name}
-                        </p>
-                        <p className="truncate font-mono text-[11px] text-white/65">
-                          {attachedPass.pass.card_number
-                            ? `${attachedPass.pass.card_number} · ${attachedPass.pass.pass_number}`
-                            : attachedPass.pass.pass_number}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#d9b15e]/20 text-[11px] font-bold text-[#f3d88e] ring-1 ring-[#d9b15e]/50">
+                          {assetUrl(attachedPass.pass.member_avatar) ? (
+                            <img
+                              src={assetUrl(attachedPass.pass.member_avatar)!}
+                              alt={attachedPass.pass.member_name}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            (attachedPass.pass.member_name?.[0] ?? 'V').toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1 truncate font-semibold text-[#f3d88e]">
+                            <Crown className="size-3.5 shrink-0" aria-hidden />
+                            {attachedPass.pass.member_name}
+                          </p>
+                          <p className="truncate font-mono text-[11px] text-white/65">
+                            {attachedPass.pass.card_number
+                              ? `${attachedPass.pass.card_number} · ${attachedPass.pass.pass_number}`
+                              : attachedPass.pass.pass_number}
+                          </p>
+                        </div>
                       </div>
                       <Badge tone={attachedPass.pass.is_active ? 'green' : 'dark'} className="capitalize">
                         {attachedPass.pass.is_active ? `VIP ${attachedPass.discount_percent}%` : attachedPass.pass.status}
@@ -963,6 +1014,10 @@ function PosConsoleInner() {
                                         <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/60">
                                           Claimed
                                         </span>
+                                      ) : pk.daily_limit_reached ? (
+                                        <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                                          Daily Cap
+                                        </span>
                                       ) : isChallenge && pk.current_count < pk.target_count ? (
                                         <button
                                           type="button"
@@ -976,10 +1031,10 @@ function PosConsoleInner() {
                                         <button
                                           type="button"
                                           disabled={loyaltyLoading || !pk.can_redeem_now}
-                                          onClick={() => void handleRedeemCatalogPerk(attachedPass.pass.id, pk.id)}
+                                          onClick={() => handlePerkRedeemClick(attachedPass.pass.id, pk)}
                                           className="rounded-full bg-[#d9b15e] px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-[#e6c884] disabled:bg-white/10 disabled:text-white/40"
                                         >
-                                          Redeem
+                                          {pk.verification_mode === 'otp_or_id' ? 'Verify' : 'Redeem'}
                                         </button>
                                       )}
                                     </div>
@@ -1528,6 +1583,157 @@ function PosConsoleInner() {
           </div>
         </div>
       )}
+
+      {/* POS Perk Security Verification Modal */}
+      <Modal
+        open={Boolean(verifyPerkTarget && attachedPass)}
+        onClose={() => setVerifyPerkTarget(null)}
+        title={verifyPerkTarget ? `Verify Perk · ${verifyPerkTarget.title}` : 'Verify Perk'}
+        maxWidthClass="sm:max-w-md"
+        asForm
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!verifyPerkTarget || !attachedPass) return;
+          void handleRedeemCatalogPerk(attachedPass.pass.id, verifyPerkTarget.id, {
+            verification_method:
+              verifyPerkTarget.verification_mode === 'otp_or_id' ? perkVerifyMethod : 'none',
+            counter_otp:
+              verifyPerkTarget.verification_mode === 'otp_or_id' && perkVerifyMethod === 'otp'
+                ? perkOtpInput.trim()
+                : undefined,
+            notes: perkProofNotes.trim() || undefined,
+          });
+        }}
+        busy={loyaltyLoading}
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setVerifyPerkTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={loyaltyLoading}
+              disabled={
+                !verifyPerkTarget ||
+                (verifyPerkTarget.min_order_amount > 0 && subtotal < verifyPerkTarget.min_order_amount) ||
+                (verifyPerkTarget.verification_mode === 'otp_or_id' &&
+                  perkVerifyMethod === 'otp' &&
+                  perkOtpInput.trim().length < 4) ||
+                (verifyPerkTarget.require_proof_note && perkProofNotes.trim().length < 3)
+              }
+            >
+              Confirm &amp; Redeem
+            </Button>
+          </>
+        }
+      >
+        {verifyPerkTarget && attachedPass && (
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center gap-2.5 rounded-xl border border-ink-200 bg-ink-50 p-2.5">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-green-dark text-sm font-bold text-white">
+                {assetUrl(attachedPass.pass.member_avatar) ? (
+                  <img
+                    src={assetUrl(attachedPass.pass.member_avatar)!}
+                    alt={attachedPass.pass.member_name}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  (attachedPass.pass.member_name?.[0] ?? 'V').toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-brand-black">{attachedPass.pass.member_name}</p>
+                <p className="truncate text-[11px] text-ink-600">{verifyPerkTarget.reward_text}</p>
+              </div>
+            </div>
+
+            {verifyPerkTarget.min_order_amount > 0 && (
+              <div
+                className={cn(
+                  'rounded-xl border px-3 py-2 font-medium',
+                  subtotal >= verifyPerkTarget.min_order_amount
+                    ? 'border-brand-green/30 bg-leaf-50 text-brand-green-dark'
+                    : 'border-red-200 bg-red-50 text-red-700',
+                )}
+              >
+                Current ticket subtotal: <strong>{formatPrice(subtotal)}</strong> / Required:{' '}
+                <strong>{formatPrice(verifyPerkTarget.min_order_amount)}</strong>
+                {subtotal < verifyPerkTarget.min_order_amount && ' — Add more items to unlock this perk.'}
+              </div>
+            )}
+
+            {verifyPerkTarget.verification_mode === 'otp_or_id' && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-brand-black">Member Verification</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPerkVerifyMethod('otp')}
+                    className={cn(
+                      'rounded-xl border px-3 py-2 text-xs font-semibold',
+                      perkVerifyMethod === 'otp'
+                        ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark'
+                        : 'border-ink-200 bg-white text-ink-600',
+                    )}
+                  >
+                    4-Digit PIN (App)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPerkVerifyMethod('valid_id')}
+                    className={cn(
+                      'rounded-xl border px-3 py-2 text-xs font-semibold',
+                      perkVerifyMethod === 'valid_id'
+                        ? 'border-brand-green-dark bg-leaf-50 text-brand-green-dark'
+                        : 'border-ink-200 bg-white text-ink-600',
+                    )}
+                  >
+                    Verified Valid ID
+                  </button>
+                </div>
+
+                {perkVerifyMethod === 'otp' ? (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={perkOtpInput}
+                    onChange={(e) => setPerkOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="Enter member's 4-digit Counter Code"
+                    className="h-10 w-full rounded-xl border border-ink-200 px-3 text-center font-mono text-lg font-bold tracking-[0.25em] focus:border-brand-green focus:outline-none"
+                  />
+                ) : (
+                  <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                    Confirm the customer&apos;s valid ID matches <strong>{attachedPass.pass.member_name}</strong> before tapping Confirm.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-brand-black">
+                Proof Note {verifyPerkTarget.require_proof_note ? <span className="text-red-600">*</span> : '(optional)'}
+              </label>
+              <input
+                type="text"
+                required={verifyPerkTarget.require_proof_note}
+                minLength={verifyPerkTarget.require_proof_note ? 3 : undefined}
+                value={perkProofNotes}
+                onChange={(e) => setPerkProofNotes(e.target.value)}
+                placeholder={
+                  verifyPerkTarget.require_proof_note
+                    ? 'e.g., Reviewer name / FB handle / ID check'
+                    : 'Optional note for audit trail'
+                }
+                className="h-9 w-full rounded-xl border border-ink-200 px-3 text-xs focus:border-brand-green focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <QrScannerModal
         open={scannerOpen}
