@@ -221,6 +221,9 @@ jobs:
           PUSHER_APP_SECRET: ${{ secrets.PUSHER_APP_SECRET }}
           PUSHER_APP_CLUSTER: ${{ secrets.PUSHER_APP_CLUSTER || 'ap1' }}
           FCM_SERVICE_ACCOUNT_BASE64: ${{ secrets.FCM_SERVICE_ACCOUNT_BASE64 }}
+          FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
+          FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+          FACEBOOK_REDIRECT_URIS: ${{ secrets.FACEBOOK_REDIRECT_URIS || 'https://arbitercoffeeshop.com/auth/facebook/callback' }}
         run: |
           set -euo pipefail
           trap 'echo "SSH/deploy step failed from runner public IPv4: $(curl -4 -s --max-time 5 https://api.ipify.org || echo unknown)"' ERR
@@ -273,6 +276,34 @@ jobs:
                 }
                 file_put_contents(\$envFile, \$content);
                 echo \"Updated FCM service account setting in remote .env\\n\";
+              ' -- '${HOSTINGER_BACKEND_PATH}'"
+          fi
+          if [ -n "${FACEBOOK_CLIENT_ID:-}" ] && [ -n "${FACEBOOK_CLIENT_SECRET:-}" ]; then
+            printf '%s\n%s\n%s\n' "$FACEBOOK_CLIENT_ID" "$FACEBOOK_CLIENT_SECRET" "$FACEBOOK_REDIRECT_URIS" \
+              | ssh hostinger "$HOSTINGER_PHP_BIN -r '
+                \$appDir = \$argv[1];
+                \$envFile = \$appDir . \"/.env\";
+                if (!is_file(\$envFile)) { fwrite(STDERR, \"Missing .env\\n\"); exit(1); }
+                \$lines = file(\"php://stdin\", FILE_IGNORE_NEW_LINES);
+                list(\$clientId, \$clientSecret, \$redirectUris) = array_pad(\$lines ?: [], 3, \"\");
+                if (\$clientId === \"\" || \$clientSecret === \"\") { exit(0); }
+                \$content = file_get_contents(\$envFile);
+                \$updates = [
+                    \"FACEBOOK_CLIENT_ID\" => \$clientId,
+                    \"FACEBOOK_CLIENT_SECRET\" => \$clientSecret,
+                    \"FACEBOOK_REDIRECT_URIS\" => \$redirectUris ?: \"https://arbitercoffeeshop.com/auth/facebook/callback\",
+                ];
+                foreach (\$updates as \$k => \$v) {
+                    \$pattern = \"/^\" . preg_quote(\$k, \"/\") . \"=.*$/m\";
+                    \$line = \$k . \"=\" . \$v;
+                    if (preg_match(\$pattern, \$content)) {
+                        \$content = preg_replace_callback(\$pattern, static function () use (\$line) { return \$line; }, \$content, 1);
+                    } else {
+                        \$content = rtrim(\$content, \"\\r\\n\") . \"\\n\" . \$line . \"\\n\";
+                    }
+                }
+                file_put_contents(\$envFile, \$content);
+                echo \"Updated Facebook OAuth settings in remote .env\\n\";
               ' -- '${HOSTINGER_BACKEND_PATH}'"
           fi
           ssh hostinger bash -s -- "${HOSTINGER_BACKEND_PATH}" "${HOSTINGER_PHP_BIN}" <<'EOF'
