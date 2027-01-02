@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   CalendarDays,
   ClipboardCheck,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { ConsoleNotificationBell } from '@/components/layout/ConsoleNotificationBell';
+import { CompanyGuideDrawer } from '@/components/staff/CompanyGuideDrawer';
 import { Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtime } from '@/context/RealtimeContext';
@@ -97,6 +99,7 @@ export function ManagementLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const isSuperAdmin = hasAnyRole(user, SUPER_ADMIN_ROLES);
   const visibleWorkforceLinks = WORKFORCE_LINKS.filter((l) => canAccessFeature(user, l.permissions, l.fallbackRoles));
   const visibleAdminLinks = ADMIN_LINKS.filter((l) => canAccessFeature(user, l.permissions, l.fallbackRoles));
@@ -248,6 +251,16 @@ export function ManagementLayout() {
               {user?.name && (
                 <span className="hidden text-xs font-medium text-ink-500 lg:inline">{user.name}</span>
               )}
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                aria-label="Open Company Guide"
+                title="Company Guide & Bar SOP"
+                className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full border border-ink-200 text-xs font-semibold text-ink-700 hover:border-brand-green/50 hover:bg-leaf-50 hover:text-brand-green-dark sm:w-auto sm:px-3"
+              >
+                <BookOpen className="size-4 sm:size-3.5" aria-hidden />
+                <span className="hidden sm:inline">Guide</span>
+              </button>
               <ConsoleNotificationBell variant="light" />
               <button
                 type="button"
@@ -312,6 +325,7 @@ export function ManagementLayout() {
           </div>
         )}
       </AnimatePresence>
+      <CompanyGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

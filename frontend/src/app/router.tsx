@@ -71,6 +71,7 @@ const BaristaConsolePage = lazy(() => import('@/pages/staff/BaristaConsolePage')
 const PosPage = lazy(() => import('@/pages/staff/PosPage'));
 const KitchenDisplayPage = lazy(() => import('@/pages/staff/KitchenDisplayPage'));
 const EmployeeSelfServicePage = lazy(() => import('@/pages/staff/EmployeeSelfServicePage'));
+const CompanyGuidePage = lazy(() => import('@/pages/staff/CompanyGuidePage'));
 
 // Workforce Manager
 const WorkforceOverviewPage = lazy(() => import('@/pages/manage/WorkforceOverviewPage'));
@@ -210,6 +211,10 @@ export const router = createBrowserRouter([
       {
         path: 'me',
         element: <EmployeeSelfServicePage />,
+      },
+      {
+        path: 'guide',
+        element: <CompanyGuidePage />,
       },
     ],
   },

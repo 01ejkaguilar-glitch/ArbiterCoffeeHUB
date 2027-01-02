@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getData, postData, putData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { DEFAULT_COMPANY_GUIDE } from '@/lib/companyGuide';
 import type {
   AttendanceRecord,
   BaristaDashboardStats,
   CoffeeBean,
+  CompanyGuideData,
   HeldOrder,
   KitchenDashboardStats,
   LeaveRequestItem,
@@ -251,6 +253,31 @@ export function useCreateLeaveRequest() {
     }) => postData<LeaveRequestItem>('/workforce/leave-requests', body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'me', 'leave-requests'] });
+    },
+  });
+}
+
+/* ---------- Company Guide & Bar SOP ---------- */
+
+export function useCompanyGuide() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: ['staff', 'company-guide'],
+    queryFn: () => getData<CompanyGuideData>('/employee/company-guide'),
+    enabled: isAuthenticated,
+    placeholderData: DEFAULT_COMPANY_GUIDE,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useUpdateCompanyGuide() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CompanyGuideData) =>
+      putData<CompanyGuideData>('/admin/company-guide', payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['staff', 'company-guide'], updated);
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'system-config'] });
     },
   });
 }

@@ -50,17 +50,22 @@ abstract class TestCase extends BaseTestCase
     protected function canProcessImages(): bool
     {
         try {
+            $managerClass = '\\Intervention\\Image\\ImageManager';
+            if (!class_exists($managerClass)) {
+                return false;
+            }
+
             // Configure Intervention ImageManager to prefer Imagick if available
             $manager = extension_loaded('imagick')
-                ? \Intervention\Image\ImageManager::imagick()
-                : \Intervention\Image\ImageManager::gd();
+                ? $managerClass::imagick()
+                : $managerClass::gd();
 
             // 1x1 PNG base64
             $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAn8B9YJ7swAAAABJRU5ErkJggg==');
             $manager->read($png);
 
             return true;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return false;
         }
     }

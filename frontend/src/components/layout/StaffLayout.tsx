@@ -1,8 +1,9 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ChefHat, Clock, Coffee, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { BookOpen, ChefHat, Clock, Coffee, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { ConsoleNotificationBell } from '@/components/layout/ConsoleNotificationBell';
+import { CompanyGuideDrawer } from '@/components/staff/CompanyGuideDrawer';
 import { Skeleton } from '@/components/ui/primitives';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +26,7 @@ const STAFF_TABS: Array<{
   { to: '/staff/pos', label: 'POS', mobileLabel: 'POS', Icon: MonitorSmartphone, roles: ['barista', 'admin', 'super-admin'], permissions: ['use pos'] },
   { to: '/staff/kitchen', label: 'Kitchen KDS', mobileLabel: 'Kitchen', Icon: ChefHat, roles: ['kitchen-staff', 'admin', 'super-admin'], permissions: ['use kitchen kds'] },
   { to: '/staff/me', label: 'My Shift & Tasks', mobileLabel: 'My Shift', Icon: Clock, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
+  { to: '/staff/guide', label: 'Guide', mobileLabel: 'Guide', Icon: BookOpen, roles: ['barista', 'kitchen-staff', 'workforce-manager', 'admin', 'super-admin'] },
 ];
 
 function StaffFallback() {
@@ -46,6 +48,7 @@ export function StaffLayout() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [queuedCount, setQueuedCount] = useState(() => readPosQueue().length);
   const [syncing, setSyncing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const syncQueue = useCallback(async () => {
     if (!navigator.onLine || readPosQueue().length === 0) return;
@@ -152,6 +155,15 @@ export function StaffLayout() {
               <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
             </span>
 
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Open Quick Company Guide"
+              title="Quick Company Guide (stays on current page)"
+              className="flex size-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/10 hover:text-white md:size-9"
+            >
+              <BookOpen className="size-3.5 md:size-4" aria-hidden />
+            </button>
             <ConsoleNotificationBell variant="dark" />
             {canAccessManagement(user) && (
               <Link
@@ -212,6 +224,8 @@ export function StaffLayout() {
           <Outlet />
         </Suspense>
       </main>
+
+      <CompanyGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

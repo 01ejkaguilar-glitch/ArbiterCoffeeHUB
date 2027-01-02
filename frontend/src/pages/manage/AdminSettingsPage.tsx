@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BellRing,
+  BookOpen,
   CheckCircle2,
   Clock,
   Copy,
@@ -21,6 +22,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { AdminCompanyGuidePanel } from '@/components/manage/AdminCompanyGuidePanel';
 import { AdminMilestonesPanel } from '@/components/manage/AdminMilestonesPanel';
 import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
@@ -43,7 +45,20 @@ import { deleteData, errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 import type { ReminderAutomationConfig, ReminderSummaryData, StationDutyMode } from '@/types/api';
 
-type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'milestones' | 'keys';
+type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'milestones' | 'guide' | 'keys';
+
+const VALID_TABS = new Set<Tab>([
+  'contact',
+  'hours',
+  'commerce',
+  'vip',
+  'geofence',
+  'combo',
+  'reminders',
+  'milestones',
+  'guide',
+  'keys',
+]);
 
 const PROTECTED_KEYS = new Set([
   'operating_hours',
@@ -56,6 +71,7 @@ const PROTECTED_KEYS = new Set([
   'reminder_automation',
   'combo_set_config',
   'company_timeline',
+  'company_guide',
 ]);
 
 interface ComboSetAdminConfig {
@@ -145,7 +161,18 @@ export default function AdminSettingsPage() {
     return map;
   }, [configs]);
 
-  const [tab, setTab] = useState<Tab>('contact');
+  const [searchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab') as Tab | null;
+  const [tab, setTab] = useState<Tab>(
+    initialTabParam && VALID_TABS.has(initialTabParam) ? initialTabParam : 'contact',
+  );
+
+  useEffect(() => {
+    const param = searchParams.get('tab') as Tab | null;
+    if (param && VALID_TABS.has(param)) {
+      setTab(param);
+    }
+  }, [searchParams]);
   const [contact, setContact] = useState<ContactInfo>(DEFAULT_CONTACT);
   const [hours, setHours] = useState<OperatingHours>(DEFAULT_HOURS);
   const [deliveryFee, setDeliveryFee] = useState<number>(50);
@@ -453,6 +480,7 @@ export default function AdminSettingsPage() {
     { id: 'combo', label: 'Combo Set', Icon: Sparkles },
     { id: 'reminders', label: 'Reminders', Icon: BellRing },
     { id: 'milestones', label: 'Milestones', Icon: Flag },
+    { id: 'guide', label: 'Company Guide', Icon: BookOpen },
     { id: 'keys', label: 'Config Keys', Icon: KeyRound, count: configs.length },
   ];
 
@@ -1585,6 +1613,8 @@ export default function AdminSettingsPage() {
       )}
 
       {tab === 'milestones' && <AdminMilestonesPanel />}
+
+      {tab === 'guide' && <AdminCompanyGuidePanel />}
 
       <AppUpdatesCard variant="light" />
     </div>

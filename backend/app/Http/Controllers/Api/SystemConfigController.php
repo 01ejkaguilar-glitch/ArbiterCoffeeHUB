@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\SystemConfig;
 use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
+use App\Services\CompanyGuideService;
 use Illuminate\Http\Request;
 
 class SystemConfigController extends BaseController
@@ -19,6 +20,7 @@ class SystemConfigController extends BaseController
         'station_duty_gate',
         'reminder_automation',
         'combo_set_config',
+        'company_guide',
     ];
     /**
      * Get all system configurations
@@ -239,6 +241,67 @@ class SystemConfigController extends BaseController
             return $this->sendResponse(is_array($timeline) ? $timeline : [], 'Company timeline retrieved successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve company timeline', 500, ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Get the editable Company Guide (quick reminders, bar SOPs, and barista role handbook).
+     */
+    public function getCompanyGuide(CompanyGuideService $guide)
+    {
+        return $this->sendResponse($guide->getGuide(), 'Company guide retrieved successfully');
+    }
+
+    /**
+     * Update the Company Guide (admin settings).
+     */
+    public function updateCompanyGuide(Request $request, CompanyGuideService $guide)
+    {
+        try {
+            $validated = $request->validate([
+                'quick_reminders' => 'required|array|max:30',
+                'quick_reminders.*.label' => 'required|string|max:80',
+                'quick_reminders.*.text' => 'required|string|max:400',
+                'sop_rules' => 'required|array|min:1|max:50',
+                'sop_rules.*.title' => 'required|string|max:140',
+                'sop_rules.*.points' => 'required|array|min:1|max:30',
+                'sop_rules.*.points.*' => 'required|string|max:500',
+                'role_handbook' => 'required|array',
+                'role_handbook.title' => 'required|string|max:140',
+                'role_handbook.location' => 'nullable|string|max:180',
+                'role_handbook.summary' => 'required|string|max:1200',
+                'role_handbook.responsibilities' => 'required|array|max:40',
+                'role_handbook.responsibilities.*' => 'required|string|max:400',
+                'role_handbook.requirements' => 'required|array|max:40',
+                'role_handbook.requirements.*' => 'required|string|max:400',
+            ]);
+
+            $saved = $guide->saveGuide($validated);
+
+            app(AuditLogService::class)->record(
+                'system',
+                'company_guide_updated',
+                sprintf(
+                    'Updated Company Guide (%d reminders, %d SOP rules)',
+                    count($saved['quick_reminders']),
+                    count($saved['sop_rules'])
+                ),
+                $request,
+                $request->user(),
+                SystemConfig::class,
+                CompanyGuideService::CONFIG_KEY,
+                [
+                    'reminders_count' => count($saved['quick_reminders']),
+                    'sop_rules_count' => count($saved['sop_rules']),
+                ],
+                'info'
+            );
+
+            return $this->sendResponse($saved, 'Company guide updated successfully');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendValidationError($e->errors());
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to update company guide', 500, ['error' => $e->getMessage()]);
         }
     }
 

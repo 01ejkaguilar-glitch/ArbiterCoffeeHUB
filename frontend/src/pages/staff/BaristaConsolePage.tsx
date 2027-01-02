@@ -98,7 +98,7 @@ function TicketCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white/[0.06] shadow-soft',
+        'flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white/6 shadow-soft',
         isVip ? 'border-[#d9b15e]/45' : 'border-white/10',
       )}
     >
@@ -168,7 +168,7 @@ function TicketCard({
                     'flex w-full items-start gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors sm:text-sm',
                     isChecked
                       ? 'border-brand-green/35 bg-brand-green-dark/25 text-white/60 line-through'
-                      : 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10',
+                      : 'border-white/10 bg-white/4 text-white hover:bg-white/10',
                   )}
                 >
                   <span
@@ -183,7 +183,7 @@ function TicketCard({
                     {isChecked && <Check className="size-3" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words font-medium">
+                    <p className="wrap-break-word font-medium">
                       <span className={cn('font-bold tabular-nums', isChecked ? 'text-brand-green/70' : 'text-brand-green')}>
                         {item.quantity}×
                       </span>{' '}
@@ -556,7 +556,7 @@ function BaristaConsoleInner() {
 
       {/* Collapsible Bean Stock & Today's Origin Panel */}
       {showBeans && (
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5">
+        <section className="space-y-4 rounded-2xl border border-white/10 bg-white/4 p-3.5 sm:rounded-3xl sm:p-5">
           {/* Today's Serving Origin (Home Page) */}
           <div className="rounded-2xl border border-brand-green/30 bg-brand-green-dark/15 p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -861,7 +861,7 @@ function BaristaConsoleInner() {
             <section
               key={col.key}
               className={cn(
-                'flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:rounded-3xl sm:p-4',
+                'flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-white/3 p-3 sm:rounded-3xl sm:p-4',
                 mobileCol !== col.key && 'hidden lg:flex',
               )}
             >

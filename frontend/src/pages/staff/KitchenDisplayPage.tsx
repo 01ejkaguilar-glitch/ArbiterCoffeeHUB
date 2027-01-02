@@ -315,7 +315,7 @@ function KitchenDisplayInner() {
 
       {/* Collapsible All-Day Prep Summary */}
       {showAllDay && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 sm:rounded-3xl sm:p-5">
+        <section className="rounded-2xl border border-white/10 bg-white/4 p-3.5 sm:rounded-3xl sm:p-5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-white sm:text-lg">
               All-Day Dish Prep Summary
@@ -506,7 +506,7 @@ function KitchenDisplayInner() {
                             'flex w-full items-start gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors sm:text-sm',
                             isPlated
                               ? 'border-brand-green/35 bg-brand-green-dark/25 text-white/60 line-through'
-                              : 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10',
+                              : 'border-white/10 bg-white/4 text-white hover:bg-white/10',
                           )}
                         >
                           <span

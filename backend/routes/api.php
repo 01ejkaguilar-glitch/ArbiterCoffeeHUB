@@ -428,6 +428,7 @@ Route::prefix('v1')->group(function () {
                 Route::put('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
                 Route::post('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
                 Route::delete('/admin/company-timeline/{id}', [PublicController::class, 'deleteTimelineEntry']);
+                Route::put('/admin/company-guide', [SystemConfigController::class, 'updateCompanyGuide']);
             });
 
             // Settings — Team Members (individual CRUD)
@@ -756,6 +757,9 @@ Route::prefix('v1')->group(function () {
             // My Tasks
             Route::get('/tasks', [TaskController::class, 'getMyTasks']);
             Route::put('/tasks/{id}', [TaskController::class, 'updateMyTask']);
+
+            // Company Guide & Bar SOP (always accessible, including off-duty)
+            Route::get('/company-guide', [SystemConfigController::class, 'getCompanyGuide']);
         });
     });
 

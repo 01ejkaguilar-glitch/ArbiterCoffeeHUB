@@ -734,6 +734,32 @@ export interface StationDutyStatus {
   geofence: AttendanceGeofenceConfig;
 }
 
+export interface CompanyGuideReminder {
+  label: string;
+  text: string;
+}
+
+export interface CompanyGuideRule {
+  num: number;
+  title: string;
+  points: string[];
+}
+
+export interface CompanyGuideRoleHandbook {
+  title: string;
+  location: string;
+  summary: string;
+  responsibilities: string[];
+  requirements: string[];
+}
+
+export interface CompanyGuideData {
+  quick_reminders: CompanyGuideReminder[];
+  sop_rules: CompanyGuideRule[];
+  role_handbook: CompanyGuideRoleHandbook;
+  updated_at?: string | null;
+}
+
 export interface AttendanceGeofenceConfig {
   enabled: boolean;
   shop_name: string;

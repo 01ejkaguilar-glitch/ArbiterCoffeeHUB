@@ -78,7 +78,10 @@ class AttendanceController extends BaseController
             $todayStr = Carbon::now('Asia/Manila')->toDateString();
 
             // Check if already clocked in today
-            $attendance = Attendance::query()
+            /** @var \Illuminate\Database\Eloquent\Builder<Attendance> $attendanceQuery */
+            $attendanceQuery = Attendance::query();
+            /** @var Attendance|null $attendance */
+            $attendance = $attendanceQuery
                 ->where('employee_id', $employee->id)
                 ->whereDate('date', $todayStr)
                 ->first();
@@ -210,7 +213,10 @@ class AttendanceController extends BaseController
 
             $todayStr = Carbon::now('Asia/Manila')->toDateString();
 
-            $attendance = Attendance::query()
+            /** @var \Illuminate\Database\Eloquent\Builder<Attendance> $attendanceQuery */
+            $attendanceQuery = Attendance::query();
+            /** @var Attendance|null $attendance */
+            $attendance = $attendanceQuery
                 ->where('employee_id', $employee->id)
                 ->whereDate('date', $todayStr)
                 ->first();
@@ -252,7 +258,10 @@ class AttendanceController extends BaseController
             ]);
 
             $dateStr = Carbon::parse($request->input('date'))->format('Y-m-d');
-            $attendance = Attendance::query()
+            /** @var \Illuminate\Database\Eloquent\Builder<Attendance> $attendanceQuery */
+            $attendanceQuery = Attendance::query();
+            /** @var Attendance|null $attendance */
+            $attendance = $attendanceQuery
                 ->where('employee_id', $request->input('employee_id'))
                 ->whereDate('date', $dateStr)
                 ->first();
@@ -276,7 +285,7 @@ class AttendanceController extends BaseController
 
             return $this->sendResponse($attendance, 'Attendance marked successfully');
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to mark attendance', 500, ['error' => $e->getMessage()]);
@@ -298,7 +307,9 @@ class AttendanceController extends BaseController
                 $today = Carbon::now('Asia/Manila')->startOfDay();
                 $rosterIds = EmployeeRoleSyncService::rosterQuery()->select('id');
 
-                $attendances = Attendance::query()
+                /** @var \Illuminate\Database\Eloquent\Builder<Attendance> $attendanceQuery */
+                $attendanceQuery = Attendance::query();
+                $attendances = $attendanceQuery
                     ->whereDate('date', $today->toDateString())
                     ->whereIn('employee_id', $rosterIds)
                     ->get();
@@ -340,7 +351,7 @@ class AttendanceController extends BaseController
 
             return $this->sendResponse($summary, 'Attendance summary retrieved successfully');
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve attendance summary', 500, ['error' => $e->getMessage()]);
@@ -511,7 +522,7 @@ class AttendanceController extends BaseController
 
             return $this->sendResponse($attendance, 'Attendance record updated successfully');
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to update attendance record', 500, ['error' => $e->getMessage()]);
