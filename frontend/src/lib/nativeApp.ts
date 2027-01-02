@@ -68,13 +68,25 @@ export function initNativeShell(): void {
     }
   });
 
-  // Handle Google OAuth return deep link from Chrome Custom Tabs / Safari
+  // Handle Google & Facebook OAuth return deep links from Chrome Custom Tabs / Safari
   void App.addListener('appUrlOpen', ({ url }) => {
-    const prefix = `${NATIVE_OAUTH_SCHEME}://auth/google/callback`;
-    if (!url || !url.startsWith(prefix)) return;
-    void Browser.close().catch(() => {});
-    const queryIdx = url.indexOf('?');
-    const query = queryIdx >= 0 ? url.slice(queryIdx) : '';
-    window.location.assign(`/auth/google/callback${query}`);
+    if (!url) return;
+    const googlePrefix = `${NATIVE_OAUTH_SCHEME}://auth/google/callback`;
+    const facebookPrefix = `${NATIVE_OAUTH_SCHEME}://auth/facebook/callback`;
+
+    if (url.startsWith(googlePrefix)) {
+      void Browser.close().catch(() => {});
+      const queryIdx = url.indexOf('?');
+      const query = queryIdx >= 0 ? url.slice(queryIdx) : '';
+      window.location.assign(`/auth/google/callback${query}`);
+      return;
+    }
+
+    if (url.startsWith(facebookPrefix)) {
+      void Browser.close().catch(() => {});
+      const queryIdx = url.indexOf('?');
+      const query = queryIdx >= 0 ? url.slice(queryIdx) : '';
+      window.location.assign(`/auth/facebook/callback${query}`);
+    }
   });
 }

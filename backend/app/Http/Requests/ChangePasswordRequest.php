@@ -19,8 +19,10 @@ class ChangePasswordRequest extends FormRequest
      */
     public function rules(): array
     {
+        $requiresCurrent = $this->user()?->hasPassword() ?? true;
+
         return [
-            'current_password' => 'required|string',
+            'current_password' => $requiresCurrent ? 'required|string' : 'nullable|string',
             'password' => ['required', 'string', 'min:8', 'confirmed', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/'],
         ];
     }

@@ -593,12 +593,13 @@ public function getTastePreferences()
                 return $this->sendForbidden('Password cannot be changed during an impersonation session.');
             }
 
-            if (!Hash::check($request->validated('current_password'), $user->password)) {
+            $hasPassword = $user->hasPassword();
+            if ($hasPassword && !Hash::check((string) $request->validated('current_password'), $user->password)) {
                 return $this->sendError('Current password is incorrect', 400);
             }
 
             $newPassword = $request->validated('password');
-            if ($user->passwordIsInHistory($newPassword)) {
+            if ($hasPassword && $user->passwordIsInHistory($newPassword)) {
                 return $this->sendValidationError([
                     'password' => ['You cannot reuse one of your recent passwords.'],
                 ]);
@@ -606,10 +607,14 @@ public function getTastePreferences()
 
             $hashed = Hash::make($newPassword);
             $user->password = $hashed;
+            $user->has_password = true;
             $user->save();
             $user->addPasswordToHistory($hashed);
 
-            return $this->sendResponse(null, 'Password changed successfully');
+            return $this->sendResponse(
+                ['has_password' => true],
+                $hasPassword ? 'Password changed successfully' : 'Password set successfully'
+            );
         } catch (\Illuminate\Validation\ValidationException $e) {
             return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {

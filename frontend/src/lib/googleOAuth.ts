@@ -27,6 +27,7 @@ export interface GoogleOAuthSession {
   codeVerifier: string;
   redirectUri: string;
   nextPath: string | null;
+  intent?: 'login' | 'link';
   createdAt: number;
 }
 
@@ -55,11 +56,13 @@ export async function buildGoogleRedirectUrl({
   redirectUri,
   nextPath = null,
   native = false,
+  intent = 'login',
 }: {
   clientId: string;
   redirectUri: string;
   nextPath?: string | null;
   native?: boolean;
+  intent?: 'login' | 'link';
 }): Promise<string> {
   const rawState = generateRandomBase64Url(24);
   const state = native ? `${NATIVE_OAUTH_STATE_PREFIX}${rawState}` : rawState;
@@ -71,6 +74,7 @@ export async function buildGoogleRedirectUrl({
     codeVerifier,
     redirectUri,
     nextPath: nextPath || null,
+    intent,
     createdAt: Date.now(),
   };
 
@@ -126,6 +130,7 @@ export function consumeGoogleOAuthSession(): GoogleOAuthSession | null {
       codeVerifier: parsed.codeVerifier,
       redirectUri: parsed.redirectUri,
       nextPath: typeof parsed.nextPath === 'string' ? parsed.nextPath : null,
+      intent: parsed.intent === 'link' ? 'link' : 'login',
       createdAt: parsed.createdAt,
     };
   } catch {

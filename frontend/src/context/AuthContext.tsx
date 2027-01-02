@@ -30,6 +30,12 @@ export type GoogleLoginPayload =
       redirect_uri?: string;
     };
 
+export interface FacebookLoginPayload {
+  code?: string;
+  redirect_uri?: string;
+  access_token?: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
@@ -43,6 +49,7 @@ interface AuthContextValue {
   closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<AuthLoginResult>;
   loginWithGoogle: (payload: GoogleLoginPayload) => Promise<AuthLoginResult>;
+  loginWithFacebook: (payload: FacebookLoginPayload) => Promise<AuthLoginResult>;
   verifyTwoFa: (tempToken: string, code: string) => Promise<AuthUser | null>;
   register: (payload: RegisterPayload) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
@@ -193,6 +200,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistAuth],
   );
 
+  const loginWithFacebook = useCallback(
+    async (payload: FacebookLoginPayload): Promise<AuthLoginResult> => {
+      const res = await postData<AuthLoginResult>('/auth/facebook', payload);
+      const data = res.data;
+      if (data.token && data.user) {
+        persistAuth(data.token, data.user);
+      }
+      return data;
+    },
+    [persistAuth],
+  );
+
   const verifyTwoFa = useCallback(
     async (tempToken: string, code: string): Promise<AuthUser | null> => {
       const res = await postData<AuthLoginResult>('/auth/verify-2fa', { temp_token: tempToken, code });
@@ -289,6 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         closeAuthModal,
         login,
         loginWithGoogle,
+        loginWithFacebook,
         verifyTwoFa,
         register,
         logout,

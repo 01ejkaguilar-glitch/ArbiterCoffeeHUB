@@ -75,7 +75,12 @@ class User extends Authenticatable
         'name',
         'email',
         'google_id',
+        'google_email',
+        'facebook_id',
+        'facebook_email',
+        'facebook_name',
         'password',
+        'has_password',
         'failed_login_attempts',
         'locked_until',
         'password_history',
@@ -118,6 +123,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'has_password' => 'boolean',
             'password_history' => 'array',
             'failed_login_attempts' => 'integer',
             'locked_until' => 'datetime',
@@ -126,6 +132,11 @@ class User extends Authenticatable
             'recovery_codes' => 'array',
             'recovery_codes_updated_at' => 'datetime'
         ];
+    }
+
+    public function hasPassword(): bool
+    {
+        return (bool) ($this->has_password ?? true);
     }
 
     /**

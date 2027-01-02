@@ -13,6 +13,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { LinkedAccountsCard } from '@/components/account/LinkedAccountsCard';
 import { TasteProfileSection } from '@/components/flavor-wheel/TasteProfileSection';
 import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
@@ -27,9 +28,11 @@ import { cn } from '@/lib/utils';
 type TabId = 'details' | 'taste' | 'security';
 
 export default function ProfilePage() {
-  const { refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const { data: profile, isLoading } = useCustomerProfile();
+  const [linkedHasPassword, setLinkedHasPassword] = useState<boolean | null>(null);
+  const hasPassword = linkedHasPassword ?? user?.has_password ?? true;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab');
@@ -130,15 +133,26 @@ export default function ProfilePage() {
 
     setSavingPw(true);
     try {
-      await putData('/customer/change-password', {
-        current_password: currentPassword,
-        password: newPassword,
-        password_confirmation: confirmPassword,
-      });
+      await putData(
+        '/customer/change-password',
+        hasPassword
+          ? {
+              current_password: currentPassword,
+              password: newPassword,
+              password_confirmation: confirmPassword,
+            }
+          : {
+              password: newPassword,
+              password_confirmation: confirmPassword,
+            },
+      );
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPwMsg('Password changed successfully.');
+      setLinkedHasPassword(true);
+      await refreshUser();
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'linked-accounts'] });
+      setPwMsg(hasPassword ? 'Password changed successfully.' : 'Password set! You can now sign in with email & password.');
     } catch (err) {
       const fields = validationErrors(err);
       setPwErr(Object.values(fields)[0] ?? errorMessage(err));
@@ -308,94 +322,106 @@ export default function ProfilePage() {
           </Button>
         </form>
       ) : (
-        <form onSubmit={handlePasswordChange} className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6">
-          <div>
-            <h3 className="font-display text-lg font-bold sm:text-xl">Change Password</h3>
-            <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">Use a strong password you don't use anywhere else.</p>
-          </div>
+        <div className="space-y-3.5 sm:space-y-5">
+          <LinkedAccountsCard onStatusChange={(s) => setLinkedHasPassword(s.has_password)} />
 
-          <input
-            type="text"
-            name="username"
-            autoComplete="username"
-            value={profile?.email ?? ''}
-            readOnly
-            hidden
-            aria-hidden="true"
-            tabIndex={-1}
-          />
-
-          {pwMsg && (
-            <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
-              <CheckCircle2 className="size-4 shrink-0" /> {pwMsg}
+          <form onSubmit={handlePasswordChange} className="space-y-3.5 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft sm:space-y-5 sm:rounded-3xl sm:p-6">
+            <div>
+              <h3 className="font-display text-lg font-bold sm:text-xl">
+                {hasPassword ? 'Change Password' : 'Set an Arbiter Password'}
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-500 sm:mt-1 sm:text-sm">
+                {hasPassword
+                  ? "Use a strong password you don't use anywhere else."
+                  : 'Create a password so you can also sign in with your email address or unlink a social account.'}
+              </p>
             </div>
-          )}
-          {pwErr && (
-            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {pwErr}
-            </div>
-          )}
 
-          <Field label="Current Password" required>
-            {(p) => (
-              <Input
-                {...p}
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                autoComplete="current-password"
-              />
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={profile?.email ?? ''}
+              readOnly
+              hidden
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+
+            {pwMsg && (
+              <div role="status" className="flex items-center gap-2 rounded-2xl border border-brand-green/25 bg-leaf-50 px-4 py-3 text-sm font-medium text-brand-green-dark">
+                <CheckCircle2 className="size-4 shrink-0" /> {pwMsg}
+              </div>
             )}
-          </Field>
+            {pwErr && (
+              <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {pwErr}
+              </div>
+            )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="New Password" required>
-              {(p) => (
-                <Input
-                  {...p}
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  autoComplete="new-password"
-                />
-              )}
-            </Field>
-            <Field label="Confirm New Password" required>
-              {(p) => (
-                <Input
-                  {...p}
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  autoComplete="new-password"
-                />
-              )}
-            </Field>
-          </div>
+            {hasPassword && (
+              <Field label="Current Password" required>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                  />
+                )}
+              </Field>
+            )}
 
-          {(newPassword || confirmPassword) && (
-            <div className="flex flex-wrap gap-1.5">
-              {pwChecks.map((check) => (
-                <span
-                  key={check.label}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset',
-                    check.ok
-                      ? 'bg-leaf-50 text-brand-green-dark ring-brand-green/25'
-                      : 'bg-ink-50 text-ink-500 ring-ink-200',
-                  )}
-                >
-                  <Check className={cn('size-3', !check.ok && 'opacity-30')} aria-hidden />
-                  {check.label}
-                </span>
-              ))}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="New Password" required>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                )}
+              </Field>
+              <Field label="Confirm New Password" required>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                )}
+              </Field>
             </div>
-          )}
 
-          <Button type="submit" variant="secondary" loading={savingPw} className="w-full sm:w-auto">
-            <KeyRound className="size-4" aria-hidden /> Update Password
-          </Button>
-        </form>
+            {(newPassword || confirmPassword) && (
+              <div className="flex flex-wrap gap-1.5">
+                {pwChecks.map((check) => (
+                  <span
+                    key={check.label}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset',
+                      check.ok
+                        ? 'bg-leaf-50 text-brand-green-dark ring-brand-green/25'
+                        : 'bg-ink-50 text-ink-500 ring-ink-200',
+                    )}
+                  >
+                    <Check className={cn('size-3', !check.ok && 'opacity-30')} aria-hidden />
+                    {check.label}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <Button type="submit" variant="secondary" loading={savingPw} className="w-full sm:w-auto">
+              <KeyRound className="size-4" aria-hidden /> {hasPassword ? 'Update Password' : 'Set Password'}
+            </Button>
+          </form>
+        </div>
       )}
 
       <AppUpdatesCard variant="light" />

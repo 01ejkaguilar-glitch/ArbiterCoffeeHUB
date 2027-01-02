@@ -96,6 +96,20 @@ describe('googleOAuth native & web helpers', () => {
     expect(consumed?.state).toBe(parsed.searchParams.get('state'));
     expect(consumed?.redirectUri).toBe('https://arbitercoffeeshop.com/auth/google/callback');
     expect(consumed?.nextPath).toBe('/account');
+    expect(consumed?.intent).toBe('login');
     expect(localStorage.getItem(GOOGLE_OAUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it('preserves link intent through consumeGoogleOAuthSession', async () => {
+    await buildGoogleRedirectUrl({
+      clientId: 'client-123',
+      redirectUri: 'https://arbitercoffeeshop.com/auth/google/callback',
+      nextPath: '/account/profile?tab=security&linked=google',
+      intent: 'link',
+    });
+
+    const consumed = consumeGoogleOAuthSession();
+    expect(consumed?.intent).toBe('link');
+    expect(consumed?.nextPath).toBe('/account/profile?tab=security&linked=google');
   });
 });

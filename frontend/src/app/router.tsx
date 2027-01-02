@@ -49,8 +49,9 @@ const LegalPage = lazy(() => import('@/pages/LegalPage'));
 const DownloadAppPage = lazy(() => import('@/pages/DownloadAppPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
-// Auth routes (all auth flows open inside AuthModal; Google redirect lands on GoogleCallbackPage)
+// Auth routes (all auth flows open inside AuthModal; OAuth redirects land on callback pages)
 const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage'));
+const FacebookCallbackPage = lazy(() => import('@/pages/FacebookCallbackPage'));
 
 // Commerce & Orders
 const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
@@ -152,6 +153,7 @@ export const router = createBrowserRouter([
       { path: 'forgot-password', element: <AuthRouteRedirect mode="forgot" /> },
       { path: 'reset-password', element: <AuthRouteRedirect mode="reset" /> },
       { path: 'auth/google/callback', element: <GoogleCallbackPage /> },
+      { path: 'auth/facebook/callback', element: <FacebookCallbackPage /> },
 
       { path: 'checkout', element: <RequireAuth><CheckoutPage /></RequireAuth> },
       { path: 'orders', element: <RequireAuth><OrdersPage /></RequireAuth> },

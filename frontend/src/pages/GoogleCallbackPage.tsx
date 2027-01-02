@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { useAuth } from '@/context/AuthContext';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, postData } from '@/lib/api';
 import { safeRedirectPath } from '@/lib/auth';
 import {
   buildNativeCallbackDeepLink,
@@ -25,8 +26,11 @@ function sanitizeDestination(nextPath: string | null): string {
 
 export default function GoogleCallbackPage() {
   const navigate = useNavigate();
-  const { loginWithGoogle, verifyTwoFa, openAuthModal } = useAuth();
+  const queryClient = useQueryClient();
+  const { loginWithGoogle, verifyTwoFa, refreshUser, openAuthModal } = useAuth();
   const handledRef = useRef(false);
+
+  const [isLinkMode, setIsLinkMode] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [nativeHandoffUrl, setNativeHandoffUrl] = useState<string | null>(null);
@@ -60,20 +64,40 @@ export default function GoogleCallbackPage() {
     window.history.replaceState({}, '', '/auth/google/callback');
 
     const session = consumeGoogleOAuthSession();
-    const target = sanitizeDestination(session?.nextPath ?? null);
+    const linking = session?.intent === 'link';
+    setIsLinkMode(linking);
+    const defaultDest = linking ? '/account/profile?tab=security&linked=google' : '/';
+    const target = sanitizeDestination(session?.nextPath ?? defaultDest);
     setNextPath(target);
 
     if (oauthError) {
       if (oauthError === 'access_denied') {
-        setError('Google Sign-In was cancelled.');
+        setError(linking ? 'Linking your Google account was cancelled.' : 'Google Sign-In was cancelled.');
       } else {
-        setError(oauthErrorDescription || 'Google Sign-In failed. Please try again.');
+        setError(oauthErrorDescription || (linking ? 'Could not link your Google account.' : 'Google Sign-In failed. Please try again.'));
       }
       return;
     }
 
     if (!code || !state || !session || session.state !== state) {
-      setError('Your Google Sign-In session expired or could not be verified. Please try again.');
+      setError('Your Google session expired or could not be verified. Please try again.');
+      return;
+    }
+
+    if (linking) {
+      void postData('/auth/link/google', {
+        code,
+        code_verifier: session.codeVerifier,
+        redirect_uri: session.redirectUri,
+      })
+        .then(async () => {
+          await refreshUser();
+          await queryClient.invalidateQueries({ queryKey: ['auth', 'linked-accounts'] });
+          navigate('/account/profile?tab=security&linked=google', { replace: true });
+        })
+        .catch((err) => {
+          setError(errorMessage(err, 'Unable to link your Google account. Please try again.'));
+        });
       return;
     }
 
@@ -92,7 +116,7 @@ export default function GoogleCallbackPage() {
       .catch((err) => {
         setError(errorMessage(err, 'Google Sign-In failed. Please try again.'));
       });
-  }, [loginWithGoogle, navigate]);
+  }, [loginWithGoogle, navigate, queryClient, refreshUser]);
 
   const handleTwoFaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,7 +271,7 @@ export default function GoogleCallbackPage() {
               </div>
               <div>
                 <h2 id={modalTitleId} className="font-display text-2xl font-bold text-brand-black">
-                  Google Sign-In Failed
+                  {isLinkMode ? 'Could Not Link Google' : 'Google Sign-In Failed'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-600">{error}</p>
               </div>
@@ -256,11 +280,15 @@ export default function GoogleCallbackPage() {
                   type="button"
                   className="w-full sm:w-auto"
                   onClick={() => {
-                    navigate('/', { replace: true });
-                    openAuthModal('login', nextPath === '/' ? null : nextPath);
+                    if (isLinkMode) {
+                      navigate('/account/profile?tab=security', { replace: true });
+                    } else {
+                      navigate('/', { replace: true });
+                      openAuthModal('login', nextPath === '/' ? null : nextPath);
+                    }
                   }}
                 >
-                  Try Again
+                  {isLinkMode ? 'Back to Security' : 'Try Again'}
                 </Button>
                 <Button
                   type="button"
@@ -279,7 +307,7 @@ export default function GoogleCallbackPage() {
               </div>
               <div>
                 <h2 id={modalTitleId} className="font-display text-2xl font-bold text-brand-black">
-                  Completing Sign-In
+                  {isLinkMode ? 'Linking Google Account' : 'Completing Sign-In'}
                 </h2>
                 <p className="mt-1.5 text-sm text-ink-600">
                   Verifying your Google account with Arbiter Coffee Shop…

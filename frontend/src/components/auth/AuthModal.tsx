@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import { FacebookSignInButton } from '@/components/auth/FacebookSignInButton';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { useAuth, type AuthModalMode } from '@/context/AuthContext';
@@ -502,6 +503,11 @@ export function AuthModal() {
                   onAuth={onGoogleAuth}
                   onError={setServerError}
                 />
+                <FacebookSignInButton
+                  mode="register"
+                  nextPath={authModalNextPath}
+                  onError={setServerError}
+                />
               </form>
             ) : authModalMode === 'forgot' ? (
               <div className="space-y-5">
@@ -654,6 +660,11 @@ export function AuthModal() {
                   loading={googleLoading}
                   nextPath={authModalNextPath}
                   onAuth={onGoogleAuth}
+                  onError={setServerError}
+                />
+                <FacebookSignInButton
+                  mode="login"
+                  nextPath={authModalNextPath}
                   onError={setServerError}
                 />
               </form>

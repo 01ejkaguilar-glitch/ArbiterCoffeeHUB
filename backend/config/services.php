@@ -110,4 +110,17 @@ return [
         ))),
     ],
 
+    'facebook' => [
+        'client_id' => env('FACEBOOK_CLIENT_ID'),
+        'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
+        'graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v21.0'),
+        'redirect_uris' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env(
+                'FACEBOOK_REDIRECT_URIS',
+                rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/') . '/auth/facebook/callback'
+            ))
+        ))),
+    ],
+
 ];

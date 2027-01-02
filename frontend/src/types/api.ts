@@ -156,9 +156,39 @@ export interface AuthUser {
   role: string;
   roles: string[];
   permissions?: string[];
+  has_password?: boolean;
   profile_picture?: string | null;
   vip?: VipSummary | null;
   impersonation?: AuthUserImpersonation | null;
+}
+
+export interface AuthProvidersResponse {
+  google?: {
+    enabled: boolean;
+    client_id: string | null;
+    mode?: 'redirect' | 'popup';
+    redirect_uri?: string | null;
+  };
+  facebook?: {
+    enabled: boolean;
+    client_id: string | null;
+    redirect_uri?: string | null;
+  };
+}
+
+export interface LinkedAccountsStatus {
+  has_password: boolean;
+  google: {
+    enabled: boolean;
+    linked: boolean;
+    email: string | null;
+  };
+  facebook: {
+    enabled: boolean;
+    linked: boolean;
+    email: string | null;
+    name: string | null;
+  };
 }
 
 export interface AuthLoginResult {
@@ -1271,6 +1301,7 @@ export interface PublicPlatformStatus {
     online_ordering_enabled: boolean;
     delivery_enabled: boolean;
     google_oauth_enabled: boolean;
+    facebook_oauth_enabled?: boolean;
     loyalty_auto_stamp_enabled: boolean;
     public_registration_enabled: boolean;
     coffee_belt_3d_globe_enabled?: boolean;

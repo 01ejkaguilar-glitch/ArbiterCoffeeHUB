@@ -8,6 +8,7 @@ use App\Models\CustomerProfile;
 use App\Models\User;
 use App\Services\ArbiterPassService;
 use App\Services\AuditLogService;
+use App\Services\FacebookTokenVerifier;
 use App\Services\GoogleTokenVerifier;
 use App\Services\PlatformStatusService;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,7 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $roles[0],
                 'roles' => $roles,
+                'has_password' => $user->hasPassword(),
                 'profile_picture' => $user->customerProfile?->profile_picture,
                 'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
@@ -160,6 +162,7 @@ class AuthController extends BaseController
                     'email' => $user->email,
                     'role' => $primaryRole,
                     'roles' => $roles,
+                    'has_password' => $user->hasPassword(),
                     'profile_picture' => $user->customerProfile?->profile_picture,
                     'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
                 ],
@@ -315,6 +318,7 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $primaryRole,
                 'roles' => $roles,
+                'has_password' => $user->hasPassword(),
                 'profile_picture' => $user->customerProfile?->profile_picture,
                 'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
@@ -353,6 +357,7 @@ class AuthController extends BaseController
                 'role' => $primaryRole,
                 'roles' => $roles,
                 'permissions' => $user->getAllPermissions()->pluck('name'),
+                'has_password' => $user->hasPassword(),
                 'profile_picture' => $user->customerProfile?->profile_picture,
                 'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
                 'impersonation' => $impersonation,
@@ -455,7 +460,8 @@ class AuthController extends BaseController
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
                 $user->forceFill([
-                    'password' => Hash::make($password)
+                    'password' => Hash::make($password),
+                    'has_password' => true,
                 ])->setRememberToken(Str::random(60));
 
                 // Add new password to history and reset failed attempts
@@ -500,12 +506,21 @@ class AuthController extends BaseController
         $googleEnabled = $googleClientId !== '' && app(PlatformStatusService::class)->isEnabled('google_oauth_enabled', true);
         $redirectMode = $googleEnabled && $googleClientSecret !== '' && $primaryRedirectUri !== '';
 
+        $facebookClientId = trim((string) config('services.facebook.client_id'));
+        $facebookRedirectUri = $this->primaryFacebookRedirectUri();
+        $facebookEnabled = $this->isFacebookEnabled();
+
         return $this->sendResponse([
             'google' => [
                 'enabled' => $googleEnabled,
                 'client_id' => $googleEnabled ? $googleClientId : null,
                 'mode' => $redirectMode ? 'redirect' : 'popup',
                 'redirect_uri' => $redirectMode ? $primaryRedirectUri : null,
+            ],
+            'facebook' => [
+                'enabled' => $facebookEnabled,
+                'client_id' => $facebookEnabled ? $facebookClientId : null,
+                'redirect_uri' => $facebookEnabled && $facebookRedirectUri !== '' ? $facebookRedirectUri : null,
             ],
         ], 'Authentication providers retrieved successfully');
     }
@@ -594,6 +609,9 @@ class AuthController extends BaseController
             if (!$user->google_id) {
                 $user->google_id = $googleId;
             }
+            if (!$user->google_email) {
+                $user->google_email = $email;
+            }
             if (!$user->email_verified_at) {
                 $user->email_verified_at = now();
             }
@@ -640,7 +658,9 @@ class AuthController extends BaseController
                 'name' => $claims['name'],
                 'email' => $email,
                 'google_id' => $googleId,
+                'google_email' => $email,
                 'password' => Hash::make(Str::random(32)),
+                'has_password' => false,
             ]);
             $user->email_verified_at = now();
             $user->save();
@@ -700,11 +720,552 @@ class AuthController extends BaseController
                 'email' => $user->email,
                 'role' => $primaryRole,
                 'roles' => $roles,
+                'has_password' => $user->hasPassword(),
                 'profile_picture' => $profile->profile_picture,
                 'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
             ],
             'token' => $token,
             'expires_in' => '7 days',
         ], 'Google login successful');
+    }
+
+    /**
+     * Authenticate or register a user via Facebook OAuth2 authorization code or access token.
+     */
+    public function facebookLogin(Request $request, FacebookTokenVerifier $verifier): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'code' => ['nullable', 'required_without:access_token', 'string', 'max:2048'],
+            'redirect_uri' => ['nullable', 'required_with:code', 'url', 'max:500'],
+            'access_token' => ['nullable', 'required_without:code', 'string', 'max:4096'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendValidationError($validator->errors()->toArray());
+        }
+
+        if (trim((string) config('services.facebook.client_id')) === '' || trim((string) config('services.facebook.client_secret')) === '') {
+            return $this->sendError('Facebook Sign-In is not configured.', 503);
+        }
+
+        if (!app(PlatformStatusService::class)->isEnabled('facebook_oauth_enabled', true)) {
+            return $this->sendError('Facebook Sign-In is temporarily disabled.', 503);
+        }
+
+        try {
+            $claims = $this->resolveFacebookClaims($request, $verifier);
+        } catch (\InvalidArgumentException $e) {
+            app(AuditLogService::class)->logAuthEvent('failed_facebook_login', $request, null, false);
+            return $this->sendError($e->getMessage(), 401);
+        }
+
+        $facebookId = $claims['id'];
+        $email = $claims['email'];
+
+        $user = User::where('facebook_id', $facebookId)->first();
+        if (!$user && $email !== null) {
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        }
+
+        if ($user) {
+            if ($user->isLocked()) {
+                return $this->sendError('Account is temporarily locked due to too many failed login attempts. Please try again later.', 423);
+            }
+
+            if ($user->facebook_id && $user->facebook_id !== $facebookId) {
+                return $this->sendError('This email is already linked to a different Facebook account.', 409);
+            }
+
+            if (!$user->facebook_id) {
+                $user->facebook_id = $facebookId;
+            }
+            if (!$user->facebook_email && $email !== null) {
+                $user->facebook_email = $email;
+            }
+            if (!$user->facebook_name) {
+                $user->facebook_name = $claims['name'];
+            }
+            if (!$user->email_verified_at && $email !== null) {
+                $user->email_verified_at = now();
+            }
+            if (trim((string) $user->name) === '' || $user->name === 'Arbiter Guest') {
+                $user->name = $claims['name'];
+            }
+            if ($user->isDirty()) {
+                $user->save();
+            }
+
+            $profile = CustomerProfile::firstOrCreate(['user_id' => $user->id]);
+            if (
+                $claims['picture'] !== null
+                && (empty($profile->profile_picture) || str_starts_with($profile->profile_picture, 'https://'))
+            ) {
+                $profile->profile_picture = $claims['picture'];
+                $profile->save();
+            }
+
+            if ($user->two_factor_enabled && $user->isTwoFaConfirmed()) {
+                $tempToken = $user->createToken('temp_2fa_token', ['2fa_verification'], now()->addMinutes(10))->plainTextToken;
+
+                return $this->sendResponse([
+                    'requires_2fa' => true,
+                    'temp_token' => $tempToken,
+                    'expires_in' => '10 minutes',
+                ], 'Two-factor authentication required', 200);
+            }
+
+            $user->resetFailedLoginAttempts();
+        } else {
+            if ($email === null) {
+                return $this->sendError(
+                    'Your Facebook account did not share an email address. Please create an Arbiter account with your email first, then link Facebook in Profile → Security.',
+                    422
+                );
+            }
+
+            if (!app(PlatformStatusService::class)->isEnabled('public_registration_enabled', true)) {
+                return $this->sendError('New account registration is temporarily paused.', 503);
+            }
+
+            $user = new User([
+                'name' => $claims['name'],
+                'email' => $email,
+                'facebook_id' => $facebookId,
+                'facebook_email' => $email,
+                'facebook_name' => $claims['name'],
+                'password' => Hash::make(Str::random(32)),
+                'has_password' => false,
+            ]);
+            $user->email_verified_at = now();
+            $user->save();
+
+            $initialProfile = $claims['picture'] !== null ? ['profile_picture' => $claims['picture']] : [];
+            $profile = CustomerProfile::firstOrCreate(['user_id' => $user->id], $initialProfile);
+
+            try {
+                $user->assignRole('customer');
+            } catch (RoleDoesNotExist $e) {
+                Log::warning('Default role "customer" not found — skipping assignRole during Facebook registration.');
+            }
+
+            app(AuditLogService::class)->logDataChangeEvent(
+                'created',
+                'App\Models\User',
+                $user->id,
+                $request,
+                $user
+            );
+        }
+
+        $roles = $user->getRoleNames();
+        if ($roles->isEmpty()) {
+            try {
+                $user->assignRole('customer');
+                $roles = $user->getRoleNames();
+            } catch (RoleDoesNotExist $e) {
+                Log::warning('Default role "customer" not found — skipping assignRole during Facebook login.');
+                $roles = collect();
+            }
+        }
+
+        $primaryRole = $roles->first() ?? 'customer';
+        $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;
+
+        app(AuditLogService::class)->logAuthEvent('facebook_login', $request, $user, true);
+
+        return $this->sendResponse([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $primaryRole,
+                'roles' => $roles,
+                'has_password' => $user->hasPassword(),
+                'profile_picture' => $profile->profile_picture,
+                'vip' => app(ArbiterPassService::class)->vipSummaryForUser($user),
+            ],
+            'token' => $token,
+            'expires_in' => '7 days',
+        ], 'Facebook login successful');
+    }
+
+    /**
+     * Return linked social accounts and password status for the authenticated user.
+     */
+    public function linkedAccounts(Request $request): JsonResponse
+    {
+        return $this->sendResponse(
+            $this->buildLinkedAccountsPayload($request->user()),
+            'Linked accounts retrieved successfully'
+        );
+    }
+
+    /**
+     * Link a Google account (may use a different email) to the currently authenticated user.
+     */
+    public function linkGoogle(Request $request, GoogleTokenVerifier $verifier): JsonResponse
+    {
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && str_starts_with((string) $currentToken->name, 'impersonation:')) {
+            return $this->sendForbidden('Accounts cannot be linked during an impersonation session.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'code' => ['nullable', 'required_without_all:credential,access_token', 'string', 'max:2048'],
+            'redirect_uri' => ['nullable', 'required_with:code', 'url', 'max:500'],
+            'code_verifier' => ['nullable', 'string', 'min:43', 'max:128'],
+            'credential' => ['nullable', 'required_without_all:code,access_token', 'string', 'max:4096'],
+            'access_token' => ['nullable', 'required_without_all:code,credential', 'string', 'max:4096'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendValidationError($validator->errors()->toArray());
+        }
+
+        if (trim((string) config('services.google.client_id')) === '') {
+            return $this->sendError('Google Sign-In is not configured.', 503);
+        }
+
+        if (!app(PlatformStatusService::class)->isEnabled('google_oauth_enabled', true)) {
+            return $this->sendError('Google Sign-In is temporarily disabled.', 503);
+        }
+
+        try {
+            $claims = $this->resolveGoogleClaims($request, $verifier);
+        } catch (\InvalidArgumentException $e) {
+            return $this->sendError($e->getMessage(), 401);
+        }
+
+        $googleId = $claims['sub'];
+        $googleEmail = $claims['email'];
+
+        $owner = User::where('google_id', $googleId)->first();
+        if ($owner && $owner->id !== $user->id) {
+            return $this->sendError('This Google account is already linked to another Arbiter account.', 409);
+        }
+
+        if ($user->google_id && $user->google_id !== $googleId) {
+            return $this->sendError('A different Google account is already linked. Unlink it first to switch accounts.', 409);
+        }
+
+        $user->google_id = $googleId;
+        $user->google_email = $googleEmail;
+        $user->save();
+
+        $profile = CustomerProfile::firstOrCreate(['user_id' => $user->id]);
+        if (empty($profile->profile_picture) && !empty($claims['picture'])) {
+            $profile->profile_picture = $claims['picture'];
+        }
+        if (empty(trim((string) $profile->phone)) && !empty($claims['phone'])) {
+            $profile->phone = $claims['phone'];
+        }
+        if ($profile->birthday === null && !empty($claims['birthday'])) {
+            $profile->birthday = $claims['birthday'];
+        }
+        if (empty(trim((string) $profile->address)) && !empty($claims['address'])) {
+            $profile->address = $claims['address'];
+        }
+        if ($profile->isDirty()) {
+            $profile->save();
+        }
+
+        app(AuditLogService::class)->record(
+            'auth',
+            'social_account_linked',
+            "Linked Google account ({$googleEmail}) to {$user->email}",
+            $request,
+            $user,
+            User::class,
+            $user->id,
+            ['provider' => 'google', 'provider_email' => $googleEmail],
+            'info'
+        );
+
+        return $this->sendResponse(
+            $this->buildLinkedAccountsPayload($user->fresh()),
+            'Google account linked successfully'
+        );
+    }
+
+    /**
+     * Link a Facebook account (supports phone-only Facebook accounts with no email) to the authenticated user.
+     */
+    public function linkFacebook(Request $request, FacebookTokenVerifier $verifier): JsonResponse
+    {
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && str_starts_with((string) $currentToken->name, 'impersonation:')) {
+            return $this->sendForbidden('Accounts cannot be linked during an impersonation session.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'code' => ['nullable', 'required_without:access_token', 'string', 'max:2048'],
+            'redirect_uri' => ['nullable', 'required_with:code', 'url', 'max:500'],
+            'access_token' => ['nullable', 'required_without:code', 'string', 'max:4096'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendValidationError($validator->errors()->toArray());
+        }
+
+        if (trim((string) config('services.facebook.client_id')) === '' || trim((string) config('services.facebook.client_secret')) === '') {
+            return $this->sendError('Facebook Sign-In is not configured.', 503);
+        }
+
+        if (!app(PlatformStatusService::class)->isEnabled('facebook_oauth_enabled', true)) {
+            return $this->sendError('Facebook Sign-In is temporarily disabled.', 503);
+        }
+
+        try {
+            $claims = $this->resolveFacebookClaims($request, $verifier);
+        } catch (\InvalidArgumentException $e) {
+            return $this->sendError($e->getMessage(), 401);
+        }
+
+        $facebookId = $claims['id'];
+        $facebookEmail = $claims['email'];
+        $facebookName = $claims['name'];
+
+        $owner = User::where('facebook_id', $facebookId)->first();
+        if ($owner && $owner->id !== $user->id) {
+            return $this->sendError('This Facebook account is already linked to another Arbiter account.', 409);
+        }
+
+        if ($user->facebook_id && $user->facebook_id !== $facebookId) {
+            return $this->sendError('A different Facebook account is already linked. Unlink it first to switch accounts.', 409);
+        }
+
+        $user->facebook_id = $facebookId;
+        $user->facebook_email = $facebookEmail;
+        $user->facebook_name = $facebookName;
+        $user->save();
+
+        $profile = CustomerProfile::firstOrCreate(['user_id' => $user->id]);
+        if (empty($profile->profile_picture) && !empty($claims['picture'])) {
+            $profile->profile_picture = $claims['picture'];
+            $profile->save();
+        }
+
+        app(AuditLogService::class)->record(
+            'auth',
+            'social_account_linked',
+            "Linked Facebook account ({$facebookName}) to {$user->email}",
+            $request,
+            $user,
+            User::class,
+            $user->id,
+            ['provider' => 'facebook', 'provider_email' => $facebookEmail, 'provider_name' => $facebookName],
+            'info'
+        );
+
+        return $this->sendResponse(
+            $this->buildLinkedAccountsPayload($user->fresh()),
+            'Facebook account linked successfully'
+        );
+    }
+
+    /**
+     * Unlink Google or Facebook while preventing users from locking themselves out.
+     */
+    public function unlinkSocialAccount(Request $request, string $provider): JsonResponse
+    {
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && str_starts_with((string) $currentToken->name, 'impersonation:')) {
+            return $this->sendForbidden('Accounts cannot be unlinked during an impersonation session.');
+        }
+
+        $normalized = strtolower(trim($provider));
+        if (!in_array($normalized, ['google', 'facebook'], true)) {
+            return $this->sendError('Unsupported provider.', 400);
+        }
+
+        $isGoogleLinked = !empty($user->google_id);
+        $isFacebookLinked = !empty($user->facebook_id);
+
+        if ($normalized === 'google' && !$isGoogleLinked) {
+            return $this->sendError('No Google account is currently linked.', 400);
+        }
+        if ($normalized === 'facebook' && !$isFacebookLinked) {
+            return $this->sendError('No Facebook account is currently linked.', 400);
+        }
+
+        $remainingMethods = ($user->hasPassword() ? 1 : 0)
+            + ($normalized === 'google' ? ($isFacebookLinked ? 1 : 0) : ($isGoogleLinked ? 1 : 0));
+
+        if ($remainingMethods < 1) {
+            return $this->sendError(
+                'Set an Arbiter password or link another account before unlinking your only sign-in method.',
+                422
+            );
+        }
+
+        if ($normalized === 'google') {
+            $user->google_id = null;
+            $user->google_email = null;
+        } else {
+            $user->facebook_id = null;
+            $user->facebook_email = null;
+            $user->facebook_name = null;
+        }
+        $user->save();
+
+        app(AuditLogService::class)->record(
+            'auth',
+            'social_account_unlinked',
+            'Unlinked ' . ucfirst($normalized) . " account from {$user->email}",
+            $request,
+            $user,
+            User::class,
+            $user->id,
+            ['provider' => $normalized],
+            'info'
+        );
+
+        return $this->sendResponse(
+            $this->buildLinkedAccountsPayload($user->fresh()),
+            ucfirst($normalized) . ' account unlinked successfully'
+        );
+    }
+
+    /**
+     * Meta / Facebook Data Deletion Callback URL endpoint.
+     */
+    public function facebookDataDeletion(Request $request, FacebookTokenVerifier $verifier): JsonResponse
+    {
+        $signedRequest = (string) $request->input('signed_request', '');
+        if ($signedRequest === '') {
+            return response()->json(['error' => 'Missing signed_request parameter.'], 400);
+        }
+
+        try {
+            $payload = $verifier->parseSignedRequest($signedRequest);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 400);
+        }
+
+        $facebookUserId = (string) ($payload['user_id'] ?? '');
+        if ($facebookUserId !== '') {
+            $user = User::where('facebook_id', $facebookUserId)->first();
+            if ($user) {
+                $user->facebook_id = null;
+                $user->facebook_email = null;
+                $user->facebook_name = null;
+                $user->save();
+
+                app(AuditLogService::class)->record(
+                    'privacy',
+                    'facebook_data_deletion_callback',
+                    "Detached Facebook link for {$user->email} via Meta Data Deletion Callback",
+                    $request,
+                    $user,
+                    User::class,
+                    $user->id,
+                    ['provider' => 'facebook'],
+                    'warning'
+                );
+            }
+        }
+
+        $confirmationCode = 'FB-DEL-' . strtoupper(Str::random(10));
+        $statusUrl = rtrim((string) config('app.frontend_url', 'https://arbitercoffeeshop.com'), '/') . '/privacy-policy';
+
+        return response()->json([
+            'url' => $statusUrl,
+            'confirmation_code' => $confirmationCode,
+        ]);
+    }
+
+    /**
+     * @return array{sub: string, email: string, name: string, picture: string|null, phone: string|null, birthday: string|null, address: string|null}
+     */
+    private function resolveGoogleClaims(Request $request, GoogleTokenVerifier $verifier): array
+    {
+        $authCode = trim((string) $request->input('code'));
+        if ($authCode !== '') {
+            if (trim((string) config('services.google.client_secret')) === '') {
+                throw new \InvalidArgumentException('Google redirect sign-in is not configured.');
+            }
+            $codeVerifier = trim((string) $request->input('code_verifier'));
+            return $verifier->exchangeAuthorizationCodeAndFetchProfile(
+                $authCode,
+                (string) $request->input('redirect_uri'),
+                $codeVerifier !== '' ? $codeVerifier : null
+            );
+        }
+
+        $accessToken = trim((string) $request->input('access_token'));
+        if ($accessToken !== '') {
+            return $verifier->verifyAccessTokenAndFetchProfile($accessToken);
+        }
+
+        return array_merge(
+            ['phone' => null, 'birthday' => null, 'address' => null],
+            $verifier->verify((string) $request->input('credential'))
+        );
+    }
+
+    /**
+     * @return array{id: string, email: string|null, name: string, picture: string|null}
+     */
+    private function resolveFacebookClaims(Request $request, FacebookTokenVerifier $verifier): array
+    {
+        $authCode = trim((string) $request->input('code'));
+        if ($authCode !== '') {
+            return $verifier->exchangeAuthorizationCodeAndFetchProfile(
+                $authCode,
+                (string) $request->input('redirect_uri')
+            );
+        }
+
+        return $verifier->verifyAccessTokenAndFetchProfile((string) $request->input('access_token'));
+    }
+
+    private function isFacebookEnabled(): bool
+    {
+        $clientId = trim((string) config('services.facebook.client_id'));
+        $clientSecret = trim((string) config('services.facebook.client_secret'));
+        return $clientId !== ''
+            && $clientSecret !== ''
+            && app(PlatformStatusService::class)->isEnabled('facebook_oauth_enabled', true);
+    }
+
+    private function primaryFacebookRedirectUri(): string
+    {
+        $redirectUris = config('services.facebook.redirect_uris', []);
+        if (is_array($redirectUris)) {
+            foreach ($redirectUris as $uri) {
+                $candidate = trim((string) $uri);
+                if ($candidate !== '') {
+                    return $candidate;
+                }
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildLinkedAccountsPayload(User $user): array
+    {
+        $googleClientId = trim((string) config('services.google.client_id'));
+        $googleEnabled = $googleClientId !== '' && app(PlatformStatusService::class)->isEnabled('google_oauth_enabled', true);
+
+        return [
+            'has_password' => $user->hasPassword(),
+            'google' => [
+                'enabled' => $googleEnabled,
+                'linked' => !empty($user->google_id),
+                'email' => $user->google_email ?: ($user->google_id ? $user->email : null),
+            ],
+            'facebook' => [
+                'enabled' => $this->isFacebookEnabled(),
+                'linked' => !empty($user->facebook_id),
+                'email' => $user->facebook_email,
+                'name' => $user->facebook_name,
+            ],
+        ];
     }
 }

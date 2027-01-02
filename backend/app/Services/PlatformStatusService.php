@@ -48,6 +48,13 @@ class PlatformStatusService
             'description' => 'Allow customers and staff to sign in or register using Google.',
             'default_conditions' => null,
         ],
+        'facebook_oauth_enabled' => [
+            'label' => 'Facebook Sign-In & Linking',
+            'category' => 'auth',
+            'default_enabled' => true,
+            'description' => 'Allow customers and staff to sign in, register, or link accounts using Facebook.',
+            'default_conditions' => null,
+        ],
         'loyalty_auto_stamp_enabled' => [
             'label' => 'Loyalty Auto-Stamping',
             'category' => 'loyalty',

@@ -84,6 +84,8 @@ Route::prefix('v1')->group(function () {
             ->middleware(['login.lockout', 'throttle.user:5,1']); // 5 attempts per minute per user
         Route::post('/google', [AuthController::class, 'googleLogin'])
             ->middleware('throttle.user:10,1'); // 10 attempts per minute per user
+        Route::post('/facebook', [AuthController::class, 'facebookLogin'])
+            ->middleware('throttle.user:10,1'); // 10 attempts per minute per user
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])
             ->middleware('throttle.user:3,1'); // 3 attempts per minute per user
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])
@@ -93,6 +95,14 @@ Route::prefix('v1')->group(function () {
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/user', [AuthController::class, 'user']);
+            Route::get('/linked-accounts', [AuthController::class, 'linkedAccounts']);
+            Route::post('/link/google', [AuthController::class, 'linkGoogle'])
+                ->middleware('throttle.user:10,1');
+            Route::post('/link/facebook', [AuthController::class, 'linkFacebook'])
+                ->middleware('throttle.user:10,1');
+            Route::delete('/link/{provider}', [AuthController::class, 'unlinkSocialAccount'])
+                ->whereIn('provider', ['google', 'facebook'])
+                ->middleware('throttle.user:10,1');
         });
 
         // Refresh token route - uses custom middleware that allows recently expired tokens
@@ -790,6 +800,9 @@ Route::prefix('v1')->group(function () {
 
         // PayPal webhook
         Route::post('/paypal', [PaymentWebhookController::class, 'paypalWebhook']);
+
+        // Meta / Facebook Data Deletion Callback
+        Route::post('/facebook/data-deletion', [AuthController::class, 'facebookDataDeletion']);
     });
 
     // ==================================================
