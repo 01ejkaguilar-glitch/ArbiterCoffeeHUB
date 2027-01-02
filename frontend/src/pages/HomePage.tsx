@@ -30,7 +30,13 @@ import { ANNOUNCEMENT_CATEGORY_META, announcementPermalink } from '@/lib/announc
 import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { SocialLinks } from '@/components/SocialLinks';
 import { useAuth } from '@/context/AuthContext';
+import { useCustomerProfile } from '@/lib/customerQueries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
+import {
+  hasConfiguredTasteProfile,
+  scoreBeanAgainstTastePreferences,
+  type CustomerTastePrefs,
+} from '@/lib/flavorWheel';
 import {
   useAnnouncements,
   useCoffeeBeans,
@@ -449,13 +455,24 @@ function SignatureMenu() {
 }
 
 function FeaturedBeans() {
+  const { isAuthenticated } = useAuth();
+  const { data: customerProfile } = useCustomerProfile();
   const { data: todayData, isLoading: loadingToday } = useTodayFeaturedOrigins();
   const { data: fallbackBeans = [], isLoading: loadingFallback } = useFeaturedBeans();
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
 
+  const tastePrefs = (customerProfile?.taste_preferences ?? null) as CustomerTastePrefs | null;
+  const hasTaste = isAuthenticated && hasConfiguredTasteProfile(tastePrefs);
+
   const dailyOrigins = (todayData?.origins ?? []).filter((o) => Boolean(o.coffee_bean));
+  const anyPalateMatch =
+    hasTaste &&
+    tastePrefs !== null &&
+    dailyOrigins.some(
+      (o) => o.coffee_bean && scoreBeanAgainstTastePreferences(o.coffee_bean, tastePrefs).score >= 15,
+    );
   const isLoading = loadingToday && loadingFallback;
 
   if (!isLoading && dailyOrigins.length === 0 && fallbackBeans.length === 0) return null;
@@ -539,6 +556,15 @@ function FeaturedBeans() {
               <Badge tone="green" className="py-1.5 text-xs">
                 {count} Origins Available
               </Badge>
+            )}
+            {anyPalateMatch && (
+              <Link
+                to="/beans"
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand-green/35 bg-leaf-50 px-3 py-1.5 text-xs font-semibold text-brand-green-dark transition-colors hover:bg-leaf-100"
+              >
+                <Sparkles className="size-3.5" aria-hidden />
+                Matches Your Palate
+              </Link>
             )}
           </div>
 

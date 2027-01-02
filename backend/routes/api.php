@@ -268,6 +268,7 @@ Route::prefix('v1')->group(function () {
             // Real-time analytics (no cache)
             Route::get('/admin/analytics/sales', [AnalyticsController::class, 'getSalesAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
             Route::get('/admin/analytics/customers', [AnalyticsController::class, 'getCustomerAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
+            Route::get('/admin/analytics/palate-insights', [AnalyticsController::class, 'getPalateInsights'])->middleware('perm.enforce:view analytics,admin|super-admin');
             Route::get('/admin/analytics/performance', [AnalyticsController::class, 'getPerformanceAnalytics'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
             // Advanced Analytics

@@ -871,6 +871,19 @@ function PosConsoleInner() {
                         </button>
                       </div>
                     )}
+                    {attachedPass.taste_profile?.has_profile && (
+                      <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100">
+                        <p className="flex items-center gap-1 font-semibold text-emerald-300">
+                          <Sparkles className="size-3 shrink-0" aria-hidden />
+                          Palate: {attachedPass.taste_profile.headline}
+                        </p>
+                        {attachedPass.taste_profile.notes.length > 0 && (
+                          <p className="mt-0.5 truncate text-white/65">
+                            Notes: {attachedPass.taste_profile.notes.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {loyaltyMsg && <p className="font-medium text-emerald-300">{loyaltyMsg}</p>}
                   </div>
                 )}
@@ -892,6 +905,20 @@ function PosConsoleInner() {
                         ? 'Qualifies: +1 stamp on checkout'
                         : `Add ${formatPrice(Math.max(0, attachedLoyalty.rules.min_order_amount - total))} more for 1 stamp`}
                     </p>
+
+                    {!attachedPass && attachedLoyalty.taste_profile?.has_profile && (
+                      <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100">
+                        <p className="flex items-center gap-1 font-semibold text-emerald-300">
+                          <Sparkles className="size-3 shrink-0" aria-hidden />
+                          Palate: {attachedLoyalty.taste_profile.headline}
+                        </p>
+                        {attachedLoyalty.taste_profile.notes.length > 0 && (
+                          <p className="mt-0.5 truncate text-white/65">
+                            Notes: {attachedLoyalty.taste_profile.notes.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {loyaltyMsg && <p className="font-medium text-brand-green">{loyaltyMsg}</p>}
 

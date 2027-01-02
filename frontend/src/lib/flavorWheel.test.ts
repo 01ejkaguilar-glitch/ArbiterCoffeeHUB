@@ -8,8 +8,10 @@ import {
   countBeansByFlavor,
   getContrastTextColor,
   getDescriptorColor,
+  hasConfiguredTasteProfile,
   hasNoteInString,
   scoreBeanAgainstTastePreferences,
+  scoreProductAgainstTastePreferences,
   splitTastingNotes,
   toggleNoteInString,
 } from './flavorWheel';
@@ -155,8 +157,47 @@ describe('flavorWheel taxonomy & matching', () => {
     });
 
     expect(res.score).toBeGreaterThan(50);
+    expect(res.matchPercent).toBeGreaterThanOrEqual(45);
+    expect(res.matchPercent).toBeLessThanOrEqual(99);
     expect(res.matchedLabels).toContain('Floral');
     expect(res.matchedLabels).toContain('Black Tea');
     expect(res.matchedLabels).toContain('Washed Process');
+  });
+
+  it('scores acidity level and detects configured specialty taste profiles', () => {
+    expect(hasConfiguredTasteProfile(null)).toBe(false);
+    expect(hasConfiguredTasteProfile({ flavor_families: [], brew_style: 'any' })).toBe(false);
+    expect(hasConfiguredTasteProfile({ brew_style: 'pour_over' })).toBe(true);
+
+    const ethiopia = makeBean({
+      id: 2,
+      name: 'Ethiopia Guji',
+      processing_method: 'Washed',
+      elevation: '1950 M',
+      tasting_notes: 'Jasmine, Lemon, Black Tea',
+    });
+    const scored = scoreBeanAgainstTastePreferences(ethiopia, {
+      flavor_families: ['floral'],
+      acidity_level: 'bright',
+    });
+    expect(scored.score).toBe(30);
+    expect(scored.matchedLabels).toContain('Bright & Lively');
+  });
+
+  it('scores menu products against specialty brew style, temp, and milk prefs', () => {
+    const icedOatLatte = {
+      name: 'Iced Oat Latte',
+      description: 'Double espresso over ice with silky oat milk and cocoa finish.',
+      category: { id: 1, name: 'Signature Beverages' },
+    };
+    const res = scoreProductAgainstTastePreferences(icedOatLatte, {
+      brew_style: 'milk_craft',
+      serving_temp: 'iced',
+      milk_preference: 'oat',
+      flavor_families: ['nutty-cocoa'],
+    });
+    expect(res.score).toBeGreaterThan(40);
+    expect(res.matchedLabels).toContain('Milk-Craft');
+    expect(res.matchedLabels).toContain('Iced');
   });
 });

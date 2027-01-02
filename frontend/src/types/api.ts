@@ -365,6 +365,18 @@ export interface LoyaltyCardData {
   rules: LoyaltyRules;
 }
 
+export interface PosCustomerTasteSummary {
+  has_profile: boolean;
+  families: string[];
+  notes: string[];
+  process: string | null;
+  brew_style: string | null;
+  serving_temp: string | null;
+  acidity_level: string | null;
+  milk_preference: string | null;
+  headline: string;
+}
+
 export interface LoyaltyLookupResult {
   customer: {
     id: number;
@@ -375,6 +387,7 @@ export interface LoyaltyLookupResult {
   unclaimed_rewards: LoyaltyUnclaimedReward[];
   rules: LoyaltyRules;
   arbiter_pass?: PosArbiterPassLookup | null;
+  taste_profile?: PosCustomerTasteSummary | null;
 }
 
 export interface PosReceiptLoyalty {
@@ -555,6 +568,25 @@ export interface PosArbiterPassLookup {
   pass: ArbiterPassRecord;
   discount_percent: number;
   birthday_drink: ArbiterPassBirthdayDrink | null;
+  taste_profile?: PosCustomerTasteSummary | null;
+}
+
+export interface PalateBucket {
+  id: string;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface AdminPalateInsightsData {
+  total_profiles: number;
+  flavor_families: PalateBucket[];
+  processing_styles: PalateBucket[];
+  brew_styles: PalateBucket[];
+  serving_temps: PalateBucket[];
+  acidity_levels: PalateBucket[];
+  milk_preferences: PalateBucket[];
+  top_notes: Array<{ note: string; count: number }>;
 }
 
 export interface PosOrderPayload {

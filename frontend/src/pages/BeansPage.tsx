@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Award, Leaf, Search, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Award, Leaf, Search, Sparkles, X } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { BeanCard } from '@/components/Cards';
@@ -19,19 +20,30 @@ import {
   getDescriptorColor,
   getFlavorFamily,
   getFlavorSubfamily,
+  hasConfiguredTasteProfile,
+  scoreBeanAgainstTastePreferences,
+  type CustomerTastePrefs,
   type FlavorSelection,
 } from '@/lib/flavorWheel';
+import { useAuth } from '@/context/AuthContext';
+import { useCustomerProfile } from '@/lib/customerQueries';
 import { useCoffeeBeans, useTodayFeaturedOrigins } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import type { CoffeeBean } from '@/types/api';
 
 export default function BeansPage() {
+  const { isAuthenticated } = useAuth();
+  const { data: customerProfile } = useCustomerProfile();
   const { data: beans = [], isLoading } = useCoffeeBeans();
   const { data: todayData } = useTodayFeaturedOrigins();
   const [search, setSearch] = useState('');
   const [origin, setOrigin] = useState<string>('all');
   const [flavorFilter, setFlavorFilter] = useState<FlavorSelection | null>(null);
+  const [matchMyTaste, setMatchMyTaste] = useState(false);
   const [selectedBean, setSelectedBean] = useState<CoffeeBean | null>(null);
+
+  const tastePrefs = (customerProfile?.taste_preferences ?? null) as CustomerTastePrefs | null;
+  const hasTaste = isAuthenticated && hasConfiguredTasteProfile(tastePrefs);
 
   const todayBeanIds = useMemo(() => {
     const ids = new Set<number>();
@@ -67,10 +79,24 @@ export default function BeansPage() {
     });
   }, [beans, origin, search]);
 
-  const filtered = useMemo(
-    () => baseFiltered.filter((b) => beanMatchesFlavorSelection(b, flavorFilter)),
-    [baseFiltered, flavorFilter],
-  );
+  const beanMatchMap = useMemo(() => {
+    const map = new Map<number, { score: number; matchPercent: number; matchedLabels: string[] }>();
+    if (!hasTaste || !tastePrefs) return map;
+    for (const b of beans) {
+      map.set(b.id, scoreBeanAgainstTastePreferences(b, tastePrefs));
+    }
+    return map;
+  }, [beans, hasTaste, tastePrefs]);
+
+  const filtered = useMemo(() => {
+    const list = baseFiltered.filter((b) => beanMatchesFlavorSelection(b, flavorFilter));
+    if (matchMyTaste && hasTaste) {
+      return [...list].sort(
+        (a, b) => (beanMatchMap.get(b.id)?.score ?? 0) - (beanMatchMap.get(a.id)?.score ?? 0),
+      );
+    }
+    return list;
+  }, [baseFiltered, flavorFilter, matchMyTaste, hasTaste, beanMatchMap]);
 
   const visibleBeanIds = useMemo(() => new Set(filtered.map((b) => b.id)), [filtered]);
 
@@ -183,7 +209,31 @@ export default function BeansPage() {
               </ScrollStrip>
 
               {!isLoading && (
-                <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasTaste ? (
+                    <button
+                      type="button"
+                      aria-pressed={matchMyTaste}
+                      onClick={() => setMatchMyTaste((v) => !v)}
+                      className={cn(
+                        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+                        matchMyTaste
+                          ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-xs'
+                          : 'border-brand-green/35 bg-leaf-50/70 text-brand-green-dark hover:border-brand-green-dark',
+                      )}
+                    >
+                      <Sparkles className="size-3.5" aria-hidden />
+                      Match My Taste
+                    </button>
+                  ) : isAuthenticated ? (
+                    <Link
+                      to="/account/profile?tab=taste"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-brand-green-dark hover:bg-leaf-50"
+                    >
+                      <Sparkles className="size-3" aria-hidden />
+                      Personalize Taste Profile →
+                    </Link>
+                  ) : null}
                   {filtered.length !== beans.length && (
                     <p className="text-[11px] font-medium text-ink-500 tabular-nums sm:hidden">
                       Showing {filtered.length} of {beans.length} origins
@@ -192,7 +242,7 @@ export default function BeansPage() {
                   <Badge tone="muted" className="hidden w-fit shrink-0 tabular-nums sm:inline-flex">
                     Showing {filtered.length} of {beans.length}
                   </Badge>
-                </>
+                </div>
               )}
             </div>
           )}
@@ -275,9 +325,21 @@ export default function BeansPage() {
             </div>
           ) : filtered.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-              {filtered.map((bean) => (
-                <BeanCard key={bean.id} bean={bean} compact onSelect={setSelectedBean} />
-              ))}
+              {filtered.map((bean) => {
+                const match = beanMatchMap.get(bean.id);
+                const showMatch = hasTaste && match && match.score > 0;
+                return (
+                  <div key={bean.id} className="relative flex min-w-0 flex-col">
+                    {showMatch && (
+                      <span className="pointer-events-none absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-full bg-brand-green-dark/95 px-2 py-0.5 text-[10px] font-bold text-white shadow-soft tabular-nums">
+                        <Sparkles className="size-2.5" aria-hidden />
+                        {match.matchPercent}% Match
+                      </span>
+                    )}
+                    <BeanCard bean={bean} compact onSelect={setSelectedBean} />
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <EmptyState

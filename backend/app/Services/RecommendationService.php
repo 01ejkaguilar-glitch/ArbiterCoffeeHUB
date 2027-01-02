@@ -39,29 +39,79 @@ class RecommendationService
         app(\App\Services\CacheMetricsService::class)->miss();
         return Cache::remember($cacheKey, 3600, function () use ($customerId, $limit) {
             $recommendations = [];
-            
+
             // 1. Collaborative Filtering: "Customers who bought X also bought Y"
             $collaborativeRecs = $this->getCollaborativeFilteringRecommendations($customerId, $limit);
-            
+
             // 2. Content-Based: Similar products to what customer likes
             $contentBasedRecs = $this->getContentBasedRecommendations($customerId, $limit);
-            
-            // 3. Popularity-Based: Trending products
+
+            // 3. Taste Profile-Based: Specialty coffee palate match
+            $tasteRecs = $this->getTasteProfileProductRecommendations($customerId, $limit);
+
+            // 4. Popularity-Based: Trending products
             $popularRecs = $this->getPopularityBasedRecommendations($limit);
-            
-            // 4. Time-Based: Seasonal or time-appropriate recommendations
+
+            // 5. Time-Based: Seasonal or time-appropriate recommendations
             $timeBasedRecs = $this->getTimeBasedRecommendations($limit);
-            
+
             // Merge and rank recommendations
-            $recommendations = $this->mergeAndRankRecommendations([
-                ['source' => 'collaborative', 'items' => $collaborativeRecs, 'weight' => 0.4],
-                ['source' => 'content_based', 'items' => $contentBasedRecs, 'weight' => 0.3],
-                ['source' => 'popular', 'items' => $popularRecs, 'weight' => 0.2],
-                ['source' => 'time_based', 'items' => $timeBasedRecs, 'weight' => 0.1],
-            ], $limit);
-            
+            $sources = empty($tasteRecs)
+                ? [
+                    ['source' => 'collaborative', 'items' => $collaborativeRecs, 'weight' => 0.4],
+                    ['source' => 'content_based', 'items' => $contentBasedRecs, 'weight' => 0.3],
+                    ['source' => 'popular', 'items' => $popularRecs, 'weight' => 0.2],
+                    ['source' => 'time_based', 'items' => $timeBasedRecs, 'weight' => 0.1],
+                ]
+                : [
+                    ['source' => 'collaborative', 'items' => $collaborativeRecs, 'weight' => 0.35],
+                    ['source' => 'content_based', 'items' => $contentBasedRecs, 'weight' => 0.2],
+                    ['source' => 'taste_profile', 'items' => $tasteRecs, 'weight' => 0.25],
+                    ['source' => 'popular', 'items' => $popularRecs, 'weight' => 0.12],
+                    ['source' => 'time_based', 'items' => $timeBasedRecs, 'weight' => 0.08],
+                ];
+
+            $recommendations = $this->mergeAndRankRecommendations($sources, $limit);
+
             return $recommendations;
         });
+    }
+
+    /**
+     * Taste Profile-Based Recommendations: Match drinks & coffee products to customer's palate
+     */
+    private function getTasteProfileProductRecommendations(int $customerId, int $limit): array
+    {
+        $user = User::with('customerProfile')->find($customerId);
+        if (!$user) {
+            return [];
+        }
+
+        $service = app(TasteProfileService::class);
+        $profile = $service->extractForUser($user);
+        if (!$profile['has_profile']) {
+            return [];
+        }
+
+        $products = Product::with('category')
+            ->where('is_available', true)
+            ->get();
+
+        $matched = [];
+        foreach ($products as $product) {
+            $scored = $service->scoreProduct($product, $profile);
+            if ($scored['score'] > 0) {
+                $matched[] = [
+                    'product' => $product,
+                    'score' => $scored['score'],
+                    'reason' => $scored['reason'] ?? 'Matches your Taste Profile',
+                ];
+            }
+        }
+
+        usort($matched, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        return array_slice($matched, 0, $limit);
     }
 
     /**
@@ -325,21 +375,11 @@ class RecommendationService
         return Cache::remember($cacheKey, 3600, function () use ($customerId, $limit) {
             $recommendations = [];
             
-            // Get customer's taste profile if exists (fallback to customer_profiles.taste_preferences)
-            $tasteProfile = DB::table('taste_profiles')->where('customer_id', $customerId)->first();
-            if (!$tasteProfile) {
-                $cp = DB::table('customer_profiles')->where('user_id', $customerId)->first();
-                if ($cp && !empty($cp->taste_preferences)) {
-                    $tpJson = is_string($cp->taste_preferences) ? json_decode($cp->taste_preferences, true) : (array) $cp->taste_preferences;
-                    $tasteProfile = (object) [
-                        'favorite_roast' => $tpJson['favorite_roast'] ?? null,
-                        'flavor_preferences' => !empty($tpJson['taste_notes'])
-                            ? json_encode(array_filter(array_map('trim', explode(',', (string) $tpJson['taste_notes']))))
-                            : null,
-                    ];
-                }
-            }
-            
+            // Extract normalized specialty taste profile (customer_profiles + legacy fallback)
+            $user = User::with('customerProfile')->find($customerId);
+            $tasteService = app(TasteProfileService::class);
+            $tasteProfile = $user ? $tasteService->extractForUser($user) : ['has_profile' => false];
+
             // Get customer's previous coffee bean orders
             $previousBeans = DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
@@ -349,30 +389,21 @@ class RecommendationService
                 ->where('categories.name', 'like', '%coffee%')
                 ->pluck('products.description')
                 ->toArray();
-            
+
             // Rule-based matching
             $beans = CoffeeBean::where('stock_quantity', '>', 0)->get();
-            
+
             foreach ($beans as $bean) {
                 $score = 0;
                 $reasons = [];
-                
-                // Taste profile matching
-                if ($tasteProfile) {
-                    if ($tasteProfile->favorite_roast && stripos($bean->processing_method, $tasteProfile->favorite_roast) !== false) {
-                        $score += 20;
-                        $reasons[] = 'Matches your roast preference';
-                    }
-                    
-                    if ($tasteProfile->flavor_preferences) {
-                        $preferences = json_decode($tasteProfile->flavor_preferences, true);
-                        foreach ($preferences as $pref) {
-                            if (stripos($bean->tasting_notes, $pref) !== false) {
-                                $score += 10;
-                                $reasons[] = "Matches your taste for {$pref}";
-                                break;
-                            }
-                        }
+
+                // Specialty Taste Profile matching (all families, all notes, process, acidity)
+                if (!empty($tasteProfile['has_profile'])) {
+                    $tasteMatch = $tasteService->scoreBean($bean, $tasteProfile);
+                    if ($tasteMatch['score'] > 0) {
+                        $score += $tasteMatch['score'];
+                        $labelPreview = implode(', ', array_slice($tasteMatch['matched_labels'], 0, 3));
+                        $reasons[] = "Matches your {$labelPreview} preferences";
                     }
                 }
                 
@@ -510,5 +541,10 @@ class RecommendationService
     {
         Cache::forget("product_recommendations_{$customerId}");
         Cache::forget("coffee_bean_recommendations_{$customerId}");
+
+        foreach ([3, 4, 5, 6, 8, 10, 12, 20] as $limit) {
+            Cache::forget("product_recommendations_{$customerId}_{$limit}");
+            Cache::forget("coffee_bean_recommendations_{$customerId}_{$limit}");
+        }
     }
 }

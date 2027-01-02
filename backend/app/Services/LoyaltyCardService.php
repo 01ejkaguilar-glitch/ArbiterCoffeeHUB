@@ -326,6 +326,8 @@ class LoyaltyCardService
         $passService = app(ArbiterPassService::class);
         $activePass = $passService->getActivePassForUser($user);
 
+        $user->loadMissing('customerProfile');
+
         return [
             'customer' => [
                 'id' => $user->id,
@@ -336,6 +338,7 @@ class LoyaltyCardService
             'unclaimed_rewards' => $summary['unclaimed_rewards'],
             'rules' => $summary['rules'],
             'arbiter_pass' => $activePass ? $passService->formatPosLookupPayload($activePass) : null,
+            'taste_profile' => app(TasteProfileService::class)->formatPosSummary($user),
         ];
     }
 

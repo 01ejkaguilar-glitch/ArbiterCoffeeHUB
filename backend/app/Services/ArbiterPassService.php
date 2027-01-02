@@ -593,10 +593,13 @@ class ArbiterPassService
         $cfg = $this->getConfig();
         $pass = $this->syncExpiration($pass);
 
+        $pass->user?->loadMissing('customerProfile');
+
         return [
             'pass' => $this->formatPass($pass),
             'discount_percent' => $pass->isActive() ? (float) $cfg['discount_percent'] : 0.0,
             'birthday_drink' => $pass->user ? $this->birthdayDrinkStatus($pass->user, $pass) : null,
+            'taste_profile' => $pass->user ? app(TasteProfileService::class)->formatPosSummary($pass->user) : null,
         ];
     }
 

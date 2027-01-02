@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -23,7 +23,8 @@ import { Button, ButtonLink, buttonClasses } from '@/components/ui/Button';
 import { Badge, EmptyState, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
 import { isBestSellerProduct } from '@/data/brandStory';
 import { useContactInfo, useProduct, useProducts, useRecipe } from '@/lib/queries';
-import { useFavorites, useToggleFavorite } from '@/lib/customerQueries';
+import { useFavorites, useToggleFavorite, useCustomerProfile } from '@/lib/customerQueries';
+import type { CustomerTastePrefs } from '@/lib/flavorWheel';
 import {
   DEFAULT_COMBO_SET_CONFIG,
   buildComboCustomization,
@@ -49,7 +50,11 @@ export default function ProductPage() {
   const { data: recipe } = useRecipe(id);
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
   const { data: favorites = [] } = useFavorites();
+  const { data: customerProfile } = useCustomerProfile();
   const toggleFav = useToggleFavorite();
+  const tastePrefs = (customerProfile?.taste_preferences ?? null) as CustomerTastePrefs | null;
+  const preselectedRef = useRef<string | null>(null);
+  const [palatePreselectedHint, setPalatePreselectedHint] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [instructions, setInstructions] = useState('');
   const [selectedSizeLabel, setSelectedSizeLabel] = useState<string | null>(null);
@@ -79,6 +84,34 @@ export default function ProductPage() {
     () => parseProductOptions(product?.customization_options),
     [product?.customization_options],
   );
+
+  // Pre-select matching serving temperature / oat milk from customer Taste Profile (once per product)
+  useEffect(() => {
+    if (!product || !isAuthenticated || !tastePrefs) return;
+    const key = String(product.id);
+    if (preselectedRef.current === key) return;
+    preselectedRef.current = key;
+
+    const notes: string[] = [];
+    if (tastePrefs.serving_temp && tastePrefs.serving_temp !== 'any' && parsedOptions.temperature.length > 0) {
+      const target = tastePrefs.serving_temp.toLowerCase();
+      const match = parsedOptions.temperature.find((t) =>
+        target === 'iced' ? /iced|cold/i.test(t) : /hot/i.test(t),
+      );
+      if (match) {
+        setSelectedTemp(match);
+        notes.push(match);
+      }
+    }
+    if (tastePrefs.milk_preference === 'oat' && parsedOptions.add_ons.length > 0) {
+      const oatOpt = parsedOptions.add_ons.find((a) => /\boat\b/i.test(a.label));
+      if (oatOpt) {
+        setSelectedAddOns([oatOpt.label]);
+        notes.push(oatOpt.label);
+      }
+    }
+    setPalatePreselectedHint(notes);
+  }, [product, isAuthenticated, tastePrefs, parsedOptions]);
   const hasInteractiveOptions =
     parsedOptions.size.length > 0 ||
     parsedOptions.add_ons.length > 0 ||
@@ -323,6 +356,12 @@ export default function ProductPage() {
 
               {available && hasInteractiveOptions && (
                 <div className="mt-5 space-y-4 rounded-2xl border border-ink-100 bg-ink-50/75 p-4 sm:p-5">
+                  {palatePreselectedHint.length > 0 && (
+                    <p className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1 text-[11px] font-semibold text-brand-green-dark ring-1 ring-brand-green/25">
+                      <Sparkles className="size-3" aria-hidden />
+                      Pre-selected from your Taste Profile: {palatePreselectedHint.join(' · ')}
+                    </p>
+                  )}
                   {parsedOptions.size.length > 0 && (
                     <div>
                       <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.15em] text-ink-600">

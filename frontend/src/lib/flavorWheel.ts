@@ -1,4 +1,4 @@
-import type { CoffeeBean } from '@/types/api';
+import type { CoffeeBean, Product } from '@/types/api';
 
 export type FlavorFamilyId =
   | 'floral'
@@ -60,11 +60,68 @@ export interface BeanFlavorAnalysis {
   hasExtendedFamily: boolean;
 }
 
+export type BrewStyleId = 'any' | 'pour_over' | 'espresso' | 'milk_craft' | 'cold_brew';
+export type ServingTempId = 'any' | 'hot' | 'iced';
+export type AcidityLevelId = 'any' | 'bright' | 'balanced' | 'low';
+export type MilkPreferenceId = 'any' | 'black' | 'dairy' | 'oat';
+
 export interface CustomerTastePrefs {
   flavor_families?: string[];
   flavor_notes?: string[];
   favorite_roast?: string | null;
   taste_notes?: string | null;
+  brew_style?: BrewStyleId | null;
+  serving_temp?: ServingTempId | null;
+  acidity_level?: AcidityLevelId | null;
+  milk_preference?: MilkPreferenceId | null;
+}
+
+export const PROCESS_OPTIONS = [
+  { id: 'any', label: 'Any Process', hint: 'No preference' },
+  { id: 'washed', label: 'Washed', hint: 'Clean, crisp & floral' },
+  { id: 'honey', label: 'Honey', hint: 'Balanced & silky sweet' },
+  { id: 'natural', label: 'Natural', hint: 'Fruit-forward & jammy' },
+] as const;
+
+export const BREW_STYLE_OPTIONS: Array<{ id: BrewStyleId; label: string; hint: string }> = [
+  { id: 'any', label: 'Any Method', hint: 'Open to all pours' },
+  { id: 'pour_over', label: 'Pour-Over / Filter', hint: 'Delicate single-origin clarity' },
+  { id: 'espresso', label: 'Espresso / Black', hint: 'Concentrated crema & structure' },
+  { id: 'milk_craft', label: 'Milk-Craft', hint: 'Latte, cortado & flat white' },
+  { id: 'cold_brew', label: 'Cold Brew / Infused', hint: 'Smooth chilled extraction' },
+];
+
+export const SERVING_TEMP_OPTIONS: Array<{ id: ServingTempId; label: string }> = [
+  { id: 'any', label: 'Hot or Iced' },
+  { id: 'hot', label: 'Hot' },
+  { id: 'iced', label: 'Iced / Over Ice' },
+];
+
+export const ACIDITY_OPTIONS: Array<{ id: AcidityLevelId; label: string; hint: string }> = [
+  { id: 'any', label: 'Any Acidity', hint: 'No preference' },
+  { id: 'bright', label: 'Bright & Lively', hint: 'Citrus, berry & tea-like lift' },
+  { id: 'balanced', label: 'Balanced', hint: 'Rounded stone fruit & caramel' },
+  { id: 'low', label: 'Low & Smooth', hint: 'Cocoa, nutty & gentle finish' },
+];
+
+export const MILK_PREFERENCE_OPTIONS: Array<{ id: MilkPreferenceId; label: string }> = [
+  { id: 'any', label: 'Any' },
+  { id: 'black', label: 'Black / No Milk' },
+  { id: 'dairy', label: 'Whole Dairy' },
+  { id: 'oat', label: 'Oat / Plant-Based' },
+];
+
+export function hasConfiguredTasteProfile(prefs?: CustomerTastePrefs | Record<string, unknown> | null): boolean {
+  if (!prefs) return false;
+  const p = prefs as CustomerTastePrefs;
+  if (Array.isArray(p.flavor_families) && p.flavor_families.length > 0) return true;
+  if (Array.isArray(p.flavor_notes) && p.flavor_notes.length > 0) return true;
+  if (typeof p.favorite_roast === 'string' && p.favorite_roast !== '' && p.favorite_roast !== 'any') return true;
+  if (typeof p.brew_style === 'string' && p.brew_style !== 'any') return true;
+  if (typeof p.serving_temp === 'string' && p.serving_temp !== 'any') return true;
+  if (typeof p.acidity_level === 'string' && p.acidity_level !== 'any') return true;
+  if (typeof p.milk_preference === 'string' && p.milk_preference !== 'any') return true;
+  return false;
 }
 
 export const FLAVOR_ATTRIBUTION = 'Inspired by the SCA & World Coffee Research Sensory Lexicon';
@@ -804,15 +861,20 @@ export function toggleNoteInString(current: string, note: string): string {
 export function scoreBeanAgainstTastePreferences(
   bean: CoffeeBean,
   prefs: CustomerTastePrefs,
-): { score: number; matchedLabels: string[] } {
+): { score: number; matchPercent: number; matchedLabels: string[] } {
   const analysis = analyzeBeanFlavors(bean.tasting_notes);
   const familySet = new Set((prefs.flavor_families ?? []) as FlavorFamilyId[]);
   const noteList = (prefs.flavor_notes ?? []).map((n) => n.trim()).filter(Boolean);
   const rawLower = (bean.tasting_notes ?? '').toLowerCase();
+  const processLower = (bean.processing_method ?? '').toLowerCase();
+  const elevationNum = bean.elevation ? parseInt(bean.elevation.replace(/\D+/g, ''), 10) || 0 : 0;
+
   let score = 0;
+  let maxPossible = 0;
   const matchedLabels: string[] = [];
 
   for (const famId of familySet) {
+    maxPossible += 20;
     if (analysis.familyIds.has(famId)) {
       score += 20;
       const fam = getFlavorFamily(famId);
@@ -821,6 +883,7 @@ export function scoreBeanAgainstTastePreferences(
   }
 
   for (const note of noteList) {
+    maxPossible += 12;
     const lower = note.toLowerCase();
     const matched =
       rawLower.includes(lower) ||
@@ -831,14 +894,112 @@ export function scoreBeanAgainstTastePreferences(
     }
   }
 
-  if (
-    prefs.favorite_roast &&
-    prefs.favorite_roast !== 'any' &&
-    bean.processing_method &&
-    bean.processing_method.toLowerCase().includes(prefs.favorite_roast.toLowerCase())
-  ) {
-    score += 15;
-    matchedLabels.push(`${bean.processing_method} Process`);
+  if (prefs.favorite_roast && prefs.favorite_roast !== 'any') {
+    maxPossible += 15;
+    if (processLower.includes(prefs.favorite_roast.toLowerCase())) {
+      score += 15;
+      matchedLabels.push(`${bean.processing_method} Process`);
+    }
+  }
+
+  if (prefs.acidity_level && prefs.acidity_level !== 'any') {
+    maxPossible += 10;
+    const acidityMatch =
+      prefs.acidity_level === 'bright'
+        ? processLower.includes('washed') ||
+          rawLower.includes('citrus') ||
+          rawLower.includes('berry') ||
+          rawLower.includes('floral') ||
+          elevationNum >= 1500
+        : prefs.acidity_level === 'balanced'
+          ? processLower.includes('honey') ||
+            rawLower.includes('caramel') ||
+            rawLower.includes('stone') ||
+            rawLower.includes('sweet')
+          : processLower.includes('natural') ||
+            rawLower.includes('cocoa') ||
+            rawLower.includes('chocolate') ||
+            rawLower.includes('nutty') ||
+            rawLower.includes('earthy') ||
+            rawLower.includes('roast');
+    if (acidityMatch) {
+      score += 10;
+      const label = ACIDITY_OPTIONS.find((a) => a.id === prefs.acidity_level)?.label;
+      if (label && !matchedLabels.includes(label)) matchedLabels.push(label);
+    }
+  }
+
+  const matchPercent =
+    score > 0 ? Math.min(99, Math.max(45, Math.round((score / Math.max(20, maxPossible)) * 100))) : 0;
+
+  return { score, matchPercent, matchedLabels };
+}
+
+export function scoreProductAgainstTastePreferences(
+  product: Pick<Product, 'name' | 'description' | 'category'>,
+  prefs: CustomerTastePrefs,
+): { score: number; matchedLabels: string[] } {
+  const haystack = `${product.name ?? ''} ${product.description ?? ''} ${product.category?.name ?? ''}`.toLowerCase();
+  let score = 0;
+  const matchedLabels: string[] = [];
+
+  if (prefs.brew_style && prefs.brew_style !== 'any') {
+    const ok =
+      prefs.brew_style === 'pour_over'
+        ? /pour|v60|filter|single origin|hand/.test(haystack)
+        : prefs.brew_style === 'espresso'
+          ? /espresso|americano|long black|cortado/.test(haystack)
+          : prefs.brew_style === 'milk_craft'
+            ? /latte|cappuccino|flat white|mocha|spanish/.test(haystack)
+            : /cold brew|infused|tonic|flash/.test(haystack);
+    if (ok) {
+      score += 20;
+      const label = BREW_STYLE_OPTIONS.find((b) => b.id === prefs.brew_style)?.label;
+      if (label) matchedLabels.push(label);
+    }
+  }
+
+  if (prefs.serving_temp && prefs.serving_temp !== 'any') {
+    const ok =
+      prefs.serving_temp === 'iced'
+        ? /iced|cold|over ice/.test(haystack)
+        : /hot|espresso|pour/.test(haystack);
+    if (ok) {
+      score += 12;
+      matchedLabels.push(prefs.serving_temp === 'iced' ? 'Iced' : 'Hot');
+    }
+  }
+
+  if (prefs.milk_preference && prefs.milk_preference !== 'any') {
+    const ok =
+      prefs.milk_preference === 'black'
+        ? /americano|espresso|cold brew|pour|long black|black/.test(haystack)
+        : prefs.milk_preference === 'oat'
+          ? /oat|latte|matcha/.test(haystack)
+          : /latte|cappuccino|cortado|flat white/.test(haystack);
+    if (ok) score += 10;
+  }
+
+  for (const famId of (prefs.flavor_families ?? []) as FlavorFamilyId[]) {
+    const fam = getFlavorFamily(famId);
+    if (!fam) continue;
+    const hit = fam.subfamilies.some(
+      (sub) =>
+        haystack.includes(sub.label.toLowerCase()) ||
+        sub.descriptors.some((d) => haystack.includes(d.label.toLowerCase())),
+    );
+    if (hit) {
+      score += 15;
+      if (!matchedLabels.includes(fam.label)) matchedLabels.push(fam.label);
+    }
+  }
+
+  for (const note of prefs.flavor_notes ?? []) {
+    const lower = note.trim().toLowerCase();
+    if (lower && haystack.includes(lower)) {
+      score += 10;
+      if (!matchedLabels.includes(note)) matchedLabels.push(note);
+    }
   }
 
   return { score, matchedLabels };

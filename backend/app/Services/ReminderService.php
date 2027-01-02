@@ -701,22 +701,54 @@ class ReminderService
             ? $names[0]
             : implode(' & ', array_slice($names, 0, 2)) . (count($names) > 2 ? ' + more' : '');
 
+        $originBeans = $origins
+            ->map(static fn (DailyFeaturedOrigin $o) => $o->coffeeBean)
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        $tasteService = app(TasteProfileService::class);
         $sent = 0;
-        User::with('customerProfile')->chunkById(200, function ($users) use ($today, $originLabel, $names, $now, &$sent): void {
+        User::with('customerProfile')->chunkById(200, function ($users) use ($today, $originLabel, $names, $originBeans, $tasteService, $now, &$sent): void {
             foreach ($users as $user) {
                 $prefs = app(OrderAlertService::class)->getPreferencesForUser($user);
                 if (!$prefs['featured_origins']) {
                     continue;
                 }
 
+                $title = "Today's Featured Origin: {$originLabel}";
+                $message = 'Freshly dialed in on bar today — drop by or order ahead to explore today\'s single-origin pour!';
+                $data = ['date' => $today, 'origins' => $names];
+
+                $taste = $tasteService->extractForUser($user);
+                if ($taste['has_profile']) {
+                    $bestBean = null;
+                    $bestMatch = ['score' => 0, 'matched_labels' => []];
+                    foreach ($originBeans as $bean) {
+                        $scored = $tasteService->scoreBean($bean, $taste);
+                        if ($scored['score'] > $bestMatch['score']) {
+                            $bestMatch = $scored;
+                            $bestBean = $bean;
+                        }
+                    }
+
+                    if ($bestBean && $bestMatch['score'] >= 15 && !empty($bestMatch['matched_labels'])) {
+                        $matchedText = implode(', ', array_slice($bestMatch['matched_labels'], 0, 3));
+                        $title = "Pouring Today · Palate Match: {$bestBean->name}";
+                        $message = "Freshly dialed in on bar today — matches your {$matchedText} preferences. Drop by or order ahead!";
+                        $data['matched_labels'] = $bestMatch['matched_labels'];
+                        $data['matched_bean_id'] = $bestBean->id;
+                    }
+                }
+
                 $alert = new AppAlertNotification(
-                    title: "Today's Featured Origin: {$originLabel}",
-                    message: 'Freshly dialed in on bar today — drop by or order ahead to explore today\'s single-origin pour!',
+                    title: $title,
+                    message: $message,
                     type: 'featured_origin',
                     actionUrl: '/beans',
                     actionLabel: 'Explore Origins',
                     tag: "featured-origin-{$today}",
-                    data: ['date' => $today, 'origins' => $names],
+                    data: $data,
                 );
 
                 if ($this->dispatchOnce("featured_origin:{$today}:user_{$user->id}", 'featured_origin', $user, $alert, true, ['date' => $today], $now)) {

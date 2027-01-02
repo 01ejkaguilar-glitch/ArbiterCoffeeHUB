@@ -5,6 +5,7 @@ import { ADMIN_ROLES, canAccessFeature } from '@/lib/auth';
 import type {
   AdminDashboardOverview,
   AdminDashboardStats,
+  AdminPalateInsightsData,
   AdminUser,
   Announcement,
   ArbiterPassAdminList,
@@ -219,6 +220,16 @@ export function useAdminAnnouncements() {
     queryKey: ['manage', 'admin', 'announcements'],
     queryFn: async () => toList<Announcement & { is_published?: boolean }>(await getData('/admin/announcements', { per_page: 50 })),
     enabled: isAuthenticated && canAccessFeature(user, ['manage announcements'], ADMIN_ROLES),
+  });
+}
+
+export function useAdminPalateInsights() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'analytics', 'palate-insights'],
+    queryFn: () => getData<AdminPalateInsightsData>('/admin/analytics/palate-insights'),
+    enabled: isAuthenticated && canAccessFeature(user, ['view analytics'], ADMIN_ROLES),
+    staleTime: 60_000,
   });
 }
 

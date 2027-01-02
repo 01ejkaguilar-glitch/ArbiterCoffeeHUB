@@ -9,8 +9,15 @@ import { Button } from '@/components/ui/Button';
 import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, EmptyState, Skeleton } from '@/components/ui/primitives';
 import { useCategories, useContactInfo, useProducts } from '@/lib/queries';
+import { useCustomerProfile } from '@/lib/customerQueries';
+import { useAuth } from '@/context/AuthContext';
 import { DEFAULT_CONTACT } from '@/config/brand';
 import { DEFAULT_COMBO_SET_CONFIG, isStandaloneComboDummy } from '@/lib/comboSet';
+import {
+  hasConfiguredTasteProfile,
+  scoreProductAgainstTastePreferences,
+  type CustomerTastePrefs,
+} from '@/lib/flavorWheel';
 import { cn, formatPrice } from '@/lib/utils';
 
 type SortOption = 'name-asc' | 'price-asc' | 'price-desc';
@@ -31,7 +38,13 @@ export default function MenuPage() {
     initialCat ? Number(initialCat) || undefined : undefined,
   );
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [palateOnly, setPalateOnly] = useState(false);
   const [sort, setSort] = useState<SortOption>('name-asc');
+
+  const { isAuthenticated } = useAuth();
+  const { data: customerProfile } = useCustomerProfile();
+  const tastePrefs = (customerProfile?.taste_preferences ?? null) as CustomerTastePrefs | null;
+  const hasTaste = isAuthenticated && hasConfiguredTasteProfile(tastePrefs);
 
   const { data: categories = [], isLoading: loadingCats } = useCategories();
   const { data: contact = DEFAULT_CONTACT } = useContactInfo();
@@ -72,6 +85,13 @@ export default function MenuPage() {
     if (comboCfg.enabled) {
       list = list.filter((p) => !isStandaloneComboDummy(p));
     }
+    if (palateOnly && hasTaste && tastePrefs) {
+      const scored = list
+        .map((p) => ({ p, score: scoreProductAgainstTastePreferences(p, tastePrefs).score }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score);
+      return scored.map((entry) => entry.p);
+    }
     if (sort === 'name-asc') {
       list.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sort === 'price-asc') {
@@ -80,12 +100,13 @@ export default function MenuPage() {
       list.sort((a, b) => Number(b.price) - Number(a.price));
     }
     return list;
-  }, [products, availableOnly, sort, comboCfg.enabled]);
+  }, [products, availableOnly, palateOnly, hasTaste, tastePrefs, sort, comboCfg.enabled]);
 
   const activeFilterCount =
     (selectedCategory !== undefined ? 1 : 0) +
     (search.trim() ? 1 : 0) +
     (availableOnly ? 1 : 0) +
+    (palateOnly ? 1 : 0) +
     (sort !== 'name-asc' ? 1 : 0);
 
   const selectedCategoryName = categories.find((c) => c.id === selectedCategory)?.name;
@@ -109,6 +130,7 @@ export default function MenuPage() {
     setSearch('');
     setSelectedCategory(undefined);
     setAvailableOnly(false);
+    setPalateOnly(false);
     setSort('name-asc');
     setSearchParams({}, { replace: true });
   };
@@ -225,6 +247,23 @@ export default function MenuPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {hasTaste && (
+                <button
+                  type="button"
+                  aria-pressed={palateOnly}
+                  onClick={() => setPalateOnly((v) => !v)}
+                  className={cn(
+                    'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:min-h-10 sm:px-3.5 sm:text-sm',
+                    palateOnly
+                      ? 'border-brand-green-dark bg-brand-green-dark text-white shadow-soft'
+                      : 'border-brand-green/35 bg-leaf-50/70 text-brand-green-dark hover:border-brand-green-dark',
+                  )}
+                >
+                  <Sparkles className="size-3.5" aria-hidden />
+                  For Your Palate
+                </button>
+              )}
+
               <button
                 type="button"
                 aria-pressed={availableOnly}

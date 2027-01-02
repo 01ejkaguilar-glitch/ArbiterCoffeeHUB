@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Camera,
@@ -30,7 +31,18 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   const { data: profile, isLoading } = useCustomerProfile();
 
-  const [tab, setTab] = useState<TabId>('details');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab');
+  const [tab, setTab] = useState<TabId>(
+    initialTabParam === 'taste' || initialTabParam === 'security' ? initialTabParam : 'details',
+  );
+
+  useEffect(() => {
+    const param = searchParams.get('tab');
+    if (param === 'details' || param === 'taste' || param === 'security') {
+      setTab(param);
+    }
+  }, [searchParams]);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [birthday, setBirthday] = useState('');
@@ -221,7 +233,13 @@ export default function ProfilePage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  setTab(id);
+                  const next = new URLSearchParams(searchParams);
+                  if (id === 'details') next.delete('tab');
+                  else next.set('tab', id);
+                  setSearchParams(next, { replace: true });
+                }}
                 className={cn(
                   'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm',
                   tab === id ? 'bg-brand-green-dark text-white shadow-xs' : 'text-ink-600 hover:text-brand-black',

@@ -230,10 +230,13 @@ class RecommendationController extends BaseController
      */
     private function calculatePersonalizationLevel(int $customerId): string
     {
-        $user = \App\Models\User::with(['orders', 'tasteProfile'])->find($customerId);
+        $user = \App\Models\User::with(['orders', 'tasteProfile', 'customerProfile'])->find($customerId);
 
-        $hasOrders = $user->orders->count() > 0;
-        $hasTasteProfile = $user->tasteProfile !== null;
+        if (!$user) {
+            return 'None - General Recommendations';
+        }
+
+        $hasTasteProfile = app(\App\Services\TasteProfileService::class)->extractForUser($user)['has_profile'];
         $orderCount = $user->orders->count();
 
         if ($orderCount >= 10 && $hasTasteProfile) {

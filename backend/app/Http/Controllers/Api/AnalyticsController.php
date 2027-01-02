@@ -1364,4 +1364,19 @@ class AnalyticsController extends BaseController
         $slope = ($n * $sumXY - $sumX * $sumY) / ($n * $sumXX - $sumX * $sumX);
         return $slope;
     }
+
+    /**
+     * Aggregate anonymized customer specialty palate preferences for Admin Analytics.
+     */
+    public function getPalateInsights(\App\Services\TasteProfileService $tasteProfiles)
+    {
+        try {
+            return $this->sendResponse(
+                $tasteProfiles->aggregateShopPalateDemand(),
+                'Customer palate insights retrieved successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to retrieve palate insights', 500, ['error' => $e->getMessage()]);
+        }
+    }
 }

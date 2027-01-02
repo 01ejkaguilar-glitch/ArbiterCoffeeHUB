@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { OrderStatusBadge } from '@/components/orders/OrderStatus';
+import { AdminPalateDemandCard } from '@/components/manage/AdminPalateDemandCard';
 import {
   InteractiveDonutChart,
   MiniSparkline,
@@ -857,6 +858,8 @@ export default function AdminDashboardPage() {
           </div>
         </section>
       </div>
+
+      <AdminPalateDemandCard />
     </div>
   );
 }

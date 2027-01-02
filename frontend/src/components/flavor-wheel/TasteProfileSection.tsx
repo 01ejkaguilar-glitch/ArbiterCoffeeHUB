@@ -7,22 +7,24 @@ import { useSaveTastePreferences } from '@/lib/customerQueries';
 import { useCoffeeBeans, useTodayFeaturedOrigins } from '@/lib/queries';
 import { errorMessage } from '@/lib/api';
 import {
+  ACIDITY_OPTIONS,
+  BREW_STYLE_OPTIONS,
   FLAVOR_ATTRIBUTION,
+  MILK_PREFERENCE_OPTIONS,
+  PROCESS_OPTIONS,
+  SERVING_TEMP_OPTIONS,
   getFlavorFamily,
   scoreBeanAgainstTastePreferences,
   splitTastingNotes,
+  type AcidityLevelId,
+  type BrewStyleId,
   type FlavorFamilyId,
+  type MilkPreferenceId,
+  type ServingTempId,
 } from '@/lib/flavorWheel';
 import { cn } from '@/lib/utils';
 
 const MAX_FAMILIES = 4;
-
-const PROCESS_OPTIONS = [
-  { id: 'any', label: 'Any Process' },
-  { id: 'washed', label: 'Washed' },
-  { id: 'honey', label: 'Honey' },
-  { id: 'natural', label: 'Natural' },
-] as const;
 
 interface TasteProfileSectionProps {
   initialPrefs?: Record<string, unknown> | null;
@@ -37,6 +39,10 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
   const [selectedFamilies, setSelectedFamilies] = useState<FlavorFamilyId[]>([]);
   const [selectedNotes, setSelectedNotes] = useState<string[]>([]);
   const [favoriteRoast, setFavoriteRoast] = useState<string>('any');
+  const [brewStyle, setBrewStyle] = useState<BrewStyleId>('any');
+  const [servingTemp, setServingTemp] = useState<ServingTempId>('any');
+  const [acidityLevel, setAcidityLevel] = useState<AcidityLevelId>('any');
+  const [milkPreference, setMilkPreference] = useState<MilkPreferenceId>('any');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -51,10 +57,26 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
         ? splitTastingNotes(initialPrefs.taste_notes)
         : [];
     const rawRoast = typeof initialPrefs.favorite_roast === 'string' ? initialPrefs.favorite_roast : 'any';
+    const rawBrew = typeof initialPrefs.brew_style === 'string' ? initialPrefs.brew_style : 'any';
+    const rawTemp = typeof initialPrefs.serving_temp === 'string' ? initialPrefs.serving_temp : 'any';
+    const rawAcidity = typeof initialPrefs.acidity_level === 'string' ? initialPrefs.acidity_level : 'any';
+    const rawMilk = typeof initialPrefs.milk_preference === 'string' ? initialPrefs.milk_preference : 'any';
 
     setSelectedFamilies(rawFamilies.slice(0, MAX_FAMILIES));
     setSelectedNotes(rawNotes);
     setFavoriteRoast(rawRoast || 'any');
+    setBrewStyle(
+      BREW_STYLE_OPTIONS.some((o) => o.id === rawBrew) ? (rawBrew as BrewStyleId) : 'any',
+    );
+    setServingTemp(
+      SERVING_TEMP_OPTIONS.some((o) => o.id === rawTemp) ? (rawTemp as ServingTempId) : 'any',
+    );
+    setAcidityLevel(
+      ACIDITY_OPTIONS.some((o) => o.id === rawAcidity) ? (rawAcidity as AcidityLevelId) : 'any',
+    );
+    setMilkPreference(
+      MILK_PREFERENCE_OPTIONS.some((o) => o.id === rawMilk) ? (rawMilk as MilkPreferenceId) : 'any',
+    );
 
     if (rawFamilies.some((id) => getFlavorFamily(id)?.tier === 'extended')) {
       setShowAllFamilies(true);
@@ -109,7 +131,12 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
   }, [selectedFamilies]);
 
   const matchedBeans = useMemo(() => {
-    if (selectedFamilies.length === 0 && selectedNotes.length === 0 && favoriteRoast === 'any') {
+    if (
+      selectedFamilies.length === 0 &&
+      selectedNotes.length === 0 &&
+      favoriteRoast === 'any' &&
+      acidityLevel === 'any'
+    ) {
       return [];
     }
     return beans
@@ -119,12 +146,22 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
           flavor_families: selectedFamilies,
           flavor_notes: selectedNotes,
           favorite_roast: favoriteRoast,
+          acidity_level: acidityLevel,
         }),
       }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
-  }, [beans, selectedFamilies, selectedNotes, favoriteRoast]);
+  }, [beans, selectedFamilies, selectedNotes, favoriteRoast, acidityLevel]);
+
+  const hasAnySelection =
+    selectedFamilies.length > 0 ||
+    selectedNotes.length > 0 ||
+    favoriteRoast !== 'any' ||
+    brewStyle !== 'any' ||
+    servingTemp !== 'any' ||
+    acidityLevel !== 'any' ||
+    milkPreference !== 'any';
 
   const handleSave = async () => {
     setMsg(null);
@@ -139,9 +176,13 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
         flavor_families: selectedFamilies,
         flavor_notes: selectedNotes,
         favorite_roast: favoriteRoast === 'any' ? null : favoriteRoast,
+        brew_style: brewStyle === 'any' ? null : brewStyle,
+        serving_temp: servingTemp === 'any' ? null : servingTemp,
+        acidity_level: acidityLevel === 'any' ? null : acidityLevel,
+        milk_preference: milkPreference === 'any' ? null : milkPreference,
         taste_notes: tasteNotesString || null,
       });
-      setMsg('Taste profile saved! Your bean recommendations will now prioritize these flavors.');
+      setMsg('Taste profile saved! Your origin & drink recommendations now reflect your specialty palate.');
     } catch (error) {
       setErr(errorMessage(error));
     }
@@ -265,29 +306,121 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
             </div>
           )}
 
-          <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-500">
-              Preferred Processing Style
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {PROCESS_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
+          <div className="rounded-2xl border border-ink-100 bg-ink-50/60 p-3.5 sm:p-4">
+            <div className="mb-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-green-dark">
+                Cup &amp; Brew Profile
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink-500">
+                Tell our baristas how you enjoy specialty coffee — no artificial syrups assumed.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Processing Method
+                </span>
+                <select
+                  value={favoriteRoast}
+                  onChange={(e) => {
                     setMsg(null);
-                    setFavoriteRoast(opt.id);
+                    setFavoriteRoast(e.target.value);
                   }}
-                  className={cn(
-                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-                    favoriteRoast === opt.id
-                      ? 'border-brand-green-dark bg-brand-green-dark text-white'
-                      : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
-                  )}
+                  className="h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-xs font-semibold text-brand-black focus:border-brand-green focus:outline-none sm:text-sm"
                 >
-                  {opt.label}
-                </button>
-              ))}
+                  {PROCESS_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label} — {opt.hint}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Preferred Brew Method
+                </span>
+                <select
+                  value={brewStyle}
+                  onChange={(e) => {
+                    setMsg(null);
+                    setBrewStyle(e.target.value as BrewStyleId);
+                  }}
+                  className="h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-xs font-semibold text-brand-black focus:border-brand-green focus:outline-none sm:text-sm"
+                >
+                  {BREW_STYLE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label} — {opt.hint}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Cupping Acidity
+                </span>
+                <select
+                  value={acidityLevel}
+                  onChange={(e) => {
+                    setMsg(null);
+                    setAcidityLevel(e.target.value as AcidityLevelId);
+                  }}
+                  className="h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-xs font-semibold text-brand-black focus:border-brand-green focus:outline-none sm:text-sm"
+                >
+                  {ACIDITY_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label} — {opt.hint}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Milk Preference
+                </span>
+                <select
+                  value={milkPreference}
+                  onChange={(e) => {
+                    setMsg(null);
+                    setMilkPreference(e.target.value as MilkPreferenceId);
+                  }}
+                  className="h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-xs font-semibold text-brand-black focus:border-brand-green focus:outline-none sm:text-sm"
+                >
+                  {MILK_PREFERENCE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1 sm:col-span-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Serving Style
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {SERVING_TEMP_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setMsg(null);
+                        setServingTemp(opt.id);
+                      }}
+                      className={cn(
+                        'h-9 rounded-xl border text-xs font-semibold transition-colors',
+                        servingTemp === opt.id
+                          ? 'border-brand-green-dark bg-brand-green-dark text-white'
+                          : 'border-ink-200 bg-white text-ink-700 hover:bg-leaf-50',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </label>
             </div>
           </div>
 
@@ -295,7 +428,7 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
             <Button type="button" onClick={() => void handleSave()} loading={savePrefs.isPending}>
               <Save className="size-4" aria-hidden /> Save Taste Profile
             </Button>
-            {(selectedFamilies.length > 0 || selectedNotes.length > 0 || favoriteRoast !== 'any') && (
+            {hasAnySelection && (
               <Button
                 type="button"
                 variant="outline"
@@ -304,6 +437,10 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
                   setSelectedFamilies([]);
                   setSelectedNotes([]);
                   setFavoriteRoast('any');
+                  setBrewStyle('any');
+                  setServingTemp('any');
+                  setAcidityLevel('any');
+                  setMilkPreference('any');
                   setMsg(null);
                 }}
               >
@@ -327,7 +464,7 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
             </ButtonLink>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-3">
-            {matchedBeans.map(({ bean, matchedLabels }) => {
+            {matchedBeans.map(({ bean, matchPercent, matchedLabels }) => {
               const servingToday = todayBeanIds.has(bean.id);
               return (
                 <div
@@ -339,9 +476,13 @@ export function TasteProfileSection({ initialPrefs }: TasteProfileSectionProps) 
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <p className="truncate font-display text-sm font-bold text-brand-black">{bean.name}</p>
-                    {servingToday && (
+                    {servingToday ? (
                       <Badge tone="muted" className="bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 ring-amber-200">
                         Serving Today
+                      </Badge>
+                    ) : (
+                      <Badge tone="green" className="px-1.5 py-0.5 text-[10px] tabular-nums">
+                        {matchPercent}% Match
                       </Badge>
                     )}
                   </div>
