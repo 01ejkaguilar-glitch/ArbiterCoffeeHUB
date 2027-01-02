@@ -5,8 +5,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/lib/customerQueries';
 import { MANAGER_ROLES, canAccessFeature } from '@/lib/auth';
 import { NATIVE_PUSH_RECEIVED_EVENT, type NativePushReceivedDetail } from '@/lib/nativePush';
+import { navigateApp } from '@/lib/navigation';
 import { createEchoClient, isRealtimeConfigured } from '@/lib/realtime';
-import { router } from '@/app/router';
+import { setRealtimeConnected } from '@/lib/realtimeState';
 import type { AppNotification } from '@/types/api';
 import { playChime } from '@/lib/utils';
 
@@ -217,6 +218,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || !userId || !token) {
       setConnected(false);
+      setRealtimeConnected(false);
       return;
     }
 
@@ -226,16 +228,28 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     void createEchoClient(token).then((echo) => {
       if (cancelled || !echo) {
         echo?.disconnect();
-        if (!cancelled) setConnected(false);
+        if (!cancelled) {
+          setConnected(false);
+          setRealtimeConnected(false);
+        }
         return;
       }
 
       activeEcho = echo;
 
       const pusherConn = (echo.connector as { pusher?: { connection?: { bind: (e: string, cb: () => void) => void } } }).pusher?.connection;
-      pusherConn?.bind('connected', () => setConnected(true));
-      pusherConn?.bind('disconnected', () => setConnected(false));
-      pusherConn?.bind('unavailable', () => setConnected(false));
+      pusherConn?.bind('connected', () => {
+        setConnected(true);
+        setRealtimeConnected(true);
+      });
+      pusherConn?.bind('disconnected', () => {
+        setConnected(false);
+        setRealtimeConnected(false);
+      });
+      pusherConn?.bind('unavailable', () => {
+        setConnected(false);
+        setRealtimeConnected(false);
+      });
 
       // Customer private order & notification channels
       echo
@@ -302,6 +316,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       activeEcho?.disconnect();
       setConnected(false);
+      setRealtimeConnected(false);
     };
   }, [isAuthenticated, userId, token, canBaristaQueue, canKitchenKds, canInventoryAlerts, queryClient, pushToast]);
 
@@ -327,7 +342,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
                 onClick={() => {
                   const target = toast.actionUrl!;
                   setToast(null);
-                  void router.navigate(target);
+                  navigateApp(target);
                 }}
                 className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-green px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-green-dark"
               >

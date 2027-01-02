@@ -73,6 +73,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthModalNextPath(null);
   }, []);
 
+  const clearPrivateSwCache = useCallback(() => {
+    if (typeof caches !== 'undefined') {
+      void caches.delete('api-private').catch(() => {});
+    }
+  }, []);
+
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
@@ -82,7 +88,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.removeQueries({ queryKey: ['orders'] });
     queryClient.removeQueries({ queryKey: ['cart'] });
     queryClient.removeQueries({ queryKey: ['recommendations'] });
-  }, [queryClient]);
+    queryClient.removeQueries({ queryKey: ['staff'] });
+    queryClient.removeQueries({ queryKey: ['manage'] });
+    queryClient.removeQueries({ queryKey: ['system'] });
+    clearPrivateSwCache();
+  }, [clearPrivateSwCache, queryClient]);
 
   const lastFocusRefreshRef = useRef<number>(0);
 
@@ -218,7 +228,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(nextToken);
     setUser(nextUser);
     queryClient.clear();
-  }, [queryClient]);
+    clearPrivateSwCache();
+  }, [clearPrivateSwCache, queryClient]);
 
   const exitImpersonation = useCallback(async () => {
     const savedAdminToken = sessionStorage.getItem(IMPERSONATOR_TOKEN_KEY);
@@ -231,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       sessionStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
       queryClient.clear();
+      clearPrivateSwCache();
       if (savedAdminToken) {
         localStorage.setItem(TOKEN_KEY, savedAdminToken);
         setToken(savedAdminToken);

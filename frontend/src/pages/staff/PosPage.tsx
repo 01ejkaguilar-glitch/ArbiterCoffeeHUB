@@ -31,7 +31,11 @@ import { ScrollStrip } from '@/components/ui/ScrollStrip';
 import { Badge, Skeleton } from '@/components/ui/primitives';
 import { BirthMonthBadge, VipBadge } from '@/components/ui/VipBadge';
 import { POS_QUEUE_EVENT } from '@/components/layout/StaffLayout';
-import { PosFreeItemPickerModal, PosVerifyPerkModal } from '@/components/pos/PosArbiterPassModals';
+import {
+  PosFreeItemPickerModal,
+  PosVerifyPerkModal,
+  PosVoidOrderModal,
+} from '@/components/pos/PosArbiterPassModals';
 import { QrScannerModal } from '@/components/staff/QrScannerModal';
 import { StationDutyGate } from '@/components/staff/StationDutyGate';
 import { usePosDailySummary, usePosHeldOrders, usePosProducts, usePosTransactions } from '@/lib/staffQueries';
@@ -148,6 +152,9 @@ function PosConsoleInner() {
     };
   } | null>(null);
   const [freePickerSearch, setFreePickerSearch] = useState('');
+  const [voidOrderTarget, setVoidOrderTarget] = useState<{ id: number; orderNumber: string } | null>(null);
+  const [voidOrderReason, setVoidOrderReason] = useState('');
+  const [voidingOrder, setVoidingOrder] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
   const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
@@ -851,15 +858,23 @@ function PosConsoleInner() {
     }
   };
 
-  const handleVoid = async (orderId: number) => {
-    const reason = window.prompt('Enter reason for voiding this order:');
-    if (!reason?.trim()) return;
+  const handleVoidSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voidOrderTarget || voidOrderReason.trim().length < 3) return;
+    setError(null);
+    setVoidingOrder(true);
     try {
-      await postData(`/barista/pos/orders/${orderId}/void`, { reason: reason.trim() });
+      await postData(`/barista/pos/orders/${voidOrderTarget.id}/void`, {
+        reason: voidOrderReason.trim(),
+      });
+      setVoidOrderTarget(null);
+      setVoidOrderReason('');
       void queryClient.invalidateQueries({ queryKey: ['staff', 'pos'] });
       void queryClient.invalidateQueries({ queryKey: ['manage', 'admin'] });
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setVoidingOrder(false);
     }
   };
 
@@ -2040,7 +2055,10 @@ function PosConsoleInner() {
                     {t.status !== 'cancelled' && (
                       <button
                         type="button"
-                        onClick={() => void handleVoid(t.id)}
+                        onClick={() => {
+                          setVoidOrderTarget({ id: t.id, orderNumber: t.order_number });
+                          setVoidOrderReason('');
+                        }}
                         className="inline-flex h-8 items-center gap-1 rounded-full bg-red-500/20 px-3 text-xs font-semibold text-red-300 hover:bg-red-500/30"
                       >
                         <XCircle className="size-3.5" /> Void
@@ -2093,6 +2111,20 @@ function PosConsoleInner() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         onScan={handleQrScan}
+      />
+
+      <PosVoidOrderModal
+        target={voidOrderTarget}
+        reason={voidOrderReason}
+        setReason={setVoidOrderReason}
+        busy={voidingOrder}
+        onClose={() => {
+          if (!voidingOrder) {
+            setVoidOrderTarget(null);
+            setVoidOrderReason('');
+          }
+        }}
+        onConfirm={(e) => void handleVoidSubmit(e)}
       />
 
       <PosFreeItemPickerModal

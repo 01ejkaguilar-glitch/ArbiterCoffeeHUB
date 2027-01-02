@@ -270,7 +270,7 @@ export default function WorkforceTeamPage() {
           ) : (
             <>
               {/* Mobile cards */}
-              <div className="space-y-2 sm:hidden">
+              <div className="space-y-2 md:hidden">
                 {attendance.map((a) => (
                   <article key={a.id} className="flex items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft text-xs">
                     <div className="min-w-0">
@@ -294,37 +294,46 @@ export default function WorkforceTeamPage() {
                 ))}
               </div>
 
-              {/* Desktop table */}
-              <div className="hidden overflow-x-auto rounded-3xl border border-ink-100 bg-white shadow-soft sm:block">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-ink-100 bg-ink-50 text-xs uppercase text-ink-500">
+              {/* Desktop & Tablet Compact Table */}
+              <div className="hidden overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft md:block">
+                <table className="w-full table-fixed text-left text-xs">
+                  <thead className="border-b border-ink-100 bg-ink-50 text-[10px] font-bold tracking-wider uppercase text-ink-500">
                     <tr>
-                      <th className="p-4">Employee</th>
-                      <th className="p-4">Date</th>
-                      <th className="p-4">Status</th>
-                      <th className="p-4">Hours</th>
-                      <th className="p-4">Location</th>
+                      <th className="w-[28%] px-3 py-2.5">Employee</th>
+                      <th className="w-[18%] px-3 py-2.5">Date</th>
+                      <th className="w-[18%] px-3 py-2.5">Status</th>
+                      <th className="w-[14%] px-3 py-2.5">Hours</th>
+                      <th className="w-[22%] px-3 py-2.5">Location</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink-100">
-                    {attendance.map((a) => (
-                      <tr key={a.id}>
-                        <td className="p-4 font-semibold">{a.employee?.user?.name ?? `Emp #${a.employee_id}`}</td>
-                        <td className="p-4">{formatDate(a.date)}</td>
-                        <td className="p-4"><Badge tone={a.status === 'present' ? 'green' : a.status === 'absent' ? 'dark' : 'muted'} className="capitalize">{a.status.replace('_', ' ')}</Badge></td>
-                        <td className="p-4 tabular-nums">{a.hours_worked ?? '—'}</td>
-                        <td className="p-4 text-xs">
-                          {a.clock_in_distance_meters != null ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2.5 py-0.5 font-semibold text-brand-green-dark ring-1 ring-inset ring-brand-green/20 tabular-nums">
-                              <MapPin className="size-3" aria-hidden />
-                              {formatDistance(a.clock_in_distance_meters)}
-                            </span>
-                          ) : (
-                            <span className="text-ink-400">Manual</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {attendance.map((a) => {
+                      const empName = a.employee?.user?.name ?? `Emp #${a.employee_id}`;
+                      return (
+                        <tr key={a.id}>
+                          <td className="min-w-0 px-3 py-2.5">
+                            <p className="truncate font-semibold text-brand-black" title={empName}>{empName}</p>
+                          </td>
+                          <td className="px-3 py-2.5 text-ink-600 tabular-nums">{formatDate(a.date)}</td>
+                          <td className="px-3 py-2.5">
+                            <Badge tone={a.status === 'present' ? 'green' : a.status === 'absent' ? 'dark' : 'muted'} className="capitalize">
+                              {a.status.replace('_', ' ')}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2.5 tabular-nums">{a.hours_worked ?? '—'}</td>
+                          <td className="min-w-0 px-3 py-2.5 text-[11px]">
+                            {a.clock_in_distance_meters != null ? (
+                              <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-leaf-50 px-2 py-0.5 font-semibold text-brand-green-dark ring-1 ring-inset ring-brand-green/20 tabular-nums">
+                                <MapPin className="size-3 shrink-0" aria-hidden />
+                                {formatDistance(a.clock_in_distance_meters)}
+                              </span>
+                            ) : (
+                              <span className="text-ink-400">Manual</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

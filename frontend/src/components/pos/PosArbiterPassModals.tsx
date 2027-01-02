@@ -271,3 +271,72 @@ export function PosFreeItemPickerModal({
     </Modal>
   );
 }
+
+interface PosVoidOrderModalProps {
+  target: { id: number; orderNumber: string } | null;
+  reason: string;
+  setReason: (v: string) => void;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (e: React.FormEvent) => void;
+}
+
+export function PosVoidOrderModal({
+  target,
+  reason,
+  setReason,
+  busy,
+  onClose,
+  onConfirm,
+}: PosVoidOrderModalProps) {
+  return (
+    <Modal
+      open={Boolean(target)}
+      onClose={onClose}
+      title={target ? `Void Order · ${target.orderNumber}` : 'Void Order'}
+      maxWidthClass="sm:max-w-md"
+      asForm
+      onSubmit={onConfirm}
+      busy={busy}
+      footer={
+        <>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            loading={busy}
+            disabled={reason.trim().length < 3}
+            className="bg-red-600 text-white hover:bg-red-700"
+          >
+            Confirm Void
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-xs">
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
+          Voiding this POS order restores product stock, refunds the payment record, and reverses any linked Arbiter Pass perks automatically.
+        </p>
+        <div className="space-y-1">
+          <label htmlFor="pos-void-reason" className="font-semibold text-brand-black">
+            Reason for voiding <span className="text-red-600">*</span>
+          </label>
+          <input
+            id="pos-void-reason"
+            type="text"
+            required
+            minLength={3}
+            maxLength={255}
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g., Customer changed mind / wrong item rung"
+            className="h-9 w-full rounded-xl border border-ink-200 px-3 text-xs focus:border-brand-green focus:outline-none"
+          />
+        </div>
+      </div>
+    </Modal>
+  );
+}

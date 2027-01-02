@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -27,8 +27,13 @@ import { BeanCard, ProductCard } from '@/components/Cards';
 import { OpenStatusBadge } from '@/components/OpenStatus';
 import { AnnouncementMedia, getAnnouncementImages } from '@/components/AnnouncementMedia';
 import { ANNOUNCEMENT_CATEGORY_META, announcementPermalink } from '@/lib/announcements';
-import { CoffeeBeltExplorer } from '@/components/coffee-belt/CoffeeBeltExplorer';
 import { SocialLinks } from '@/components/SocialLinks';
+
+const CoffeeBeltExplorer = lazy(() =>
+  import('@/components/coffee-belt/CoffeeBeltExplorer').then((m) => ({
+    default: m.CoffeeBeltExplorer,
+  })),
+);
 import { useAuth } from '@/context/AuthContext';
 import { useCustomerProfile } from '@/lib/customerQueries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
@@ -961,11 +966,13 @@ function CoffeeBeltTeaser() {
   return (
     <section className="bg-ink-50 pb-12 sm:pb-20">
       <div className="container-page">
-        <CoffeeBeltExplorer
-          mode="teaser"
-          beans={beans}
-          todayBeanIds={todayIds}
-        />
+        <Suspense fallback={<Skeleton className="h-96 rounded-3xl" />}>
+          <CoffeeBeltExplorer
+            mode="teaser"
+            beans={beans}
+            todayBeanIds={todayIds}
+          />
+        </Suspense>
       </div>
     </section>
   );

@@ -10,6 +10,7 @@ import { PwaPrompts } from '@/components/pwa/PwaPrompts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initGlobalErrorHandlers } from '@/lib/monitoring';
 import { initNativeShell } from '@/lib/nativeApp';
+import { registerAppNavigator } from '@/lib/navigation';
 import { initPwaInstallCapture } from '@/lib/pwaInstall';
 import { initAudioUnlock } from '@/lib/utils';
 import { router } from '@/app/router';
@@ -19,6 +20,7 @@ initGlobalErrorHandlers();
 initNativeShell();
 initPwaInstallCapture();
 initAudioUnlock();
+registerAppNavigator((path) => router.navigate(path));
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -9,6 +9,7 @@ import {
   type Token,
 } from '@capacitor/push-notifications';
 import { TOKEN_KEY, postData } from '@/lib/api';
+import { navigateApp } from '@/lib/navigation';
 import { fetchPushStatus, isPushOptedOut, setPushOptedOut } from '@/lib/webPush';
 
 export const NATIVE_PUSH_TOKEN_KEY = 'arbiter.native-push-token';
@@ -241,7 +242,7 @@ export function initNativePushListeners(): Promise<void> {
           const data = extractNotificationData(action.notification);
           const target = sanitizeNotificationRoute(data.url);
           if (target) {
-            void import('@/app/router').then(({ router }) => router.navigate(target));
+            navigateApp(target);
           }
         },
       );

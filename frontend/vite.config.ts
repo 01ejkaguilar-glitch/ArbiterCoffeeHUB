@@ -88,7 +88,17 @@ export default defineConfig({
       workbox: {
         importScripts: ['/push-sw.js?v=2'],
         globPatterns: ['**/*.{js,css,svg,png,ico,woff2}'],
-        globIgnores: ['**/assets/arbiterlogo.png', '**/push-sw.js'],
+        globIgnores: [
+          '**/assets/arbiterlogo.png',
+          '**/assets/arbiter-logo-white.png',
+          '**/favicon.ico',
+          '**/push-sw.js',
+          '**/assets/vendor-three-*.js',
+          '**/assets/vendor-map-data-*.js',
+          '**/assets/AddressPinPicker-*.js',
+          '**/assets/jsQR-*.js',
+          '**/images/arbiter-pass/*.png',
+        ],
         dontCacheBustURLsMatching: /^assets\/.*-[A-Za-z0-9_-]{8}\.(js|css)$/,
         navigateFallback: null,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

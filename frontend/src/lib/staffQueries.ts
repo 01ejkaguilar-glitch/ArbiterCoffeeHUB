@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getData, postData, putData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { DEFAULT_COMPANY_GUIDE } from '@/lib/companyGuide';
+import { pollingIntervalMs, useRealtimeConnected } from '@/lib/realtimeState';
 import type {
   AttendanceRecord,
   BaristaDashboardStats,
@@ -26,21 +27,25 @@ import type {
 
 export function useBaristaDashboard() {
   const { isAuthenticated } = useAuth();
+  const realtimeConnected = useRealtimeConnected();
   return useQuery({
     queryKey: ['staff', 'barista', 'dashboard'],
     queryFn: () => getData<BaristaDashboardStats>('/barista/dashboard'),
     enabled: isAuthenticated,
-    refetchInterval: 15_000,
+    refetchInterval: pollingIntervalMs(realtimeConnected, 15_000),
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useBaristaQueue() {
   const { isAuthenticated } = useAuth();
+  const realtimeConnected = useRealtimeConnected();
   return useQuery({
     queryKey: ['staff', 'barista', 'queue'],
     queryFn: () => getData<OrderQueueData>('/barista/orders/queue'),
     enabled: isAuthenticated,
-    refetchInterval: 10_000,
+    refetchInterval: pollingIntervalMs(realtimeConnected, 10_000),
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -119,21 +124,25 @@ export function usePosTransactions() {
 
 export function useKitchenDashboard() {
   const { isAuthenticated } = useAuth();
+  const realtimeConnected = useRealtimeConnected();
   return useQuery({
     queryKey: ['staff', 'kitchen', 'dashboard'],
     queryFn: () => getData<KitchenDashboardStats>('/kitchen/dashboard'),
     enabled: isAuthenticated,
-    refetchInterval: 15_000,
+    refetchInterval: pollingIntervalMs(realtimeConnected, 15_000),
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useKitchenQueue() {
   const { isAuthenticated } = useAuth();
+  const realtimeConnected = useRealtimeConnected();
   return useQuery({
     queryKey: ['staff', 'kitchen', 'queue'],
     queryFn: () => getData<OrderQueueData>('/kitchen/orders/queue'),
     enabled: isAuthenticated,
-    refetchInterval: 10_000,
+    refetchInterval: pollingIntervalMs(realtimeConnected, 10_000),
+    refetchIntervalInBackground: false,
   });
 }
 

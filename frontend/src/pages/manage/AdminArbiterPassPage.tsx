@@ -188,9 +188,10 @@ export default function AdminArbiterPassPage() {
   const [perkActive, setPerkActive] = useState(true);
   const [perkSortOrder, setPerkSortOrder] = useState('1');
 
-  // Void Perk Redemption modal state
+  // Void Perk Redemption & Delete Perk modal state
   const [voidPerkTarget, setVoidPerkTarget] = useState<ArbiterPassPerkRecord | null>(null);
   const [voidPerkReason, setVoidPerkReason] = useState('');
+  const [deletePerkTarget, setDeletePerkTarget] = useState<ArbiterPassCatalogPerk | null>(null);
 
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
@@ -724,10 +725,7 @@ export default function AdminArbiterPassPage() {
             )
           }
           onEdit={openEditPerkModal}
-          onDelete={(pk) => {
-            if (!window.confirm(`Delete perk "${pk.title}"? Past redemption history will be preserved.`)) return;
-            void runAction(() => deletePerk.mutateAsync(pk.id), `Deleted "${pk.title}".`);
-          }}
+          onDelete={(pk) => setDeletePerkTarget(pk)}
         />
       )}
 
@@ -1152,8 +1150,8 @@ export default function AdminArbiterPassPage() {
               <p className="p-6 text-center text-xs text-ink-500">No completed VIP discounted orders in this period yet.</p>
             ) : (
               <>
-                {/* Mobile & Tablet Card List */}
-                <div className="divide-y divide-ink-100 lg:hidden">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-ink-100 md:hidden">
                   {discounts.map((d) => (
                     <article key={d.order_id} className="space-y-2 p-4 text-xs">
                       <div className="flex items-start justify-between gap-3">
@@ -1193,50 +1191,54 @@ export default function AdminArbiterPassPage() {
                   ))}
                 </div>
 
-                {/* Desktop Table */}
-                <div className="hidden overflow-x-auto lg:block">
-                  <table className="w-full text-left text-xs">
+                {/* Desktop & Tablet Compact Table (no horizontal scroll) */}
+                <div className="hidden md:block">
+                  <table className="w-full table-fixed text-left text-xs">
                     <thead className="border-b border-ink-100 bg-ink-50/70 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
                       <tr>
-                        <th className="px-3 py-3">Date</th>
-                        <th className="px-3 py-3">Order</th>
-                        <th className="px-3 py-3">Channel</th>
-                        <th className="px-3 py-3">Member / Pass</th>
-                        <th className="px-3 py-3 text-right">Subtotal</th>
-                        <th className="px-3 py-3 text-right">VIP Discount</th>
-                        <th className="px-3 py-3 text-right">Net Total</th>
+                        <th className="w-[25%] px-2.5 py-2">Order / Date</th>
+                        <th className="w-[29%] px-2.5 py-2">Member / Pass</th>
+                        <th className="w-[14%] px-2.5 py-2 text-right">Subtotal</th>
+                        <th className="w-[17%] px-2.5 py-2 text-right">VIP Discount</th>
+                        <th className="w-[15%] px-2.5 py-2 text-right">Net Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink-100">
                       {discounts.map((d) => (
                         <tr key={d.order_id}>
-                          <td className="px-3 py-3 whitespace-nowrap text-ink-600 tabular-nums">
-                            {d.date ? formatDate(d.date) : '—'}
+                          <td className="min-w-0 px-2.5 py-2 align-middle">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="truncate font-mono font-semibold text-brand-black" title={d.order_number}>
+                                {d.order_number}
+                              </span>
+                              <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="px-1.5 py-0 text-[9px] uppercase">
+                                {d.channel}
+                              </Badge>
+                            </div>
+                            <p className="mt-0.5 truncate text-[10px] text-ink-500 tabular-nums">
+                              {d.date ? formatDate(d.date) : '—'}
+                            </p>
                           </td>
-                          <td className="px-3 py-3 font-mono font-semibold text-brand-black whitespace-nowrap">
-                            {d.order_number}
+                          <td className="min-w-0 px-2.5 py-2 align-middle">
+                            <p className="truncate font-semibold text-brand-black" title={d.member_name}>
+                              {d.member_name}
+                            </p>
+                            <p className="truncate font-mono text-[10px] text-ink-500" title={d.card_number || d.pass_number || ''}>
+                              {d.card_number || d.pass_number}
+                            </p>
                           </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
-                            <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="uppercase">
-                              {d.channel}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-3">
-                            <p className="font-semibold text-brand-black">{d.member_name}</p>
-                            <p className="font-mono text-[10px] whitespace-nowrap text-ink-500">{d.card_number || d.pass_number}</p>
-                          </td>
-                          <td className="px-3 py-3 text-right text-ink-600 whitespace-nowrap tabular-nums">
+                          <td className="px-2.5 py-2 text-right align-middle text-ink-600 tabular-nums whitespace-nowrap">
                             {formatPrice(d.subtotal)}
                           </td>
-                          <td className="px-3 py-3 text-right font-bold text-amber-700 whitespace-nowrap tabular-nums">
+                          <td className="min-w-0 px-2.5 py-2 text-right align-middle font-bold text-amber-700 tabular-nums whitespace-nowrap">
                             <p>-{formatPrice(d.discount_amount)}</p>
                             {(d.perk_discount_amount ?? 0) > 0 && (
-                              <p className="text-[10px] font-medium text-brand-green-dark">
+                              <p className="truncate text-[10px] font-medium text-brand-green-dark">
                                 incl. -{formatPrice(d.perk_discount_amount ?? 0)} perk
                               </p>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right font-bold text-brand-black whitespace-nowrap tabular-nums">
+                          <td className="px-2.5 py-2 text-right align-middle font-bold text-brand-black tabular-nums whitespace-nowrap">
                             {formatPrice(d.total_amount)}
                           </td>
                         </tr>
@@ -1873,6 +1875,51 @@ export default function AdminArbiterPassPage() {
               )}
             </Field>
           </div>
+        )}
+      </Modal>
+
+      {/* Delete Catalog Perk Confirmation Modal */}
+      <Modal
+        open={Boolean(deletePerkTarget)}
+        onClose={() => {
+          if (!deletePerk.isPending) setDeletePerkTarget(null);
+        }}
+        title={deletePerkTarget ? `Delete Perk · ${deletePerkTarget.title}` : 'Delete Perk'}
+        maxWidthClass="sm:max-w-md"
+        busy={deletePerk.isPending}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={deletePerk.isPending}
+              onClick={() => setDeletePerkTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              loading={deletePerk.isPending}
+              className="bg-red-600 text-white hover:bg-red-700"
+              onClick={() => {
+                if (!deletePerkTarget) return;
+                const target = deletePerkTarget;
+                void runAction(() => deletePerk.mutateAsync(target.id), `Deleted "${target.title}".`).then(() => {
+                  setDeletePerkTarget(null);
+                });
+              }}
+            >
+              Delete Perk
+            </Button>
+          </>
+        }
+      >
+        {deletePerkTarget && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            Remove <strong>{deletePerkTarget.title}</strong> from the active Arbiter Pass perks catalog? Past redemption logs will be preserved for auditing.
+          </p>
         )}
       </Modal>
     </div>

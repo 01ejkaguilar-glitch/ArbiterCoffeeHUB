@@ -378,14 +378,14 @@ export default function SystemRbacPage() {
       {/* Desktop: Grouped Matrix Table */}
       <div className="hidden overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft lg:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-ink-100 bg-ink-50">
-                <th className="sticky left-0 z-10 min-w-72 bg-ink-50 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-ink-500">
+                <th className="sticky left-0 z-10 min-w-52 bg-ink-50 px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-ink-500">
                   Sidebar Feature / Permission
                 </th>
                 {roles.map((role) => (
-                  <th key={role.id} className="min-w-32 px-3 py-3 text-center align-top">
+                  <th key={role.id} className="min-w-24 px-2 py-2.5 text-center align-top">
                     <div className="flex flex-col items-center gap-1">
                       <span className="inline-flex items-center gap-1 font-bold text-brand-black">
                         {role.locked && <Lock className="size-3.5 text-brand-green-dark" aria-hidden />}

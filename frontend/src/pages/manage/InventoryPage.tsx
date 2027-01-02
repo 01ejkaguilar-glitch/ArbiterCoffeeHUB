@@ -503,28 +503,35 @@ export default function InventoryPage() {
             ))}
           </div>
 
-          {/* Desktop Table */}
-          <div className="hidden overflow-x-auto rounded-3xl border border-ink-100 bg-white shadow-soft md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-ink-100 bg-ink-50 text-xs uppercase text-ink-500">
+          {/* Desktop & Tablet Compact Table */}
+          <div className="hidden overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-soft md:block">
+            <table className="w-full table-fixed text-left text-xs">
+              <thead className="border-b border-ink-100 bg-ink-50 text-[10px] font-bold tracking-wider uppercase text-ink-500">
                 <tr>
-                  <th className="p-4">Item</th>
-                  <th className="p-4">Type</th>
-                  <th className="p-4">Qty</th>
-                  <th className="p-4">Notes</th>
-                  <th className="p-4">Date</th>
+                  <th className="w-[26%] px-3 py-2.5">Item</th>
+                  <th className="w-[14%] px-3 py-2.5">Type</th>
+                  <th className="w-[12%] px-3 py-2.5">Qty</th>
+                  <th className="w-[30%] px-3 py-2.5">Notes</th>
+                  <th className="w-[18%] px-3 py-2.5">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
-                {logs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="p-4 font-semibold">{log.inventory_item?.name ?? `#${log.inventory_item_id}`}</td>
-                    <td className="p-4"><Badge tone="muted" className="capitalize">{log.type}</Badge></td>
-                    <td className="p-4 font-mono tabular-nums">{log.quantity}</td>
-                    <td className="p-4 text-ink-500">{log.notes ?? '—'}</td>
-                    <td className="p-4 text-xs text-ink-500">{formatDate(log.created_at)}</td>
-                  </tr>
-                ))}
+                {logs.map((log) => {
+                  const itemName = log.inventory_item?.name ?? `#${log.inventory_item_id}`;
+                  return (
+                    <tr key={log.id}>
+                      <td className="min-w-0 px-3 py-2.5">
+                        <p className="truncate font-semibold text-brand-black" title={itemName}>{itemName}</p>
+                      </td>
+                      <td className="px-3 py-2.5"><Badge tone="muted" className="capitalize">{log.type}</Badge></td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums">{log.quantity}</td>
+                      <td className="min-w-0 px-3 py-2.5 text-ink-500">
+                        <p className="truncate" title={log.notes ?? ''}>{log.notes ?? '—'}</p>
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] text-ink-500 tabular-nums">{formatDate(log.created_at)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
