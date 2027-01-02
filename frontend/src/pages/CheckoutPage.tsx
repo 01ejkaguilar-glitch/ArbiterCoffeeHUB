@@ -256,6 +256,27 @@ export default function CheckoutPage() {
 
       <section className="section pb-28 lg:pb-20">
         <div className="container-page">
+          {!openStatus.isOpen && (
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-xs sm:text-sm"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  {openStatus.activeOverride
+                    ? `Heads up: Shop is currently closed for ${openStatus.activeOverride.label} (${openStatus.detail}).`
+                    : `Heads up: Arbiter Coffee Shop is currently closed (${openStatus.detail}).`}
+                </p>
+                <p className="mt-0.5 text-amber-900/90">
+                  {openStatus.activeOverride?.note
+                    ? `${openStatus.activeOverride.note} You can still place your order and we’ll prepare it once we reopen.`
+                    : 'Online orders placed now will be prepared when the shop reopens.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Collapsible Mobile Order Summary */}
           <div className="mb-5 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft lg:hidden">
             <button

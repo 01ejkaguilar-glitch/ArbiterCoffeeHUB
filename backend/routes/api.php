@@ -430,6 +430,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
                 Route::delete('/admin/company-timeline/{id}', [PublicController::class, 'deleteTimelineEntry']);
                 Route::put('/admin/company-guide', [SystemConfigController::class, 'updateCompanyGuide']);
+                Route::put('/admin/operating-hours/overrides', [SystemConfigController::class, 'updateOperatingHoursOverrides']);
             });
 
             // Settings — Team Members (individual CRUD)

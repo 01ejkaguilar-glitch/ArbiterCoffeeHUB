@@ -16,7 +16,7 @@ import {
   mapsEmbedUrl,
   toTelHref,
 } from '@/config/brand';
-import { DAY_LABEL, formatTime } from '@/lib/hours';
+import { DAY_LABEL, formatDateRangeLabel, formatTime, getUpcomingOverrides } from '@/lib/hours';
 import { cn } from '@/lib/utils';
 
 export default function VisitPage() {
@@ -26,6 +26,7 @@ export default function VisitPage() {
   const [copied, setCopied] = useState(false);
 
   const fullAddress = formatAddress(contact.address);
+  const upcomingOverrides = getUpcomingOverrides(hours, new Date(), 14);
 
   const handleCopy = async () => {
     try {
@@ -135,10 +136,49 @@ export default function VisitPage() {
                 <OpenStatusBadge showDetail={false} />
               </div>
 
+              {upcomingOverrides.length > 0 && (
+                <div className="mt-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 sm:mt-4 sm:p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                    Special &amp; Upcoming Hours
+                  </p>
+                  <ul className="space-y-1.5">
+                    {upcomingOverrides.map(({ override, isActiveToday }) => (
+                      <li key={override.id} className="text-xs text-amber-950">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-semibold">
+                            {override.label}{' '}
+                            <span className="font-normal text-amber-800">
+                              ({formatDateRangeLabel(override.start_date, override.end_date)})
+                            </span>
+                          </span>
+                          <span className={cn('font-semibold tabular-nums', !override.is_open && 'text-red-700')}>
+                            {override.is_open
+                              ? `${formatTime(override.open)} – ${formatTime(override.close)}`
+                              : 'Closed All Day'}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
+                          {isActiveToday && (
+                            <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                              Active Today
+                            </span>
+                          )}
+                          {override.note && <span>{override.note}</span>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <dl className="mt-3 divide-y divide-ink-100 sm:mt-5">
                 {DAY_ORDER.map((day) => {
                   const slot = hours[day];
                   const isToday = status.today === day;
+                  const todayOverride = isToday ? status.activeOverride : null;
+                  const effOpen = todayOverride ? todayOverride.is_open : Boolean(slot?.is_open);
+                  const effOpenTime = todayOverride ? todayOverride.open : slot?.open;
+                  const effCloseTime = todayOverride ? todayOverride.close : slot?.close;
                   return (
                     <div
                       key={day}
@@ -147,12 +187,17 @@ export default function VisitPage() {
                         isToday && 'my-1 rounded-xl bg-leaf-50 px-2.5 font-semibold text-brand-green-dark ring-1 ring-brand-green/20 sm:px-3',
                       )}
                     >
-                      <dt className="flex items-center gap-2">
+                      <dt className="flex flex-wrap items-center gap-2">
                         {DAY_LABEL[day]}
                         {isToday && <Badge tone="green" className="px-2 py-0.5 text-[10px]">Today</Badge>}
+                        {todayOverride && (
+                          <Badge tone="muted" className="bg-amber-100 px-2 py-0.5 text-[10px] text-amber-900 ring-amber-200">
+                            Special
+                          </Badge>
+                        )}
                       </dt>
-                      <dd className={cn('tabular-nums', slot?.is_open ? '' : 'font-medium text-red-600')}>
-                        {slot?.is_open ? `${formatTime(slot.open)} – ${formatTime(slot.close)}` : 'Closed'}
+                      <dd className={cn('tabular-nums', effOpen ? '' : 'font-medium text-red-600')}>
+                        {effOpen ? `${formatTime(effOpenTime)} – ${formatTime(effCloseTime)}` : 'Closed'}
                       </dd>
                     </div>
                   );

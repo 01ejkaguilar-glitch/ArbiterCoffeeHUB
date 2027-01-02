@@ -42,8 +42,15 @@ export function useContactInfo() {
 export function useOperatingHours() {
   return useQuery({
     queryKey: ['settings', 'operating-hours'],
-    queryFn: async () => ({ ...DEFAULT_HOURS, ...(await getData<Partial<OperatingHours>>('/settings/operating-hours')) }),
-    staleTime: HOUR,
+    queryFn: async (): Promise<OperatingHours> => {
+      const data = await getData<Partial<OperatingHours>>('/settings/operating-hours');
+      return {
+        ...DEFAULT_HOURS,
+        ...data,
+        temporary_schedules: Array.isArray(data.temporary_schedules) ? data.temporary_schedules : [],
+      };
+    },
+    staleTime: 10 * 60 * 1000,
     placeholderData: DEFAULT_HOURS,
   });
 }

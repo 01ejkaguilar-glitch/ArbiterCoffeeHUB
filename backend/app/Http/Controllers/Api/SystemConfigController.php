@@ -6,12 +6,14 @@ use App\Models\SystemConfig;
 use App\Http\Middleware\CacheResponse;
 use App\Services\AuditLogService;
 use App\Services\CompanyGuideService;
+use App\Services\OperatingHoursService;
 use Illuminate\Http\Request;
 
 class SystemConfigController extends BaseController
 {
     private const PROTECTED_KEYS = [
         'operating_hours',
+        'operating_hours_overrides',
         'contact_info',
         'delivery_fee',
         'gcash_payment',
@@ -140,22 +142,91 @@ class SystemConfigController extends BaseController
      *
      * @return \Illuminate\Http\JsonResponse
      */
-    public function getOperatingHours()
+    public function getOperatingHours(OperatingHoursService $hours)
     {
         try {
-            $hours = SystemConfig::getValue('operating_hours', [
-                'monday' => ['open' => '08:00', 'close' => '20:00'],
-                'tuesday' => ['open' => '08:00', 'close' => '20:00'],
-                'wednesday' => ['open' => '08:00', 'close' => '20:00'],
-                'thursday' => ['open' => '08:00', 'close' => '20:00'],
-                'friday' => ['open' => '08:00', 'close' => '22:00'],
-                'saturday' => ['open' => '09:00', 'close' => '22:00'],
-                'sunday' => ['open' => '09:00', 'close' => '20:00'],
-            ]);
-
-            return $this->sendResponse($hours, 'Operating hours retrieved successfully');
+            return $this->sendResponse($hours->getPublicPayload(), 'Operating hours retrieved successfully');
         } catch (\Exception $e) {
             return $this->sendError('Failed to retrieve operating hours', 500, ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Save advance temporary/holiday operating hours overrides and optionally publish an announcement.
+     */
+    public function updateOperatingHoursOverrides(Request $request, OperatingHoursService $hours)
+    {
+        try {
+            $validated = $request->validate([
+                'overrides' => 'required|array|max:60',
+                'overrides.*.id' => 'nullable|string|max:64',
+                'overrides.*.label' => 'required|string|max:120',
+                'overrides.*.start_date' => 'required|date_format:Y-m-d',
+                'overrides.*.end_date' => 'required|date_format:Y-m-d|after_or_equal:overrides.*.start_date',
+                'overrides.*.is_open' => 'required|boolean',
+                'overrides.*.open' => 'nullable|date_format:H:i',
+                'overrides.*.close' => 'nullable|date_format:H:i',
+                'overrides.*.note' => 'nullable|string|max:300',
+                'announce_override_id' => 'nullable|string|max:64',
+            ]);
+
+            foreach ($validated['overrides'] as $idx => $item) {
+                if (!empty($item['is_open'])) {
+                    $open = trim((string) ($item['open'] ?? ''));
+                    $close = trim((string) ($item['close'] ?? ''));
+                    if ($open === '' || $close === '') {
+                        return $this->sendValidationError([
+                            "overrides.{$idx}.open" => ['Opening and closing times are required for custom hours.'],
+                        ]);
+                    }
+                    if ($close <= $open) {
+                        return $this->sendValidationError([
+                            "overrides.{$idx}.close" => ['Closing time must be later than opening time.'],
+                        ]);
+                    }
+                }
+            }
+
+            $saved = $hours->saveOverrides($validated['overrides']);
+
+            $announcement = null;
+            $announceId = trim((string) ($validated['announce_override_id'] ?? ''));
+            if ($announceId !== '') {
+                $target = collect($saved)->first(fn (array $o) => $o['id'] === $announceId);
+                if ($target) {
+                    $announcement = $hours->publishAnnouncementForOverride($target, $request->user());
+                }
+            }
+
+            app(AuditLogService::class)->record(
+                'system',
+                'operating_hours_overrides_updated',
+                sprintf(
+                    'Updated temporary operating hours schedule (%d entries%s)',
+                    count($saved),
+                    $announcement ? ', announcement published' : ''
+                ),
+                $request,
+                $request->user(),
+                SystemConfig::class,
+                OperatingHoursService::OVERRIDES_KEY,
+                [
+                    'count' => count($saved),
+                    'announcement_id' => $announcement?->id,
+                ],
+                'info'
+            );
+
+            return $this->sendResponse([
+                'overrides' => $saved,
+                'announcement' => $announcement,
+            ], $announcement
+                ? 'Temporary schedule saved and announcement published.'
+                : 'Temporary operating hours saved successfully.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendValidationError($e->errors());
+        } catch (\Exception $e) {
+            return $this->sendError('Failed to save temporary operating hours', 500, ['error' => $e->getMessage()]);
         }
     }
 

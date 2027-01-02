@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\CacheResponse;
 use App\Models\SystemConfig;
 use App\Services\ArbiterPassService;
+use App\Services\OperatingHoursService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -14,22 +15,12 @@ use Illuminate\Support\Facades\Storage;
 class PublicController extends Controller
 {
     /**
-     * Get operating hours (admin-customizable)
+     * Get operating hours (admin-customizable, including temporary schedule overrides)
      * GET /api/v1/settings/operating-hours
      */
-    public function getOperatingHours(): JsonResponse
+    public function getOperatingHours(OperatingHoursService $hours): JsonResponse
     {
-        $operatingHours = SystemConfig::getValue('operating_hours', [
-            'monday' => ['open' => '00:00', 'close' => '00:00', 'is_open' => false],
-            'tuesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'wednesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'thursday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'friday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'saturday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'sunday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-        ]);
-
-        return $this->sendResponse($operatingHours, 'Operating hours retrieved successfully');
+        return $this->sendResponse($hours->getPublicPayload(), 'Operating hours retrieved successfully');
     }
 
     /**

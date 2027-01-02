@@ -48,7 +48,7 @@ import {
   useTodayFeaturedOrigins,
 } from '@/lib/queries';
 import { DEFAULT_CONTACT, DEFAULT_HOURS, formatAddress, mapsDirectionsUrl } from '@/config/brand';
-import { formatTime, summarizeHours } from '@/lib/hours';
+import { formatDateRangeLabel, formatTime, getUpcomingOverrides, summarizeHours } from '@/lib/hours';
 import { assetUrl } from '@/lib/api';
 import { cn, excerpt, formatDate, formatPrice } from '@/lib/utils';
 
@@ -881,6 +881,28 @@ function VisitCta() {
                     </span>
                   </p>
                 ))}
+                {(() => {
+                  const upcoming = getUpcomingOverrides(hours, new Date(), 14);
+                  if (upcoming.length === 0) return null;
+                  const next = upcoming[0];
+                  return (
+                    <Link
+                      to="/visit"
+                      className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-amber-300/35 bg-amber-400/15 px-3 py-2 text-xs text-amber-100 transition-colors hover:bg-amber-400/25 sm:text-sm"
+                    >
+                      <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-brand-black">
+                        {next.isActiveToday ? 'Today' : 'Upcoming'}
+                      </span>
+                      <strong className="text-white">{next.override.label}</strong>
+                      <span className="text-amber-100/90">
+                        ({formatDateRangeLabel(next.override.start_date, next.override.end_date)} ·{' '}
+                        {next.override.is_open
+                          ? `${formatTime(next.override.open)} – ${formatTime(next.override.close)}`
+                          : 'Closed'})
+                      </span>
+                    </Link>
+                  );
+                })()}
               </div>
               <div className="mt-5 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:mt-10 sm:flex sm:flex-wrap sm:gap-3">
                 <a

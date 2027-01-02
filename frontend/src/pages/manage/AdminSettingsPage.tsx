@@ -24,6 +24,7 @@ import {
 import { Seo } from '@/components/Seo';
 import { AdminCompanyGuidePanel } from '@/components/manage/AdminCompanyGuidePanel';
 import { AdminMilestonesPanel } from '@/components/manage/AdminMilestonesPanel';
+import { AdminTemporaryHoursPanel } from '@/components/manage/AdminTemporaryHoursPanel';
 import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -62,6 +63,7 @@ const VALID_TABS = new Set<Tab>([
 
 const PROTECTED_KEYS = new Set([
   'operating_hours',
+  'operating_hours_overrides',
   'contact_info',
   'delivery_fee',
   'gcash_payment',
@@ -634,8 +636,9 @@ export default function AdminSettingsPage() {
         </form>
       )}
 
-      {/* Operating Hours */}
+      {/* Operating Hours & Temporary Schedules */}
       {tab === 'hours' && (
+        <div className="space-y-4">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -743,6 +746,8 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
         </form>
+        <AdminTemporaryHoursPanel />
+        </div>
       )}
 
       {/* Delivery & GCash */}

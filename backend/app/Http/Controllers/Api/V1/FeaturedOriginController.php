@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Middleware\CacheResponse;
 use App\Models\CoffeeBean;
 use App\Models\DailyFeaturedOrigin;
-use App\Models\SystemConfig;
+use App\Services\OperatingHoursService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -15,31 +15,12 @@ use Illuminate\Support\Facades\Validator;
 class FeaturedOriginController extends BaseController
 {
     /**
-     * Get the shop's configured operating hours for a given calendar date (Asia/Manila).
+     * Get the shop's effective operating hours for a given calendar date (Asia/Manila),
+     * including any active temporary or holiday schedule override.
      */
     protected function getOperatingHoursForDate(string $dateString): array
     {
-        $allHours = SystemConfig::getValue('operating_hours', [
-            'monday' => ['open' => '00:00', 'close' => '00:00', 'is_open' => false],
-            'tuesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'wednesday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'thursday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'friday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'saturday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-            'sunday' => ['open' => '09:00', 'close' => '21:00', 'is_open' => true],
-        ]);
-
-        $day = strtolower(Carbon::parse($dateString, DailyFeaturedOrigin::SHOP_TIMEZONE)->format('l'));
-        $dayHours = is_array($allHours) && isset($allHours[$day]) && is_array($allHours[$day])
-            ? $allHours[$day]
-            : ['open' => '09:00', 'close' => '21:00', 'is_open' => $day !== 'monday'];
-
-        return [
-            'day' => $day,
-            'is_open' => (bool) ($dayHours['is_open'] ?? false),
-            'open' => substr((string) ($dayHours['open'] ?? '09:00'), 0, 5),
-            'close' => substr((string) ($dayHours['close'] ?? '21:00'), 0, 5),
-        ];
+        return app(OperatingHoursService::class)->getEffectiveHoursForDate($dateString);
     }
 
     /**

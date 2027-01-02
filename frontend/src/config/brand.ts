@@ -39,7 +39,20 @@ export interface DayHours {
   is_open: boolean;
 }
 
-export type OperatingHours = Record<DayKey, DayHours>;
+export interface TemporaryScheduleOverride {
+  id: string;
+  label: string;
+  start_date: string; // "YYYY-MM-DD" in Asia/Manila
+  end_date: string; // "YYYY-MM-DD" in Asia/Manila
+  is_open: boolean;
+  open: string; // "HH:mm"
+  close: string; // "HH:mm"
+  note?: string | null;
+}
+
+export type OperatingHours = Record<DayKey, DayHours> & {
+  temporary_schedules?: TemporaryScheduleOverride[];
+};
 
 export interface ContactInfo {
   phone: string;
