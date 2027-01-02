@@ -105,12 +105,25 @@ export interface TeamMember {
   specialties?: string[];
 }
 
+export type MilestoneCategory =
+  | 'origin'
+  | 'opening'
+  | 'award'
+  | 'menu'
+  | 'community'
+  | 'expansion'
+  | 'digital';
+
 export interface TimelineEntry {
   id: number;
   year: number;
+  date_label?: string | null;
+  category?: MilestoneCategory | string | null;
+  highlight?: string | null;
   title: string;
   description: string;
-  image_url?: string;
+  image_url?: string | null;
+  order?: number;
 }
 
 export interface HomepageRecommendations {

@@ -7,6 +7,9 @@ use App\Http\Middleware\CacheResponse;
 use App\Models\SystemConfig;
 use App\Services\ArbiterPassService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class PublicController extends Controller
 {
@@ -162,26 +165,48 @@ class PublicController extends Controller
      * Update company timeline (admin only)
      * PUT /api/v1/admin/company-timeline
      */
-    public function updateCompanyTimeline(\Illuminate\Http\Request $request): JsonResponse
+    public function updateCompanyTimeline(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'timeline'                  => 'required|array|min:1',
+            'timeline.*.id'             => 'nullable|integer|min:1',
             'timeline.*.year'           => 'required|integer|min:1900|max:2100',
+            'timeline.*.date_label'     => 'nullable|string|max:40',
+            'timeline.*.category'       => 'nullable|in:origin,opening,award,menu,community,expansion,digital',
+            'timeline.*.highlight'      => 'nullable|string|max:60',
             'timeline.*.title'          => 'required|string|max:120',
-            'timeline.*.description'    => 'required|string|max:500',
+            'timeline.*.description'    => 'required|string|max:600',
             'timeline.*.image_url'      => 'nullable|string|max:255',
             'timeline.*.order'          => 'nullable|integer',
         ]);
 
         $items = array_values($validated['timeline']);
+        $usedIds = [];
         foreach ($items as $i => &$item) {
-            $item['id']    = $i + 1;
-            $item['order'] = $item['order'] ?? ($i + 1);
-            $item['image_url'] = $item['image_url'] ?? '';
+            $candidateId = isset($item['id']) ? (int) $item['id'] : 0;
+            if ($candidateId <= 0 || in_array($candidateId, $usedIds, true)) {
+                $candidateId = $i + 1;
+                while (in_array($candidateId, $usedIds, true)) {
+                    $candidateId++;
+                }
+            }
+            $usedIds[] = $candidateId;
+            $item['id']          = $candidateId;
+            $item['order']       = isset($item['order']) ? (int) $item['order'] : ($i + 1);
+            $item['date_label']  = isset($item['date_label']) && trim((string) $item['date_label']) !== ''
+                ? trim((string) $item['date_label'])
+                : null;
+            $item['category']    = isset($item['category']) && trim((string) $item['category']) !== ''
+                ? trim((string) $item['category'])
+                : null;
+            $item['highlight']   = isset($item['highlight']) && trim((string) $item['highlight']) !== ''
+                ? trim((string) $item['highlight'])
+                : null;
+            $item['image_url']   = isset($item['image_url']) ? trim((string) $item['image_url']) : '';
         }
         unset($item);
 
-        usort($items, fn ($a, $b) => $a['order'] <=> $b['order']);
+        usort($items, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
 
         SystemConfig::setValue('company_timeline', $items, 'json', 'Company journey milestones');
         CacheResponse::invalidate();
@@ -195,57 +220,129 @@ class PublicController extends Controller
      * Create a single timeline entry (admin only)
      * POST /api/v1/admin/company-timeline
      */
-    public function createTimelineEntry(\Illuminate\Http\Request $request): JsonResponse
+    public function createTimelineEntry(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'year'        => 'required|integer|min:1900|max:2100',
+            'date_label'  => 'nullable|string|max:40',
+            'category'    => 'nullable|in:origin,opening,award,menu,community,expansion,digital',
+            'highlight'   => 'nullable|string|max:60',
             'title'       => 'required|string|max:120',
-            'description' => 'required|string|max:500',
+            'description' => 'required|string|max:600',
             'image_url'   => 'nullable|string|max:255',
+            'image'       => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
             'order'       => 'nullable|integer',
         ]);
 
         $timeline = SystemConfig::getValue('company_timeline', []);
+        if (!is_array($timeline)) {
+            $timeline = [];
+        }
         $maxId = collect($timeline)->max('id') ?? 0;
-        $validated['id']        = (int)$maxId + 1;
-        $validated['order']     = $validated['order'] ?? (count($timeline) + 1);
-        $validated['image_url'] = $validated['image_url'] ?? '';
-        $timeline[] = $validated;
+
+        $imageUrl = isset($validated['image_url']) ? trim((string) $validated['image_url']) : '';
+        if ($request->hasFile('image')) {
+            $imageUrl = $this->storeTimelineImage($request->file('image'));
+        }
+
+        $entry = [
+            'id'          => (int) $maxId + 1,
+            'year'        => (int) $validated['year'],
+            'date_label'  => isset($validated['date_label']) && trim((string) $validated['date_label']) !== ''
+                ? trim((string) $validated['date_label'])
+                : null,
+            'category'    => isset($validated['category']) && trim((string) $validated['category']) !== ''
+                ? trim((string) $validated['category'])
+                : null,
+            'highlight'   => isset($validated['highlight']) && trim((string) $validated['highlight']) !== ''
+                ? trim((string) $validated['highlight'])
+                : null,
+            'title'       => trim((string) $validated['title']),
+            'description' => trim((string) $validated['description']),
+            'image_url'   => $imageUrl,
+            'order'       => isset($validated['order']) ? (int) $validated['order'] : (count($timeline) + 1),
+        ];
+
+        $timeline[] = $entry;
 
         usort($timeline, fn ($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
         SystemConfig::setValue('company_timeline', $timeline, 'json', 'Company journey milestones');
         CacheResponse::invalidate();
 
-        return $this->sendResponse($validated, 'Timeline entry created successfully');
+        return $this->sendResponse($entry, 'Timeline entry created successfully');
     }
 
     /**
      * Update a single timeline entry by id (admin only)
-     * PUT /api/v1/admin/company-timeline/{id}
+     * PUT|POST /api/v1/admin/company-timeline/{id}
      */
-    public function updateTimelineEntry(\Illuminate\Http\Request $request, int|string $id): JsonResponse
+    public function updateTimelineEntry(Request $request, int|string $id): JsonResponse
     {
         $validated = $request->validate([
-            'year'        => 'required|integer|min:1900|max:2100',
-            'title'       => 'required|string|max:120',
-            'description' => 'required|string|max:500',
-            'image_url'   => 'nullable|string|max:255',
-            'order'       => 'nullable|integer',
+            'year'         => 'required|integer|min:1900|max:2100',
+            'date_label'   => 'nullable|string|max:40',
+            'category'     => 'nullable|in:origin,opening,award,menu,community,expansion,digital',
+            'highlight'    => 'nullable|string|max:60',
+            'title'        => 'required|string|max:120',
+            'description'  => 'required|string|max:600',
+            'image_url'    => 'nullable|string|max:255',
+            'image'        => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
+            'remove_image' => 'nullable|boolean',
+            'order'        => 'nullable|integer',
         ]);
 
         $timeline = SystemConfig::getValue('company_timeline', []);
-        $found = false;
+        if (!is_array($timeline)) {
+            $timeline = [];
+        }
+
+        $updatedEntry = null;
         foreach ($timeline as &$entry) {
-            if ((int)($entry['id'] ?? 0) === (int)$id) {
-                $entry     = array_merge($entry, $validated);
-                $entry['id'] = (int)$id;
-                $found     = true;
+            if ((int) ($entry['id'] ?? 0) === (int) $id) {
+                $previousImageUrl = isset($entry['image_url']) && is_string($entry['image_url'])
+                    ? $entry['image_url']
+                    : '';
+                $nextImageUrl = array_key_exists('image_url', $validated)
+                    ? trim((string) ($validated['image_url'] ?? ''))
+                    : $previousImageUrl;
+
+                if ($request->boolean('remove_image')) {
+                    $this->deleteManagedTimelineImage($previousImageUrl);
+                    $nextImageUrl = '';
+                }
+
+                if ($request->hasFile('image')) {
+                    $this->deleteManagedTimelineImage($previousImageUrl);
+                    $nextImageUrl = $this->storeTimelineImage($request->file('image'));
+                } elseif ($previousImageUrl !== '' && $nextImageUrl !== $previousImageUrl) {
+                    $this->deleteManagedTimelineImage($previousImageUrl);
+                }
+
+                $entry = array_merge($entry, [
+                    'id'          => (int) $id,
+                    'year'        => (int) $validated['year'],
+                    'date_label'  => array_key_exists('date_label', $validated)
+                        ? (trim((string) ($validated['date_label'] ?? '')) ?: null)
+                        : ($entry['date_label'] ?? null),
+                    'category'    => array_key_exists('category', $validated)
+                        ? (trim((string) ($validated['category'] ?? '')) ?: null)
+                        : ($entry['category'] ?? null),
+                    'highlight'   => array_key_exists('highlight', $validated)
+                        ? (trim((string) ($validated['highlight'] ?? '')) ?: null)
+                        : ($entry['highlight'] ?? null),
+                    'title'       => trim((string) $validated['title']),
+                    'description' => trim((string) $validated['description']),
+                    'image_url'   => $nextImageUrl,
+                    'order'       => isset($validated['order']) ? (int) $validated['order'] : ($entry['order'] ?? 999),
+                ]);
+
+                $updatedEntry = $entry;
                 break;
             }
         }
         unset($entry);
 
-        if (!$found) {
+        if ($updatedEntry === null) {
             return response()->json(['success' => false, 'message' => 'Timeline entry not found'], 404);
         }
 
@@ -253,7 +350,7 @@ class PublicController extends Controller
         SystemConfig::setValue('company_timeline', $timeline, 'json', 'Company journey milestones');
         CacheResponse::invalidate();
 
-        return $this->sendResponse($validated, 'Timeline entry updated successfully');
+        return $this->sendResponse($updatedEntry, 'Timeline entry updated successfully');
     }
 
     /**
@@ -263,16 +360,50 @@ class PublicController extends Controller
     public function deleteTimelineEntry(int|string $id): JsonResponse
     {
         $timeline = SystemConfig::getValue('company_timeline', []);
-        $filtered = array_values(array_filter($timeline, fn ($e) => (int)($e['id'] ?? 0) !== (int)$id));
+        if (!is_array($timeline)) {
+            $timeline = [];
+        }
+
+        $deletedImageUrl = null;
+        $filtered = [];
+        foreach ($timeline as $entry) {
+            if ((int) ($entry['id'] ?? 0) === (int) $id) {
+                $deletedImageUrl = isset($entry['image_url']) && is_string($entry['image_url'])
+                    ? $entry['image_url']
+                    : null;
+                continue;
+            }
+            $filtered[] = $entry;
+        }
 
         if (count($filtered) === count($timeline)) {
             return response()->json(['success' => false, 'message' => 'Timeline entry not found'], 404);
         }
 
+        $this->deleteManagedTimelineImage($deletedImageUrl);
+
         SystemConfig::setValue('company_timeline', $filtered, 'json', 'Company journey milestones');
         CacheResponse::invalidate();
 
         return $this->sendResponse(null, 'Timeline entry deleted successfully');
+    }
+
+    private function storeTimelineImage(UploadedFile $file): string
+    {
+        $path = $file->store('timeline', 'public');
+        return '/storage/' . ltrim($path, '/');
+    }
+
+    private function deleteManagedTimelineImage(?string $url): void
+    {
+        if (!$url || !str_starts_with($url, '/storage/timeline/')) {
+            return;
+        }
+
+        $relativePath = substr($url, strlen('/storage/'));
+        if ($relativePath !== '' && Storage::disk('public')->exists($relativePath)) {
+            Storage::disk('public')->delete($relativePath);
+        }
     }
 
     /* ─── Individual Team-Member CRUD ───────────────────────────── */

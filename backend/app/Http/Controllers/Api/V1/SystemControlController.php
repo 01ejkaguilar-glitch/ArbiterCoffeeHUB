@@ -28,7 +28,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class SystemControlController extends BaseController
 {
-    private const MANAGED_STORAGE_FOLDERS = ['products', 'profiles', 'coffee-beans', 'announcements'];
+    private const MANAGED_STORAGE_FOLDERS = ['products', 'profiles', 'coffee-beans', 'announcements', 'timeline'];
     private const LOG_TAIL_BYTES = 524288; // 512 KB
 
     private const PERMISSION_CATALOG = [

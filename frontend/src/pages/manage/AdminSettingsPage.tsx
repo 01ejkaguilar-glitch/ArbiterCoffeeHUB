@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Crown,
+  Flag,
   KeyRound,
   Lock,
   MapPin,
@@ -20,6 +21,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
+import { AdminMilestonesPanel } from '@/components/manage/AdminMilestonesPanel';
 import { AppUpdatesCard } from '@/components/pwa/AppUpdatesCard';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -41,7 +43,7 @@ import { deleteData, errorMessage, getData, postData } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 import type { ReminderAutomationConfig, ReminderSummaryData } from '@/types/api';
 
-type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'keys';
+type Tab = 'contact' | 'hours' | 'commerce' | 'vip' | 'geofence' | 'combo' | 'reminders' | 'milestones' | 'keys';
 
 const PROTECTED_KEYS = new Set([
   'operating_hours',
@@ -52,6 +54,7 @@ const PROTECTED_KEYS = new Set([
   'attendance_geofence',
   'reminder_automation',
   'combo_set_config',
+  'company_timeline',
 ]);
 
 interface ComboSetAdminConfig {
@@ -416,6 +419,7 @@ export default function AdminSettingsPage() {
     { id: 'geofence', label: 'Clock-In Geofence', Icon: Navigation },
     { id: 'combo', label: 'Combo Set', Icon: Sparkles },
     { id: 'reminders', label: 'Reminders', Icon: BellRing },
+    { id: 'milestones', label: 'Milestones', Icon: Flag },
     { id: 'keys', label: 'Config Keys', Icon: KeyRound, count: configs.length },
   ];
 
@@ -1355,6 +1359,8 @@ export default function AdminSettingsPage() {
           )}
         </section>
       )}
+
+      {tab === 'milestones' && <AdminMilestonesPanel />}
 
       <AppUpdatesCard variant="light" />
     </div>

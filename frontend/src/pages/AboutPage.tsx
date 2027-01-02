@@ -3,6 +3,7 @@ import { Seo } from '@/components/Seo';
 import { PageHero } from '@/components/PageHero';
 import { ButtonLink } from '@/components/ui/Button';
 import { Badge, SectionHeading, Skeleton, SmartImage } from '@/components/ui/primitives';
+import { MilestonesTimeline } from '@/components/about/MilestonesTimeline';
 import {
   BRAND_PILLARS,
   OFFICIAL_AWARDS,
@@ -158,61 +159,10 @@ export default function AboutPage() {
             description="How Arbiter Coffee Shop grew from Café Molecules in July 2022 into Bongabong's specialty coffee institution."
           />
 
-          {loadingTimeline && apiTimeline.length === 0 ? (
-            <div className="space-y-4">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-36 rounded-3xl" />
-              ))}
-            </div>
-          ) : (
-            <ol className="relative space-y-4 border-l-2 border-brand-green/25 pl-4 sm:space-y-6 sm:pl-9">
-              {timeline.map((entry) => {
-                const dateBadge = 'dateLabel' in entry && entry.dateLabel ? String(entry.dateLabel) : String(entry.year);
-                const hasImage = Boolean(assetUrl(entry.image_url));
-                return (
-                  <li key={entry.id} className="relative">
-                    <span
-                      aria-hidden
-                      className="absolute top-5 -left-[25px] flex size-4 items-center justify-center rounded-full border-2 border-white bg-brand-green-dark shadow-xs sm:top-6 sm:-left-[45px] sm:size-5"
-                    />
-                    <article
-                      className={
-                        hasImage
-                          ? 'grid overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft sm:rounded-3xl md:grid-cols-12'
-                          : 'rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:rounded-3xl sm:p-6'
-                      }
-                    >
-                      {hasImage && (
-                        <div className="md:col-span-5 lg:col-span-4">
-                          <SmartImage
-                            src={assetUrl(entry.image_url)}
-                            alt={entry.title}
-                            label={dateBadge}
-                            className="aspect-video h-full w-full md:aspect-auto"
-                          />
-                        </div>
-                      )}
-                      <div
-                        className={
-                          hasImage
-                            ? 'flex flex-col justify-center p-3.5 sm:p-7 md:col-span-7 lg:col-span-8'
-                            : 'flex flex-col justify-center'
-                        }
-                      >
-                        <Badge tone="green" className="self-start tabular-nums">
-                          {dateBadge}
-                        </Badge>
-                        <h3 className="mt-2.5 font-display text-lg font-bold sm:text-2xl">{entry.title}</h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-ink-600 sm:text-base">
-                          {entry.description}
-                        </p>
-                      </div>
-                    </article>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          <MilestonesTimeline
+            entries={timeline}
+            loading={loadingTimeline && apiTimeline.length === 0}
+          />
         </div>
       </section>
 

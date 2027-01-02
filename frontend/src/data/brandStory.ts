@@ -1,4 +1,38 @@
-import type { TimelineEntry } from '@/types/api';
+import type { MilestoneCategory, TimelineEntry } from '@/types/api';
+
+export const MILESTONE_CATEGORY_META: Record<
+  MilestoneCategory,
+  { label: string; badgeClass: string }
+> = {
+  origin: {
+    label: 'Origin',
+    badgeClass: 'bg-leaf-50 text-brand-green-dark ring-brand-green/20',
+  },
+  opening: {
+    label: 'Opening',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  },
+  award: {
+    label: 'Award',
+    badgeClass: 'bg-amber-50 text-amber-800 ring-amber-200',
+  },
+  menu: {
+    label: 'Menu & Craft',
+    badgeClass: 'bg-orange-50 text-orange-800 ring-orange-200',
+  },
+  community: {
+    label: 'Community',
+    badgeClass: 'bg-sky-50 text-sky-800 ring-sky-200',
+  },
+  expansion: {
+    label: 'Expansion',
+    badgeClass: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
+  },
+  digital: {
+    label: 'Digital',
+    badgeClass: 'bg-ink-100 text-ink-700 ring-ink-200',
+  },
+};
 
 export const ORIGIN_STORY_PARAGRAPHS: string[] = [
   'The journey began in July 2022 as Café Molecules, following the pandemic, as the founders set out to introduce a third-wave specialty coffee concept to Oriental Mindoro. Seeing a local market dominated by commercial coffee, they envisioned a space dedicated to nuanced natural flavors and brewing artistry.',
@@ -10,6 +44,10 @@ export const ORIGIN_STORY_PARAGRAPHS: string[] = [
 
 export interface OfficialTimelineItem extends TimelineEntry {
   dateLabel: string;
+  date_label: string;
+  category: MilestoneCategory;
+  highlight: string;
+  order: number;
 }
 
 export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
@@ -17,6 +55,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 1,
     year: 2022,
     dateLabel: 'July 2022',
+    date_label: 'July 2022',
+    category: 'origin',
+    highlight: 'Third-Wave Vision',
+    order: 1,
     title: 'The Spark — Café Molecules',
     description:
       'Born after the pandemic with a mission to bring third-wave specialty coffee to Bongabong, Oriental Mindoro — moving beyond commercial coffee to showcase natural origin flavors.',
@@ -25,6 +67,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 2,
     year: 2022,
     dateLabel: 'August 2022',
+    date_label: 'August 2022',
+    category: 'origin',
+    highlight: 'Hexagon Emblem',
+    order: 2,
     title: 'The Hexagon Concept',
     description:
       'Taking shape during a return to Dubai, the hexagon was chosen to symbolize the intricate complexity of specialty coffee beans under the original “Molecules” concept.',
@@ -33,6 +79,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 3,
     year: 2022,
     dateLabel: 'September 2022',
+    date_label: 'September 2022',
+    category: 'origin',
+    highlight: 'Dubai to Mindoro',
+    order: 3,
     title: 'All In on the Dream',
     description:
       'The business plan was finalized and the founder made the leap to leave a five-year career in Dubai to pursue specialty coffee full-time in Mindoro.',
@@ -41,6 +91,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 4,
     year: 2022,
     dateLabel: 'October 2022',
+    date_label: 'October 2022',
+    category: 'menu',
+    highlight: '7-Hr Cold Drip',
+    order: 4,
     title: '7-Hour Flask Drip Launch & Workshops',
     description:
       'Launched home-based Japanese Cold Drip Flask bottles brewed 7+ hours with single-origin beans, alongside Barista Workshops and Seminars to introduce specialty coffee locally.',
@@ -49,6 +103,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 5,
     year: 2022,
     dateLabel: 'December 2022',
+    date_label: 'December 2022',
+    category: 'community',
+    highlight: 'Brand Evolution',
+    order: 5,
     title: 'The Pivot Beyond “Café Molecules”',
     description:
       'A trademark registration issue forced retiring the name “Café Molecules.” Rather than slowing down, rising demand pushed the family to build a physical coffee shop.',
@@ -57,6 +115,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 6,
     year: 2023,
     dateLabel: 'January 2023',
+    date_label: 'January 2023',
+    category: 'opening',
+    highlight: 'Soft Trial Run',
+    order: 6,
     title: 'Trial Run & Becoming “Arbiter”',
     description:
       'Opened for a soft trial run with expanded drinks and seating. Adopted the name “Arbiter” to embody mediating and delivering exceptional coffee experiences.',
@@ -65,6 +127,10 @@ export const OFFICIAL_TIMELINE: OfficialTimelineItem[] = [
     id: 7,
     year: 2023,
     dateLabel: 'April 2023',
+    date_label: 'April 2023',
+    category: 'opening',
+    highlight: 'BB2 Grand Opening',
+    order: 7,
     title: 'Official Grand Opening in BB2, Bongabong',
     description:
       'Officially opened in Bagong Bayan 2, Bongabong, Oriental Mindoro — championing single-origin brews without artificial syrups, homemade pastries, and Japanese-inspired fare.',

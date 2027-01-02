@@ -420,11 +420,13 @@ Route::prefix('v1')->group(function () {
             Route::put('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'update'])->middleware('perm.enforce:manage products,admin|super-admin');
             Route::delete('/admin/coffee-beans/{id}', [CoffeeBeanController::class, 'destroy'])->middleware('perm.enforce:manage products,admin|super-admin');
 
-            // Settings — Company Timeline (individual CRUD)
+            // Settings — Company Timeline (CRUD & bulk reorder)
             Route::middleware('perm.enforce:manage settings,admin|super-admin')->group(function () {
                 Route::get('/admin/company-timeline', [PublicController::class, 'getCompanyTimeline']);
+                Route::put('/admin/company-timeline', [PublicController::class, 'updateCompanyTimeline']);
                 Route::post('/admin/company-timeline', [PublicController::class, 'createTimelineEntry']);
                 Route::put('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
+                Route::post('/admin/company-timeline/{id}', [PublicController::class, 'updateTimelineEntry']);
                 Route::delete('/admin/company-timeline/{id}', [PublicController::class, 'deleteTimelineEntry']);
             });
 
