@@ -126,8 +126,9 @@ class OrderController extends BaseController
             $orderNotes = $request->input('notes');
             if ($activePass && $arbiterPassEnabled) {
                 $passCfg = app(\App\Services\ArbiterPassService::class)->getConfig();
+                $allowDeliveryVip = (bool) ($passCfg['apply_discount_on_delivery'] ?? true);
                 $passPct = (float) $passCfg['discount_percent'];
-                if ($passPct > 0) {
+                if ($passPct > 0 && ($orderType !== 'delivery' || $allowDeliveryVip)) {
                     $discountType = 'arbiter_pass';
                     $discountAmount = round($subtotal * ($passPct / 100), 2);
                     $passLabel = "Arbiter Pass ({$passPct}%): {$activePass->pass_number}";

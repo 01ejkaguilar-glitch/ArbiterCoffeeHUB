@@ -39,7 +39,14 @@ import { assetUrl, errorMessage } from '@/lib/api';
 import { cn, formatDate, formatPrice } from '@/lib/utils';
 
 type HistoryFilter = 'all' | 'discounts' | 'perks' | 'payments';
-type WorkspaceTab = 'activity' | 'exclusives' | 'benefits';
+type WorkspaceTab = 'activity' | 'monthly_perks' | 'exclusives' | 'benefits';
+
+const PERK_KIND_LABELS: Record<string, string> = {
+  voucher: '1× Voucher',
+  time_window: 'Time Window',
+  order_perk: 'Counter Perk',
+  challenge: 'Challenge',
+};
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cash: 'Cash',
@@ -140,6 +147,10 @@ export default function ArbiterPassPage() {
   }
 
   const { spend, config, birthday_drink: bday, vip_announcements: vipNews } = data;
+  const monthlyPerks = data.monthly_perks ?? [];
+  const hasLiveWindowPerk = monthlyPerks.some(
+    (pk) => pk.perk_kind === 'time_window' && pk.is_window_active && !pk.is_claimed,
+  );
   const membershipFee = Number(config.membership_fee ?? 300);
   const renewalFee = Number(config.renewal_fee ?? 300);
   const daysRemaining = getDaysRemaining(pass?.expires_at);
@@ -207,8 +218,11 @@ export default function ArbiterPassPage() {
     },
   ];
 
-  const workspaceTabs: Array<{ id: WorkspaceTab; label: string; count?: number }> = [
+  const workspaceTabs: Array<{ id: WorkspaceTab; label: string; count?: number; liveDot?: boolean }> = [
     { id: 'activity', label: 'Activity & Savings', count: combinedHistory.length || undefined },
+    ...(monthlyPerks.length > 0
+      ? [{ id: 'monthly_perks' as const, label: 'Monthly Perks', count: monthlyPerks.length, liveDot: hasLiveWindowPerk }]
+      : []),
     ...(isActive ? [{ id: 'exclusives' as const, label: 'VIP Exclusives', count: vipNews.length || undefined }] : []),
     { id: 'benefits', label: 'Benefits & Rules' },
   ];
@@ -742,6 +756,9 @@ export default function ArbiterPassPage() {
                   : 'text-ink-600 hover:bg-ink-100 hover:text-brand-black',
               )}
             >
+              {t.liveDot && (
+                <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+              )}
               {t.label}
               {t.count !== undefined && (
                 <span
@@ -911,6 +928,86 @@ export default function ArbiterPassPage() {
                   )}
                 </>
               )}
+            </div>
+          )}
+
+          {/* TAB 1.5: MONTHLY PERKS */}
+          {activeTab === 'monthly_perks' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+                <span>Show your Arbiter Pass QR at the counter to redeem or track progress.</span>
+                <Badge tone="muted">Dine-in &amp; Take-out</Badge>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {monthlyPerks.map((pk) => {
+                  const isChallenge = pk.perk_kind === 'challenge';
+                  const pct = isChallenge
+                    ? Math.min(100, Math.round((pk.current_count / Math.max(1, pk.target_count)) * 100))
+                    : 0;
+                  const isWindowActive = pk.perk_kind === 'time_window' && pk.is_window_active && !pk.is_claimed;
+
+                  return (
+                    <article
+                      key={pk.id}
+                      className={cn(
+                        'flex flex-col justify-between gap-2 rounded-xl border p-3 text-xs transition-colors',
+                        isWindowActive
+                          ? 'border-brand-green/35 bg-leaf-50/60'
+                          : pk.is_claimed
+                            ? 'border-ink-200 bg-ink-50/60 opacity-80'
+                            : 'border-ink-100 bg-white',
+                      )}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold text-ink-700">
+                            {PERK_KIND_LABELS[pk.perk_kind] ?? pk.perk_kind}
+                          </span>
+                          {pk.is_claimed ? (
+                            <Badge tone="green" className="px-2 py-0.5 text-[10px]">
+                              <Check className="size-3" aria-hidden /> Claimed
+                            </Badge>
+                          ) : isWindowActive ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand-green-dark px-2 py-0.5 text-[10px] font-bold text-white">
+                              <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" aria-hidden />
+                              Active Now
+                            </span>
+                          ) : !pk.is_window_active && pk.window_reason ? (
+                            <span className="text-[10px] font-semibold text-amber-800">
+                              {pk.window_reason}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <h4 className="font-display text-sm font-bold leading-snug text-brand-black">
+                          {pk.title}
+                        </h4>
+                        <p className="text-xs font-semibold text-brand-green-dark">
+                          → {pk.reward_text}
+                        </p>
+                      </div>
+
+                      {isChallenge && (
+                        <div className="space-y-1 pt-1">
+                          <div className="flex items-center justify-between text-[10px] font-semibold text-ink-600 tabular-nums">
+                            <span>Progress</span>
+                            <span>
+                              {pk.current_count} / {pk.target_count}
+                              {pk.completed_cycles > 0 ? ` · ${pk.completed_cycles}× redeemed` : ''}
+                            </span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-ink-100">
+                            <div
+                              className="h-full rounded-full bg-linear-to-r from-[#d9b15e] to-brand-green-dark transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           )}
 

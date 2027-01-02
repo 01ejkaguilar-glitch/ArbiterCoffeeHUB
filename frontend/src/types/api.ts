@@ -649,6 +649,37 @@ export interface ArbiterPassRecord {
   created_at?: string | null;
 }
 
+export type ArbiterPassPerkKind = 'voucher' | 'time_window' | 'order_perk' | 'challenge';
+
+export interface ArbiterPassCatalogPerk {
+  id: number;
+  code: string;
+  title: string;
+  reward_text: string;
+  description?: string | null;
+  perk_kind: ArbiterPassPerkKind;
+  campaign_month?: string | null;
+  campaign_label?: string | null;
+  max_uses?: number | null;
+  target_count: number;
+  estimated_value: number;
+  start_time?: string | null;
+  end_time?: string | null;
+  weekdays_only: boolean;
+  dine_in_takeout_only: boolean;
+  is_active: boolean;
+  sort_order: number;
+  uses_count: number;
+  is_claimed: boolean;
+  is_window_active: boolean;
+  window_reason?: string | null;
+  current_count: number;
+  completed_cycles: number;
+  can_increment: boolean;
+  can_redeem_now: boolean;
+  total_redemptions_count?: number | null;
+}
+
 export interface ArbiterPassConfig {
   spend_threshold: number;
   membership_fee?: number;
@@ -657,6 +688,7 @@ export interface ArbiterPassConfig {
   discount_percent: number;
   validity_months: number;
   birthday_window: string;
+  apply_discount_on_delivery?: boolean;
 }
 
 export interface ArbiterPassOverview {
@@ -672,6 +704,7 @@ export interface ArbiterPassOverview {
   birthday_drink: ArbiterPassBirthdayDrink;
   vip_announcements: Announcement[];
   perks_history?: ArbiterPassPerksHistory;
+  monthly_perks?: ArbiterPassCatalogPerk[];
 }
 
 export interface ArbiterPassAdminList {
@@ -691,6 +724,7 @@ export interface PosArbiterPassLookup {
   discount_percent: number;
   birthday_drink: ArbiterPassBirthdayDrink | null;
   taste_profile?: PosCustomerTasteSummary | null;
+  monthly_perks?: ArbiterPassCatalogPerk[];
 }
 
 export interface PalateBucket {

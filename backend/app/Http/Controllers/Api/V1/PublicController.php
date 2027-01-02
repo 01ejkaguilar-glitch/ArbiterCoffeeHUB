@@ -75,6 +75,7 @@ class PublicController extends Controller
                 'reissue_fee' => $arbiterPassCfg['reissue_fee'],
                 'discount_percent' => $arbiterPassCfg['discount_percent'],
                 'validity_months' => $arbiterPassCfg['validity_months'],
+                'apply_discount_on_delivery' => $arbiterPassCfg['apply_discount_on_delivery'],
             ];
 
             $contactInfo['combo_set'] = app(\App\Services\ComboSetService::class)->getPublicPayload();

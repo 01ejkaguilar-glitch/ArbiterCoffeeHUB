@@ -393,6 +393,10 @@ Route::prefix('v1')->group(function () {
             Route::middleware('perm.enforce:manage customers,admin|super-admin')->prefix('admin/arbiter-passes')->group(function () {
                 Route::get('/', [ArbiterPassController::class, 'adminIndex']);
                 Route::get('/ledger', [ArbiterPassController::class, 'adminLedger']);
+                Route::get('/perks', [ArbiterPassController::class, 'adminPerksIndex']);
+                Route::post('/perks', [ArbiterPassController::class, 'adminPerksStore']);
+                Route::put('/perks/{perkId}', [ArbiterPassController::class, 'adminPerksUpdate']);
+                Route::delete('/perks/{perkId}', [ArbiterPassController::class, 'adminPerksDestroy']);
                 Route::post('/grant', [ArbiterPassController::class, 'grant']);
                 Route::post('/payments/{paymentId}/void', [ArbiterPassController::class, 'voidPayment']);
                 Route::post('/{id}/payments', [ArbiterPassController::class, 'recordPayment']);
@@ -619,6 +623,8 @@ Route::prefix('v1')->group(function () {
                     Route::post('/loyalty/claim', [PosController::class, 'claimLoyaltyReward']);
                     Route::get('/arbiter-pass/lookup', [ArbiterPassController::class, 'posLookup']);
                     Route::post('/arbiter-pass/redeem-birthday', [ArbiterPassController::class, 'posRedeemBirthday']);
+                    Route::post('/arbiter-pass/redeem-perk', [ArbiterPassController::class, 'posRedeemPerk']);
+                    Route::post('/arbiter-pass/progress-perk', [ArbiterPassController::class, 'posProgressPerk']);
                 });
             });
 

@@ -701,4 +701,170 @@ class ArbiterPassTest extends TestCase
             ->assertJsonPath('data.kpis.fees_collected', 0)
             ->assertJsonPath('data.kpis.waived_count', 2);
     }
+
+    public function test_preloaded_monthly_perks_pos_voucher_time_window_and_challenge_flow(): void
+    {
+        Event::fake();
+        Queue::fake();
+        // Monday 10:00 AM Asia/Manila (02:00 UTC) -> Morning Rush active, Happy Hour inactive
+        Carbon::setTestNow(Carbon::create(2027, 1, 4, 2, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin] = $this->seedActors();
+
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passCode = (string) $granted->json('data.pass_number');
+
+        // All 10 flyer perks are pre-loaded as active
+        Sanctum::actingAs($customer);
+        $overview = $this->getJson('/api/v1/customer/arbiter-pass')->assertOk();
+        $this->assertCount(10, $overview->json('data.monthly_perks'));
+
+        $perksByCode = collect($overview->json('data.monthly_perks'))->keyBy('code');
+        $tripAdvisorId = (int) $perksByCode['tripadvisor-review']['id'];
+        $morningRushId = (int) $perksByCode['morning-rush']['id'];
+        $happyHourId = (int) $perksByCode['weekdays-happy-hour']['id'];
+        $challengeId = (int) $perksByCode['buy-10-build-over-ice']['id'];
+
+        $this->assertTrue((bool) $perksByCode['morning-rush']['is_window_active']);
+        $this->assertFalse((bool) $perksByCode['weekdays-happy-hour']['is_window_active']);
+
+        // Barista sees monthly_perks on POS lookup
+        Sanctum::actingAs($barista);
+        $lookup = $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")->assertOk();
+        $this->assertCount(10, $lookup->json('data.monthly_perks'));
+
+        // One-time voucher redeems once and rejects 2nd claim
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $tripAdvisorId,
+        ])->assertOk()
+            ->assertJsonPath('data.perk.is_claimed', true);
+
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $tripAdvisorId,
+        ])->assertStatus(422);
+
+        // Time-window enforcement: Morning Rush succeeds at 10AM, Happy Hour fails at 10AM
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $morningRushId,
+        ])->assertOk();
+
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $happyHourId,
+        ])->assertStatus(422);
+
+        // Challenge perk: reject before 10, increment to 10/10, redeem and reset to 0
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/progress-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+            'delta' => 10,
+        ])->assertOk()
+            ->assertJsonPath('data.perk.current_count', 10)
+            ->assertJsonPath('data.perk.can_redeem_now', true);
+
+        $this->postJson('/api/v1/barista/pos/arbiter-pass/redeem-perk', [
+            'pass_id' => $passId,
+            'perk_id' => $challengeId,
+        ])->assertOk()
+            ->assertJsonPath('data.perk.current_count', 0)
+            ->assertJsonPath('data.perk.completed_cycles', 1);
+
+        // Redemptions show in Admin ledger and Customer perks_history (3 total)
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/admin/arbiter-passes/ledger?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.perks_redeemed_count', 3);
+
+        Sanctum::actingAs($customer);
+        $this->getJson('/api/v1/customer/arbiter-pass')
+            ->assertOk()
+            ->assertJsonPath('data.perks_history.summary.perks_redeemed_count', 3);
+    }
+
+    public function test_admin_perks_crud_and_delivery_vip_discount_toggle(): void
+    {
+        Event::fake();
+        Queue::fake();
+
+        ['customer' => $customer, 'admin' => $admin, 'product' => $product] = $this->seedActors();
+
+        Sanctum::actingAs($admin);
+        $created = $this->postJson('/api/v1/admin/arbiter-passes/perks', [
+            'title' => 'Weekend Espresso Flight',
+            'reward_text' => 'Free Biscotti',
+            'perk_kind' => 'order_perk',
+            'estimated_value' => 45,
+        ])->assertStatus(201)
+            ->assertJsonPath('data.is_active', true);
+
+        $perkId = (int) $created->json('data.id');
+
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$perkId}", [
+            'is_active' => false,
+            'reward_text' => 'Free Chocolate Cookie',
+        ])->assertOk()
+            ->assertJsonPath('data.is_active', false)
+            ->assertJsonPath('data.reward_text', 'Free Chocolate Cookie');
+
+        $this->deleteJson("/api/v1/admin/arbiter-passes/perks/{$perkId}")->assertOk();
+
+        // Grant VIP and verify delivery VIP discount default (allowed) vs disabled toggle
+        $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+        ])->assertStatus(201);
+
+        $address = \App\Models\Address::create([
+            'user_id' => $customer->id,
+            'type' => 'home',
+            'street' => '123 Main St',
+            'city' => 'Bongabong',
+            'province' => 'Oriental Mindoro',
+            'postal_code' => '5211',
+            'country' => 'Philippines',
+            'latitude' => 12.7517,
+            'longitude' => 121.4825,
+            'is_default' => true,
+        ]);
+
+        // Default: allowed on delivery (₱400 subtotal -> ₱20 discount)
+        Sanctum::actingAs($customer);
+        $deliveryAllowed = $this->postJson('/api/v1/orders', [
+            'order_type' => 'delivery',
+            'delivery_address_id' => $address->id,
+            'payment_method' => 'cash',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertStatus(201);
+        $this->assertEquals(20.0, (float) $deliveryAllowed->json('data.discount_amount'));
+
+        // Disable delivery VIP discount via system config
+        \App\Models\SystemConfig::setValue('arbiter_pass_config', json_encode([
+            'spend_threshold' => 5000,
+            'membership_fee' => 300,
+            'renewal_fee' => 300,
+            'reissue_fee' => 0,
+            'discount_percent' => 5,
+            'validity_months' => 12,
+            'apply_discount_on_delivery' => false,
+        ]));
+
+        $deliveryBlocked = $this->postJson('/api/v1/orders', [
+            'order_type' => 'delivery',
+            'delivery_address_id' => $address->id,
+            'payment_method' => 'cash',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertStatus(201);
+        $this->assertEquals(0.0, (float) $deliveryBlocked->json('data.discount_amount'));
+    }
 }

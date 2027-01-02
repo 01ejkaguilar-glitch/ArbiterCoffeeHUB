@@ -14,6 +14,7 @@ class ArbiterPassPerkRedemption extends Model
     protected $fillable = [
         'arbiter_pass_id',
         'user_id',
+        'perk_id',
         'perk_type',
         'title',
         'claim_code',
@@ -40,6 +41,11 @@ class ArbiterPassPerkRedemption extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function perk(): BelongsTo
+    {
+        return $this->belongsTo(ArbiterPassPerk::class, 'perk_id');
     }
 
     public function order(): BelongsTo

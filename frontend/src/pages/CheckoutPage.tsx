@@ -111,10 +111,14 @@ export default function CheckoutPage() {
   }, [deliveryEnabled, orderType]);
 
   const isVipActive = arbiterPassEnabled && Boolean(arbiterPassData?.pass?.is_active);
-  const vipDiscountPercent = isVipActive ? Number(arbiterPassData?.config?.discount_percent ?? 5) : 0;
-  const vipDiscountAmount = isVipActive && vipDiscountPercent > 0
-    ? Math.round(cart.subtotal * (vipDiscountPercent / 100) * 100) / 100
-    : 0;
+  const allowDeliveryVip = arbiterPassData?.config?.apply_discount_on_delivery ?? true;
+  const vipAppliesToOrderType = orderType !== 'delivery' || allowDeliveryVip;
+  const vipDiscountPercent =
+    isVipActive && vipAppliesToOrderType ? Number(arbiterPassData?.config?.discount_percent ?? 5) : 0;
+  const vipDiscountAmount =
+    isVipActive && vipAppliesToOrderType && vipDiscountPercent > 0
+      ? Math.round(cart.subtotal * (vipDiscountPercent / 100) * 100) / 100
+      : 0;
   const deliveryFee = orderType === 'delivery' ? configuredDeliveryFee : 0;
   const total = Math.max(0, cart.subtotal - vipDiscountAmount + deliveryFee);
   const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);

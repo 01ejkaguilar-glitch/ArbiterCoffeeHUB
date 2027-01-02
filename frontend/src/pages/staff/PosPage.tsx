@@ -112,6 +112,7 @@ function PosConsoleInner() {
   const [loyaltyMsg, setLoyaltyMsg] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
   const [showLoyaltyBox, setShowLoyaltyBox] = useState(false);
+  const [showPassPerks, setShowPassPerks] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [comboPickerLineKey, setComboPickerLineKey] = useState<string | null>(null);
   const [customizingProduct, setCustomizingProduct] = useState<PosProduct | null>(null);
@@ -345,6 +346,52 @@ function PosConsoleInner() {
         pass_id: passId,
       });
       setLoyaltyMsg(`Birthday drink redeemed! Code: ${res.data.claim_code}`);
+      if (attachedPass) {
+        const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
+          code: attachedPass.pass.pass_number,
+        });
+        setAttachedPass(refreshed);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  };
+
+  const handleRedeemCatalogPerk = async (passId: number, perkId: number) => {
+    setError(null);
+    setLoyaltyMsg(null);
+    setLoyaltyLoading(true);
+    try {
+      const res = await postData<{ claim_code: string; perk: { title: string } }>(
+        '/barista/pos/arbiter-pass/redeem-perk',
+        { pass_id: passId, perk_id: perkId },
+      );
+      setLoyaltyMsg(`${res.data.perk.title} redeemed! Code: ${res.data.claim_code}`);
+      if (attachedPass) {
+        const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
+          code: attachedPass.pass.pass_number,
+        });
+        setAttachedPass(refreshed);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  };
+
+  const handleProgressCatalogPerk = async (passId: number, perkId: number) => {
+    setError(null);
+    setLoyaltyMsg(null);
+    setLoyaltyLoading(true);
+    try {
+      const res = await postData<{ message: string }>(
+        '/barista/pos/arbiter-pass/progress-perk',
+        { pass_id: passId, perk_id: perkId, delta: 1 },
+      );
+      setLoyaltyMsg(res.data.message);
       if (attachedPass) {
         const refreshed = await getData<PosArbiterPassLookup>('/barista/pos/arbiter-pass/lookup', {
           code: attachedPass.pass.pass_number,
@@ -881,6 +928,65 @@ function PosConsoleInner() {
                           <p className="mt-0.5 truncate text-white/65">
                             Notes: {attachedPass.taste_profile.notes.join(', ')}
                           </p>
+                        )}
+                      </div>
+                    )}
+                    {attachedPass.pass.is_active && (attachedPass.monthly_perks?.length ?? 0) > 0 && (
+                      <div className="rounded-lg border border-white/10 bg-white/4">
+                        <button
+                          type="button"
+                          onClick={() => setShowPassPerks((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] font-semibold text-[#f3d88e] hover:bg-white/6"
+                        >
+                          <span>Monthly Perks ({attachedPass.monthly_perks!.length})</span>
+                          <span className="text-[10px] text-white/60">
+                            {showPassPerks ? 'Hide' : 'Show'}
+                          </span>
+                        </button>
+                        {showPassPerks && (
+                          <div className="max-h-56 divide-y divide-white/10 overflow-y-auto border-t border-white/10 px-2 py-1">
+                            {[...attachedPass.monthly_perks!]
+                              .sort((a, b) => Number(b.can_redeem_now) - Number(a.can_redeem_now))
+                              .map((pk) => {
+                                const isChallenge = pk.perk_kind === 'challenge';
+                                return (
+                                  <div key={pk.id} className="flex items-center justify-between gap-2 py-1.5 text-[11px]">
+                                    <div className="min-w-0">
+                                      <p className="truncate font-semibold text-white">{pk.title}</p>
+                                      <p className="truncate text-[10px] text-white/60">{pk.reward_text}</p>
+                                      {!pk.is_window_active && pk.window_reason && (
+                                        <p className="text-[10px] text-amber-300">{pk.window_reason}</p>
+                                      )}
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                      {pk.is_claimed ? (
+                                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/60">
+                                          Claimed
+                                        </span>
+                                      ) : isChallenge && pk.current_count < pk.target_count ? (
+                                        <button
+                                          type="button"
+                                          disabled={loyaltyLoading || !pk.can_increment}
+                                          onClick={() => void handleProgressCatalogPerk(attachedPass.pass.id, pk.id)}
+                                          className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-white/25 disabled:opacity-40"
+                                        >
+                                          +1 ({pk.current_count}/{pk.target_count})
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={loyaltyLoading || !pk.can_redeem_now}
+                                          onClick={() => void handleRedeemCatalogPerk(attachedPass.pass.id, pk.id)}
+                                          className="rounded-full bg-[#d9b15e] px-2.5 py-1 text-[10px] font-bold text-brand-black hover:bg-[#e6c884] disabled:bg-white/10 disabled:text-white/40"
+                                        >
+                                          Redeem
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
                         )}
                       </div>
                     )}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\BaseController;
 use App\Models\ArbiterPass;
 use App\Models\ArbiterPassPayment;
+use App\Models\ArbiterPassPerk;
 use App\Models\User;
 use App\Notifications\AppAlertNotification;
 use App\Services\ArbiterPassService;
@@ -12,6 +13,7 @@ use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ArbiterPassController extends BaseController
@@ -457,5 +459,238 @@ class ArbiterPassController extends BaseController
         );
 
         return $this->sendResponse($result, "Birthday complimentary drink redeemed! Code: {$result['claim_code']}");
+    }
+
+    public function adminPerksIndex(ArbiterPassService $passes): JsonResponse
+    {
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPassPerk> $rows */
+        $rows = ArbiterPassPerk::withCount('redemptions')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return $this->sendResponse(
+            $rows->map(fn (ArbiterPassPerk $p) => $passes->formatCatalogPerk($p))->values(),
+            'Arbiter Pass perks catalog retrieved successfully'
+        );
+    }
+
+    public function adminPerksStore(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:120',
+            'reward_text' => 'required|string|max:160',
+            'description' => 'nullable|string|max:500',
+            'perk_kind' => 'required|in:voucher,time_window,order_perk,challenge',
+            'campaign_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'campaign_label' => 'nullable|string|max:60',
+            'max_uses' => 'nullable|integer|min:1|max:999',
+            'target_count' => 'nullable|integer|min:1|max:100',
+            'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'weekdays_only' => 'nullable|boolean',
+            'dine_in_takeout_only' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
+            'sort_order' => 'nullable|integer|min:0|max:999',
+        ]);
+
+        $baseCode = Str::slug(Str::limit($validated['title'], 36, ''));
+        if ($baseCode === '') {
+            $baseCode = 'perk';
+        }
+        $code = $baseCode;
+        $n = 2;
+        while (ArbiterPassPerk::where('code', $code)->exists()) {
+            $code = Str::limit($baseCode, 40, '') . '-' . $n;
+            $n++;
+        }
+
+        $perk = ArbiterPassPerk::create([
+            'code' => $code,
+            'title' => trim($validated['title']),
+            'reward_text' => trim($validated['reward_text']),
+            'description' => isset($validated['description']) ? trim($validated['description']) : null,
+            'perk_kind' => $validated['perk_kind'],
+            'campaign_month' => $validated['campaign_month'] ?? null,
+            'campaign_label' => $validated['campaign_label'] ?? 'Monthly Perks',
+            'max_uses' => $validated['max_uses'] ?? null,
+            'target_count' => $validated['perk_kind'] === ArbiterPassPerk::KIND_CHALLENGE
+                ? max(1, (int) ($validated['target_count'] ?? 10))
+                : 1,
+            'estimated_value' => round((float) ($validated['estimated_value'] ?? 0), 2),
+            'start_time' => $validated['start_time'] ?? null,
+            'end_time' => $validated['end_time'] ?? null,
+            'weekdays_only' => (bool) ($validated['weekdays_only'] ?? false),
+            'dine_in_takeout_only' => array_key_exists('dine_in_takeout_only', $validated)
+                ? (bool) $validated['dine_in_takeout_only']
+                : true,
+            'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : true,
+            'sort_order' => (int) ($validated['sort_order'] ?? ((int) ArbiterPassPerk::max('sort_order') + 1)),
+        ]);
+        $perk->loadCount('redemptions');
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_perk_created',
+            "Created Arbiter Pass perk '{$perk->title}'",
+            $request,
+            $request->user(),
+            ArbiterPassPerk::class,
+            $perk->id,
+            ['code' => $perk->code, 'perk_kind' => $perk->perk_kind],
+            'info'
+        );
+
+        return $this->sendResponse($passes->formatCatalogPerk($perk), 'Perk added to catalog.', 201);
+    }
+
+    public function adminPerksUpdate(Request $request, int $perkId, ArbiterPassService $passes): JsonResponse
+    {
+        $perk = ArbiterPassPerk::find($perkId);
+        if (!$perk) {
+            return $this->sendNotFound('Perk not found');
+        }
+
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:120',
+            'reward_text' => 'sometimes|required|string|max:160',
+            'description' => 'nullable|string|max:500',
+            'perk_kind' => 'sometimes|required|in:voucher,time_window,order_perk,challenge',
+            'campaign_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'campaign_label' => 'nullable|string|max:60',
+            'max_uses' => 'nullable|integer|min:1|max:999',
+            'target_count' => 'nullable|integer|min:1|max:100',
+            'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'start_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'weekdays_only' => 'nullable|boolean',
+            'dine_in_takeout_only' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
+            'sort_order' => 'nullable|integer|min:0|max:999',
+        ]);
+
+        $perk->fill($validated);
+        if ($perk->perk_kind !== ArbiterPassPerk::KIND_CHALLENGE) {
+            $perk->target_count = 1;
+        }
+        $perk->save();
+        $perk->loadCount('redemptions');
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_perk_updated',
+            "Updated Arbiter Pass perk '{$perk->title}'",
+            $request,
+            $request->user(),
+            ArbiterPassPerk::class,
+            $perk->id,
+            ['code' => $perk->code, 'is_active' => (bool) $perk->is_active],
+            'info'
+        );
+
+        return $this->sendResponse($passes->formatCatalogPerk($perk), 'Perk updated.');
+    }
+
+    public function adminPerksDestroy(Request $request, int $perkId): JsonResponse
+    {
+        $perk = ArbiterPassPerk::find($perkId);
+        if (!$perk) {
+            return $this->sendNotFound('Perk not found');
+        }
+
+        $title = $perk->title;
+        $code = $perk->code;
+        $perk->delete();
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_perk_deleted',
+            "Deleted Arbiter Pass perk '{$title}'",
+            $request,
+            $request->user(),
+            ArbiterPassPerk::class,
+            $perkId,
+            ['code' => $code],
+            'warning'
+        );
+
+        return $this->sendResponse(null, 'Perk removed from catalog. Past redemption logs are preserved.');
+    }
+
+    public function posRedeemPerk(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        $validated = $request->validate([
+            'pass_id' => 'required|integer|exists:arbiter_passes,id',
+            'perk_id' => 'required|integer|exists:arbiter_pass_perks,id',
+            'estimated_value' => 'nullable|numeric|min:0|max:10000',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        $pass = ArbiterPass::findOrFail((int) $validated['pass_id']);
+        $perk = ArbiterPassPerk::findOrFail((int) $validated['perk_id']);
+
+        try {
+            $result = $passes->redeemCatalogPerk(
+                $pass,
+                $perk,
+                $request->user(),
+                isset($validated['estimated_value']) ? (float) $validated['estimated_value'] : null,
+                $validated['notes'] ?? null
+            );
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot redeem perk.');
+        }
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_perk_redeemed',
+            "Redeemed perk '{$perk->title}' for {$pass->pass_number} (Code: {$result['claim_code']})",
+            $request,
+            $request->user(),
+            ArbiterPassPerk::class,
+            $perk->id,
+            ['pass_id' => $pass->id, 'claim_code' => $result['claim_code']],
+            'info'
+        );
+
+        return $this->sendResponse($result, "Perk redeemed! Code: {$result['claim_code']}");
+    }
+
+    public function posProgressPerk(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        $validated = $request->validate([
+            'pass_id' => 'required|integer|exists:arbiter_passes,id',
+            'perk_id' => 'required|integer|exists:arbiter_pass_perks,id',
+            'delta' => 'nullable|integer|min:1|max:10',
+        ]);
+
+        $pass = ArbiterPass::findOrFail((int) $validated['pass_id']);
+        $perk = ArbiterPassPerk::findOrFail((int) $validated['perk_id']);
+
+        try {
+            $result = $passes->incrementChallengePerk(
+                $pass,
+                $perk,
+                $request->user(),
+                (int) ($validated['delta'] ?? 1)
+            );
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot update perk progress.');
+        }
+
+        app(AuditLogService::class)->record(
+            'data_change',
+            'arbiter_pass_perk_progressed',
+            "Updated progress: {$result['message']} ({$pass->pass_number})",
+            $request,
+            $request->user(),
+            ArbiterPassPerk::class,
+            $perk->id,
+            ['pass_id' => $pass->id, 'current_count' => $result['perk']['current_count']],
+            'info'
+        );
+
+        return $this->sendResponse($result, $result['message']);
     }
 }

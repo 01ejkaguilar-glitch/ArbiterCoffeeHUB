@@ -81,6 +81,7 @@ export interface ContactInfo {
     reissue_fee?: number;
     discount_percent: number;
     validity_months: number;
+    apply_discount_on_delivery?: boolean;
   };
   combo_set?: ComboSetPublicConfig;
 }
@@ -123,6 +124,7 @@ export const DEFAULT_CONTACT: ContactInfo = {
     reissue_fee: 0,
     discount_percent: 5,
     validity_months: 12,
+    apply_discount_on_delivery: true,
   },
   combo_set: DEFAULT_COMBO_SET_CONFIG,
 };

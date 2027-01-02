@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getData, postData, toList } from '@/lib/api';
+import { deleteData, getData, postData, putData, toList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROLES, canAccessFeature } from '@/lib/auth';
 import type {
@@ -10,9 +10,11 @@ import type {
   Announcement,
   ArbiterPassAdminLedger,
   ArbiterPassAdminList,
+  ArbiterPassCatalogPerk,
   ArbiterPassPaymentEntryType,
   ArbiterPassPaymentMethod,
   ArbiterPassPaymentRecord,
+  ArbiterPassPerkKind,
   ArbiterPassRecord,
   Category,
   CoffeeBean,
@@ -329,11 +331,41 @@ export function useAdminArbiterPassLedger(
   });
 }
 
+export interface ArbiterPassPerkPayload {
+  title: string;
+  reward_text: string;
+  description?: string | null;
+  perk_kind: ArbiterPassPerkKind;
+  campaign_month?: string | null;
+  campaign_label?: string | null;
+  max_uses?: number | null;
+  target_count?: number;
+  estimated_value?: number;
+  start_time?: string | null;
+  end_time?: string | null;
+  weekdays_only?: boolean;
+  dine_in_takeout_only?: boolean;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export function useAdminArbiterPassPerks() {
+  const { isAuthenticated, user } = useAuth();
+  return useQuery({
+    queryKey: ['manage', 'admin', 'arbiter-passes-perks'],
+    queryFn: async () =>
+      toList<ArbiterPassCatalogPerk>(await getData('/admin/arbiter-passes/perks')),
+    enabled: isAuthenticated && canAccessFeature(user, ['manage customers'], ADMIN_ROLES),
+  });
+}
+
 export function useArbiterPassAdminMutations() {
   const queryClient = useQueryClient();
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes'] });
     void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes-ledger'] });
+    void queryClient.invalidateQueries({ queryKey: ['manage', 'admin', 'arbiter-passes-perks'] });
+    void queryClient.invalidateQueries({ queryKey: ['customer', 'arbiter-pass'] });
   };
 
   const approve = useMutation({
@@ -411,5 +443,34 @@ export function useArbiterPassAdminMutations() {
     onSuccess: invalidate,
   });
 
-  return { approve, decline, renew, revoke, reissue, grant, recordPayment, voidPayment };
+  const createPerk = useMutation({
+    mutationFn: (payload: ArbiterPassPerkPayload) =>
+      postData<ArbiterPassCatalogPerk>('/admin/arbiter-passes/perks', payload),
+    onSuccess: invalidate,
+  });
+
+  const updatePerk = useMutation({
+    mutationFn: ({ id, ...payload }: { id: number } & Partial<ArbiterPassPerkPayload>) =>
+      putData<ArbiterPassCatalogPerk>(`/admin/arbiter-passes/perks/${id}`, payload),
+    onSuccess: invalidate,
+  });
+
+  const deletePerk = useMutation({
+    mutationFn: (id: number) => deleteData(`/admin/arbiter-passes/perks/${id}`),
+    onSuccess: invalidate,
+  });
+
+  return {
+    approve,
+    decline,
+    renew,
+    revoke,
+    reissue,
+    grant,
+    recordPayment,
+    voidPayment,
+    createPerk,
+    updatePerk,
+    deletePerk,
+  };
 }

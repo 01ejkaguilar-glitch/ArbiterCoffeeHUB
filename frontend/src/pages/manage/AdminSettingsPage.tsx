@@ -187,6 +187,7 @@ export default function AdminSettingsPage() {
     discount_percent: 5,
     validity_months: 12,
     birthday_window: 'birth_month',
+    apply_discount_on_delivery: true,
   });
   const [geofence, setGeofence] = useState({
     enabled: true,
@@ -249,6 +250,7 @@ export default function AdminSettingsPage() {
       discount_percent: 5,
       validity_months: 12,
       birthday_window: 'birth_month',
+      apply_discount_on_delivery: true,
     });
     setVipCfg({
       spend_threshold: Number(parsedVip.spend_threshold ?? 5000),
@@ -258,6 +260,10 @@ export default function AdminSettingsPage() {
       discount_percent: Number(parsedVip.discount_percent ?? 5),
       validity_months: Number(parsedVip.validity_months ?? 12),
       birthday_window: 'birth_month',
+      apply_discount_on_delivery:
+        parsedVip.apply_discount_on_delivery === undefined
+          ? true
+          : Boolean(parsedVip.apply_discount_on_delivery),
     });
 
     const parsedGeo = parseConfigJson(configMap.get('attendance_geofence'), {
@@ -844,6 +850,7 @@ export default function AdminSettingsPage() {
                 discount_percent: Math.max(0, Math.min(50, Number(vipCfg.discount_percent) || 0)),
                 validity_months: Math.max(1, Math.round(Number(vipCfg.validity_months) || 12)),
                 birthday_window: 'birth_month',
+                apply_discount_on_delivery: Boolean(vipCfg.apply_discount_on_delivery),
               },
               'Arbiter Pass VIP spend threshold, membership fees, discount rate, validity, and birthday perk rules',
             );
@@ -945,6 +952,19 @@ export default function AdminSettingsPage() {
               )}
             </Field>
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-ink-200 bg-ink-50/70 px-3.5 py-2.5 text-xs font-medium text-brand-black">
+            <input
+              type="checkbox"
+              checked={vipCfg.apply_discount_on_delivery}
+              onChange={(e) => setVipCfg((v) => ({ ...v, apply_discount_on_delivery: e.target.checked }))}
+              className="size-4 rounded accent-brand-green-dark"
+            />
+            <span>
+              Allow base VIP <strong>{vipCfg.discount_percent}%</strong> discount on <strong>delivery orders</strong>
+              <span className="ml-1 text-ink-500">(Monthly counter perks stay dine-in &amp; take-out only)</span>
+            </span>
+          </label>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9b15e]/35 bg-[#141914] p-4 text-xs text-white">
             <div className="flex items-center gap-2">
