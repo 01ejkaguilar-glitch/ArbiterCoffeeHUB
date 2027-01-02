@@ -1,5 +1,4 @@
 import QRCode from 'qrcode';
-import { formatPassExpiryMmYyyy, splitMemberName } from '@/components/arbiter-pass/ArbiterPassCard';
 
 export interface PrintablePassData {
   pass_number: string;
@@ -11,6 +10,74 @@ export interface PrintablePassData {
 
 const CARD_W = 713;
 const CARD_H = 1091;
+const MAX_CACHE_ENTRIES = 40;
+const NAME_SUFFIXES = new Set(['JR', 'JR.', 'SR', 'SR.', 'II', 'III', 'IV', 'V']);
+
+const bgImageCache = new Map<string, Promise<HTMLImageElement>>();
+const renderedDataUrlCache = new Map<string, string>();
+const inFlightDataUrls = new Map<string, Promise<string>>();
+
+export function formatPassExpiryMmYyyy(iso?: string | null): string {
+  const date = iso ? new Date(iso) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  if (Number.isNaN(date.getTime())) {
+    const fallback = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    const fm = String(fallback.getMonth() + 1).padStart(2, '0');
+    return `${fm}/${fallback.getFullYear()}`;
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Manila',
+  }).formatToParts(date);
+  const month = parts.find((p) => p.type === 'month')?.value ?? '12';
+  const year = parts.find((p) => p.type === 'year')?.value ?? String(date.getFullYear());
+  return `${month}/${year}`;
+}
+
+export function splitMemberName(fullName: string): { firstLine: string; lastLine: string | null } {
+  const parts = fullName.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstLine: 'MEMBER', lastLine: null };
+  if (parts.length === 1) return { firstLine: parts[0], lastLine: null };
+  if (parts.length >= 3 && NAME_SUFFIXES.has(parts[parts.length - 1])) {
+    return {
+      firstLine: parts.slice(0, -2).join(' '),
+      lastLine: parts.slice(-2).join(' '),
+    };
+  }
+  return {
+    firstLine: parts.slice(0, -1).join(' '),
+    lastLine: parts[parts.length - 1],
+  };
+}
+
+export function getArbiterPassRenderKey(pass: PrintablePassData, side: 'front' | 'back'): string {
+  return [
+    side,
+    pass.pass_number.trim().toUpperCase(),
+    (pass.card_number ?? '').trim().toUpperCase(),
+    pass.member_name.trim().replace(/\s+/g, ' ').toUpperCase(),
+    formatPassExpiryMmYyyy(pass.expires_at),
+  ].join('|');
+}
+
+export function getCachedArbiterPassDataUrl(
+  pass: PrintablePassData,
+  side: 'front' | 'back',
+): string | null {
+  return renderedDataUrlCache.get(getArbiterPassRenderKey(pass, side)) ?? null;
+}
+
+function setBoundedCacheEntry(key: string, value: string): void {
+  if (renderedDataUrlCache.has(key)) {
+    renderedDataUrlCache.delete(key);
+  } else if (renderedDataUrlCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = renderedDataUrlCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      renderedDataUrlCache.delete(oldestKey);
+    }
+  }
+  renderedDataUrlCache.set(key, value);
+}
 
 function escapeHtml(raw: string): string {
   return raw
@@ -38,6 +105,17 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = reject;
     img.src = src;
   });
+}
+
+function loadCachedImage(src: string): Promise<HTMLImageElement> {
+  const existing = bgImageCache.get(src);
+  if (existing) return existing;
+  const promise = loadImage(src).catch((err) => {
+    bgImageCache.delete(src);
+    throw err;
+  });
+  bgImageCache.set(src, promise);
+  return promise;
 }
 
 function drawRoundedRect(
@@ -96,7 +174,7 @@ export async function renderArbiterPassCanvas(
       : '/images/arbiter-pass/back-blank.png';
 
   try {
-    const bgImg = await loadImage(bgUrl);
+    const bgImg = await loadCachedImage(bgUrl);
     ctx.drawImage(bgImg, 0, 0, CARD_W, CARD_H);
   } catch {
     ctx.fillStyle = '#040e07';
@@ -164,6 +242,39 @@ export async function renderArbiterPassCanvas(
 }
 
 /**
+ * Renders and caches the actual 300-DPI print artwork as a PNG data URL.
+ * Deduplicates concurrent requests and uses a bounded cache for instant Front/Back flips.
+ */
+export async function renderArbiterPassDataUrl(
+  pass: PrintablePassData,
+  side: 'front' | 'back',
+): Promise<string> {
+  const key = getArbiterPassRenderKey(pass, side);
+  const cached = renderedDataUrlCache.get(key);
+  if (cached) {
+    // Refresh recency
+    setBoundedCacheEntry(key, cached);
+    return cached;
+  }
+
+  const inFlight = inFlightDataUrls.get(key);
+  if (inFlight) return inFlight;
+
+  const promise = renderArbiterPassCanvas(pass, side)
+    .then((canvas) => {
+      const dataUrl = canvas.toDataURL('image/png');
+      setBoundedCacheEntry(key, dataUrl);
+      return dataUrl;
+    })
+    .finally(() => {
+      inFlightDataUrls.delete(key);
+    });
+
+  inFlightDataUrls.set(key, promise);
+  return promise;
+}
+
+/**
  * Exports a 300-DPI vertical CR80 PNG (713 x 1091 px with ~3mm bleed) for PVC printers.
  */
 export async function downloadArbiterPassPng(
@@ -195,15 +306,15 @@ export async function openArbiterPassPrintWindow(
 
   const rendered = await Promise.all(
     passes.map(async (p) => {
-      const [frontCanvas, backCanvas] = await Promise.all([
-        renderArbiterPassCanvas(p, 'front'),
-        renderArbiterPassCanvas(p, 'back'),
+      const [front, back] = await Promise.all([
+        renderArbiterPassDataUrl(p, 'front'),
+        renderArbiterPassDataUrl(p, 'back'),
       ]);
       return {
         label: escapeHtml(p.card_number || p.pass_number),
         member: escapeHtml(p.member_name),
-        front: frontCanvas.toDataURL('image/png'),
-        back: backCanvas.toDataURL('image/png'),
+        front,
+        back,
       };
     }),
   );
