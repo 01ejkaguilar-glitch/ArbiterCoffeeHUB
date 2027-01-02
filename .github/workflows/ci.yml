@@ -91,6 +91,25 @@ jobs:
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/SystemAdminPhase3Test.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AuditAndRbacEnforcementTest.php
           php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/PosAndOrderIntegrityTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ArbiterPassTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/StationDutyGateTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ReminderAutomationTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/NotificationOperationsTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/OrderAlertNotificationTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/TasteProfileExpansionTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/TemporaryOperatingHoursTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/CompanyGuideTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/CompanyTimelineTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ComboSetTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/ProductCustomizationTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AnnouncementPostTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/CoffeeBeanImageUploadTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/DailyFeaturedOriginTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/HybridBestSellerTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/NativePushNotificationTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/AttendanceGeofenceTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/CatalogAndAnalyticsIntegrityTest.php
+          php -d auto_prepend_file=vendor/autoload.php vendor/phpunit/phpunit/phpunit --no-configuration tests/Feature/BackendAuditHardeningTest.php
 
   frontend:
     runs-on: ubuntu-latest

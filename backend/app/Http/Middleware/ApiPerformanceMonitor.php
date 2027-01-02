@@ -32,10 +32,12 @@ class ApiPerformanceMonitor
         $executionTime = ($endTime - $startTime) * 1000; // Convert to milliseconds
         $memoryUsed = $endMemory - $startMemory;
 
-        // Add performance headers to response
-        $response->headers->set('X-Response-Time', round($executionTime, 2) . 'ms');
-        $response->headers->set('X-Memory-Usage', $this->formatBytes($memoryUsed));
+        // Add request tracking header; only expose timing/memory details in debug mode
         $response->headers->set('X-Request-ID', $requestId);
+        if (config('app.debug')) {
+            $response->headers->set('X-Response-Time', round($executionTime, 2) . 'ms');
+            $response->headers->set('X-Memory-Usage', $this->formatBytes($memoryUsed));
+        }
 
         // Log performance metrics
         $this->logPerformanceMetrics($request, $response, $executionTime, $memoryUsed, $requestId);
@@ -79,8 +81,10 @@ class ApiPerformanceMonitor
             'user_agent' => $request->userAgent(),
         ];
 
-        // Log to performance channel
-        Log::channel('performance')->info('API Request', $metrics);
+        // Log routine per-request metrics only in debug mode to avoid excessive disk I/O
+        if (config('app.debug')) {
+            Log::channel('performance')->info('API Request', $metrics);
+        }
 
         // Log slow requests with warnings
         if ($executionTime > 2000) { // Over 2 seconds

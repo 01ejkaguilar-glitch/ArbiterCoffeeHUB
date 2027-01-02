@@ -73,7 +73,7 @@ class InventoryController extends BaseController
 
             return $this->sendResponse($item, 'Inventory item retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('Inventory item not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('Inventory item not found', 404);
         }
     }
 
@@ -86,7 +86,7 @@ class InventoryController extends BaseController
     public function store(Request $request)
     {
         try {
-            $request->validate([
+            $validated = $request->validate([
                 'name' => 'required|string|max:255',
                 'category' => 'nullable|string|max:100',
                 'source' => 'nullable|in:Wet Market,Online',
@@ -97,7 +97,7 @@ class InventoryController extends BaseController
                 'cost_per_unit' => 'nullable|numeric|min:0',
             ]);
 
-            $item = InventoryItem::create($request->all());
+            $item = InventoryItem::create($validated);
 
             // Log initial stock
             InventoryLog::create([
@@ -139,7 +139,7 @@ class InventoryController extends BaseController
     public function update(Request $request, $id)
     {
         try {
-            $request->validate([
+            $validated = $request->validate([
                 'name' => 'string|max:255',
                 'category' => 'nullable|string|max:100',
                 'source' => 'nullable|in:Wet Market,Online',
@@ -151,7 +151,7 @@ class InventoryController extends BaseController
 
             $item = InventoryItem::findOrFail($id);
             $before = $item->only(['name', 'category', 'source', 'type', 'unit', 'reorder_level', 'cost_per_unit']);
-            $item->update($request->except(['quantity'])); // Quantity changes through adjustStock only
+            $item->update($validated);
 
             app(AuditLogService::class)->record(
                 'data_change',
@@ -223,7 +223,7 @@ class InventoryController extends BaseController
 
             DB::beginTransaction();
 
-            $item = InventoryItem::findOrFail($id);
+            $item = InventoryItem::whereKey($id)->lockForUpdate()->firstOrFail();
             $oldQuantity = $item->quantity;
 
             $type = $request->input('type');

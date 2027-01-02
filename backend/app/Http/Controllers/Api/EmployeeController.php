@@ -59,7 +59,7 @@ class EmployeeController extends BaseController
 
             return $this->sendResponse($employee, 'Employee retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('Employee not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('Employee not found', 404);
         }
     }
 

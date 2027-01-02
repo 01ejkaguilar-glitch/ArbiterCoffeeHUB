@@ -58,7 +58,7 @@ class TaskController extends BaseController
 
             return $this->sendResponse($task, 'Task retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('Task not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('Task not found', 404);
         }
     }
 

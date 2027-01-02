@@ -103,7 +103,7 @@ class AdminController extends BaseController
 
             return $this->sendResponse($user, 'User details retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('User not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('User not found', 404);
         }
     }
 
@@ -485,7 +485,7 @@ class AdminController extends BaseController
 
             return $this->sendResponse($order, 'Order details retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('Order not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('Order not found', 404);
         }
     }
 

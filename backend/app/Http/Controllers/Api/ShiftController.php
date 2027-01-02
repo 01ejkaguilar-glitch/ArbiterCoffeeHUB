@@ -80,7 +80,7 @@ class ShiftController extends BaseController
 
             return $this->sendResponse($shift, 'Shift retrieved successfully');
         } catch (\Exception $e) {
-            return $this->sendError('Shift not found', 404, ['error' => $e->getMessage()]);
+            return $this->sendError('Shift not found', 404);
         }
     }
 

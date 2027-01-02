@@ -22,6 +22,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class BaristaController extends BaseController
 {
@@ -336,9 +339,10 @@ class BaristaController extends BaseController
             $imageUrl = null;
             if ($request->hasFile('image')) {
                 $image = $request->file('image');
-                $filename = time() . '_' . $image->getClientOriginalName();
-                $image->move(public_path('storage/coffee-beans'), $filename);
-                $imageUrl = '/storage/coffee-beans/' . $filename;
+                $ext = $image->extension() ?: (strtolower($image->getClientOriginalExtension()) ?: 'jpg');
+                $filename = time() . '_' . Str::random(12) . '.' . $ext;
+                $imagePath = $image->storeAs('coffee-beans', $filename, 'public');
+                $imageUrl = '/storage/' . $imagePath;
             }
 
             $bean = CoffeeBean::create([
@@ -356,6 +360,8 @@ class BaristaController extends BaseController
             ]);
 
             return $this->sendResponse($bean, 'Coffee bean added successfully', 201);
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors());
         } catch (\Exception $e) {
             return $this->sendError('Failed to add coffee bean', 500, ['error' => $e->getMessage()]);
         }

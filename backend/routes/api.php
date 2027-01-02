@@ -259,8 +259,8 @@ Route::prefix('v1')->group(function () {
             // Dashboard Statistics
             Route::get('/admin/dashboard/stats', [AdminController::class, 'getDashboardStats'])->middleware('perm.enforce:view analytics,admin|super-admin');
 
-            // Analytics - Some endpoints can be cached for short periods
-            Route::middleware(['cache.response:30', 'perm.enforce:view analytics,admin|super-admin'])->group(function () { // 30 seconds cache
+            // Analytics
+            Route::middleware('perm.enforce:view analytics,admin|super-admin')->group(function () {
                 Route::get('/admin/analytics/dashboard', [AnalyticsController::class, 'getDashboardOverview']);
                 Route::get('/admin/analytics/customer-segments', [AnalyticsController::class, 'getCustomerSegments']);
             });
@@ -535,11 +535,9 @@ Route::prefix('v1')->group(function () {
             // RECOMMENDATION SYSTEM ROUTES
             // ==================================================
             
-            // Product Recommendations (cached for 1 hour per customer)
-            Route::middleware('cache.response:3600')->group(function () {
-                Route::get('/recommendations/products', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getProductRecommendations']);
-                Route::get('/recommendations/coffee-beans', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getCoffeeBeanRecommendations']);
-            });
+            // Product Recommendations (authenticated per customer)
+            Route::get('/recommendations/products', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getProductRecommendations']);
+            Route::get('/recommendations/coffee-beans', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getCoffeeBeanRecommendations']);
             
             Route::get('/recommendations/affinity-score', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'getCustomerAffinityScore']);
             Route::post('/recommendations/clear-cache', [\App\Http\Controllers\Api\V1\RecommendationController::class, 'clearRecommendationCache']);
@@ -548,15 +546,13 @@ Route::prefix('v1')->group(function () {
             // CUSTOMER INSIGHTS ROUTES
             // ==================================================
             
-            // Comprehensive insights (cached for 1 hour per customer)
-            Route::middleware('cache.response:3600')->group(function () {
-                Route::get('/customer-insights', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getCustomerInsights']);
-                Route::get('/customer-insights/purchase-behavior', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getPurchaseBehavior']);
-                Route::get('/customer-insights/product-affinity', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getProductAffinity']);
-                Route::get('/customer-insights/engagement-score', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getEngagementScore']);
-                Route::get('/customer-insights/lifecycle-stage', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getLifecycleStage']);
-                Route::get('/customer-insights/predictions', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getPredictions']);
-            });
+            // Comprehensive insights (authenticated per customer)
+            Route::get('/customer-insights', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getCustomerInsights']);
+            Route::get('/customer-insights/purchase-behavior', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getPurchaseBehavior']);
+            Route::get('/customer-insights/product-affinity', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getProductAffinity']);
+            Route::get('/customer-insights/engagement-score', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getEngagementScore']);
+            Route::get('/customer-insights/lifecycle-stage', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getLifecycleStage']);
+            Route::get('/customer-insights/predictions', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getPredictions']);
             
             Route::get('/customer-insights/recommendations', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getRecommendations']);
             Route::get('/customer-insights/satisfaction', [\App\Http\Controllers\Api\V1\CustomerInsightsController::class, 'getSatisfactionIndicators']);
@@ -782,7 +778,7 @@ Route::prefix('v1')->group(function () {
     // WEBHOOK ROUTES (No authentication required)
     // ==================================================
 
-    Route::prefix('webhooks')->group(function () {
+    Route::prefix('webhooks')->middleware('throttle:60,1')->group(function () {
         // Stripe webhook
         Route::post('/stripe', [PaymentWebhookController::class, 'stripeWebhook']);
 

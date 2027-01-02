@@ -53,26 +53,25 @@ class AppServiceProvider extends ServiceProvider
             });
         }
 
-        // Log slow queries for performance monitoring
-        $slowQueryThreshold = env('DB_SLOW_QUERY_THRESHOLD', 100); // milliseconds
+        // Log slow queries for performance monitoring (QueryExecuted::$time is in milliseconds)
+        $slowQueryThreshold = (float) config('database.slow_query_threshold', 200);
 
         \Event::listen(QueryExecuted::class, function (QueryExecuted $query) use ($slowQueryThreshold) {
-            $time = $query->time;
-
-            // Convert to milliseconds if it's in seconds (Laravel returns time in seconds)
-            $timeMs = $time * 1000;
+            $timeMs = (float) $query->time;
 
             if ($timeMs >= $slowQueryThreshold) {
-                Log::channel('performance')->warning('Slow query detected', [
+                $context = [
                     'query' => $query->sql,
-                    'bindings' => $query->bindings,
-                    'time' => $timeMs . ' ms',
+                    'time' => round($timeMs, 2) . ' ms',
                     'connection' => $query->connectionName,
-                ]);
+                ];
+
+                if (config('app.debug')) {
+                    $context['bindings'] = $query->bindings;
+                }
+
+                Log::channel('performance')->warning('Slow query detected', $context);
             }
         });
-
-        // Note: Spatie UnauthorizedException handler removed — package not installed.
-        // Re-add when spatie/laravel-permission is required.
     }
 }

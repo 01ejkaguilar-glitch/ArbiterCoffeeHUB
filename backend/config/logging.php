@@ -54,7 +54,7 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single', 'gateway'],
+            'channels' => ['daily', 'gateway'],
             'ignore_exceptions' => false,
         ],
 
