@@ -92,18 +92,18 @@ function feeStatusBadge(pass: ArbiterPassRecord) {
     case 'paid':
       return <Badge tone="green">Paid {formatPrice(pass.total_fees_paid ?? 0)}</Badge>;
     case 'legacy':
-      return <Badge tone="light">Legacy / Waived (₱0)</Badge>;
+      return <Badge tone="muted">Legacy / Waived (₱0)</Badge>;
     case 'waived':
       return <Badge tone="muted">Waived (₱0)</Badge>;
     case 'submitted':
       return (
-        <Badge tone="light" className="border-sky-200 bg-sky-50 text-sky-800">
+        <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
           GCash Ref: {pass.application_payment_reference}
         </Badge>
       );
     case 'counter_pending':
       return (
-        <Badge tone="light" className="border-amber-200 bg-amber-50 text-amber-800">
+        <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
           Pay at Counter · {formatPrice(pass.application_fee_amount ?? 300)}
         </Badge>
       );
@@ -414,12 +414,12 @@ export default function AdminArbiterPassPage() {
 
       {/* Financial & Program KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
-        <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Fees Collected</p>
-            <Banknote className="size-4 text-brand-green-dark" aria-hidden />
+            <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Fees Collected</p>
+            <Banknote className="size-4 shrink-0 text-brand-green-dark" aria-hidden />
           </div>
-          <p className="mt-1 font-display text-lg font-bold text-brand-green-dark tabular-nums sm:text-2xl">
+          <p className="mt-1 font-display text-base font-bold text-brand-green-dark tabular-nums sm:text-xl">
             {formatPrice(kpis?.fees_collected ?? 0)}
           </p>
           <p className="mt-1 text-[11px] text-ink-500 tabular-nums">
@@ -430,12 +430,12 @@ export default function AdminArbiterPassPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">VIP Discounts</p>
-            <Percent className="size-4 text-amber-700" aria-hidden />
+            <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">VIP Discounts</p>
+            <Percent className="size-4 shrink-0 text-amber-700" aria-hidden />
           </div>
-          <p className="mt-1 font-display text-lg font-bold text-amber-700 tabular-nums sm:text-2xl">
+          <p className="mt-1 font-display text-base font-bold text-amber-700 tabular-nums sm:text-xl">
             {formatPrice(kpis?.discounts_granted ?? 0)}
           </p>
           <p className="mt-1 text-[11px] text-ink-500 tabular-nums">
@@ -444,14 +444,14 @@ export default function AdminArbiterPassPage() {
           <p className="text-[10px] text-ink-400">Settled orders only (excl. cancelled)</p>
         </div>
 
-        <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Net Balance</p>
-            <Receipt className="size-4 text-brand-black" aria-hidden />
+            <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Net Balance</p>
+            <Receipt className="size-4 shrink-0 text-brand-black" aria-hidden />
           </div>
           <p
             className={cn(
-              'mt-1 font-display text-lg font-bold tabular-nums sm:text-2xl',
+              'mt-1 font-display text-base font-bold tabular-nums sm:text-xl',
               (kpis?.net_program_balance ?? 0) >= 0 ? 'text-brand-black' : 'text-red-700',
             )}
           >
@@ -463,12 +463,12 @@ export default function AdminArbiterPassPage() {
           <p className="text-[10px] text-ink-400">Fees collected − discounts granted</p>
         </div>
 
-        <div className="rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Members &amp; Perks</p>
-            <Crown className="size-4 text-[#b88b2e]" aria-hidden />
+            <p className="truncate text-[10px] font-bold tracking-wider text-ink-500 uppercase">Members &amp; Perks</p>
+            <Crown className="size-4 shrink-0 text-[#b88b2e]" aria-hidden />
           </div>
-          <p className="mt-1 font-display text-lg font-bold text-brand-black tabular-nums sm:text-2xl">
+          <p className="mt-1 font-display text-base font-bold text-brand-black tabular-nums sm:text-xl">
             {summary?.active ?? 0} <span className="text-xs font-medium text-ink-500">active</span>
           </p>
           <p className="mt-1 text-[11px] text-ink-500 tabular-nums">
@@ -711,7 +711,7 @@ export default function AdminArbiterPassPage() {
               aria-label="Filter by payment method"
               value={ledgerMethod}
               onChange={(e) => setLedgerMethod(e.target.value)}
-              className="h-9 w-auto min-w-36 rounded-full text-xs"
+              className="h-9 min-w-36 flex-1 rounded-full text-xs sm:flex-none"
             >
               <option value="all">All Methods</option>
               <option value="cash">Cash</option>
@@ -723,7 +723,7 @@ export default function AdminArbiterPassPage() {
               aria-label="Filter by entry type"
               value={ledgerType}
               onChange={(e) => setLedgerType(e.target.value)}
-              className="h-9 w-auto min-w-36 rounded-full text-xs"
+              className="h-9 min-w-36 flex-1 rounded-full text-xs sm:flex-none"
             >
               <option value="all">All Entry Types</option>
               <option value="initial">Initial Fee</option>
@@ -743,69 +743,166 @@ export default function AdminArbiterPassPage() {
             </div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-190 text-left text-xs">
+              {/* Mobile & Tablet Card List */}
+              <div className="divide-y divide-ink-100 lg:hidden">
+                {payments.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className={cn('space-y-2.5 p-4 text-xs', entry.status !== 'paid' && 'bg-ink-50/50 opacity-80')}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-brand-black">{entry.member_name}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-ink-500 whitespace-nowrap">
+                          {entry.pass_number}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <p
+                          className={cn(
+                            'font-display text-sm font-bold text-brand-black tabular-nums whitespace-nowrap',
+                            entry.status !== 'paid' && 'line-through',
+                          )}
+                        >
+                          {formatPrice(entry.amount)}
+                        </p>
+                        {entry.status === 'paid' ? (
+                          <Badge tone={entry.is_legacy || entry.payment_method === 'waived' ? 'muted' : 'green'}>
+                            {entry.is_legacy ? 'Legacy' : entry.payment_method === 'waived' ? 'Waived' : 'Paid'}
+                          </Badge>
+                        ) : (
+                          <Badge tone="dark" className="capitalize">{entry.status}</Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-ink-50/70 px-3 py-2 text-[11px]">
+                      <div>
+                        <span className="block text-[10px] font-bold tracking-wider text-ink-400 uppercase">Type</span>
+                        <span className="font-medium text-brand-black">
+                          {ENTRY_TYPE_LABELS[entry.entry_type] ?? entry.entry_type}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold tracking-wider text-ink-400 uppercase">Method</span>
+                        <span className="font-medium text-brand-black">
+                          {entry.is_legacy
+                            ? 'Legacy / Waived'
+                            : PAYMENT_METHOD_LABELS[entry.payment_method] ?? entry.payment_method}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold tracking-wider text-ink-400 uppercase">Date</span>
+                        <span className="text-ink-700 tabular-nums">
+                          {entry.paid_at ? formatDate(entry.paid_at) : '—'}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-bold tracking-wider text-ink-400 uppercase">Recorded By</span>
+                        <span className="block truncate text-ink-700">{entry.received_by_name ?? 'System'}</span>
+                      </div>
+                    </div>
+
+                    {(entry.reference_number || entry.notes || entry.void_reason) && (
+                      <div className="space-y-0.5 text-[11px]">
+                        {entry.reference_number && (
+                          <p className="font-mono text-ink-600">Ref: {entry.reference_number}</p>
+                        )}
+                        {entry.notes && (
+                          <p className="wrap-break-word text-ink-500">{entry.notes}</p>
+                        )}
+                        {entry.void_reason && (
+                          <p className="wrap-break-word font-medium text-red-700">Reason: {entry.void_reason}</p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end border-t border-ink-100 pt-2">
+                      {entry.status === 'paid' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                          onClick={() => {
+                            setVoidTarget(entry);
+                            setVoidStatus('voided');
+                            setVoidReason('');
+                          }}
+                        >
+                          <Undo2 className="size-3.5" aria-hidden /> Void
+                        </Button>
+                      ) : (
+                        <span className="text-[11px] font-medium text-ink-400">Locked</span>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full text-left text-xs">
                   <thead className="border-b border-ink-100 bg-ink-50/70 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
                     <tr>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3">Member / Pass</th>
-                      <th className="px-4 py-3">Type</th>
-                      <th className="px-4 py-3">Method &amp; Ref</th>
-                      <th className="px-4 py-3 text-right">Amount</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Recorded By</th>
-                      <th className="px-4 py-3 text-right">Action</th>
+                      <th className="px-3 py-3">Date</th>
+                      <th className="px-3 py-3">Member / Pass</th>
+                      <th className="px-3 py-3">Type</th>
+                      <th className="px-3 py-3">Method &amp; Ref</th>
+                      <th className="px-3 py-3 text-right">Amount</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="px-3 py-3">Recorded By</th>
+                      <th className="px-3 py-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink-100">
                     {payments.map((entry) => (
                       <tr key={entry.id} className={cn(entry.status !== 'paid' && 'bg-ink-50/40 opacity-75')}>
-                        <td className="px-4 py-3 whitespace-nowrap text-ink-600 tabular-nums">
+                        <td className="px-3 py-3 whitespace-nowrap text-ink-600 tabular-nums">
                           {entry.paid_at ? formatDate(entry.paid_at) : '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-3">
                           <p className="font-semibold text-brand-black">{entry.member_name}</p>
-                          <p className="font-mono text-[10px] text-ink-500">{entry.pass_number}</p>
+                          <p className="font-mono text-[10px] whitespace-nowrap text-ink-500">{entry.pass_number}</p>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           {ENTRY_TYPE_LABELS[entry.entry_type] ?? entry.entry_type}
                         </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-brand-black">
+                        <td className="px-3 py-3">
+                          <p className="font-medium text-brand-black whitespace-nowrap">
                             {entry.is_legacy ? 'Legacy / Waived' : PAYMENT_METHOD_LABELS[entry.payment_method] ?? entry.payment_method}
                           </p>
                           {entry.reference_number && (
-                            <p className="font-mono text-[10px] text-ink-500">Ref: {entry.reference_number}</p>
+                            <p className="font-mono text-[10px] whitespace-nowrap text-ink-500">Ref: {entry.reference_number}</p>
                           )}
                           {entry.notes && (
-                            <p className="max-w-52 truncate text-[10px] text-ink-400" title={entry.notes}>
+                            <p className="max-w-44 truncate text-[10px] text-ink-400" title={entry.notes}>
                               {entry.notes}
                             </p>
                           )}
                         </td>
-                        <td className={cn('px-4 py-3 text-right font-bold whitespace-nowrap tabular-nums', entry.status !== 'paid' && 'line-through')}>
+                        <td className={cn('px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums', entry.status !== 'paid' && 'line-through')}>
                           {formatPrice(entry.amount)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           {entry.status === 'paid' ? (
-                            <Badge tone={entry.is_legacy ? 'light' : 'green'}>
+                            <Badge tone={entry.is_legacy || entry.payment_method === 'waived' ? 'muted' : 'green'}>
                               {entry.is_legacy ? 'Legacy' : entry.payment_method === 'waived' ? 'Waived' : 'Paid'}
                             </Badge>
                           ) : (
                             <div>
                               <Badge tone="dark" className="capitalize">{entry.status}</Badge>
                               {entry.void_reason && (
-                                <p className="mt-0.5 max-w-40 truncate text-[10px] text-ink-500" title={entry.void_reason}>
+                                <p className="mt-0.5 max-w-36 truncate text-[10px] text-ink-500" title={entry.void_reason}>
                                   {entry.void_reason}
                                 </p>
                               )}
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-ink-600">
+                        <td className="px-3 py-3 whitespace-nowrap text-ink-600">
                           {entry.received_by_name ?? 'System'}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
                           {entry.status === 'paid' ? (
                             <Button
                               size="sm"
@@ -836,68 +933,107 @@ export default function AdminArbiterPassPage() {
       {/* TAB 3: DISCOUNTS & PERKS */}
       {workspaceTab === 'discounts' && (
         <div className="space-y-4">
-          <section className="rounded-2xl border border-ink-100 bg-white shadow-soft overflow-hidden">
+          <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
               <div>
                 <h3 className="font-display text-base font-bold text-brand-black">Completed VIP Discounted Orders</h3>
                 <p className="text-[11px] text-ink-500">Tracks every completed/paid POS &amp; Online order where Arbiter Pass discount applied.</p>
               </div>
-              <Badge tone="light">{discounts.length} order{discounts.length === 1 ? '' : 's'}</Badge>
+              <Badge tone="muted">{discounts.length} order{discounts.length === 1 ? '' : 's'}</Badge>
             </div>
             {ledgerLoading ? (
               <div className="p-4"><Skeleton className="h-32 rounded-xl" /></div>
             ) : discounts.length === 0 ? (
               <p className="p-6 text-center text-xs text-ink-500">No completed VIP discounted orders in this period yet.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-170 text-left text-xs">
-                  <thead className="border-b border-ink-100 bg-ink-50/70 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
-                    <tr>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3">Order</th>
-                      <th className="px-4 py-3">Channel</th>
-                      <th className="px-4 py-3">Member / Pass</th>
-                      <th className="px-4 py-3 text-right">Subtotal</th>
-                      <th className="px-4 py-3 text-right">VIP Discount</th>
-                      <th className="px-4 py-3 text-right">Net Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink-100">
-                    {discounts.map((d) => (
-                      <tr key={d.order_id}>
-                        <td className="px-4 py-3 whitespace-nowrap text-ink-600 tabular-nums">
-                          {d.date ? formatDate(d.date) : '—'}
-                        </td>
-                        <td className="px-4 py-3 font-mono font-semibold text-brand-black whitespace-nowrap">
-                          {d.order_number}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="uppercase">
-                            {d.channel}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-brand-black">{d.member_name}</p>
-                          <p className="font-mono text-[10px] text-ink-500">{d.card_number || d.pass_number}</p>
-                        </td>
-                        <td className="px-4 py-3 text-right text-ink-600 whitespace-nowrap tabular-nums">
-                          {formatPrice(d.subtotal)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold text-amber-700 whitespace-nowrap tabular-nums">
-                          -{formatPrice(d.discount_amount)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold text-brand-black whitespace-nowrap tabular-nums">
-                          {formatPrice(d.total_amount)}
-                        </td>
+              <>
+                {/* Mobile & Tablet Card List */}
+                <div className="divide-y divide-ink-100 lg:hidden">
+                  {discounts.map((d) => (
+                    <article key={d.order_id} className="space-y-2 p-4 text-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-brand-black whitespace-nowrap">
+                              {d.order_number}
+                            </span>
+                            <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="uppercase">
+                              {d.channel}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 truncate font-semibold text-brand-black">{d.member_name}</p>
+                          <p className="font-mono text-[10px] whitespace-nowrap text-ink-500">
+                            {d.card_number || d.pass_number}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-display text-sm font-bold text-amber-700 tabular-nums whitespace-nowrap">
+                            -{formatPrice(d.discount_amount)}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-ink-500 tabular-nums whitespace-nowrap">
+                            {d.date ? formatDate(d.date) : '—'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between rounded-xl bg-ink-50/70 px-3 py-2 text-[11px] tabular-nums">
+                        <span className="text-ink-500">Subtotal {formatPrice(d.subtotal)}</span>
+                        <span className="font-bold text-brand-black">Net Paid {formatPrice(d.total_amount)}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto lg:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-ink-100 bg-ink-50/70 text-[10px] font-bold tracking-wider text-ink-500 uppercase">
+                      <tr>
+                        <th className="px-3 py-3">Date</th>
+                        <th className="px-3 py-3">Order</th>
+                        <th className="px-3 py-3">Channel</th>
+                        <th className="px-3 py-3">Member / Pass</th>
+                        <th className="px-3 py-3 text-right">Subtotal</th>
+                        <th className="px-3 py-3 text-right">VIP Discount</th>
+                        <th className="px-3 py-3 text-right">Net Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-ink-100">
+                      {discounts.map((d) => (
+                        <tr key={d.order_id}>
+                          <td className="px-3 py-3 whitespace-nowrap text-ink-600 tabular-nums">
+                            {d.date ? formatDate(d.date) : '—'}
+                          </td>
+                          <td className="px-3 py-3 font-mono font-semibold text-brand-black whitespace-nowrap">
+                            {d.order_number}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <Badge tone={d.channel === 'pos' ? 'dark' : 'green'} className="uppercase">
+                              {d.channel}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-3">
+                            <p className="font-semibold text-brand-black">{d.member_name}</p>
+                            <p className="font-mono text-[10px] whitespace-nowrap text-ink-500">{d.card_number || d.pass_number}</p>
+                          </td>
+                          <td className="px-3 py-3 text-right text-ink-600 whitespace-nowrap tabular-nums">
+                            {formatPrice(d.subtotal)}
+                          </td>
+                          <td className="px-3 py-3 text-right font-bold text-amber-700 whitespace-nowrap tabular-nums">
+                            -{formatPrice(d.discount_amount)}
+                          </td>
+                          <td className="px-3 py-3 text-right font-bold text-brand-black whitespace-nowrap tabular-nums">
+                            {formatPrice(d.total_amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 
-          <section className="rounded-2xl border border-ink-100 bg-white shadow-soft overflow-hidden">
+          <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
               <div className="flex items-center gap-2">
                 <Cake className="size-4 text-amber-700" aria-hidden />
@@ -906,7 +1042,7 @@ export default function AdminArbiterPassPage() {
                   <p className="text-[11px] text-ink-500">Permanent multi-year log of complimentary birthday drinks and VIP perks.</p>
                 </div>
               </div>
-              <Badge tone="light">{perks.length} redeemed</Badge>
+              <Badge tone="muted">{perks.length} redeemed</Badge>
             </div>
             {perks.length === 0 ? (
               <p className="p-6 text-center text-xs text-ink-500">No VIP perks redeemed in this period yet.</p>

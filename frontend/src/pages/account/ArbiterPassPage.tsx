@@ -484,8 +484,8 @@ export default function ArbiterPassPage() {
             )}
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="rounded-2xl border border-ink-100 bg-leaf-50/50 p-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            <div className="col-span-2 rounded-2xl border border-ink-100 bg-leaf-50/50 p-3 sm:col-span-1">
               <p className="text-[10px] font-bold tracking-wider text-ink-500 uppercase">Total Saved</p>
               <p className="mt-1 font-display text-lg font-bold text-brand-green-dark tabular-nums sm:text-2xl">
                 {formatPrice(history.summary.total_saved)}
@@ -601,7 +601,7 @@ export default function ArbiterPassPage() {
                           </p>
                         </div>
                       </div>
-                      <Badge tone="light">Redeemed</Badge>
+                      <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">Redeemed</Badge>
                     </li>
                   );
                 }
