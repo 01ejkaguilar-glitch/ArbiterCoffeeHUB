@@ -30,7 +30,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge, Skeleton } from '@/components/ui/primitives';
-import { useApplyArbiterPass, useGenerateArbiterPassOtp, useMyArbiterPass } from '@/lib/customerQueries';
+import { useApplyArbiterPass, useGenerateArbiterPassOtp, useMyArbiterPass, useRequestArbiterPassRenewal } from '@/lib/customerQueries';
 import { useContactInfo } from '@/lib/queries';
 import { usePublicPlatformStatus } from '@/lib/systemQueries';
 import { DEFAULT_CONTACT, GCASH_ACCOUNT_NAME } from '@/config/brand';
@@ -72,6 +72,7 @@ function getDaysRemaining(iso?: string | null): number | null {
 export default function ArbiterPassPage() {
   const { data, isLoading } = useMyArbiterPass();
   const applyPass = useApplyArbiterPass();
+  const requestRenewal = useRequestArbiterPassRenewal();
   const generateOtp = useGenerateArbiterPassOtp();
   const { data: contactInfo } = useContactInfo();
   const { data: platformStatus } = usePublicPlatformStatus();
@@ -80,6 +81,9 @@ export default function ArbiterPassPage() {
   const [birthdayInput, setBirthdayInput] = useState('');
   const [paymentChoice, setPaymentChoice] = useState<'counter' | 'gcash'>('counter');
   const [gcashReference, setGcashReference] = useState('');
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [renewMethod, setRenewMethod] = useState<'counter' | 'gcash'>('counter');
+  const [renewRef, setRenewRef] = useState('');
   const [copiedGcash, setCopiedGcash] = useState(false);
   const [copiedPass, setCopiedPass] = useState(false);
   const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
@@ -765,6 +769,151 @@ export default function ArbiterPassPage() {
           </div>
         )}
       </section>
+
+      {/* Early / Expired Renewal Request Banner */}
+      {pass?.renewal_eligible && (
+        <section className="overflow-hidden rounded-2xl border border-[#d9b15e]/45 bg-linear-to-br from-[#1b170e] via-[#171d17] to-[#0f1712] p-4 text-white shadow-soft sm:rounded-3xl sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.18em] text-[#e6c884] uppercase">
+                <RotateCw className="size-3.5" aria-hidden />
+                {pass.status === 'expired' ? 'Membership Expired · Renew' : 'Early Renewal Available'}
+              </p>
+              <h3 className="font-display text-base font-bold text-white sm:text-lg">
+                {pass.status === 'expired'
+                  ? 'Renew your Arbiter Pass to restore VIP perks'
+                  : `Extend your VIP Pass for another ${config.validity_months} months`}
+              </h3>
+              <p className="text-xs text-white/70">
+                Renewal fee: <strong className="text-[#f3d88e]">{formatPrice(renewalFee)}</strong>
+                {pass.status !== 'expired' && typeof pass.days_until_expiry === 'number' && (
+                  <> · <strong>{Math.max(0, pass.days_until_expiry)} day{pass.days_until_expiry === 1 ? '' : 's'}</strong> left (no interruption to your active VIP perks).</>
+                )}
+              </p>
+            </div>
+            {!renewOpen && (
+              <Button
+                size="sm"
+                className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                onClick={() => {
+                  setRenewMethod(pass.renewal_payment_method === 'gcash' ? 'gcash' : 'counter');
+                  setRenewRef(pass.renewal_payment_reference ?? '');
+                  setRenewOpen(true);
+                }}
+              >
+                {pass.renewal_requested_at ? 'Update Renewal Request' : 'Renew Membership'}
+              </Button>
+            )}
+          </div>
+
+          {pass.renewal_requested_at && !renewOpen && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#d9b15e]/35 bg-[#d9b15e]/12 px-3 py-2 text-xs text-[#f6e3b3]">
+              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <div>
+                <p className="font-bold">Renewal request submitted — waiting for Admin verification</p>
+                <p className="text-[11px] opacity-90">
+                  {formatDate(pass.renewal_requested_at)} ·{' '}
+                  <strong>{formatPrice(pass.renewal_fee_amount ?? renewalFee)}</strong> ·{' '}
+                  <strong>{pass.renewal_payment_method === 'gcash' ? 'GCash' : 'Pay at Counter'}</strong>
+                  {pass.renewal_payment_reference ? ` · Ref: ${pass.renewal_payment_reference}` : ''}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {renewOpen && (
+            <form
+              className="mt-3 space-y-2.5 rounded-xl border border-white/12 bg-white/6 p-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setFeedback(null);
+                try {
+                  await requestRenewal.mutateAsync({
+                    payment_method: renewMethod,
+                    payment_reference: renewMethod === 'gcash' && renewRef.trim() ? renewRef.trim() : undefined,
+                  });
+                  setRenewOpen(false);
+                  setFeedback({
+                    tone: 'green',
+                    text: 'Renewal request submitted! Our team will verify your payment and extend your Arbiter Pass.',
+                  });
+                } catch (err) {
+                  setFeedback({ tone: 'red', text: errorMessage(err) });
+                }
+              }}
+            >
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setRenewMethod('counter')}
+                  className={cn(
+                    'flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors',
+                    renewMethod === 'counter'
+                      ? 'border-[#d9b15e] bg-[#d9b15e]/15 text-white'
+                      : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/10',
+                  )}
+                >
+                  <Store className="size-4 shrink-0 text-[#f3d88e]" aria-hidden />
+                  <span>
+                    <strong className="block">Pay at Counter</strong>
+                    <span className="text-[10px] opacity-75">Cash / QR in-store</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenewMethod('gcash')}
+                  className={cn(
+                    'flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors',
+                    renewMethod === 'gcash'
+                      ? 'border-[#d9b15e] bg-[#d9b15e]/15 text-white'
+                      : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/10',
+                  )}
+                >
+                  <Smartphone className="size-4 shrink-0 text-[#f3d88e]" aria-hidden />
+                  <span>
+                    <strong className="block">GCash Transfer</strong>
+                    <span className="text-[10px] opacity-75">{gcashNumber}</span>
+                  </span>
+                </button>
+              </div>
+
+              {renewMethod === 'gcash' && (
+                <div className="space-y-1.5 rounded-lg border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px] text-sky-100">
+                  <p>
+                    Send <strong>{formatPrice(renewalFee)}</strong> to <strong>{gcashAccountName}</strong> ({gcashNumber})
+                  </p>
+                  <Input
+                    value={renewRef}
+                    onChange={(e) => setRenewRef(e.target.value)}
+                    placeholder="GCash reference number (optional)"
+                    className="h-9 bg-white text-xs text-brand-black"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-white/80 hover:bg-white/10 hover:text-white"
+                  onClick={() => setRenewOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={requestRenewal.isPending}
+                  className="bg-[#d9b15e] text-[#0e1410] hover:bg-[#e6c884]"
+                >
+                  Submit Renewal Request
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
 
       {/* COMPACT TABBED WORKSPACE */}
       <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-soft sm:rounded-3xl">

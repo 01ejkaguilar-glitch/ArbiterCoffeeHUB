@@ -266,6 +266,19 @@ export function useApplyArbiterPass() {
   });
 }
 
+export function useRequestArbiterPassRenewal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      payment_method?: 'counter' | 'gcash';
+      payment_reference?: string;
+    }) => postData<ArbiterPassOverview>('/customer/arbiter-pass/renew-request', payload),
+    onSuccess: (res) => {
+      queryClient.setQueryData(['customer', 'arbiter-pass'], res.data);
+    },
+  });
+}
+
 export function useGenerateArbiterPassOtp() {
   return useMutation({
     mutationFn: () =>

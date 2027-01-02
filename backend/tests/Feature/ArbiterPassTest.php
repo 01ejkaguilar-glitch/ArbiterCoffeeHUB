@@ -1328,4 +1328,122 @@ class ArbiterPassTest extends TestCase
         $lookup = $this->getJson("/api/v1/barista/pos/arbiter-pass/lookup?code={$passCode}")->assertOk();
         $this->assertTrue((bool) $lookup->json('data.birthday_drink.eligible_now'));
     }
+
+    public function test_early_renewal_request_flow_and_non_double_counted_ledger_kpis(): void
+    {
+        Event::fake();
+        Queue::fake();
+        // Monday 10:00 AM Asia/Manila (02:00 UTC) -> Morning Rush active
+        Carbon::setTestNow(Carbon::create(2027, 1, 4, 2, 0, 0, 'UTC'));
+
+        ['customer' => $customer, 'barista' => $barista, 'admin' => $admin, 'product' => $coffee] = $this->seedActors();
+        $coffee->update(['price' => 200, 'stock_quantity' => 50]);
+
+        $matcha = \App\Models\Product::create([
+            'category_id' => $coffee->category_id,
+            'name' => 'Matcha Latte',
+            'description' => 'Ceremonial matcha',
+            'price' => 160,
+            'is_available' => true,
+            'stock_quantity' => 20,
+        ]);
+
+        // Grant pass with ₱300 initial fee collected
+        Sanctum::actingAs($admin);
+        $granted = $this->postJson('/api/v1/admin/arbiter-passes/grant', [
+            'user_id' => $customer->id,
+            'payment_method' => 'cash',
+            'fee_amount' => 300,
+        ])->assertStatus(201);
+        $passId = (int) $granted->json('data.id');
+        $passCode = (string) $granted->json('data.pass_number');
+
+        // 1. Pass with >30 days remaining rejects early renewal request (422)
+        Sanctum::actingAs($customer);
+        $this->postJson('/api/v1/customer/arbiter-pass/renew-request', [
+            'payment_method' => 'gcash',
+            'payment_reference' => 'GCASH-TOO-EARLY',
+        ])->assertStatus(422);
+
+        // 2. Move expiry to 15 days out -> eligible for early renewal with NO interruption
+        \App\Models\ArbiterPass::where('id', $passId)->update([
+            'expires_at' => now()->addDays(15),
+        ]);
+
+        $this->getJson('/api/v1/customer/arbiter-pass')
+            ->assertOk()
+            ->assertJsonPath('data.pass.renewal_eligible', true);
+
+        $this->postJson('/api/v1/customer/arbiter-pass/renew-request', [
+            'payment_method' => 'gcash',
+            'payment_reference' => 'GCASH-REN-991',
+        ])->assertOk()
+            ->assertJsonPath('data.pass.status', 'active')
+            ->assertJsonPath('data.pass.is_active', true)
+            ->assertJsonPath('data.pass.renewal_payment_method', 'gcash')
+            ->assertJsonPath('data.pass.renewal_payment_reference', 'GCASH-REN-991');
+
+        // Admin index shows renewal_requested count and batch-loaded stats
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/admin/arbiter-passes')
+            ->assertOk()
+            ->assertJsonPath('data.summary.renewal_requested', 1)
+            ->assertJsonPath('data.items.0.renewal_payment_reference', 'GCASH-REN-991')
+            ->assertJsonPath('data.items.0.total_fees_paid', 300);
+
+        // Admin renews without overriding payment args -> picks up GCASH-REN-991 & clears request
+        $renewed = $this->postJson("/api/v1/admin/arbiter-passes/{$passId}/renew")
+            ->assertOk()
+            ->assertJsonPath('data.renewal_requested_at', null)
+            ->assertJsonPath('data.renewal_payment_reference', null)
+            ->assertJsonPath('data.total_fees_paid', 600);
+        $this->assertTrue(Carbon::parse($renewed->json('data.expires_at'))->gt(now()->addMonths(11)));
+
+        // 3. Configure Morning Rush (-₱10 cash off) + Free Matcha Latte (₱160 comp value)
+        $perks = collect($this->getJson('/api/v1/admin/arbiter-passes/perks')->assertOk()->json('data'))
+            ->keyBy('code');
+        $morningRushId = (int) $perks['morning-rush']['id'];
+        $freeMatchaId = (int) $perks['min-800-free-matcha']['id'];
+
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$morningRushId}", [
+            'discount_amount' => 10,
+            'is_free_item' => false,
+            'applicable_category_ids' => [$coffee->category_id],
+        ])->assertOk();
+
+        $this->putJson("/api/v1/admin/arbiter-passes/perks/{$freeMatchaId}", [
+            'is_free_item' => true,
+            'reward_product_id' => $matcha->id,
+            'reward_quantity' => 1,
+            'min_order_amount' => 0,
+            'verification_mode' => 'none',
+        ])->assertOk();
+
+        // POS checkout: ₱200 coffee -> 5% VIP (₱10) + Morning Rush (-₱10) = ₱20 discount + FREE Matcha (₱160 comp)
+        Sanctum::actingAs($barista);
+        $this->postJson('/api/v1/barista/pos/orders', [
+            'order_type' => 'dine-in',
+            'payment_method' => 'cash',
+            'amount_tendered' => 200,
+            'arbiter_pass_number' => $passCode,
+            'discount_type' => 'arbiter_pass',
+            'items' => [['product_id' => $coffee->id, 'quantity' => 1]],
+            'arbiter_pass_perks' => [['perk_id' => $morningRushId]],
+            'arbiter_pass_free_items' => [['perk_id' => $freeMatchaId]],
+        ])->assertStatus(201);
+
+        // Verify ZERO double-counting in Admin KPIs:
+        // fees_collected = 600, discounts_granted = 20 (10 VIP + 10 Morning Rush),
+        // comp_perks_value / perks_estimated_value = 160 (Matcha ONLY, NOT 170!),
+        // net_program_balance = 600 - 20 - 160 = 420
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/admin/arbiter-passes/ledger?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.fees_collected', 600)
+            ->assertJsonPath('data.kpis.discounts_granted', 20)
+            ->assertJsonPath('data.kpis.perks_redeemed_count', 2)
+            ->assertJsonPath('data.kpis.perks_estimated_value', 160)
+            ->assertJsonPath('data.kpis.comp_perks_value', 160)
+            ->assertJsonPath('data.kpis.net_program_balance', 420);
+    }
 }

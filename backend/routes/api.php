@@ -493,7 +493,9 @@ Route::prefix('v1')->group(function () {
             // Arbiter Pass (VIP Membership)
             Route::get('/customer/arbiter-pass', [ArbiterPassController::class, 'myPass']);
             Route::post('/customer/arbiter-pass/apply', [ArbiterPassController::class, 'apply']);
-            Route::post('/customer/arbiter-pass/counter-otp', [ArbiterPassController::class, 'generateCounterOtp']);
+            Route::post('/customer/arbiter-pass/renew-request', [ArbiterPassController::class, 'requestRenewal']);
+            Route::post('/customer/arbiter-pass/counter-otp', [ArbiterPassController::class, 'generateCounterOtp'])
+                ->middleware('throttle:10,1');
 
             // Order Management (customer-specific routes)
             Route::get('/orders', [OrderController::class, 'index']);

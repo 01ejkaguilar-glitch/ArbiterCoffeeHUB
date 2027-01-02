@@ -617,6 +617,7 @@ export interface ArbiterPassAdminLedger {
     net_program_balance: number;
     perks_redeemed_count: number;
     perks_estimated_value: number;
+    comp_perks_value?: number;
   };
   payments: ArbiterPassPaymentRecord[];
   discounts: ArbiterPassDiscountOrderRecord[];
@@ -635,6 +636,12 @@ export interface ArbiterPassRecord {
   application_payment_method?: 'counter' | 'gcash' | null;
   application_payment_reference?: string | null;
   application_fee_amount?: number | null;
+  renewal_requested_at?: string | null;
+  renewal_payment_method?: 'counter' | 'gcash' | null;
+  renewal_payment_reference?: string | null;
+  renewal_fee_amount?: number | null;
+  days_until_expiry?: number | null;
+  renewal_eligible?: boolean;
   fee_status?: ArbiterPassFeeStatus;
   total_fees_paid?: number;
   total_discounts_granted?: number;
@@ -736,6 +743,7 @@ export interface ArbiterPassAdminList {
     pending: number;
     expired: number;
     revoked: number;
+    renewal_requested?: number;
     total: number;
   };
   config: ArbiterPassConfig;

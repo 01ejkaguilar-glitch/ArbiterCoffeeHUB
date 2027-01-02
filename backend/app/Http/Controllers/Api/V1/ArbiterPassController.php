@@ -85,6 +85,60 @@ class ArbiterPassController extends BaseController
         );
     }
 
+    public function requestRenewal(Request $request, ArbiterPassService $passes): JsonResponse
+    {
+        if (!app(\App\Services\PlatformStatusService::class)->isEnabled('arbiter_pass_enabled', true)) {
+            return $this->sendError('Arbiter Pass VIP renewals are temporarily paused. Please check back soon.', 503);
+        }
+
+        $validated = $request->validate([
+            'payment_method' => 'nullable|in:counter,gcash',
+            'payment_reference' => 'nullable|string|max:100',
+        ]);
+
+        try {
+            $pass = $passes->requestRenewalForUser(
+                $request->user(),
+                $validated['payment_method'] ?? null,
+                $validated['payment_reference'] ?? null
+            );
+        } catch (ValidationException $e) {
+            return $this->sendValidationError($e->errors(), collect($e->errors())->flatten()->first() ?? 'Cannot submit renewal request.');
+        }
+
+        $feeHint = '';
+        if ($pass->renewal_payment_method === 'gcash') {
+            $feeHint = $pass->renewal_payment_reference
+                ? " · GCash Ref: {$pass->renewal_payment_reference}"
+                : ' · GCash payment';
+        } else {
+            $feeHint = ' · Pay at Counter';
+        }
+
+        try {
+            $admins = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'super-admin']))->get();
+            $alert = new AppAlertNotification(
+                title: 'Arbiter Pass Renewal Request',
+                message: "{$request->user()->name} requested renewal for {$pass->pass_number}{$feeHint}.",
+                type: 'arbiter_pass_renewal_request',
+                actionUrl: '/manage/admin/arbiter-pass',
+                actionLabel: 'Review Renewal',
+                tag: 'arbiter-pass-ren-' . $pass->id,
+                data: ['pass_id' => $pass->id, 'user_id' => $request->user()->id],
+            );
+            foreach ($admins as $admin) {
+                $admin->notifyNow($alert);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify admins of Arbiter Pass renewal request', ['error' => $e->getMessage()]);
+        }
+
+        return $this->sendResponse(
+            $passes->formatCustomerOverview($request->user()->fresh(['customerProfile'])),
+            'Renewal request submitted! Our team will verify your payment and extend your membership.'
+        );
+    }
+
     public function adminIndex(Request $request, ArbiterPassService $passes): JsonResponse
     {
         // Sync expired passes in-place so counts & badges stay accurate
@@ -113,13 +167,15 @@ class ArbiterPassController extends BaseController
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, ArbiterPass> $rows */
         $rows = $query->limit(200)->get();
-        $items = $rows->map(fn (ArbiterPass $p) => $passes->formatPass($p))->values();
+        $statsByPass = $passes->batchLoadPassStats($rows);
+        $items = $rows->map(fn (ArbiterPass $p) => $passes->formatPass($p, $statsByPass[$p->id] ?? null))->values();
 
         $summary = [
             'active' => ArbiterPass::where('status', ArbiterPass::STATUS_ACTIVE)->count(),
             'pending' => ArbiterPass::where('status', ArbiterPass::STATUS_PENDING)->count(),
             'expired' => ArbiterPass::where('status', ArbiterPass::STATUS_EXPIRED)->count(),
             'revoked' => ArbiterPass::whereIn('status', [ArbiterPass::STATUS_REVOKED, ArbiterPass::STATUS_DECLINED])->count(),
+            'renewal_requested' => ArbiterPass::whereNotNull('renewal_requested_at')->count(),
             'total' => ArbiterPass::count(),
         ];
 

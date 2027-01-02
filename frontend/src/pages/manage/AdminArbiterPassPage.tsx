@@ -7,7 +7,6 @@ import {
   Crown,
   Download,
   FileSpreadsheet,
-  Pencil,
   Percent,
   Plus,
   Printer,
@@ -15,12 +14,13 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Trash2,
   Undo2,
   X,
 } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { ArbiterPassCard } from '@/components/arbiter-pass/ArbiterPassCard';
+import { AdminPerkModal } from '@/components/arbiter-pass/AdminPerkModal';
+import { AdminPerksCatalogTab } from '@/components/arbiter-pass/AdminPerksCatalogTab';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -55,12 +55,6 @@ const WORKSPACE_TABS = [
   { id: 'discounts', label: 'Discounts & Perks' },
 ] as const;
 
-const PERK_KIND_LABELS: Record<ArbiterPassPerkKind, string> = {
-  voucher: '1× Voucher',
-  time_window: 'Time Window',
-  order_perk: 'Counter Perk',
-  challenge: 'Challenge',
-};
 const RANGE_OPTIONS = [
   { id: 'all', label: 'All Time' },
   { id: 'month', label: 'This Month' },
@@ -269,9 +263,9 @@ export default function AdminArbiterPassPage() {
 
   const openRenewModal = (pass: ArbiterPassRecord) => {
     setFeeAction({ mode: 'renew', pass });
-    setActionMethod('cash');
-    setActionAmount(String(defaultRenewalFee));
-    setActionRef('');
+    setActionMethod(pass.renewal_payment_method === 'gcash' ? 'gcash' : 'cash');
+    setActionAmount(String(pass.renewal_fee_amount ?? defaultRenewalFee));
+    setActionRef(pass.renewal_payment_reference ?? '');
     setActionNotes('');
   };
 
@@ -618,7 +612,7 @@ export default function AdminArbiterPassPage() {
           <p className="mt-1 text-[11px] text-ink-500 tabular-nums">
             VIP Sales: {formatPrice(kpis?.vip_order_revenue ?? 0)}
           </p>
-          <p className="text-[10px] text-ink-400">Fees collected − discounts granted</p>
+          <p className="text-[10px] text-ink-400">Fees − discounts − free-item comps</p>
         </div>
 
         <div className="min-w-0 rounded-2xl border border-ink-100 bg-white p-3 shadow-soft">
@@ -720,123 +714,21 @@ export default function AdminArbiterPassPage() {
 
       {/* TAB 1.5: PERKS CATALOG */}
       {workspaceTab === 'perks' && (
-        <div className="space-y-2.5">
-          {perksLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-20 rounded-2xl" />
-              <Skeleton className="h-20 rounded-2xl" />
-            </div>
-          ) : catalogPerks.length === 0 ? (
-            <div className="rounded-2xl border border-ink-100 bg-white p-8 text-center text-sm text-ink-500">
-              <p className="font-semibold text-brand-black">No monthly perks configured</p>
-              <p className="mt-1 text-xs">Click Add Perk to create vouchers, time-window deals, or challenges.</p>
-            </div>
-          ) : (
-            <div className="grid gap-2.5 md:grid-cols-2">
-              {catalogPerks.map((pk) => (
-                <article
-                  key={pk.id}
-                  className={cn(
-                    'flex flex-col justify-between gap-2.5 rounded-2xl border bg-white p-3.5 shadow-soft',
-                    pk.is_active ? 'border-ink-100' : 'border-ink-200 bg-ink-50/50 opacity-75',
-                  )}
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] font-bold text-ink-400">#{pk.sort_order}</span>
-                        <Badge tone="muted">{PERK_KIND_LABELS[pk.perk_kind]}</Badge>
-                        <Badge tone={pk.is_active ? 'green' : 'dark'}>
-                          {pk.is_active ? 'Active' : 'Paused'}
-                        </Badge>
-                      </div>
-                      <span className="text-[10px] font-semibold text-ink-500 tabular-nums">
-                        {pk.total_redemptions_count ?? 0} claimed
-                      </span>
-                    </div>
-
-                    <h3 className="font-display text-sm font-bold text-brand-black">{pk.title}</h3>
-                    <p className="text-xs font-semibold text-brand-green-dark">→ {pk.reward_text}</p>
-                    <p className="text-[11px] text-ink-500">
-                      {pk.perk_kind === 'challenge'
-                        ? `Target: ${pk.target_count} stamps`
-                        : pk.max_uses
-                          ? `Limit: ${pk.max_uses}× per member`
-                          : 'Repeatable counter perk'}
-                      {pk.max_uses_per_day ? ` · ${pk.max_uses_per_day}/day` : ''}
-                      {pk.min_order_amount > 0 ? ` · Min ${formatPrice(pk.min_order_amount)}` : ''}
-                      {pk.start_time && pk.end_time
-                        ? ` · ${pk.weekdays_only ? 'Mon–Fri ' : ''}${pk.start_time}–${pk.end_time}`
-                        : ''}
-                      {pk.campaign_month ? ` · Month: ${pk.campaign_month}` : ' · Always Active'}
-                      {pk.estimated_value > 0 ? ` · Est. ${formatPrice(pk.estimated_value)}` : ''}
-                    </p>
-                    {(pk.is_free_item || pk.discount_amount > 0 || pk.applicable_category_names?.length > 0 || pk.verification_mode === 'otp_or_id' || pk.require_proof_note) && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        {pk.is_free_item && (
-                          <Badge tone="green">
-                            FREE {pk.reward_quantity || 1}× {pk.reward_product_name || 'Choice'}
-                          </Badge>
-                        )}
-                        {!pk.is_free_item && pk.discount_amount > 0 && (
-                          <Badge tone="green">
-                            POS -{formatPrice(pk.discount_amount)}/tx
-                          </Badge>
-                        )}
-                        {pk.applicable_category_names?.length > 0 ? (
-                          <Badge tone="muted">
-                            {pk.applicable_category_names.join(', ')}
-                          </Badge>
-                        ) : pk.discount_amount > 0 ? (
-                          <Badge tone="muted">All categories</Badge>
-                        ) : null}
-                        {pk.verification_mode === 'otp_or_id' && (
-                          <Badge tone="muted" className="bg-sky-50 text-sky-800 ring-sky-200">
-                            PIN or Valid ID
-                          </Badge>
-                        )}
-                        {pk.require_proof_note && (
-                          <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
-                            Proof note required
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-ink-100 pt-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        void runAction(
-                          () => updatePerk.mutateAsync({ id: pk.id, is_active: !pk.is_active }),
-                          pk.is_active ? `Paused "${pk.title}".` : `Activated "${pk.title}".`,
-                        )
-                      }
-                    >
-                      {pk.is_active ? 'Pause' : 'Activate'}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => openEditPerkModal(pk)}>
-                      <Pencil className="size-3.5" aria-hidden /> Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      onClick={() => {
-                        if (!window.confirm(`Delete perk "${pk.title}"? Past redemption history will be preserved.`)) return;
-                        void runAction(() => deletePerk.mutateAsync(pk.id), `Deleted "${pk.title}".`);
-                      }}
-                    >
-                      <Trash2 className="size-3.5" aria-hidden />
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+        <AdminPerksCatalogTab
+          perks={catalogPerks}
+          isLoading={perksLoading}
+          onToggleActive={(pk) =>
+            void runAction(
+              () => updatePerk.mutateAsync({ id: pk.id, is_active: !pk.is_active }),
+              pk.is_active ? `Paused "${pk.title}".` : `Activated "${pk.title}".`,
+            )
+          }
+          onEdit={openEditPerkModal}
+          onDelete={(pk) => {
+            if (!window.confirm(`Delete perk "${pk.title}"? Past redemption history will be preserved.`)) return;
+            void runAction(() => deletePerk.mutateAsync(pk.id), `Deleted "${pk.title}".`);
+          }}
+        />
       )}
 
       {/* TAB 1: MEMBERS */}
@@ -908,6 +800,11 @@ export default function AdminArbiterPassPage() {
                             {p.status}
                           </Badge>
                           {feeStatusBadge(p)}
+                          {p.renewal_requested_at && (
+                            <Badge tone="muted" className="bg-amber-50 text-amber-800 ring-amber-200">
+                              Renewal Requested
+                            </Badge>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-ink-500">
                           {p.member_email}
@@ -1468,6 +1365,17 @@ export default function AdminArbiterPassPage() {
                   : ''}
               </div>
             )}
+            {feeAction.mode === 'renew' && feeAction.pass.renewal_requested_at && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                Member submitted renewal via{' '}
+                <strong>
+                  {feeAction.pass.renewal_payment_method === 'gcash' ? 'GCash' : 'Pay at Counter'}
+                </strong>
+                {feeAction.pass.renewal_payment_reference
+                  ? ` · Ref: ${feeAction.pass.renewal_payment_reference}`
+                  : ''}
+              </div>
+            )}
 
             <Field label="Payment Method" required>
               {(p) => (
@@ -1854,359 +1762,59 @@ export default function AdminArbiterPassPage() {
         </Field>
       </Modal>
 
-      {/* Add / Edit Catalog Perk Modal */}
-      <Modal
+      <AdminPerkModal
         open={perkModalOpen}
         onClose={() => setPerkModalOpen(false)}
-        title={editingPerk ? `Edit Perk · ${editingPerk.title}` : 'Add Monthly VIP Perk'}
-        asForm
-        onSubmit={handleSavePerk}
+        editingPerk={editingPerk}
         busy={createPerk.isPending || updatePerk.isPending}
-        footer={
-          <>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setPerkModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              loading={createPerk.isPending || updatePerk.isPending}
-              disabled={!perkTitle.trim() || !perkReward.trim()}
-            >
-              {editingPerk ? 'Save Changes' : 'Add Perk'}
-            </Button>
-          </>
-        }
-      >
-        <Field label="Perk Title" required>
-          {(p) => (
-            <Input
-              {...p}
-              required
-              value={perkTitle}
-              onChange={(e) => setPerkTitle(e.target.value)}
-              placeholder="e.g., Morning Rush (9AM - 11AM)"
-            />
-          )}
-        </Field>
-        <Field label="Reward Text" required>
-          {(p) => (
-            <Input
-              {...p}
-              required
-              value={perkReward}
-              onChange={(e) => setPerkReward(e.target.value)}
-              placeholder="e.g., ₱10 OFF on all Specialty Beverages"
-            />
-          )}
-        </Field>
-        <Field label="Short Description (optional)">
-          {(p) => (
-            <Input
-              {...p}
-              value={perkDesc}
-              onChange={(e) => setPerkDesc(e.target.value)}
-              placeholder="Shown to staff & members"
-            />
-          )}
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Perk Type" required>
-            {(p) => (
-              <Select
-                {...p}
-                value={perkKind}
-                onChange={(e) => setPerkKind(e.target.value as ArbiterPassPerkKind)}
-              >
-                <option value="order_perk">Counter / Order Perk</option>
-                <option value="voucher">One-Time Voucher</option>
-                <option value="time_window">Time-Window Deal</option>
-                <option value="challenge">Progress Challenge</option>
-              </Select>
-            )}
-          </Field>
-          <Field label="Campaign Month (optional)" hint="YYYY-MM or blank for always-on">
-            {(p) => (
-              <Input
-                {...p}
-                value={perkMonth}
-                onChange={(e) => setPerkMonth(e.target.value)}
-                placeholder="2027-01"
-                pattern="^\d{4}-\d{2}$"
-              />
-            )}
-          </Field>
-          <Field label="Max Uses per Member" hint="Blank = repeatable">
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={1}
-                value={perkMaxUses}
-                onChange={(e) => setPerkMaxUses(e.target.value)}
-                placeholder={perkKind === 'voucher' ? '1' : 'Unlimited'}
-              />
-            )}
-          </Field>
-          <Field label="Est. Value (PHP)">
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={0}
-                step="1"
-                value={perkValue}
-                onChange={(e) => setPerkValue(e.target.value)}
-              />
-            )}
-          </Field>
-          <Field
-            label="POS Cash Discount (PHP / tx)"
-            hint="0 = non-cash perk · >0 deducts from POS total & stacks on 5% VIP"
-            className="sm:col-span-2"
-          >
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={0}
-                step="1"
-                disabled={perkIsFreeItem}
-                value={perkIsFreeItem ? '0' : perkDiscountAmount}
-                onChange={(e) => {
-                  setPerkDiscountAmount(e.target.value);
-                  const num = Number(e.target.value);
-                  if (Number.isFinite(num) && num > 0 && (Number(perkValue) || 0) === 0) {
-                    setPerkValue(String(num));
-                  }
-                }}
-              />
-            )}
-          </Field>
-        </div>
-
-        <div className="space-y-2.5 rounded-xl border border-emerald-200/80 bg-leaf-50/50 p-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-black">
-            <input
-              type="checkbox"
-              checked={perkIsFreeItem}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setPerkIsFreeItem(checked);
-                if (checked) setPerkDiscountAmount('0');
-              }}
-              className="size-4 rounded accent-brand-green-dark"
-            />
-            Grants Free POS Product (₱0.00 Order Item · deducts stock &amp; routes to KDS)
-          </label>
-          {perkIsFreeItem && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Reward Product" className="sm:col-span-2">
-                {(p) => (
-                  <Select
-                    {...p}
-                    value={perkRewardProductId}
-                    onChange={(e) => setPerkRewardProductId(e.target.value)}
-                  >
-                    <option value="">Any qualifying product (cashier picks on POS)</option>
-                    {shopProducts.map((prod) => (
-                      <option key={prod.id} value={prod.id}>
-                        {prod.name} ({formatPrice(prod.price)})
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Free Qty">
-                {(p) => (
-                  <Input
-                    {...p}
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={perkRewardQty}
-                    onChange={(e) => setPerkRewardQty(e.target.value)}
-                  />
-                )}
-              </Field>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-1.5 rounded-xl border border-ink-200 bg-ink-50/60 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-brand-black">Applies to Categories</p>
-              <p className="text-[10px] text-ink-500">
-                Leave unchecked to apply to any category. POS requires an item in a selected category.
-              </p>
-            </div>
-            {perkCategoryIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setPerkCategoryIds([])}
-                className="text-[10px] font-semibold text-brand-green-dark hover:underline"
-              >
-                Clear (All)
-              </button>
-            )}
-          </div>
-          {shopCategories.length === 0 ? (
-            <p className="text-[11px] text-ink-400">No categories loaded.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {shopCategories.map((cat) => {
-                const selected = perkCategoryIds.includes(cat.id);
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() =>
-                      setPerkCategoryIds((prev) =>
-                        prev.includes(cat.id)
-                          ? prev.filter((id) => id !== cat.id)
-                          : [...prev, cat.id],
-                      )
-                    }
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
-                      selected
-                        ? 'border-brand-green-dark bg-brand-green-dark text-white'
-                        : 'border-ink-200 bg-white text-ink-700 hover:border-brand-green',
-                    )}
-                  >
-                    {selected && <Check className="size-3" aria-hidden />}
-                    {cat.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {perkKind === 'challenge' && (
-          <Field label="Challenge Target Count" hint="Purchases needed before unlocking reward.">
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={1}
-                max={100}
-                value={perkTargetCount}
-                onChange={(e) => setPerkTargetCount(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
-
-        {perkKind === 'time_window' && (
-          <div className="space-y-3 rounded-xl border border-ink-200 bg-ink-50/70 p-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Start Time (24h)">
-                {(p) => (
-                  <Input
-                    {...p}
-                    type="time"
-                    value={perkStartTime}
-                    onChange={(e) => setPerkStartTime(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field label="End Time (24h)">
-                {(p) => (
-                  <Input
-                    {...p}
-                    type="time"
-                    value={perkEndTime}
-                    onChange={(e) => setPerkEndTime(e.target.value)}
-                  />
-                )}
-              </Field>
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-black">
-              <input
-                type="checkbox"
-                checked={perkWeekdaysOnly}
-                onChange={(e) => setPerkWeekdaysOnly(e.target.checked)}
-                className="size-4 rounded accent-brand-green-dark"
-              />
-              Weekdays only (Monday – Friday)
-            </label>
-          </div>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Max Uses / Day" hint="Blank = unlimited per day">
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={1}
-                max={99}
-                value={perkMaxPerDay}
-                onChange={(e) => setPerkMaxPerDay(e.target.value)}
-                placeholder="e.g., 1"
-              />
-            )}
-          </Field>
-          <Field label="Min Order Amount (PHP)" hint="0 = no minimum ticket">
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={0}
-                step="50"
-                value={perkMinOrder}
-                onChange={(e) => setPerkMinOrder(e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Counter Verification Mode" className="sm:col-span-2">
-            {(p) => (
-              <Select
-                {...p}
-                value={perkVerifyMode}
-                onChange={(e) => setPerkVerifyMode(e.target.value as 'none' | 'otp_or_id')}
-              >
-                <option value="none">1-Tap Standard (no extra prompt)</option>
-                <option value="otp_or_id">Verified (Member 2-min PIN or Valid ID)</option>
-              </Select>
-            )}
-          </Field>
-        </div>
-
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-black">
-          <input
-            type="checkbox"
-            checked={perkRequireProof}
-            onChange={(e) => setPerkRequireProof(e.target.checked)}
-            className="size-4 rounded accent-brand-green-dark"
-          />
-          Require short proof note on POS (e.g., review username / FB handle)
-        </label>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-brand-black">
-            <input
-              type="checkbox"
-              checked={perkActive}
-              onChange={(e) => setPerkActive(e.target.checked)}
-              className="size-4 rounded accent-brand-green-dark"
-            />
-            Active (visible to VIPs &amp; POS)
-          </label>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-500">Order:</span>
-            <Input
-              type="number"
-              min={0}
-              className="h-8 w-16 text-xs"
-              value={perkSortOrder}
-              onChange={(e) => setPerkSortOrder(e.target.value)}
-            />
-          </div>
-        </div>
-      </Modal>
+        onSubmit={handleSavePerk}
+        shopCategories={shopCategories}
+        shopProducts={shopProducts}
+        perkTitle={perkTitle}
+        setPerkTitle={setPerkTitle}
+        perkReward={perkReward}
+        setPerkReward={setPerkReward}
+        perkDesc={perkDesc}
+        setPerkDesc={setPerkDesc}
+        perkKind={perkKind}
+        setPerkKind={setPerkKind}
+        perkMonth={perkMonth}
+        setPerkMonth={setPerkMonth}
+        perkMaxUses={perkMaxUses}
+        setPerkMaxUses={setPerkMaxUses}
+        perkTargetCount={perkTargetCount}
+        setPerkTargetCount={setPerkTargetCount}
+        perkValue={perkValue}
+        setPerkValue={setPerkValue}
+        perkDiscountAmount={perkDiscountAmount}
+        setPerkDiscountAmount={setPerkDiscountAmount}
+        perkIsFreeItem={perkIsFreeItem}
+        setPerkIsFreeItem={setPerkIsFreeItem}
+        perkRewardProductId={perkRewardProductId}
+        setPerkRewardProductId={setPerkRewardProductId}
+        perkRewardQty={perkRewardQty}
+        setPerkRewardQty={setPerkRewardQty}
+        perkCategoryIds={perkCategoryIds}
+        setPerkCategoryIds={setPerkCategoryIds}
+        perkStartTime={perkStartTime}
+        setPerkStartTime={setPerkStartTime}
+        perkEndTime={perkEndTime}
+        setPerkEndTime={setPerkEndTime}
+        perkWeekdaysOnly={perkWeekdaysOnly}
+        setPerkWeekdaysOnly={setPerkWeekdaysOnly}
+        perkMaxPerDay={perkMaxPerDay}
+        setPerkMaxPerDay={setPerkMaxPerDay}
+        perkMinOrder={perkMinOrder}
+        setPerkMinOrder={setPerkMinOrder}
+        perkVerifyMode={perkVerifyMode}
+        setPerkVerifyMode={setPerkVerifyMode}
+        perkRequireProof={perkRequireProof}
+        setPerkRequireProof={setPerkRequireProof}
+        perkActive={perkActive}
+        setPerkActive={setPerkActive}
+        perkSortOrder={perkSortOrder}
+        setPerkSortOrder={setPerkSortOrder}
+      />
 
       {/* Admin Void Perk Redemption Modal */}
       <Modal
